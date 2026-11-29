@@ -666,3 +666,9 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .session-items-scroll{max-height:168px;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:2px}
 .session-modal>.primary-button{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px -6px var(--card,#fff)}
 .session-items-scroll{max-height:132px}
+.admin-stat-grid--three .admin-stat-card{padding:8px 12px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center}
+.admin-stat-grid--three .admin-stat-top{grid-row:span 2;margin:0}
+.admin-stat-grid--three .admin-stat-icon{width:24px;height:24px}
+.admin-stat-grid--three .admin-stat-card p{margin:0;font-size:12px}
+.admin-stat-grid--three .admin-stat-card strong{font-size:18px !important;line-height:1.2}
+@media print{.admin-stat-grid--three .admin-stat-icon{display:none}.admin-stat-grid--three .admin-stat-card{grid-template-columns:1fr;padding:6px 10px}.admin-stat-grid--three .admin-stat-top{display:none}}

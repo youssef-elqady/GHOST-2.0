@@ -89,7 +89,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         <p className="ov-chart-total" data-testid="chart-total" data-gaming={gamingTotal.toFixed(2)} data-products={productsTotal.toFixed(2)} data-total={(gamingTotal + productsTotal).toFixed(2)}>
           إجمالي الفترة: <strong>{m(gamingTotal + productsTotal)}</strong> · ساعات اللعب {m(gamingTotal)} · المنتجات {m(productsTotal)}
         </p>
-        {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={280}>
+        {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
