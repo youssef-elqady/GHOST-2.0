@@ -45,11 +45,11 @@ function useDebounced(value: string, ms = 250) {
   return debounced
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint, mono = true }: { label: string; value: string; hint?: string; mono?: boolean }) {
   return <div className="admin-stat-card ui-card">
     <div className="admin-stat-top"><span className="admin-stat-icon"><Truck aria-hidden="true" /></span></div>
     <p>{label}</p>
-    <strong className="admin-mono">{value}</strong>
+    <strong className={mono ? 'admin-mono' : undefined} style={mono ? undefined : { fontSize: 16 }}>{value}</strong>
     {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
   </div>
 }
@@ -213,7 +213,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
       }
       const body: (string | number | null)[][] = all.map((x) => [
         when(x.receivedAt, timezone), x.invoiceReference ?? '', statusAr(x.status), x.receivedByName ?? '',
-        x.lines.map((l) => `${l.productName} × ${l.quantity} @ ${l.unitCost}`).join(' | '), x.totalCost,
+        x.lines.map((l) => `${l.productName} · ${l.quantity} × ${l.unitCost}`).join(' | '), x.totalCost,
       ])
       body.push(['الإجمالي', '', '', '', `${all.length} توريد`, all.reduce((s, x) => s + x.totalCost, 0)])
       downloadCsv(`ghost-supplier-${d.name}-${r.label}`, toCsv(['التاريخ', 'رقم الفاتورة', 'الحالة', 'الموظف', 'الأصناف', 'الإجمالي'], body))
@@ -242,7 +242,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
         <Stat label="الكمية المستلمة" value={n(d.unitCount)} hint={`${n(d.products.length)} منتج`} />
         <Stat label="بانتظار المراجعة" value={m(d.pendingCost)} hint={`${n(d.pendingCount)} توريد`} />
         <Stat label="مرفوض" value={m(d.rejectedCost)} hint={`${n(d.rejectedCount)} توريد`} />
-        <Stat label="آخر توريد" value={d.lastReceivedAt ? when(d.lastReceivedAt, timezone) : '—'} hint={d.firstReceivedAt ? `أول توريد ${when(d.firstReceivedAt, timezone)}` : undefined} />
+        <Stat label="آخر توريد" mono={false} value={d.lastReceivedAt ? when(d.lastReceivedAt, timezone) : '—'} hint={d.firstReceivedAt ? `أول توريد ${when(d.firstReceivedAt, timezone)}` : undefined} />
       </div>
 
       <h3>الأصناف وأسعار الشراء</h3>
@@ -282,7 +282,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
             <td className="admin-mono">{x.invoiceReference ?? '—'}</td>
             <td>{x.receivedByName ?? '—'}</td>
             <td><span className="admin-row-status">{statusAr(x.status)}</span></td>
-            <td>{x.lines.map((l) => `${l.productName} × ${l.quantity} @ ${m(l.unitCost)}`).join(' · ')}</td>
+            <td>{x.lines.map((l) => `${l.productName} · ${n(l.quantity)} × ${m(l.unitCost)}`).join('  |  ')}</td>
             <td className="admin-mono"><strong>{m(x.totalCost)}</strong></td>
           </tr>)}</tbody>
         </table></div>

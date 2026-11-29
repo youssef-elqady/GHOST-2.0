@@ -59,8 +59,8 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       <tbody>{items.map((p) => <tr key={p.id}>
         <td>{p.name}</td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}</td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
         <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
-        <td className="admin-mono" data-testid="product-profit">{p.avgCost > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
-        <td className="admin-mono" data-testid="product-margin">{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
+        <td className="admin-mono" data-testid="product-profit" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
+        <td className="admin-mono" data-testid="product-margin" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
         <td>{p.trackStock ? formatDigits(String(p.stockQuantity), digits) : 'غير متتبع'}</td><td>{productStatus(p.status)}</td>
         <td>
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>تغيير السعر</button>{' '}

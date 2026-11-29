@@ -289,10 +289,10 @@ public sealed class SupplierQueries : ISupplierQueries
 
     private static IQueryable<StockReceipt> InRange(IQueryable<StockReceipt> receipts, DateTimeOffset? from, DateTimeOffset? to)
     {
-        if (from is not null)
-            receipts = receipts.Where(r => r.CreatedAt >= from);
-        if (to is not null)
-            receipts = receipts.Where(r => r.CreatedAt < to);
+        if (from is { } start)
+            receipts = receipts.Where(r => r.CreatedAt >= start);
+        if (to is { } end)
+            receipts = receipts.Where(r => r.CreatedAt < end);
         return receipts;
     }
 }
