@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronLeft, ClipboardCheck } from 'lucide-react'
-import { closeShift, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
+import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG').format(value)} ج.م`
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
@@ -38,8 +38,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     setError('')
     try {
       if (!shift) {
-        if (!day) throw new Error('لم يبدأ يوم العمل بعد. اطلب من المدير أن يضغط «فتح يوم عمل اليوم» في لوحة الإدارة.')
-        await openShift(token, day.id, userId, amount)
+        const dayId = day?.id ?? (await ensureBusinessDay(token)).businessDayId // the venue opens every day: the first shift opens the day
+        await openShift(token, dayId, userId, amount)
         setCash('')
       } else {
         await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined)
@@ -65,8 +65,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p>رصيد الافتتاح: <b>{money(shift.openingCash)}</b></p>
     </section>}
-    {!loading && !shift && !day && <div className="notice-bar"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>لم يبدأ يوم العمل بعد</strong><p>يوم العمل هو بداية يوم التشغيل في النظام. المدير يبدؤه بضغطة واحدة على «فتح يوم عمل اليوم» من لوحة الإدارة، وبعدها تفتح شيفتك وتبدأ الجلسات.</p></div></div>}
-    {!loading && (shift || day) && <form className="panel" onSubmit={submit}>
+    {!loading && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>
       {shift && <label>سبب الفرق (مطلوب عند وجود فرق)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}

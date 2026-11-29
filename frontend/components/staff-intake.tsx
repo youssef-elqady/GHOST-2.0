@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, getProducts, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
 
@@ -12,7 +13,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle:
  * Entries are never edited or deleted. A correction is a new linked entry with a mandatory reason and only removes stock.
  * Under the current rules the cost of a receipt leaves the open shift's drawer when it is recorded.
  */
-export function StaffIntake({ token, shiftId }: { token: string; shiftId: string | null }) {
+export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; shiftId: string | null; onOpenShift?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   const [receipts, setReceipts] = useState<ApiReceipt[]>([])
   const [productId, setProductId] = useState('')
@@ -102,11 +103,11 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
   return (
     <section className="panel" aria-label="توريد المخزون">
       <div className="panel-heading"><div><h2>توريد المخزون</h2><p>سجّل البضاعة المستلمة. لا يمكن تعديل أو حذف أي توريد، والتصحيح يتم بحركة مرتبطة بسبب.</p></div></div>
-      {!shiftId && <Alert variant="warning">لا توجد وردية مفتوحة.</Alert>}
+      {!shiftId && <Alert variant="warning">لا يمكن تسجيل توريد قبل فتح الشيفت، لأن تكلفة التوريد تُخصم من درج الشيفت. {onOpenShift && <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك الآن ←</button>} يمكنك إضافة منتج جديد بدون شيفت.</Alert>}
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
-      <details style={{ marginBottom: 12 }}>
-        <summary>منتج جديد غير موجود في القائمة؟</summary>
+      <details className="intake-details">
+        <summary><Plus size={16} /> منتج جديد غير موجود في القائمة؟</summary>
         <form className="intake-new" aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
           <label>اسم المنتج<input value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
           <label>الفئة<input value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
@@ -116,18 +117,20 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
         </form>
         <p>سعر البيع وحد التنبيه يحددهما المدير بعد الإضافة.</p>
       </details>
-      <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 520 }}>
-        <select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="المنتج">
+      <form onSubmit={submit} className="intake-form">
+        <h3 className="intake-title">تسجيل توريد</h3>
+        <label className="intake-wide">المنتج<select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="المنتج">
           <option value="">اختر المنتج</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name} (المخزون {p.stockQuantity}){p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
-        </select>
-        <input inputMode="decimal" placeholder="الكمية" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" />
-        <input inputMode="decimal" placeholder="تكلفة الوحدة (ج.م)" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" />
-        <input placeholder="المورد (اختياري)" value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" />
-        <input placeholder="رقم الفاتورة" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" />
-        <input placeholder="ملاحظة / سبب (إجباري لو مفيش رقم فاتورة)" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" />
-        <p className="subheading">تكلفة التوريد تُخصم من درج الوردية المفتوحة وقت التسجيل (السلوك الحالي).</p>
-        <button type="submit" disabled={busy || !shiftId}>تسجيل التوريد</button>
+          {products.map((p) => <option key={p.id} value={p.id}>{p.name} · الحالي {p.stockQuantity}{p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
+        </select></label>
+        <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
+        <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
+        <label>اسم المورد (اختياري)<input placeholder="مثال: مصطفى حسنين" value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" /></label>
+        <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
+        <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
+        <p className="subheading intake-wide">تكلفة التوريد تُخصم من درج الشيفت المفتوح وقت التسجيل.</p>
+        <button type="submit" className="primary-button intake-wide" disabled={busy || !shiftId}>تسجيل التوريد</button>
+        {!shiftId && <p className="subheading intake-wide" data-testid="intake-blocked">الزر غير متاح لأنه لا يوجد شيفت مفتوح.</p>}
       </form>
 
       {productId && movements.length > 0 && (

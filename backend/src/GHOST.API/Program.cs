@@ -89,6 +89,7 @@ builder.Services.AddScoped<IBusinessDayRepository, BusinessDayRepository>();
 builder.Services.AddScoped<IDeviceRepository, DeviceRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<OpenBusinessDayHandler>();
+builder.Services.AddScoped<GHOST.Application.BusinessDays.EnsureOpen.EnsureOpenBusinessDayHandler>();
 builder.Services.AddScoped<CreateDeviceHandler>();
 builder.Services.AddScoped<ISessionRepository, SessionRepository>();
 builder.Services.AddScoped<StartSessionHandler>();

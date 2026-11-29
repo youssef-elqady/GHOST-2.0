@@ -25,7 +25,7 @@ public sealed class EndpointRoleMatrixTests
     {
         ["AlertsController.Get"] = A,
         ["BackupsController.List"] = A, ["BackupsController.Run"] = A,
-        ["BusinessDaysController.OpenBusinessDay"] = A, ["BusinessDaysController.CloseShift"] = S, ["BusinessDaysController.OpenShift"] = S,
+        ["BusinessDaysController.OpenBusinessDay"] = A, ["BusinessDaysController.EnsureOpenBusinessDay"] = S, ["BusinessDaysController.CloseShift"] = S, ["BusinessDaysController.OpenShift"] = S,
         ["DevicesController.GetAll"] = S, ["DevicesController.Create"] = A, ["DevicesController.SeedDefaultDevices"] = A, ["DevicesController.UpdateRates"] = A,
         ["ProductsController.List"] = S, ["ProductsController.GetByBarcode"] = S, ["ProductsController.Create"] = S,
         ["ProductsController.SetPrice"] = A, ["ProductsController.Enable"] = A, ["ProductsController.Disable"] = A,

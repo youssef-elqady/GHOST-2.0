@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 // First spec to run on a fresh database: no business day yet. The admin opens it from the overview.
 const pw = process.env.E2E_PASSWORD ?? ''
-test('from a clean state: admin adds a device with rates, staff is blocked with a reason, admin opens the day', async ({ page, browser }) => {
+test('from a clean state: admin adds a device with rates, staff is told why, staff opens the shift with no admin action, the day opens by itself', async ({ page, browser }) => {
   test.setTimeout(90_000)
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
@@ -27,14 +27,20 @@ test('from a clean state: admin adds a device with rates, staff is blocked with 
   await expect(sp.getByTestId('start-blocked')).toContainText('فتح شيفتك')
   await sp.screenshot({ path: 'test-results/bd-0b-staff-start-blocked.png' })
   await sp.getByRole('button', { name: /افتح شيفتك أولًا/ }).click()
-  await expect(sp.getByText('لم يبدأ يوم العمل بعد').first()).toBeVisible()
-  await sp.screenshot({ path: 'test-results/bd-0c-staff-day-not-started.png' })
+  await expect(sp.getByRole('heading', { name: 'فتح شيفت' })).toBeVisible()
+  await sp.screenshot({ path: 'test-results/bd-0c-staff-open-shift-screen.png' })
+  // no admin action needed: opening the shift opens the day by itself
+  await sp.getByLabel('رصيد الافتتاح (ج.م)').fill('500')
+  await sp.getByRole('button', { name: 'فتح الشيفت' }).click()
+  await expect(sp.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible({ timeout: 15_000 })
+  await sp.screenshot({ path: 'test-results/bd-0d-staff-shift-open.png' })
+  await sp.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click(); await sp.waitForTimeout(1200)
+  await sp.getByRole('button', { name: /جهاز 3/ }).first().click()
+  await expect(sp.getByTestId('start-blocked')).toHaveCount(0)
+  await sp.screenshot({ path: 'test-results/bd-0e-staff-can-start.png' })
   await page.goto('/admin')
-  await expect(card).toContainText('لا يوجد يوم عمل مفتوح')
-  await page.screenshot({ path: 'test-results/bd-1-closed.png' })
-  await card.getByRole('button', { name: 'فتح يوم عمل اليوم' }).click()
   await expect(card).toContainText('يوم العمل مفتوح')
-  await page.screenshot({ path: 'test-results/bd-2-open.png' })
+  await page.screenshot({ path: 'test-results/bd-2-admin-sees-open-day.png' })
   await page.goto('/admin/shifts')
   await expect(page.getByTestId('business-day')).toContainText('يوم العمل مفتوح')
   expect(problems).toEqual([])

@@ -1,5 +1,6 @@
 using GHOST.API.Contracts.BusinessDays;
 using GHOST.Application.BusinessDays.CloseShift;
+using GHOST.Application.BusinessDays.EnsureOpen;
 using GHOST.Application.BusinessDays.OpenBusinessDay;
 using GHOST.Application.BusinessDays.OpenShift;
 using GHOST.API.Security;
@@ -16,6 +17,8 @@ public sealed class BusinessDaysController : ControllerBase
 {
     private readonly OpenBusinessDayHandler _openBusinessDayHandler;
     private readonly OpenShiftHandler _openShiftHandler;
+    private readonly EnsureOpenBusinessDayHandler _ensureOpenHandler;
+    private readonly TimeProvider _time;
     private readonly CloseShiftHandler _closeShiftHandler;
     private readonly ICurrentUser _currentUser;
     private readonly ShiftAccess _shiftAccess;
@@ -24,6 +27,8 @@ public sealed class BusinessDaysController : ControllerBase
     public BusinessDaysController(
         OpenBusinessDayHandler openBusinessDayHandler,
         OpenShiftHandler openShiftHandler,
+        EnsureOpenBusinessDayHandler ensureOpenHandler,
+        TimeProvider time,
         CloseShiftHandler closeShiftHandler,
         ICurrentUser currentUser,
         ShiftAccess shiftAccess,
@@ -34,6 +39,8 @@ public sealed class BusinessDaysController : ControllerBase
         _shiftAccess = shiftAccess;
         _openBusinessDayHandler = openBusinessDayHandler;
         _openShiftHandler = openShiftHandler;
+        _ensureOpenHandler = ensureOpenHandler;
+        _time = time;
         _closeShiftHandler = closeShiftHandler;
     }
 
@@ -91,6 +98,20 @@ public sealed class BusinessDaysController : ControllerBase
             _backupTrigger.Fire(closer);
 
         return Ok(result.Value);
+    }
+
+    /// <summary>Staff or Admin: returns the open business day, opening today's if none is open. The venue opens every day.</summary>
+    [HttpPost("ensure-open")]
+    public async Task<IActionResult> EnsureOpenBusinessDay(CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+        var result = await _ensureOpenHandler.HandleAsync(today, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return Conflict(new { error = result.Error });
+        }
+
+        return Ok(new { businessDayId = result.Value });
     }
 
     [HttpPost("{businessDayId:guid}/shifts")]
