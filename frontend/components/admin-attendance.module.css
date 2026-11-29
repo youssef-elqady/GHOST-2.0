@@ -130,3 +130,9 @@
 .detailList div { display: flex; flex-direction: column; gap: 3px; }
 .detailList dt { color: var(--admin-muted, #6d7a75); font-size: 11px; }
 .detailList dd { margin: 0; font-size: 13px; color: var(--admin-text, inherit); }
+
+/* Per-employee table: fits a 1200px screen without sideways scrolling; narrower screens scroll inside the card. */
+.compact { min-width: 0 !important; table-layout: auto; }
+.compact th, .compact td { white-space: normal !important; padding: 9px 7px !important; font-size: 12px; vertical-align: middle; }
+.twoLines { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+@media (max-width: 900px) { .compact { min-width: 860px !important; } }

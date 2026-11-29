@@ -242,20 +242,18 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
 
       {tab === 'staff' && (staffRows.length === 0
         ? <p>لا يوجد حضور مسجل في هذه الفترة.</p>
-        : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-staff">
-          <thead><tr><th scope="col">الموظف</th><th scope="col">دخول</th><th scope="col">أول دخول</th><th scope="col">آخر خروج</th><th scope="col">أيام العمل</th><th scope="col">ساعات العمل</th><th scope="col">بحساب شيفت ١٢ ساعة</th><th scope="col">شيفتات فتح</th><th scope="col">شيفتات إغلاق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col">مرتجعات</th><th scope="col">فرق الخزينة</th></tr></thead>
+        : <div className="admin-table-scroll"><table className={`admin-data-table ${styles.compact}`} data-testid="attendance-staff">
+          <thead><tr><th scope="col">الموظف</th><th scope="col">مرات الدخول</th><th scope="col">أول دخول / آخر خروج</th><th scope="col">أيام العمل</th><th scope="col">ساعات العمل</th><th scope="col">بشيفت ١٢ ساعة</th><th scope="col">شيفتات (فتح / إغلاق)</th><th scope="col">فواتير</th><th scope="col">المبيعات</th><th scope="col">مرتجعات</th><th scope="col">فرق الخزينة</th></tr></thead>
           <tbody>{staffRows.map((row) => <tr key={row.userId} data-testid="attendance-staff-row">
             <td>{row.userName ?? '—'}</td>
             <td className="admin-mono">{formatDigits(row.logins, digits)}</td>
-            <td>{when(row.firstLoginAt, timezone)}</td>
-            <td>{when(row.lastLogoutAt, timezone)}</td>
+            <td><span className={styles.twoLines}><span>{when(row.firstLoginAt, timezone)}</span><span>{when(row.lastLogoutAt, timezone)}</span></span></td>
             {(() => { const h = hoursFor(row.userId); return <>
               <td className="admin-mono" data-testid="attendance-days">{formatDigits(h.days, digits)}</td>
-              <td className="admin-mono" data-testid="attendance-hours">{h.ms === 0 ? '—' : formatDigits(formatDuration(h.ms), digits)}{h.running && <small> (يشمل شيفتًا جاريًا)</small>}</td>
+              <td className="admin-mono" data-testid="attendance-hours">{h.ms === 0 ? '—' : <bdi dir="rtl">{formatDigits(formatDuration(h.ms), digits)}</bdi>}{h.running && <small> (يشمل شيفتًا جاريًا)</small>}</td>
               <td className="admin-mono">{h.ms === 0 ? '—' : formatDigits(twelveHourShifts(h.ms), digits)}</td>
             </> })()}
-            <td className="admin-mono">{formatDigits(row.shiftsOpened, digits)}</td>
-            <td className="admin-mono">{formatDigits(row.shiftsClosed, digits)}</td>
+            <td className="admin-mono">{formatDigits(`${row.shiftsOpened} / ${row.shiftsClosed}`, digits)}</td>
             <td className="admin-mono">{formatDigits(row.invoices, digits)}</td>
             <td className="admin-mono">{formatCurrency(row.salesTotal, digits)}</td>
             <td className="admin-mono">{row.refunds === 0 ? '—' : `${formatDigits(row.refunds, digits)} · ${formatCurrency(row.refundsTotal, digits)}`}</td>
@@ -277,7 +275,7 @@ function ShiftsTable({ rows, digits, timezone, now }: { rows: ShiftAttendance[];
       <td>{row.staffName ?? '—'}</td>
       <td>{when(row.openedAt, timezone)}</td>
       <td>{row.closedAt ? when(row.closedAt, timezone) : '—'}</td>
-      <td className="admin-mono" data-testid="attendance-shift-duration">{formatDigits(formatDuration(shiftMs(row, now)), digits)}{!row.closedAt && <small> (جارٍ)</small>}</td>
+      <td className="admin-mono" data-testid="attendance-shift-duration">{<bdi dir="rtl">{formatDigits(formatDuration(shiftMs(row, now)), digits)}</bdi>}{!row.closedAt && <small> (جارٍ)</small>}</td>
       <td>{row.status === 'Open' ? 'مفتوح' : 'مغلق'}</td>
       <td className="admin-mono">{formatCurrency(row.openingCash, digits)}</td>
       <td className="admin-mono">{row.actualCash === null ? '—' : formatCurrency(row.actualCash, digits)}</td>

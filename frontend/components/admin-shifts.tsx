@@ -59,7 +59,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     {mode === 'shifts' && staffHours.length > 0 && <div className="admin-table-scroll" data-testid="staff-hours"><table className="admin-data-table">
       <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>ساعات العمل لكل موظف في الفترة المحددة</caption>
       <thead><tr><th scope="col">الموظف</th><th scope="col">عدد الشيفتات</th><th scope="col">إجمالي ساعات العمل</th></tr></thead>
-      <tbody>{staffHours.map((h) => <tr key={h.staffUserId}><td>{h.staffName}</td><td className="admin-mono">{formatDigits(String(h.shifts), digits)}</td><td className="admin-mono" data-testid="staff-hours-total">{formatDigits(formatDuration(h.ms), digits)}{h.hasOpenShift && <small> (تشمل شيفتًا جاريًا حتى الآن)</small>}</td></tr>)}</tbody>
+      <tbody>{staffHours.map((h) => <tr key={h.staffUserId}><td>{h.staffName}</td><td className="admin-mono">{formatDigits(String(h.shifts), digits)}</td><td className="admin-mono" data-testid="staff-hours-total">{<bdi dir="rtl">{formatDigits(formatDuration(h.ms), digits)}</bdi>}{h.hasOpenShift && <small> (تشمل شيفتًا جاريًا حتى الآن)</small>}</td></tr>)}</tbody>
     </table></div>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
@@ -67,7 +67,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
       <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th>{mode === 'shifts' && <th scope="col">مدة العمل</th>}<th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>
-        {mode === 'shifts' && <td className="admin-mono" data-testid="shift-duration">{formatDigits(formatDuration(shiftMs(s, now)), digits)}{s.closedAt === null && <small> (جارية)</small>}</td>}
+        {mode === 'shifts' && <td className="admin-mono" data-testid="shift-duration">{<bdi dir="rtl">{formatDigits(formatDuration(shiftMs(s, now)), digits)}</bdi>}{s.closedAt === null && <small> (جارية)</small>}</td>}
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
