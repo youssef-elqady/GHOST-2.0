@@ -1,0 +1,40 @@
+import { type Page, type BrowserContext, type Browser } from '@playwright/test'
+
+export const pw = process.env.E2E_PASSWORD ?? ''
+export const API = 'http://localhost:5153'
+export const adminRoutes = ['', '/shifts', '/devices', '/users-roles', '/products', '/inventory', '/sales', '/sessions', '/cash-reconciliation', '/reports', '/settings', '/audit-logs', '/employees', '/analytics']
+export const staffNavs = ['الرئيسية', 'الأجهزة والجلسات', 'الطلبات والمنتجات', 'توريد المخزون', 'الفواتير والمدفوعات', 'شيفتي', 'سجل نشاطي']
+
+export async function adminPage(browser: Browser, theme?: 'dark' | 'light'): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext()
+  if (theme) await ctx.addInitScript((t) => window.localStorage.setItem('ghost-theme', t), theme)
+  const page = await ctx.newPage()
+  await page.goto('/admin/login')
+  await page.getByPlaceholder('اسم المستخدم').fill('e2e_admin')
+  await page.getByPlaceholder('كلمة المرور').fill(pw)
+  await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
+  await page.waitForURL(/\/admin$/)
+  return { ctx, page }
+}
+
+export async function staffPage(browser: Browser, theme?: 'dark' | 'light'): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext()
+  if (theme) await ctx.addInitScript((t) => window.localStorage.setItem('ghost-theme', t), theme)
+  const page = await ctx.newPage()
+  await page.goto('/')
+  await page.getByPlaceholder('اسم المستخدم').fill('e2e_staff')
+  await page.getByPlaceholder('كلمة المرور').fill(pw)
+  await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
+  await page.getByText('E2E Staff').first().waitFor()
+  return { ctx, page }
+}
+
+/** Visible text of the page, minus script/style, as the user reads it. */
+export const visibleText = (page: Page) => page.locator('body').innerText()
+
+/** Latin words that are allowed on screen: the brand, seeded test user names, and technical tokens a user never reads as words. */
+export const latinAllow = /\b(GHOST|E2E|Admin|Staff|e2e_admin|e2e_staff|PDF|CSV|Excel|xlsx|PS[45]?|PlayStation|PC|EGP|ID|OK)\b/gi
+export function latinWords(text: string): string[] {
+  const cleaned = text.replace(latinAllow, ' ')
+  return Array.from(new Set(cleaned.match(/[A-Za-z]{2,}/g) ?? []))
+}

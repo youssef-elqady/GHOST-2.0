@@ -1,0 +1,68 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import * as fs from 'node:fs'
+import { adminPage, adminRoutes, API } from './support/helpers'
+
+// Accessibility (critical violations fail; the rest is written to test-results/a11y.json), print layout, and measured speed.
+test('a11y: no critical violations on admin screens', async ({ browser }) => {
+  test.setTimeout(240_000)
+  const { page } = await adminPage(browser)
+  const report: Record<string, { id: string; impact: string | null | undefined; nodes: number }[]> = {}
+  const critical: string[] = []
+  for (const r of ['', '/devices', '/products', '/inventory', '/sales', '/reports', '/shifts']) {
+    await page.goto('/admin' + r); await page.waitForLoadState('networkidle')
+    const res = await new AxeBuilder({ page }).analyze()
+    report['/admin' + r] = res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))
+    for (const v of res.violations) if (v.impact === 'critical') critical.push(`/admin${r}: ${v.id} (${v.nodes.length})`)
+  }
+  fs.mkdirSync('test-results', { recursive: true })
+  fs.writeFileSync('test-results/a11y.json', JSON.stringify(report, null, 2))
+  console.log('a11y violations per page', JSON.stringify(Object.fromEntries(Object.entries(report).map(([k, v]) => [k, v.map((x) => `${x.id}:${x.impact}`)]))))
+  expect(critical).toEqual([])
+})
+
+test('print: reports and sales fit the page and export to PDF', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const { page } = await adminPage(browser)
+  const problems: string[] = []
+  for (const r of ['/reports', '/sales']) {
+    await page.goto('/admin' + r); await page.waitForLoadState('networkidle')
+    await page.emulateMedia({ media: 'print' })
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    if (over > 4) problems.push(`${r}: print overflow ${over}px`)
+    const pdf = await page.pdf({ format: 'A4' })
+    fs.writeFileSync(`test-results/print-${r.slice(1)}.pdf`, pdf)
+    if (pdf.length < 1500) problems.push(`${r}: pdf is empty`)
+    await page.screenshot({ path: `test-results/print-${r.slice(1)}.png`, fullPage: true })
+    await page.emulateMedia({ media: 'screen' })
+  }
+  expect(problems).toEqual([])
+})
+
+// Speed on real flows with the small CI data set: page load and every API call are measured and written to test-results/perf.json.
+test('perf: page loads and API calls stay fast', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const { page } = await adminPage(browser)
+  const calls: { path: string; ms: number; status: number }[] = []
+  page.on('requestfinished', async (req) => {
+    if (!req.url().startsWith(API)) return
+    const t = req.timing(); const res = await req.response()
+    calls.push({ path: `${req.method()} ${new URL(req.url()).pathname}`, ms: Math.round(t.responseEnd - t.requestStart), status: res?.status() ?? 0 })
+  })
+  const pages: { route: string; loadMs: number; settledMs: number; apiCalls: number }[] = []
+  for (const r of adminRoutes) {
+    const before = calls.length
+    const t0 = Date.now()
+    await page.goto('/admin' + r)
+    const loadMs = await page.evaluate(() => Math.round((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).loadEventEnd))
+    await page.waitForLoadState('networkidle')
+    pages.push({ route: '/admin' + r, loadMs, settledMs: Date.now() - t0, apiCalls: calls.length - before })
+  }
+  fs.writeFileSync('test-results/perf.json', JSON.stringify({ pages, slowestApi: [...calls].sort((a, b) => b.ms - a.ms).slice(0, 10) }, null, 2))
+  console.table(pages)
+  console.log('slowest API calls', JSON.stringify([...calls].sort((a, b) => b.ms - a.ms).slice(0, 5)))
+  const slowPages = pages.filter((p) => p.settledMs > 4000).map((p) => `${p.route} ${p.settledMs}ms`)
+  const chatty = pages.filter((p) => p.apiCalls > 25).map((p) => `${p.route} made ${p.apiCalls} API calls`)
+  const slowApi = calls.filter((c) => c.ms > 1500).map((c) => `${c.path} ${c.ms}ms`)
+  expect([...slowPages, ...chatty, ...slowApi]).toEqual([])
+})
