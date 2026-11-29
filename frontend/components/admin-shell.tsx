@@ -10,6 +10,7 @@ import { Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamep
 import { redirectAllowed } from '@/lib/redirect-guard'
 import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
+import { AdminBell } from '@/components/admin-bell'
 import { AdminSectionView } from '@/components/admin-section-view'
 
 const items = [
@@ -106,7 +107,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
       <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{user?.roles?.join('، ') || 'موظف'}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div>
     </aside>
     <section className="admin-main-column">
-      <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
+      <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><AdminBell token={token} digits={digits} /><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
       <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone) }} />
       
     </section>

@@ -28,6 +28,7 @@ public static class SettingsCatalog
     public const string DiscountAlertPercent = "Alerts:DiscountPercent";
     public const string CancellationsAlertCount = "Alerts:CancellationsPerShift";
     public const string StocktakeLossAlertValue = "Alerts:StocktakeLossValue";
+    public const string PausedSessionMinutes = "Alerts:PausedSessionMinutes";
     public const string MaxProductDiscountPercent = "Sales:MaxProductDiscountPercent";
     public const string MaxGamingDiscountPercent = "Sales:MaxGamingDiscountPercent";
     public const string AllowZeroTotalInvoice = "Sales:AllowZeroTotalInvoice";
@@ -46,6 +47,8 @@ public static class SettingsCatalog
             "Alert when one shift cancels at least this many sessions."),
         new(StocktakeLossAlertValue, SettingKind.Money, 1, 10_000_000, 200,
             "Alert when an approved stocktake loses at least this value at cost."),
+        new(PausedSessionMinutes, SettingKind.Integer, 1, 1440, 5,
+            "Alert when a running session stays paused for more than this many minutes."),
         new(MaxProductDiscountPercent, SettingKind.Integer, 1, 100, 10,
             "Largest discount, in percent of the products on an invoice, that any Admin can give."),
         new(MaxGamingDiscountPercent, SettingKind.Integer, 1, 100, 50,

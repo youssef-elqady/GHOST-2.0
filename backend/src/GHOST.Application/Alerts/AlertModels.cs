@@ -13,6 +13,9 @@ public static class AlertTypes
     public const string ExternalBackupFailed = "ExternalBackupFailed";
     public const string OutageReviewPending = "OutageReviewPending";
 
+    /// <summary>A running session has been paused for longer than the allowed minutes and is still paused. Shown until it resumes or ends.</summary>
+    public const string PausedSessionTooLong = "PausedSessionTooLong";
+
     /// <summary>A session was completed and no invoice (Paid or Refunded) exists for it. Shown until an invoice is issued.</summary>
     public const string CompletedSessionNotInvoiced = "CompletedSessionNotInvoiced";
 
@@ -40,7 +43,8 @@ public sealed record AlertThresholds(
     decimal CashShortageAmount,
     decimal DiscountPercent,
     int CancellationsPerShift,
-    decimal StocktakeLossValue);
+    decimal StocktakeLossValue,
+    int PausedSessionMinutes = 5);
 
 public interface IAlertQueries
 {

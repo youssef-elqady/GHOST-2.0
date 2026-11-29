@@ -16,7 +16,13 @@ public sealed class AlertQueries : IAlertQueries
 
     private readonly GHOSTDbContext _db;
 
-    public AlertQueries(GHOSTDbContext db) => _db = db;
+    private readonly TimeProvider _time;
+
+    public AlertQueries(GHOSTDbContext db, TimeProvider? time = null)
+    {
+        _db = db;
+        _time = time ?? TimeProvider.System;
+    }
 
     public async Task<IReadOnlyList<AlertDto>> GetAlertsAsync(
         DateTimeOffset rangeFrom, DateTimeOffset rangeTo, AlertThresholds t, CancellationToken cancellationToken = default)
@@ -136,6 +142,26 @@ public sealed class AlertQueries : IAlertQueries
             .ToListAsync(cancellationToken);
         alerts.AddRange(pending.Select(s => new AlertDto(
             AlertTypes.OutageReviewPending, "Critical", s.OutageEndedAt ?? rangeTo, "Session", s.Id, null, null, 0, 0, null)));
+
+        // 7b. A running session that has been paused for longer than the allowed minutes and is still paused. Always shown
+        // (it is a live condition), derived from the open pause, so it disappears by itself when the session resumes or ends.
+        var pausedCutoff = _time.GetUtcNow().AddMinutes(-Math.Max(1, t.PausedSessionMinutes));
+        var pausedRows = await (
+            from p in _db.SessionPauses.AsNoTracking()
+            join seg in _db.SessionSegments.AsNoTracking() on p.SessionSegmentId equals seg.Id
+            join s in _db.Sessions.AsNoTracking() on seg.SessionId equals s.Id
+            join d in _db.Devices.AsNoTracking() on seg.DeviceId equals d.Id
+            where p.EndedAt == null && seg.EndedAt == null && s.Status == SessionStatus.Active && p.StartedAt <= pausedCutoff
+            orderby p.StartedAt
+            select new { SessionId = s.Id, p.StartedAt, DeviceName = d.Name })
+            .Take(MaxPerRule).ToListAsync(cancellationToken);
+        var nowUtc = _time.GetUtcNow();
+        alerts.AddRange(pausedRows.Select(r =>
+        {
+            var minutes = (decimal)Math.Floor((nowUtc - r.StartedAt).TotalMinutes);
+            return new AlertDto(AlertTypes.PausedSessionTooLong, Severity(minutes, t.PausedSessionMinutes), r.StartedAt,
+                "Session", r.SessionId, null, null, minutes, t.PausedSessionMinutes, r.DeviceName);
+        }));
 
         // 8. Completed sessions with no invoice. Always shown, whatever the range, so it survives logout, page refresh and
         // shift change. It is derived from the data, so it disappears by itself once an invoice (Paid or Refunded) exists.

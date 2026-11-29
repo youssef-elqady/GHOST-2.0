@@ -35,7 +35,8 @@ public sealed class AlertsHandler
             values[SettingsCatalog.CashShortageAlertThreshold],
             values[SettingsCatalog.DiscountAlertPercent],
             (int)values[SettingsCatalog.CancellationsAlertCount],
-            values[SettingsCatalog.StocktakeLossAlertValue]);
+            values[SettingsCatalog.StocktakeLossAlertValue],
+            (int)values[SettingsCatalog.PausedSessionMinutes]);
 
         var alerts = await _queries.GetAlertsAsync(start, end, thresholds, cancellationToken);
         return Common.Result.Result<IReadOnlyList<AlertDto>>.Success(

@@ -8,14 +8,10 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
+import { ALERT_AR, ALERT_ROUTE, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
-const ALERT_AR: Record<string, string> = {
-  CashShortage: 'عجز في الخزينة', CashSurplus: 'زيادة في الخزينة', RepeatedCancellations: 'إلغاءات متكررة', LargeDiscount: 'خصم كبير', LargeWithdrawal: 'سحب نقدي كبير', StocktakeLoss: 'فرق جرد',
-  BackupFailed: 'فشل النسخ الاحتياطي', ExternalBackupFailed: 'فشل النسخ الخارجي', OutageReviewPending: 'انقطاع بانتظار المراجعة', CompletedSessionNotInvoiced: 'جلسة منتهية بلا فاتورة', RefundedSessionInvoice: 'استرداد فاتورة جلسة',
-}
-const SEVERITY_AR: Record<string, string> = { Info: 'معلومة', Warning: 'تنبيه', Critical: 'حرج' }
 const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -55,7 +51,6 @@ function useLiveLoad<T>(load: () => Promise<T>, everyMs = 30_000) {
   return state
 }
 
-const ALERT_ROUTE: Record<string, string> = { CashShortage: '/admin/cash-reconciliation', CashSurplus: '/admin/cash-reconciliation', CompletedSessionNotInvoiced: '/admin/sessions', RefundedSessionInvoice: '/admin/sales', StocktakeLoss: '/admin/inventory', LargeDiscount: '/admin/sales', LargeWithdrawal: '/admin/shifts' }
 
 type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; alerts: ApiAlert[] }
 
@@ -136,7 +131,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="آخر النشاط" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'}><span>{a.type === 'CashSurplus' ? `شيفت ${a.staffName ?? ''} أغلق بزيادة ${m(a.amount)}` : <>{ALERT_AR[a.type] ?? 'تنبيه'}{a.staffName ? ` · ${a.staffName}` : ''}</>}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
         </Panel>
       </div>
     </>}
