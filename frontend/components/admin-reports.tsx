@@ -54,7 +54,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
           ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, x.revenue] as (string | number)[]),
         ]))
       }} />
-      <h3>الملخص</h3>
+      <h2>الملخص</h2>
       <dl>
         <div><dt>عدد الفواتير</dt><dd>{formatDigits(String(d.dash.invoiceCount), digits)}</dd></div>
         <div><dt>إجمالي الإيراد</dt><dd className="admin-mono">{m(d.dash.grossRevenue)}</dd></div>
@@ -69,18 +69,18 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div><dt>مشتريات المخزون</dt><dd className="admin-mono">{m(d.dash.stockPurchases)}</dd></div>
         <div><dt>ساعات اللعب</dt><dd>{formatDigits(String(d.dash.gamingHours), digits)}</dd></div>
       </dl>
-      <h3>الإيراد اليومي</h3>
+      <h2>الإيراد اليومي</h2>
       {d.daily.length === 0 ? <p>لا توجد مبيعات في الفترة.</p> : <>
-        <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip /><Bar dataKey="revenue" name="الإيراد" fill="#6d5dfc" /></BarChart></ResponsiveContainer></div>
+        <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} /><Bar dataKey="revenue" name="الإيراد" fill="#6d5dfc" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
           <tbody>{d.daily.map((x) => <tr key={x.date}><td>{x.date}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
-      <h3>الشيفتات</h3>
+      <h2>الشيفتات</h2>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
-      <h3>الأجهزة</h3>
+      <h2>الأجهزة</h2>
       {d.devices.length === 0 ? <p>لا توجد بيانات أجهزة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الجلسات</th><th scope="col">الساعات</th><th scope="col">الإيراد</th></tr></thead>
         <tbody>{d.devices.map((x) => <tr key={x.deviceId}><td>{x.name}</td><td>{formatDigits(String(x.sessions), digits)}</td><td>{formatDigits(String(x.hours), digits)}</td><td className="admin-mono">{m(x.revenue)}</td></tr>)}</tbody></table></div>}
-      <h3>الأكثر مبيعًا</h3>
+      <h2>الأكثر مبيعًا</h2>
       {d.dash.topProducts.length === 0 ? <p>لا توجد مبيعات منتجات.</p> : <ul>{d.dash.topProducts.map((p) => <li key={p.productId}>{p.name} × {formatDigits(String(p.quantity), digits)} · {m(p.revenue)}</li>)}</ul>}
     </>}
   </div>
@@ -118,10 +118,10 @@ export function AdminAnalytics({ token, digits }: Props) {
     {r.picker}
     <Status loading={state.loading} error={state.error} />
     {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <>
-      <h3>الإيراد اليومي (ألعاب / منتجات)</h3>
-      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip /><Bar dataKey="gamingRevenue" name="ألعاب" stackId="a" fill="#6d5dfc" /><Bar dataKey="productRevenue" name="منتجات" stackId="a" fill="#18b58a" /></BarChart></ResponsiveContainer></div>
-      <h3>ساعات استخدام الأجهزة</h3>
-      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.devices}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip formatter={(v) => formatDigits(String(v), digits)} /><Bar dataKey="hours" name="الساعات" fill="#e0894b" /></BarChart></ResponsiveContainer></div>
+      <h2>الإيراد اليومي (ألعاب / منتجات)</h2>
+      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} /><Bar dataKey="gamingRevenue" name="ألعاب" stackId="a" fill="#6d5dfc" /><Bar dataKey="productRevenue" name="منتجات" stackId="a" fill="#18b58a" /></BarChart></ResponsiveContainer></div>
+      <h2>ساعات استخدام الأجهزة</h2>
+      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.devices}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} formatter={(v) => formatDigits(String(v), digits)} /><Bar dataKey="hours" name="الساعات" fill="#e0894b" /></BarChart></ResponsiveContainer></div>
     </>)}
   </div>
 }

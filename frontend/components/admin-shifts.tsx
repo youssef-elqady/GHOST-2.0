@@ -36,7 +36,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
-        <td><Link href={`/admin/shifts/${s.id}`}>التفاصيل</Link></td>
+        <td><Link prefetch={false} href={`/admin/shifts/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
     {state.data && <nav aria-label="الصفحات"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
@@ -69,7 +69,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         <div><dt>الفرق</dt><dd className="admin-mono">{shift.cashDifference === null ? '—' : formatCurrency(shift.cashDifference, digits)}</dd></div>
         {shift.closingReason && <div><dt>سبب الإغلاق</dt><dd>{shift.closingReason}</dd></div>}
       </dl>
-      <h3>حركات الخزينة</h3>
+      <h2>حركات الخزينة</h2>
       {cash.entries.length === 0 ? <p>لا توجد حركات على الخزينة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الاتجاه</th><th scope="col">المبلغ</th><th scope="col">التصنيف</th><th scope="col">السبب</th></tr></thead>
         <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{e.type}</td><td>{e.direction}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{e.category ?? '—'}</td><td>{e.reason ?? '—'}</td></tr>)}</tbody>

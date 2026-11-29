@@ -44,7 +44,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي. تغيير السعر يُسجَّل في التدقيق مع السبب." />
     <form aria-label="إضافة منتج" onSubmit={(e) => void addProduct(e)}>
-      <h3>إضافة منتج</h3>
+      <h2>إضافة منتج</h2>
       <label>الاسم <input required value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
       <label>الباركود (اختياري) <input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
       <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
@@ -79,7 +79,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         </td>
       </tr>)}</tbody>
     </table></div>}
-    {moves && <div><h3>حركات المخزون</h3>{moves.rows.length === 0 ? <p>لا توجد حركات.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
+    {moves && <div><h2>حركات المخزون</h2>{moves.rows.length === 0 ? <p>لا توجد حركات.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">التغير</th><th scope="col">الرصيد بعد</th><th scope="col">السبب</th></tr></thead>
       <tbody>{moves.rows.map((m) => <tr key={m.id}><td>{when(m.createdAt, timezone)}</td><td>{m.type}</td><td>{formatDigits(String(m.qtyDelta), digits)}</td><td>{formatDigits(String(m.balanceAfter), digits)}</td><td>{m.reason}</td></tr>)}</tbody>
     </table></div>}</div>}
@@ -127,7 +127,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && receipts.length === 0 && <p>لا توجد استلامات.</p>}
     {receipts.map((r) => <section key={r.id} aria-label={`استلام ${r.invoiceReference ?? r.id}`}>
-      <h3>{r.supplierName ?? 'مورد غير مسجل'}{r.invoiceReference ? ` · ${r.invoiceReference}` : ''}</h3>
+      <h2>{r.supplierName ?? 'مورد غير مسجل'}{r.invoiceReference ? ` · ${r.invoiceReference}` : ''}</h2>
       <p>{receiptStatus(r.status)} · {when(r.createdAt, timezone)} · الإجمالي {formatCurrency(r.totalCost, digits)}{r.rejectionReason ? ` · سبب الرفض: ${r.rejectionReason}` : ''}</p>
       <ul>{r.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul>
       {r.status === 'Pending' && <>

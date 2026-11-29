@@ -32,7 +32,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{when(s.startedAt, timezone)}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
         <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
-        <td><Link href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
+        <td><Link prefetch={false} href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
     {state.data && <nav aria-label="الصفحات"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
@@ -57,7 +57,7 @@ export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props
         {s.cancelledAt && <div><dt>وقت الإلغاء</dt><dd>{when(s.cancelledAt, timezone)}</dd></div>}
         {s.cancellationReason && <div><dt>سبب الإلغاء</dt><dd>{s.cancellationReason}</dd></div>}
       </dl>
-      <h3>المقاطع</h3>
+      <h2>المقاطع</h2>
       {s.segments.map((g, i) => <div key={g.id}>
         <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : g.playType} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
         {g.pauses.length > 0 && <ul>{g.pauses.map((p, j) => <li key={j}>إيقاف مؤقت: {when(p.startedAt, timezone)} → {when(p.endedAt, timezone)}{p.reason ? ` · ${p.reason}` : ''}</li>)}</ul>}

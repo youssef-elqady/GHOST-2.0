@@ -115,7 +115,7 @@ export function AdminProfit({ token, digits }: Props) {
       </Alert>}
 
       <div className="admin-table-card ui-card">
-        <h3>قائمة الدخل</h3>
+        <h2>قائمة الدخل</h2>
         <div className="admin-table-scroll"><table className="admin-data-table" data-testid="profit-statement">
           <thead><tr><th scope="col">البند</th><th scope="col">القيمة</th><th scope="col">من أين</th></tr></thead>
           <tbody>
@@ -132,7 +132,7 @@ export function AdminProfit({ token, digits }: Props) {
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
       </div>
 
-      <h3>المصروفات حسب البند</h3>
+      <h2>المصروفات حسب البند</h2>
       {d.profit.expensesByCategory.length === 0
         ? <p>لا توجد مصروفات مسجلة في هذه الفترة.</p>
         : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="expense-categories">
@@ -143,7 +143,7 @@ export function AdminProfit({ token, digits }: Props) {
           </tr>)}</tbody>
         </table></div>}
 
-      <h3>الهامش حسب الفئة</h3>
+      <h2>الهامش حسب الفئة</h2>
       {byCategory.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="category-margins">
         <thead><tr><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
         <tbody>{byCategory.map((c) => <tr key={c.category}>
@@ -154,16 +154,16 @@ export function AdminProfit({ token, digits }: Props) {
 
       <div className={styles.cards}>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
-          <h3><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h3>
+          <h2><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h2>
           {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
         </div>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
-          <h3><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h3>
+          <h2><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h2>
           {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
         </div>
       </div>
 
-      <h3>ربح كل منتج</h3>
+      <h2>ربح كل منتج</h2>
       {rows.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-margins">
         <thead><tr><th scope="col">المنتج</th><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.productId}>

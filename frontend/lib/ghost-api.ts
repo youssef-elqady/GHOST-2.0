@@ -49,7 +49,7 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit, token?: string, onHeaders?: (h: Headers) => void): Promise<T> {
   let response = await send(path, init, token ? (currentToken ?? token) : undefined)
   if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) {
     const next = await refreshAccessToken()
@@ -73,6 +73,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     const fallback = response.status === 404 ? 'غير موجود.' : response.status === 403 ? 'غير مسموح لك بهذا الإجراء.' : response.status >= 500 ? 'حدث خطأ في النظام. حاول مرة أخرى، وإن تكرر أبلغ المدير.' : 'تعذر إكمال الطلب.'
     throw Object.assign(new Error(known || fallback), { status: response.status })
   }
+  onHeaders?.(response.headers)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -133,6 +134,13 @@ export function getIntakeReport(token: string, rangeFrom: string, rangeTo: strin
 export function listSales(token: string, query: { shiftId?: string; status?: string } = {}) {
   const p = new URLSearchParams(); if (query.shiftId) p.set('shiftId', query.shiftId); if (query.status) p.set('status', query.status)
   return request<ApiSale[]>(`/api/sales${p.size ? `?${p}` : ''}`, undefined, token)
+}
+/** One page of invoices plus the total count (admin list). */
+export async function listSalesPage(token: string, query: { status?: string; page: number; pageSize: number }): Promise<{ items: ApiSale[]; total: number }> {
+  const p = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) }); if (query.status) p.set('status', query.status)
+  let total = 0
+  const items = await request<ApiSale[]>(`/api/sales?${p}`, undefined, token, (h) => { total = Number(h.get('X-Total-Count') ?? 0) })
+  return { items, total: total || items.length }
 }
 export function refundSale(token: string, saleId: string, input: { reason: string; returnToStock: boolean }) { return request<ApiSale>(`/api/sales/${enc(saleId)}/refund`, { method: 'POST', body: JSON.stringify(input) }, token) }
 

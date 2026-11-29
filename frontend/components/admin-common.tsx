@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react'
 
-export const when = (iso: string | null, timezone: string) => iso ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(iso)) : '—'
+const whenFormats = new Map<string, Intl.DateTimeFormat>()
+// One formatter per timezone: building an Intl formatter per table cell made long lists slow.
+export const when = (iso: string | null, timezone: string) => {
+  if (!iso) return '—'
+  let f = whenFormats.get(timezone)
+  if (!f) { f = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }); whenFormats.set(timezone, f) }
+  return f.format(new Date(iso))
+}
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const key = JSON.stringify(deps)

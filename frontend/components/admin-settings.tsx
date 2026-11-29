@@ -58,7 +58,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />
     {d && <>
-      <h3>إعدادات النظام</h3>
+      <h2>إعدادات النظام</h2>
       <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col" aria-label="إجراءات" /></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
@@ -67,12 +67,12 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
             <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={() => { if (window.confirm(`تغيير ${settingLabels[s.key]?.[0] ?? s.key} إلى ${value}؟`)) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
-      <h3>النسخ الاحتياطي</h3>
+      <h2>النسخ الاحتياطي</h2>
       <button type="button" disabled={busy} onClick={() => { if (window.confirm('تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.')) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
       {d.backups.length === 0 ? <p>لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
         <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{b.type}</td><td>{b.status}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
     </>}
-    <h3>تفضيلات العرض (هذا المتصفح فقط)</h3>
+    <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
     <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
     <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
     <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">القاهرة (توقيت مصر)</option><option value="UTC">التوقيت العالمي</option></select></label>{' '}

@@ -389,6 +389,15 @@ public sealed class SaleHandler
         CancellationToken cancellationToken = default)
         => (await _sales.ListAsync(shiftId, status, createdById, cancellationToken)).Select(ToDto).ToList();
 
+    public async Task<(IReadOnlyList<SaleDto> Items, int Total)> ListPageAsync(
+        Guid? shiftId, SaleStatus? status, Guid? createdById, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 200);
+        page = Math.Max(1, page);
+        var (items, total) = await _sales.ListPageAsync(shiftId, status, createdById, (page - 1) * pageSize, pageSize, cancellationToken);
+        return (items.Select(ToDto).ToList(), total);
+    }
+
     public static SaleDto ToDto(Sale s) => new(
         s.Id, s.InvoiceNumber, s.ShiftId, s.CreatedById, s.SessionId, s.Status.ToString(), s.Subtotal,
         s.DiscountType.ToString(), s.DiscountAmount, s.Total, s.PaidTotal, s.PrintCount, s.CreatedAt, s.PaidAt,

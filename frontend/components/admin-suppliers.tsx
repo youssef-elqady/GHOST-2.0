@@ -245,7 +245,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
         <Stat label="آخر توريد" mono={false} value={d.lastReceivedAt ? when(d.lastReceivedAt, timezone) : '—'} hint={d.firstReceivedAt ? `أول توريد ${when(d.firstReceivedAt, timezone)}` : undefined} />
       </div>
 
-      <h3>الأصناف وأسعار الشراء</h3>
+      <h2>الأصناف وأسعار الشراء</h2>
       {d.products.length === 0 ? <p>لا توجد أصناف في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">متوسط سعر الوحدة</th><th scope="col">أقل سعر</th><th scope="col">أعلى سعر</th><th scope="col">آخر سعر</th><th scope="col">آخر توريد</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{d.products.map((p) => <tr key={p.productId} data-testid="supplier-product-row">
@@ -260,7 +260,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
         </tr>)}</tbody>
       </table></div>}
 
-      <h3>التوريدات</h3>
+      <h2>التوريدات</h2>
       {receipts.length === 0 ? <p>لا توجد توريدات في هذه الفترة.</p> : <>
         {picked.length > 0 && <div className="panel" role="status" data-testid="receipt-selection-total" style={{ marginBottom: 12 }}>
           <div className="panel-heading"><div><h2>تجميع المحدد</h2><p>{n(picked.length)} توريد مختار من هذه الصفحة</p></div><button type="button" className="admin-secondary-button" onClick={() => setSelected({})}><X aria-hidden="true" />مسح التحديد</button></div>

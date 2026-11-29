@@ -81,7 +81,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
         <div className="ov-chart-head">
-          <div><h3>الإيراد</h3><p>ساعات اللعب مقابل المنتجات</p></div>
+          <div><h2>الإيراد</h2><p>ساعات اللعب مقابل المنتجات</p></div>
           <div className="ov-seg" role="tablist" aria-label="الفترة">
             {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
           </div>
@@ -94,7 +94,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
             <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
-            <Tooltip formatter={(v) => m(Number(v))} />
+            <Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} formatter={(v) => m(Number(v))} />
             <Legend />
             <Bar dataKey="gaming" name="ساعات اللعب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
             <Bar dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
@@ -129,5 +129,5 @@ function Stat({ icon, label, value, note, id }: { icon: React.ReactNode; label: 
   return <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div></div>
 }
 function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <section className="ui-card ui-card--padded ov-panel"><h3>{icon}{title}</h3>{children}</section>
+  return <section className="ui-card ui-card--padded ov-panel"><h2>{icon}{title}</h2>{children}</section>
 }

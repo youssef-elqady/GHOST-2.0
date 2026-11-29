@@ -72,10 +72,21 @@ public sealed class SalesController : ControllerBase
     public async Task<IActionResult> List(
         [FromQuery] Guid? shiftId,
         [FromQuery] SaleStatus? status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null)
     {
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
+
+        // Optional paging for the admin list: same rows, same order, plus the total in a header.
+        if (page is not null || pageSize is not null)
+        {
+            var paged = await _handler.ListPageAsync(shiftId, status, _currentUser.IsAdmin ? null : actorId, page ?? 1, pageSize ?? 50, cancellationToken);
+            Response.Headers["X-Total-Count"] = paged.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Response.Headers.AccessControlExposeHeaders = "X-Total-Count";
+            return Ok(paged.Items);
+        }
 
         // Staff see only invoices they created.
         return Ok(await _handler.ListAsync(shiftId, status, _currentUser.IsAdmin ? null : actorId, cancellationToken));

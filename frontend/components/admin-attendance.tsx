@@ -257,7 +257,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
             <td className="admin-mono">{row.cashDifference === null ? '—' : formatCurrency(row.cashDifference, digits)}</td>
             <td className="admin-mono">{formatDigits(row.invoices, digits)}</td>
             <td className="admin-mono">{formatCurrency(row.salesTotal, digits)}</td>
-            <td><Link href={`/admin/shifts/${row.shiftId}`}>التفاصيل</Link></td>
+            <td><Link prefetch={false} href={`/admin/shifts/${row.shiftId}`}>التفاصيل</Link></td>
           </tr>)}</tbody>
         </table></div>)}
     </>}

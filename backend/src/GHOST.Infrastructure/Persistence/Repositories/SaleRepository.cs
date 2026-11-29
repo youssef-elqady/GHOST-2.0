@@ -53,4 +53,18 @@ public sealed class SaleRepository : ISaleRepository
 
     public async Task AddAsync(Sale sale, CancellationToken cancellationToken = default)
         => await _db.Sales.AddAsync(sale, cancellationToken);
+
+    public async Task<(IReadOnlyList<Sale> Items, int Total)> ListPageAsync(
+        Guid? shiftId, SaleStatus? status, Guid? createdById, int skip, int take, CancellationToken cancellationToken = default)
+    {
+        var filter = _db.Sales.AsNoTracking().AsQueryable();
+        if (shiftId is not null) filter = filter.Where(s => s.ShiftId == shiftId);
+        if (status is not null) filter = filter.Where(s => s.Status == status);
+        if (createdById is not null) filter = filter.Where(s => s.CreatedById == createdById);
+        var total = await filter.CountAsync(cancellationToken);
+        var ids = await filter.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id).Skip(skip).Take(take).Select(s => s.Id).ToListAsync(cancellationToken);
+        var items = await _db.Sales.AsNoTracking().Include(s => s.Items).Include(s => s.Payments).Include(s => s.Refunds).AsSplitQuery()
+            .Where(s => ids.Contains(s.Id)).OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(cancellationToken);
+        return (items, total);
+    }
 }

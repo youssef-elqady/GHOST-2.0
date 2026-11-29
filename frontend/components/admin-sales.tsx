@@ -7,19 +7,23 @@ import { ArrowLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { getSale, listSales, printInvoice, type ApiSale } from '@/lib/ghost-api'
+import { getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s
+const PAGE = 50
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 /** Invoices list. The API returns every invoice for Admin; the page filters by status only. */
 export function AdminSaleList({ token, digits, timezone }: Props) {
   const [status, setStatus] = useState('')
-  const state = useLoad<ApiSale[]>(() => listSales(token, { status: status || undefined }), [token, status])
-  const items = state.data ?? []
+  const [page, setPage] = useState(1)
+  const state = useLoad<{ items: ApiSale[]; total: number }>(() => listSalesPage(token, { status: status || undefined, page, pageSize: PAGE }), [token, status, page])
+  const items = state.data?.items ?? []
+  const total = state.data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / PAGE))
   return <div className="admin-page-content">
     <PageHeader title="المبيعات والفواتير" description="كل الفواتير." />
-    <label>الحالة <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
+    <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد فواتير مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
@@ -27,9 +31,14 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
       <tbody>{items.map((s) => <tr key={s.id}>
         <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{statusLabel(s.status)}</td>
         <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
-        <td><Link href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
+        <td><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
+    {total > PAGE && <nav className="admin-pager" aria-label="التنقل بين الصفحات">
+      <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
+      <span>صفحة {formatDigits(String(page), digits)} من {formatDigits(String(pages), digits)} · {formatDigits(String(total), digits)} فاتورة</span>
+      <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button>
+    </nav>}
   </div>
 }
 

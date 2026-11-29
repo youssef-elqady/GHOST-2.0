@@ -39,7 +39,7 @@ export function AdminUsers({ token, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="المستخدمون والصلاحيات" description="الأدوار في النظام: مدير وموظف فقط. إدارة حسابات الموظفين من هنا؛ حسابات المدير للقراءة فقط." />
     <form onSubmit={(e) => void create(e)} aria-label="إضافة موظف">
-      <h3>إضافة موظف</h3>
+      <h2>إضافة موظف</h2>
       <label>اسم المستخدم <input required maxLength={64} value={userName} onChange={(e) => setUserName(e.target.value)} autoComplete="off" /></label>{' '}
       <label>الاسم الكامل <input required maxLength={128} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" /></label>{' '}
       <label>كلمة المرور المبدئية <input required type="password" maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>{' '}

@@ -21,5 +21,13 @@ public interface ISaleRepository
         Guid? createdById,
         CancellationToken cancellationToken = default);
 
+    /// <summary>One page of invoices (newest first) and the total count. Read-only; the default falls back to the capped list.</summary>
+    async Task<(IReadOnlyList<Sale> Items, int Total)> ListPageAsync(
+        Guid? shiftId, SaleStatus? status, Guid? createdById, int skip, int take, CancellationToken cancellationToken = default)
+    {
+        var all = await ListAsync(shiftId, status, createdById, cancellationToken);
+        return (all.Skip(skip).Take(take).ToList(), all.Count);
+    }
+
     Task AddAsync(Sale sale, CancellationToken cancellationToken = default);
 }

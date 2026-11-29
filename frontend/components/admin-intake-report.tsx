@@ -45,11 +45,11 @@ export function AdminIntakeReport({ token }: { token: string }) {
       {rows && rows.length === 0 && <p className="subheading">لا توجد توريدات في هذه الفترة.</p>}
       {rows && rows.length > 0 && (
         <>
-          <h3>لكل موظف</h3>
+          <h2>لكل موظف</h2>
           {[...byUser.entries()].map(([id, u]) => (
             <div key={id} style={{ padding: '4px 0' }}>موظف {id.slice(0, 8)} · {u.ops} عملية · كمية {u.qty} · تكلفة {money(u.cost)}</div>
           ))}
-          <h3>لكل منتج</h3>
+          <h2>لكل منتج</h2>
           {rows.map((r) => (
             <div key={`${r.userId}-${r.productId}`} style={{ padding: '4px 0' }}>{r.productName} · موظف {r.userName ?? 'غير معروف'} · {r.operations} عملية · كمية {r.quantity} · تكلفة {money(r.cost)}</div>
           ))}
