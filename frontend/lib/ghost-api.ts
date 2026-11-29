@@ -63,7 +63,7 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
     const messages: Record<string, string> = {
       invalid_credentials: 'اسم المستخدم أو كلمة المرور غير صحيحة.', account_locked: 'تم إيقاف الحساب مؤقتًا بعد محاولات فاشلة.',
       authentication_unavailable: 'خدمة تسجيل الدخول غير متاحة حاليًا.', password_change_rejected: 'تعذر تغيير كلمة المرور. تحقق من المتطلبات وحاول مجددًا.',
-      invalid_request: 'راجع الحقول المدخلة وحاول مرة أخرى.',
+      invalid_request: 'راجع الحقول المدخلة وحاول مرة أخرى.', username_taken: 'اسم المستخدم مستخدم بالفعل.', staff_user_not_found: 'حساب الموظف غير موجود.', password_rejected: 'كلمة المرور لا تحقق المتطلبات.', password_or_user_rejected: 'تعذر إنشاء الحساب. تحقق من اسم المستخدم وكلمة المرور.',
     }
     const passwordCodes = payload?.codes?.map((code) => ({ PasswordTooShort: 'كلمة المرور أقصر من الحد المطلوب.', PasswordRequiresDigit: 'أضف رقمًا واحدًا على الأقل.', PasswordRequiresLower: 'أضف حرفًا صغيرًا واحدًا على الأقل.', PasswordRequiresUpper: 'أضف حرفًا كبيرًا واحدًا على الأقل.', PasswordRequiresNonAlphanumeric: 'أضف رمزًا خاصًا واحدًا على الأقل.', PasswordMismatch: 'كلمة المرور الحالية غير صحيحة.' }[code])).filter(Boolean)
     throw new Error((error && messages[error]) || passwordCodes?.join(' ') || `تعذر إكمال الطلب (HTTP ${response.status}).`)
@@ -149,3 +149,6 @@ export function listUsers(token: string, query: { role?: string; isActive?: bool
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiUser>>(`/api/users${qs ? `?${qs}` : ''}`, undefined, token)
 }
+export function createStaffUser(token: string, input: { userName: string; fullName: string; initialPassword: string }) { return request<{ id: string }>('/api/users/staff', { method: 'POST', body: JSON.stringify(input) }, token) }
+export function resetStaffPassword(token: string, id: string, newPassword: string) { return request<void>(`/api/users/${enc(id)}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }, token) }
+export function setStaffActive(token: string, id: string, active: boolean) { return request<void>(`/api/users/${enc(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }, token) }
