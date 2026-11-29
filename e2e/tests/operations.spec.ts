@@ -35,8 +35,12 @@ test('staff flow: login, open shift, every staff screen; admin sees the shift', 
   await open.click()
   await page.waitForLoadState('networkidle')
   await page.screenshot({ path: 'test-results/shot-02-staff-shift-form.png', fullPage: true })
-  await page.locator('input[inputmode="decimal"]').fill('500')
-  await page.getByRole('button', { name: 'فتح الشيفت' }).click()
+  // an earlier spec may already have opened this staff member's shift: open it only when the open-shift form is shown
+  const openBtn = page.getByRole('button', { name: 'فتح الشيفت' })
+  if (await openBtn.count()) {
+    await page.locator('input[inputmode="decimal"]').fill('500')
+    await openBtn.click()
+  }
   await expect(page.getByText('شيفت مفتوح').first()).toBeVisible()
 
   let i = 3
