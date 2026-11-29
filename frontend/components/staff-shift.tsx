@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronLeft, ClipboardCheck } from 'lucide-react'
+import { StaffDrawerWithdrawals } from '@/components/staff-drawer-withdrawals'
 import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -68,6 +69,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p className="subheading">عُدّ النقدية في الدرج وأدخل المبلغ عند إغلاق الشيفت.</p>
     </section>}
+    {!loading && shift && <StaffDrawerWithdrawals token={token} shiftId={shift.id} />}
     {!loading && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>

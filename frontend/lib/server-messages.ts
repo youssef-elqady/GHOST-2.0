@@ -2,6 +2,7 @@
 const RULES: [RegExp, string][] = [
   [/^A closing reason is required when there is a cash difference/, 'يوجد عجز في النقدية. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
   [/^Closing reason required: the counted cash is below the required amount/, 'النقدية المعدودة أقل من المطلوب. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
+  [/^The drawer does not hold enough cash/, 'الدرج لا يحتوي على هذا المبلغ.'],
   [/^Another shift is already open on the register/, 'يوجد شيفت مفتوح بالفعل على الخزينة. يجب إغلاقه أولًا قبل فتح شيفت جديد.'],
   [/^Staff member already has an active open shift/, 'لديك شيفت مفتوح بالفعل.'],
   [/^Shift is already closed/, 'هذا الشيفت مُغلق بالفعل.'],

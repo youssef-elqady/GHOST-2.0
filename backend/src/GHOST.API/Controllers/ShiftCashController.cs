@@ -118,9 +118,44 @@ public sealed class ShiftCashController : ControllerBase
                 request.IdempotencyKey),
             cancellationToken);
 
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : BadRequest(new { error = result.Error });
+        return MovementReply(result);
+    }
+
+    /// <summary>
+    /// The Admin gets the full reply. Staff count blind: the reply carries no expected cash, and a "drawer is short"
+    /// refusal does not say how much the drawer holds.
+    /// </summary>
+    private IActionResult MovementReply(GHOST.Application.Common.Result.Result<CashMovementSnapshot> result)
+    {
+        if (_currentUser.IsAdmin)
+        {
+            return result.IsSuccess
+                ? StatusCode(StatusCodes.Status201Created, result.Value)
+                : BadRequest(new { error = result.Error });
+        }
+
+        if (result.IsSuccess)
+        {
+            var m = result.Value!;
+            return StatusCode(StatusCodes.Status201Created, new { transactionId = m.TransactionId, type = m.Type, amount = m.Amount });
+        }
+
+        var error = result.Error is not null
+            && result.Error.StartsWith("The drawer does not hold enough cash", StringComparison.Ordinal)
+            ? "The drawer does not hold enough cash for this movement."
+            : result.Error;
+        return BadRequest(new { error });
+    }
+
+    /// <summary>Staff: what you recorded against your own open shift (advances and purchases). No balance, no totals.</summary>
+    [HttpGet("withdrawals")]
+    public async Task<IActionResult> ListWithdrawals(Guid shiftId, CancellationToken cancellationToken)
+    {
+        if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
+            return Forbid();
+
+        var result = await _handler.GetWithdrawalsAsync(shiftId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
     }
 
     [HttpPost("withdrawals")]
@@ -143,12 +178,11 @@ public sealed class ShiftCashController : ControllerBase
                 request.Amount,
                 request.Category,
                 request.Reason ?? string.Empty,
-                request.BeneficiaryUserId,
+                // Staff can only take an advance for themselves; only the Admin may name someone else.
+                _currentUser.IsAdmin ? request.BeneficiaryUserId : actorId.Value,
                 request.IdempotencyKey),
             cancellationToken);
 
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : BadRequest(new { error = result.Error });
+        return MovementReply(result);
     }
 }

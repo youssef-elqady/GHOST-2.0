@@ -36,6 +36,15 @@ public sealed record CashMovementSnapshot(
     decimal Amount,
     decimal ExpectedCashAfter);
 
+/// <summary>One record a staff member made against the drawer (an advance or a purchase). No balance and no totals.</summary>
+public sealed record DrawerWithdrawalEntry(
+    Guid Id,
+    string Type,
+    string? Category,
+    string? Reason,
+    decimal Amount,
+    DateTimeOffset CreatedAt);
+
 public sealed record CashLedgerEntry(
     Guid Id,
     string Type,
@@ -147,6 +156,24 @@ public sealed class ShiftCashHandler
             shift.CashTransactions.Where(item => item.Direction == CashDirection.Out).Sum(item => item.Amount),
             shift.ExpectedCash,
             entries));
+    }
+
+    /// <summary>Advances, purchases and other withdrawals recorded on the shift, oldest first. Carries no balance.</summary>
+    public async Task<Result<IReadOnlyList<DrawerWithdrawalEntry>>> GetWithdrawalsAsync(
+        Guid shiftId,
+        CancellationToken cancellationToken = default)
+    {
+        var shift = await _shiftRepository.GetWithCashAsync(shiftId, cancellationToken);
+        if (shift is null)
+            return Result<IReadOnlyList<DrawerWithdrawalEntry>>.Failure("Shift was not found.");
+
+        IReadOnlyList<DrawerWithdrawalEntry> entries = shift.CashTransactions
+            .Where(item => item.Direction == CashDirection.Out
+                           && (item.Type == CashTransactionType.Withdrawal || item.Type == CashTransactionType.Expense))
+            .OrderBy(item => item.CreatedAt)
+            .Select(item => new DrawerWithdrawalEntry(item.Id, item.Type.ToString(), item.Category, item.Reason, item.Amount, item.CreatedAt))
+            .ToArray();
+        return Result<IReadOnlyList<DrawerWithdrawalEntry>>.Success(entries);
     }
 
     private async Task<Result<CashMovementSnapshot>> RecordAsync(

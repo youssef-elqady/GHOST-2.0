@@ -108,6 +108,13 @@ export function getCurrentBusinessDay(token: string) { return orNull(request<Api
 export function getCurrentShift(token: string) { return orNull(request<ApiShift>('/api/shifts/current', undefined, token)) }
 export function openShift(token: string, businessDayId: string, staffUserId: string, openingCash: number) { return request<{ shiftId: string }>(`/api/business-days/${enc(businessDayId)}/shifts`, { method: 'POST', body: JSON.stringify({ staffUserId, openingCash }) }, token) }
 export function closeShift(token: string, businessDayId: string, shiftId: string, actualCash: number, closingReason?: string) { return request<unknown>(`/api/business-days/${enc(businessDayId)}/shifts/${enc(shiftId)}/close`, { method: 'POST', body: JSON.stringify({ actualCash, closingReason }) }, token) }
+export type ApiDrawerWithdrawal = { id: string; type: 'Withdrawal' | 'Expense' | string; category: string | null; reason: string | null; amount: number; createdAt: string }
+/** What this staff member recorded against the open shift: advances and purchases. The server returns no balance. */
+export function listMyWithdrawals(token: string, shiftId: string) { return request<ApiDrawerWithdrawal[]>(`/api/shifts/${enc(shiftId)}/cash/withdrawals`, undefined, token) }
+/** Advance to the signed-in staff member (the server fixes the beneficiary to the caller). */
+export function recordAdvance(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/withdrawals`, { method: 'POST', body: JSON.stringify({ amount, category: 1, reason, idempotencyKey }) }, token) }
+/** Purchase for the venue paid from the drawer, with a note of what was bought. */
+export function recordVenuePurchase(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/expenses`, { method: 'POST', body: JSON.stringify({ amount, category: 'مشتريات للمكان', reason, idempotencyKey }) }, token) }
 export function listSessions(token: string, query: { status?: string; shiftId?: string; deviceId?: string; page?: number; pageSize?: number } = {}) {
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiSessionSummary>>(`/api/sessions${qs ? `?${qs}` : ''}`, undefined, token)
