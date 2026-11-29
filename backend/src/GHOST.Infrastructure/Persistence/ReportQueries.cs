@@ -129,6 +129,16 @@ public sealed class ReportQueries : IReportQueries
 
         var outsideTotal = outside.Sum(e => e.Amount);
 
+        // Staff consumption is a sale at the staff price: it adds revenue and its cost, never hiding the goods the shop gave away.
+        var staff = await _db.StaffConsumptions.AsNoTracking()
+            .Where(c => c.TakenAt >= from && c.TakenAt < to)
+            .Select(c => new
+            {
+                Amount = c.ReversalOfId == null ? c.Amount : -c.Amount,
+                Cost = c.ReversalOfId == null ? c.Cost : -c.Cost
+            })
+            .ToListAsync(cancellationToken);
+
         var statement = ProfitMath.Compute(new ProfitInputs(
             dashboard.GrossRevenue,
             dashboard.Refunds,
@@ -138,7 +148,9 @@ public sealed class ReportQueries : IReportQueries
             dashboard.ProductCost,
             dashboard.Expenses + outsideTotal,
             dashboard.Withdrawals,
-            dashboard.StockPurchases));
+            dashboard.StockPurchases,
+            staff.Sum(x => x.Amount),
+            staff.Sum(x => x.Cost)));
 
         return new ProfitReport(
             from,

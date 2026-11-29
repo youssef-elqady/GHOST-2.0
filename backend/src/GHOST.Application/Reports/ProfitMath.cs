@@ -10,7 +10,9 @@ public sealed record ProfitInputs(
     decimal ProductCost,
     decimal Expenses,
     decimal Withdrawals,
-    decimal StockPurchases);
+    decimal StockPurchases,
+    decimal StaffRevenue = 0m,
+    decimal StaffCost = 0m);
 
 public sealed record ProfitStatement(
     decimal GrossRevenue,
@@ -25,7 +27,9 @@ public sealed record ProfitStatement(
     decimal NetProfit,
     decimal NetMarginPercent,
     decimal Withdrawals,
-    decimal StockPurchases);
+    decimal StockPurchases,
+    decimal StaffRevenue,
+    decimal StaffCost);
 
 /// <summary>
 /// The profit statement as plain arithmetic, so the rule is testable without a database:
@@ -37,8 +41,9 @@ public static class ProfitMath
 {
     public static ProfitStatement Compute(ProfitInputs inputs)
     {
-        var netRevenue = inputs.GrossRevenue - inputs.Refunds;
-        var grossProfit = netRevenue - inputs.ProductCost;
+        // What staff take is a real sale at their price: it adds revenue and costs the shop what the goods cost.
+        var netRevenue = inputs.GrossRevenue + inputs.StaffRevenue - inputs.Refunds;
+        var grossProfit = netRevenue - (inputs.ProductCost + inputs.StaffCost);
         var netProfit = grossProfit - inputs.Expenses;
         var margin = netRevenue == 0 ? 0m : decimal.Round(netProfit / netRevenue * 100m, 2, MidpointRounding.AwayFromZero);
 
@@ -49,13 +54,15 @@ public static class ProfitMath
             inputs.GamingRevenue,
             inputs.ProductRevenue,
             inputs.Discounts,
-            inputs.ProductCost,
+            inputs.ProductCost + inputs.StaffCost,
             grossProfit,
             inputs.Expenses,
             netProfit,
             margin,
             inputs.Withdrawals,
-            inputs.StockPurchases);
+            inputs.StockPurchases,
+            inputs.StaffRevenue,
+            inputs.StaffCost);
     }
 
     /// <summary>Profit per sold unit and its margin, for one product. Zero revenue means no margin to report.</summary>

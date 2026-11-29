@@ -49,7 +49,7 @@ public sealed class EndpointRoleMatrixTests
         ["ExpensesController.List"] = A, ["ExpensesController.Categories"] = A,
         ["ExpensesController.Record"] = A, ["ExpensesController.Reverse"] = A,
         ["SalariesController.List"] = A, ["SalariesController.Set"] = A,
-        ["StaffConsumptionsController.Record"] = S, ["StaffConsumptionsController.Reverse"] = A,
+        ["StaffConsumptionsController.List"] = S, ["StaffConsumptionsController.Record"] = S, ["StaffConsumptionsController.Reverse"] = A,
         ["StocktakesController.Start"] = S, ["StocktakesController.List"] = S, ["StocktakesController.Get"] = S,
         ["StocktakesController.Counts"] = S, ["StocktakesController.Submit"] = S,
         ["StocktakesController.Approve"] = A, ["StocktakesController.Reject"] = A,

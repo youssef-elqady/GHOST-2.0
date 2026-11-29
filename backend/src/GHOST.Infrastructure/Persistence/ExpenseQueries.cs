@@ -89,6 +89,35 @@ public sealed class ExpenseQueries : IExpenseQueries
             .ToList();
     }
 
+    public async Task<ConsumptionPage> GetConsumptionsAsync(DateTimeOffset from, DateTimeOffset to, Guid? staffUserId, CancellationToken cancellationToken = default)
+    {
+        var query = _db.StaffConsumptions.AsNoTracking().Where(c => c.TakenAt >= from && c.TakenAt < to);
+        if (staffUserId is { } id)
+            query = query.Where(c => c.StaffUserId == id);
+
+        var rows = await query.OrderByDescending(c => c.TakenAt).Take(1000).ToListAsync(cancellationToken);
+        var staffIds = rows.Select(r => r.StaffUserId).Distinct().ToList();
+        var productIds = rows.Select(r => r.ProductId).Distinct().ToList();
+
+        var staff = await _db.Users.AsNoTracking().Where(u => staffIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.UserName }).ToListAsync(cancellationToken);
+        var products = await _db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name }).ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new ConsumptionRow(
+            r.Id,
+            r.TakenAt,
+            r.StaffUserId,
+            staff.FirstOrDefault(s => s.Id == r.StaffUserId)?.FullName ?? staff.FirstOrDefault(s => s.Id == r.StaffUserId)?.UserName ?? string.Empty,
+            products.FirstOrDefault(p => p.Id == r.ProductId)?.Name ?? string.Empty,
+            r.Quantity,
+            r.UnitPrice,
+            r.IsReversal ? -r.Amount : r.Amount,
+            r.IsReversal)).ToList();
+
+        return new ConsumptionPage(items, items.Sum(i => i.Amount));
+    }
+
     public async Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
     {
         var from = new DateOnly(month.Year, month.Month, 1);

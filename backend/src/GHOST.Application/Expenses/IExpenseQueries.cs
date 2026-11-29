@@ -40,4 +40,21 @@ public interface IExpenseQueries
     Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default);
 
     Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default);
+
+    /// <summary>What staff took in a period, newest first, with the amount charged to each person.</summary>
+    Task<ConsumptionPage> GetConsumptionsAsync(DateTimeOffset from, DateTimeOffset to, Guid? staffUserId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>One staff consumption as the admin sees it.</summary>
+public sealed record ConsumptionRow(
+    Guid Id,
+    DateTimeOffset TakenAt,
+    Guid StaffUserId,
+    string StaffName,
+    string ProductName,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal Amount,
+    bool IsReversal);
+
+public sealed record ConsumptionPage(IReadOnlyList<ConsumptionRow> Items, decimal Total);

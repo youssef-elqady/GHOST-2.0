@@ -56,3 +56,19 @@ public sealed class ProfitMathTests
         Assert.Equal(0m, ProfitMath.MarginPercent(0m, 0m));
     }
 }
+
+public sealed class ProfitMathStaffTests
+{
+    [Fact]
+    public void StaffConsumption_AddsRevenueAndCost_SoTheGoodsAreNeverFree()
+    {
+        // Sold 100 of goods, cost 40; staff took goods charged at 30 that cost the shop 20.
+        var statement = ProfitMath.Compute(new ProfitInputs(
+            100m, 0m, 0m, 100m, 0m, 40m, 0m, 0m, 0m, StaffRevenue: 30m, StaffCost: 20m));
+
+        Assert.Equal(130m, statement.NetRevenue);
+        Assert.Equal(60m, statement.ProductCost);
+        Assert.Equal(70m, statement.GrossProfit);
+        Assert.Equal(30m, statement.StaffRevenue);
+    }
+}

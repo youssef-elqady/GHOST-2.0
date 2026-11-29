@@ -16,11 +16,13 @@ namespace GHOST.API.Controllers;
 public sealed class StaffConsumptionsController : ControllerBase
 {
     private readonly StaffConsumptionHandler _handler;
+    private readonly GHOST.Application.Expenses.IExpenseQueries _queries;
     private readonly ICurrentUser _currentUser;
 
-    public StaffConsumptionsController(StaffConsumptionHandler handler, ICurrentUser currentUser)
+    public StaffConsumptionsController(StaffConsumptionHandler handler, GHOST.Application.Expenses.IExpenseQueries queries, ICurrentUser currentUser)
     {
         _handler = handler;
+        _queries = queries;
         _currentUser = currentUser;
     }
 
@@ -44,6 +46,21 @@ public sealed class StaffConsumptionsController : ControllerBase
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
             : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Admin sees everyone; staff see only what is charged to them.</summary>
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var end = to ?? DateTimeOffset.UtcNow;
+        var start = from ?? new DateTimeOffset(end.Year, end.Month, 1, 0, 0, 0, end.Offset);
+        if (end <= start)
+            return BadRequest(new { error = "The end of the range must be after its start." });
+
+        return Ok(await _queries.GetConsumptionsAsync(start, end, _currentUser.IsAdmin ? null : actorId, cancellationToken));
     }
 
     [HttpPost("{id:guid}/reverse")]
