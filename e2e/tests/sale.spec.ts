@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Seeded flow on real data: Admin adds a product in the UI, Staff receives stock, Admin approves it,
+// Staff sells it for cash and starts a session in the UI, Admin sees the results. Real API, throwaway DB (CI only).
+const pw = process.env.E2E_PASSWORD ?? ''
+const API = 'http://localhost:5153'
+const bad = /\bAPI\b|endpoint|HTTP \d{3}|الذاكرة|توضيحي|Demo|يلزم|تعذر الاتصال/
+const name = 'كولا اختبار'
+
+async function signIn(page: Page, start: string, user: string) {
+  await page.goto(start)
+  await page.getByPlaceholder('اسم المستخدم').fill(user)
+  await page.getByPlaceholder('كلمة المرور').fill(pw)
+  await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
+}
+
+test('product, receipt, approval, cash sale, session, admin views', async ({ browser, request }) => {
+  test.setTimeout(180_000)
+  const problems: string[] = []
+  const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
+  const adminTok = await login('e2e_admin'); const staffTok = await login('e2e_staff')
+  const A = { Authorization: `Bearer ${adminTok}` }; const S = { Authorization: `Bearer ${staffTok}` }
+  await request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: A })
+  let sh = await request.get(`${API}/api/shifts/current`, { headers: S })
+  if (sh.status() === 404) {
+    const day = await (await request.get(`${API}/api/business-days/current`, { headers: S })).json()
+    const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: A })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
+    console.log('open shift', (await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: 500 }, headers: S })).status())
+    sh = await request.get(`${API}/api/shifts/current`, { headers: S })
+  }
+  const shift = await sh.json()
+
+  const ctxA = await browser.newContext(); const ap = await ctxA.newPage()
+  const ctxS = await browser.newContext(); const sp = await ctxS.newPage()
+  for (const p of [ap, sp]) {
+    p.on('pageerror', (e) => problems.push('pageerror ' + e.message))
+    p.on('console', (m) => { if (m.type() === 'error' && !/status of (401|404)/.test(m.text())) problems.push('console ' + m.text().slice(0, 200)) })
+    p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400 && !(r.status() === 404 && /\/(shifts|business-days)\/current$/.test(new URL(r.url()).pathname)) && r.status() !== 401) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`) })
+    p.on('dialog', (d) => void d.accept())
+  }
+  const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/flow-${n}.png`, fullPage: true })
+
+  // 1. Admin adds a product in the UI
+  await signIn(ap, '/admin/login', 'e2e_admin'); await ap.waitForURL(/\/admin$/)
+  await ap.goto('/admin/products'); await ap.waitForLoadState('networkidle')
+  const form = ap.getByRole('form', { name: 'إضافة منتج' })
+  await form.getByLabel('الاسم').fill(name)
+  await form.getByLabel('سعر البيع (ج.م)').fill('20')
+  await shot(ap, '01-admin-add-product-form')
+  await form.getByRole('button', { name: 'إضافة' }).click()
+  await expect(ap.getByRole('status')).toContainText('تمت إضافة المنتج')
+  await expect(ap.getByRole('row', { name: new RegExp(name) })).toBeVisible()
+  await shot(ap, '02-admin-products-with-item')
+
+  // 2. Staff records a stock receipt (cost 10 x 10 from the open drawer) through the API
+  const prods = await (await request.get(`${API}/api/products`, { headers: S })).json()
+  const prod = prods.find((p: { name: string }) => p.name === name)
+  const rc = await request.post(`${API}/api/stock-receipts`, { headers: S, data: { shiftId: shift.id, supplierName: 'مورد اختبار', invoiceReference: 'T-1', idempotencyKey: 'e2e-' + Date.now(), items: [{ productId: prod.id, quantity: 10, unitCost: 10 }] } })
+  console.log('receipt', rc.status())
+  expect(rc.status()).toBeLessThan(300)
+
+  // 3. Admin approves the receipt in the UI
+  await ap.goto('/admin/inventory'); await ap.waitForLoadState('networkidle')
+  await shot(ap, '03-admin-inventory-pending')
+  await ap.getByRole('button', { name: 'اعتماد' }).first().click()
+  await expect(ap.getByRole('status')).toContainText('تم اعتماد الاستلام')
+  await shot(ap, '04-admin-inventory-approved')
+
+  // 4. Staff sells it for cash in the UI
+  await signIn(sp, '/', 'e2e_staff'); await expect(sp.getByText('E2E Staff').first()).toBeVisible()
+  await sp.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
+  await sp.waitForLoadState('networkidle')
+  await sp.getByRole('button', { name: new RegExp(name) }).click()
+  await sp.getByRole('button', { name: 'زيادة' }).click()
+  await shot(sp, '05-staff-pos-cart')
+  await sp.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
+  await expect(sp.getByText(/تم البيع/).first()).toBeVisible()
+  await shot(sp, '06-staff-pos-sold')
+
+  // 5. Staff starts a session on an available device in the UI
+  await sp.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
+  await sp.waitForLoadState('networkidle')
+  await sp.getByText('عرض إعدادات الجلسة').first().click()
+  await shot(sp, '07-staff-session-modal')
+  await sp.getByRole('button', { name: 'بدء الجلسة' }).click()
+  await sp.waitForTimeout(1500)
+  await shot(sp, '08-staff-session-started')
+  await sp.getByRole('button', { name: /سجل نشاطي/ }).first().click()
+  await sp.waitForLoadState('networkidle')
+  await shot(sp, '09-staff-history')
+  await sp.getByRole('button', { name: /الفواتير والمدفوعات/ }).first().click()
+  await sp.waitForLoadState('networkidle')
+  await shot(sp, '10-staff-invoices')
+
+  // 6. Admin sees the results
+  for (const [r, n] of [['/sales', '11-admin-sales'], ['/sessions', '12-admin-sessions'], ['/products', '13-admin-products-stock'], ['/cash-reconciliation', '14-admin-reconciliation'], ['/shifts', '15-admin-shifts'], ['', '16-admin-overview'], ['/reports', '17-admin-reports'], ['/audit-logs', '18-admin-audit']]) {
+    await ap.goto('/admin' + r); await ap.waitForLoadState('networkidle')
+    await shot(ap, n)
+    const t = await ap.locator('body').innerText()
+    if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
+    if (r === '/products') expect.soft(t).toContain('10')
+  }
+  expect(problems).toEqual([])
+})

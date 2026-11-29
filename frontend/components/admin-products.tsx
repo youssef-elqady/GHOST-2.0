@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { approveReceipt, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const productStatus = (s: string) => s === 'Active' ? 'نشط' : s === 'PendingPricing' ? 'بانتظار التسعير' : s === 'Disabled' ? 'معطل' : s
@@ -22,6 +22,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات', unit: 'قطعة', price: '', minStock: '0' })
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true); setError(''); setMessage('')
@@ -29,9 +30,25 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
     finally { setBusy(false) }
   }
+  const validNew = np.name.trim() !== '' && np.category.trim() !== '' && np.unit.trim() !== '' && np.price.trim() !== '' && Number(np.price) >= 0 && Number(np.minStock) >= 0
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault()
+    if (!validNew) return
+    if (await run(() => createProduct(token, { name: np.name.trim(), barcode: np.barcode.trim() || undefined, category: np.category.trim(), unit: np.unit.trim(), salePrice: Number(np.price), minStock: Number(np.minStock), trackStock: true }), 'تمت إضافة المنتج.')) setNp({ ...np, name: '', barcode: '', price: '' })
+  }
   const items = state.data ?? []
   return <div className="admin-page-content">
     <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي. تغيير السعر يُسجَّل في التدقيق مع السبب." />
+    <form aria-label="إضافة منتج" onSubmit={(e) => void addProduct(e)}>
+      <h3>إضافة منتج</h3>
+      <label>الاسم <input required value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
+      <label>الباركود (اختياري) <input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
+      <label>الفئة <input required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
+      <label>الوحدة <input required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
+      <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} /></label>
+      <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} /></label>
+      <button type="submit" disabled={busy || !validNew}>إضافة</button>
+    </form>
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
