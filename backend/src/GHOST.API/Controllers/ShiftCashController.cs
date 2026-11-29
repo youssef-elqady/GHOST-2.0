@@ -55,6 +55,7 @@ public sealed class ShiftCashController : ControllerBase
     /// the previous, closed shift. A difference needs a note and is audited.
     /// </summary>
     [HttpPost("handover/acknowledge")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> AcknowledgeHandover(
         Guid shiftId,
         [FromBody] AcknowledgeHandoverRequest request,
