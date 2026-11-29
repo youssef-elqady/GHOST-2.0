@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
+import { categoryLabel } from '@/lib/labels'
 import { ProductThumb, useProductImages } from '@/components/product-thumb'
 import { checkout, listSessionItems, type ApiSessionItem, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
@@ -125,7 +126,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       const out = p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? ((cart[p.id] ?? 0) > 0 ? 'كل المتاح في السلة' : 'نفد المخزون') : ''
       return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out} title={reason || undefined} onClick={() => change(p.id, 1)}>
-        <ProductThumb url={images[p.id]} category={p.category} name={p.name} size={52} /><span className="pos-name">{p.name}</span><span className="pos-cat">{p.category}</span>
+        <ProductThumb url={images[p.id]} category={p.category} name={p.name} size={52} /><span className="pos-name">{p.name}</span><span className="pos-cat">{categoryLabel(p.category)}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
       </button>
     })}</div>

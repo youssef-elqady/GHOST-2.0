@@ -1,5 +1,6 @@
 'use client'
 
+import { categoryLabel } from '@/lib/labels'
 import { Suspense, use, useState } from 'react'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -143,7 +144,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     {deviceId && <Link className="admin-back-link" href="/admin/devices"><ArrowUpLeft aria-hidden="true" />العودة إلى الأجهزة</Link>}
     <div className="admin-devices-heading"><div><h2>{deviceId ? 'تفاصيل الجهاز' : 'الأجهزة المحفوظة'}</h2><p>{!deviceId && `${devices.length} جهاز`}</p></div><button className="admin-secondary-button" onClick={onRefresh}><RefreshCw aria-hidden="true" />تحديث</button></div>
     {!deviceId && <label className="admin-device-search"><Search aria-hidden="true" /><span className="sr-only">البحث في الأجهزة</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الفئة أو الحالة" /></label>}
-    {requestError ? null : visibleDevices.length === 0 ? <Empty icon={<Gamepad2 aria-hidden="true" />} title={deviceId ? 'لم يتم العثور على الجهاز' : 'لا توجد أجهزة محفوظة'} description={deviceId ? 'تحقق من المعرف أو ارجع إلى قائمة الأجهزة.' : 'أضف جهازًا من النموذج أعلاه.'} /> : groups.map((category) => <section className="admin-device-group" key={category}><header><div><Gamepad2 aria-hidden="true" /><h3>{category || 'بلا فئة'}</h3></div><span>{visibleDevices.filter((device) => device.category === category).length} جهاز</span></header><div className="admin-device-list">{visibleDevices.filter((device) => device.category === category).map((device) => {
+    {requestError ? null : visibleDevices.length === 0 ? <Empty icon={<Gamepad2 aria-hidden="true" />} title={deviceId ? 'لم يتم العثور على الجهاز' : 'لا توجد أجهزة محفوظة'} description={deviceId ? 'تحقق من المعرف أو ارجع إلى قائمة الأجهزة.' : 'أضف جهازًا من النموذج أعلاه.'} /> : groups.map((category) => <section className="admin-device-group" key={category}><header><div><Gamepad2 aria-hidden="true" /><h3>{categoryLabel(category) || 'بلا فئة'}</h3></div><span>{visibleDevices.filter((device) => device.category === category).length} جهاز</span></header><div className="admin-device-list">{visibleDevices.filter((device) => device.category === category).map((device) => {
       const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
       return <article className="admin-device-row" key={device.id}><div className="admin-device-name"><strong>{device.name}</strong><span className="admin-mono">{device.id}</span><Badge tone={deviceStatusTone(device.status, device.isActive)}>{deviceStatusLabel(device.status, device.isActive)}</Badge>{!deviceId && <Link href={`/admin/devices/${encodeURIComponent(device.id)}`} className="admin-row-link">تفاصيل الجهاز</Link>}</div>
         <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'single') ? undefined : 'غير محدد'} /></label>

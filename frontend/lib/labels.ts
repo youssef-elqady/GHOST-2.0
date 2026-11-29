@@ -1,0 +1,35 @@
+/** Arabic display labels for codes the server stores in English. Stored data is never changed; unknown codes show as-is. */
+const AUDIT: Record<string, string> = {
+  'Admin.Bootstrapped': 'تهيئة حساب المدير', 'Authentication.AccountLocked': 'إيقاف الحساب مؤقتًا', 'Authentication.LoginFailed': 'محاولة دخول فاشلة',
+  'Authentication.LoginSucceeded': 'تسجيل دخول', 'Authentication.Logout': 'تسجيل خروج', 'Authentication.PasswordChangeDenied': 'رفض تغيير كلمة المرور',
+  'Authentication.PasswordChangeFailed': 'فشل تغيير كلمة المرور', 'Authentication.PasswordChangeTokenIssued': 'طلب تغيير كلمة المرور', 'Authentication.PasswordChanged': 'تغيير كلمة المرور',
+  'Authentication.RefreshFamilyRevoked': 'إنهاء جلسات الدخول', 'Authentication.RefreshRejected': 'رفض تجديد الدخول', 'Authentication.RefreshReplayDetected': 'محاولة إعادة استخدام دخول قديم',
+  'Authentication.RefreshSucceeded': 'تجديد الدخول', 'Authentication.SessionsRevoked': 'إنهاء كل جلسات الدخول', 'Authentication.LoginDenied': 'رفض تسجيل الدخول',
+  'Authentication.LoginDenied.InactiveAccount': 'رفض الدخول: الحساب موقوف', 'Authentication.LoginDenied.LockedOut': 'رفض الدخول: الحساب مقفل مؤقتًا',
+  'Backup.Created': 'نسخة احتياطية', 'Backup.ExternalCopyFailed': 'فشل نسخ النسخة الاحتياطية للخارج', 'Backup.Failed': 'فشل النسخ الاحتياطي',
+  'Product.BarcodeGenerated': 'إنشاء باركود', 'Product.Created': 'إضافة منتج', 'Product.Disabled': 'تعطيل منتج', 'Product.Enabled': 'تفعيل منتج', 'Product.ImageRemoved': 'حذف صورة منتج', 'Product.ImageSet': 'حفظ صورة منتج', 'Product.PriceSet': 'تغيير سعر منتج',
+  'Sale.CheckoutRejected': 'رفض عملية بيع', 'Sale.InvoiceNumberUnused': 'رقم فاتورة غير مستخدم', 'Sale.Paid': 'فاتورة مدفوعة', 'Sale.PaidWithDiscount': 'فاتورة مدفوعة بخصم', 'Sale.Printed': 'طباعة فاتورة', 'Sale.RefundRejected': 'رفض استرجاع', 'Sale.Refunded': 'استرجاع فاتورة', 'Sale.Reprinted': 'إعادة طباعة فاتورة',
+  'Session.Cancelled': 'إلغاء جلسة', 'Session.Completed': 'إنهاء جلسة', 'Session.ItemAdded': 'إضافة منتج لجلسة', 'Session.ItemRemoved': 'حذف منتج من جلسة', 'Session.OutageApprovalRejected': 'رفض مراجعة انقطاع', 'Session.OutageApproved': 'اعتماد مراجعة انقطاع',
+  'Session.Paused': 'إيقاف جلسة مؤقتًا', 'Session.PowerOutageDetected': 'انقطاع كهرباء أثناء جلسة', 'Session.Resumed': 'استئناف جلسة', 'Session.Started': 'بدء جلسة', 'Session.Transferred': 'نقل جلسة لجهاز آخر', 'Session.Voided': 'إبطال جلسة',
+  'Setting.Changed': 'تغيير إعداد', 'Shift.Closed': 'إغلاق شيفت', 'Shift.HandoverAcknowledged': 'استلام شيفت', 'Shift.HandoverDiscrepancy': 'فرق عند تسليم الشيفت', 'Shift.Opened': 'فتح شيفت',
+  'Stock.AdjustRejected': 'رفض تعديل مخزون', 'Stock.Adjusted': 'تعديل مخزون', 'Stock.IntakeCorrected': 'تصحيح توريد', 'Stock.IntakeCorrectionRejected': 'رفض تصحيح توريد',
+  'StockReceipt.Approved': 'اعتماد توريد', 'StockReceipt.Created': 'تسجيل توريد', 'StockReceipt.Rejected': 'رفض توريد',
+  'Stocktake.Approved': 'اعتماد جرد', 'Stocktake.Counted': 'تسجيل عدّ الجرد', 'Stocktake.Rejected': 'رفض جرد', 'Stocktake.Started': 'بدء جرد', 'Stocktake.Submitted': 'إرسال الجرد للمراجعة',
+  'System.PowerOutageDetected': 'اكتشاف انقطاع كهرباء', 'User.Activated': 'تفعيل مستخدم', 'User.Deactivated': 'إيقاف مستخدم', 'User.PasswordReset': 'إعادة تعيين كلمة مرور', 'User.StaffCreated': 'إضافة موظف',
+}
+const ENTITY: Record<string, string> = {
+  Authentication: 'تسجيل الدخول', User: 'مستخدم', Sale: 'فاتورة', Session: 'جلسة', Shift: 'شيفت', Product: 'منتج', StockReceipt: 'توريد', Stocktake: 'جرد', Device: 'جهاز',
+  Setting: 'إعداد', Backup: 'نسخة احتياطية', BusinessDay: 'يوم عمل', System: 'النظام', Supplier: 'مورد', CashTransaction: 'حركة نقدية', Stock: 'مخزون',
+}
+const ROLE: Record<string, string> = { Admin: 'مدير', Staff: 'موظف', admin: 'مدير', staff: 'موظف' }
+const CATEGORY: Record<string, string> = { PS: 'بلايستيشن', PS4: 'بلايستيشن 4', PS5: 'بلايستيشن 5', VIP: 'كبار الزوار', Room: 'غرفة', LOUNGE: 'صالة', Lounge: 'صالة', PC: 'كمبيوتر', Gaming: 'ألعاب', Xbox: 'إكس بوكس' }
+const TIMEZONE: Record<string, string> = { 'Africa/Cairo': 'القاهرة (توقيت مصر)', UTC: 'التوقيت العالمي', Western: 'أرقام إنجليزية (123)', Arabic: 'أرقام عربية (١٢٣)' }
+
+export const auditActionLabel = (action: string) => AUDIT[action] ?? AUDIT[action.split('.').slice(0, 2).join('.')] ?? action
+export const entityTypeLabel = (type: string) => ENTITY[type] ?? type
+export const roleLabelAr = (role: string) => ROLE[role] ?? role
+export const timezoneLabel = (zone: string) => TIMEZONE[zone] ?? zone
+/** Replaces known Latin words inside a category like "PS5 VIP Room"; names the owner typed in Arabic pass through untouched. */
+export const categoryLabel = (category: string) => category.split(/\s+/).map((w) => CATEGORY[w] ?? w).join(' ')
+export const AUDIT_ACTIONS = Object.keys(AUDIT).filter((k) => k.split('.').length === 2)
+export const ENTITY_TYPES = Object.keys(ENTITY)

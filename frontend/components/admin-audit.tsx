@@ -1,5 +1,6 @@
 'use client'
 
+import { AUDIT_ACTIONS, ENTITY_TYPES, auditActionLabel, entityTypeLabel } from '@/lib/labels'
 import { Fragment, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -20,14 +21,14 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   return <div className="admin-page-content">
     <PageHeader title="سجل التدقيق" description="كل العمليات المسجلة في النظام." />
-    <label>الإجراء <input value={action} onChange={(e) => { setPage(1); setAction(e.target.value) }} placeholder="مثال: Sale.Refunded" aria-label="تصفية حسب الإجراء" /></label>{' '}
-    <label>الكيان <input value={entityType} onChange={(e) => { setPage(1); setEntityType(e.target.value) }} placeholder="مثال: Sale" aria-label="تصفية حسب الكيان" /></label>
+    <label>الإجراء <select value={action} onChange={(e) => { setPage(1); setAction(e.target.value) }} aria-label="تصفية حسب الإجراء"><option value="">كل الإجراءات</option>{AUDIT_ACTIONS.map((x) => <option key={x} value={x}>{auditActionLabel(x)}</option>)}</select></label>{' '}
+    <label>الكيان <select value={entityType} onChange={(e) => { setPage(1); setEntityType(e.target.value) }} aria-label="تصفية حسب الكيان"><option value="">كل الكيانات</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{entityTypeLabel(x)}</option>)}</select></label>
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد سجلات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">المستخدم</th><th scope="col">الإجراء</th><th scope="col">الكيان</th><th scope="col" /></tr></thead>
       <tbody>{items.map((a) => <Fragment key={a.id}>
-        <tr><td>{when(a.at, timezone)}</td><td>{a.userName ?? a.actorType}</td><td className="admin-mono">{a.action}</td><td>{a.entityType}{a.entityId ? ` · ${a.entityId}` : ''}</td>
+        <tr><td>{when(a.at, timezone)}</td><td>{a.userName ?? a.actorType}</td><td>{auditActionLabel(a.action)}</td><td>{entityTypeLabel(a.entityType)}</td>
           <td>{(a.oldValues || a.newValues) && <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? 'إخفاء' : 'القيم'}</button>}</td></tr>
         {open === a.id && <tr><td colSpan={5}><pre dir="ltr" style={{ whiteSpace: 'pre-wrap' }}>{a.oldValues ? `قبل: ${a.oldValues}\n` : ''}{a.newValues ? `بعد: ${a.newValues}` : ''}</pre></td></tr>}
       </Fragment>)}</tbody>

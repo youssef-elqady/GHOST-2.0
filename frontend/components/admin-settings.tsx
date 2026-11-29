@@ -74,8 +74,8 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     </>}
     <h3>تفضيلات العرض (هذا المتصفح فقط)</h3>
     <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
-    <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">Western · 123</option><option value="arabic">العربية · ١٢٣</option></select></label>{' '}
-    <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">Africa/Cairo</option><option value="UTC">UTC</option></select></label>{' '}
+    <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
+    <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">القاهرة (توقيت مصر)</option><option value="UTC">التوقيت العالمي</option></select></label>{' '}
     <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
   </div>
 }

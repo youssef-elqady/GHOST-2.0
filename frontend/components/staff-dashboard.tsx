@@ -3,6 +3,7 @@
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
+import { categoryLabel } from '@/lib/labels'
 import { LiveTimer } from '@/components/session-live'
 import { StaffPos } from '@/components/staff-pos'
 import { SessionControls } from '@/components/staff-session-controls'
@@ -51,7 +52,7 @@ function mapApiDevice(device: ApiDevice): Device {
   return {
     id: device.id,
     name: device.name,
-    type: device.category,
+    type: categoryLabel(device.category),
     room: 'الأجهزة المسجلة',
     status: uiStatus,
     rates: device.rates,
