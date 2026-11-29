@@ -181,9 +181,11 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
 
   return <div className="admin-page-content" data-testid="attendance-page">
     <PageHeader
-      title="الحضور والشيفتات"
-      description="مين دخل، إمتى فتح شيفت، مين حاسب، وإمتى خرج. كله من سجل التدقيق المسجل وقت الحدث."
+      title="الحضور وساعات العمل"
+      description="الأشخاص والوقت: من دخل، متى فتح كل شيفت وأغلقه، ساعات العمل وأيامه. للنقدية وفروقها افتح صفحة الشيفتات."
     />
+
+    <p className="subheading">النقدية وفروقها في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وملخص المبيعات في <Link href="/admin/reports">التقارير</Link>.</p>
 
     <div className={styles.controls}>
       <label className={styles.field}>اليوم

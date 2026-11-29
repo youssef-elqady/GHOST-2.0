@@ -7,6 +7,7 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiShiftReportRow } from '@/lib/ghost-api'
+import Link from 'next/link'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -74,7 +75,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} /><Bar dataKey="revenue" name="الإيراد" fill="#6d5dfc" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
           <tbody>{d.daily.map((x) => <tr key={x.date}><td>{x.date}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
-      <h2>الشيفتات</h2>
+      <h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
       <h2>الأجهزة</h2>

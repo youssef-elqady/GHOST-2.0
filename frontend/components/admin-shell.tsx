@@ -24,7 +24,7 @@ const items = [
   { key: 'employees', label: 'الموظفون', icon: Users },
   { key: 'shifts', label: 'الشيفتات', icon: Wallet },
   { key: 'cash-reconciliation', label: 'مطابقة الخزينة', icon: Wallet },
-  { key: 'attendance', label: 'الحضور والشيفتات', icon: CalendarClock },
+  { key: 'attendance', label: 'الحضور وساعات العمل', icon: CalendarClock },
   { key: 'profit', label: 'الأرباح', icon: TrendingUp },
   { key: 'expenses', label: 'المصروفات والمرتبات', icon: Receipt },
   { key: 'reports', label: 'التقارير', icon: FileText },
@@ -40,7 +40,7 @@ const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', attendance: 'الحضور والشيفتات', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', attendance: 'الحضور وساعات العمل', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 

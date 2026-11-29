@@ -27,7 +27,7 @@ test('attendance: the admin sees who logged in, who opened the shift and what wa
 
   // Reachable from the sidebar, not only by typing the URL: the "people" group is closed on the overview page.
   await page.getByRole('button', { name: 'الأفراد' }).click()
-  await page.getByRole('link', { name: 'الحضور والشيفتات' }).click()
+  await page.getByRole('link', { name: 'الحضور وساعات العمل' }).click() // sidebar entry renamed (page-purpose map)
   await page.waitForURL(/\/admin\/attendance$/)
   await expect(page.getByTestId('attendance-page')).toBeVisible()
   await expect(page.getByLabel('اليوم')).toHaveValue(todayInCairo())

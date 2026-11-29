@@ -45,9 +45,10 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   const items = state.data?.items ?? []
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   const title = mode === 'cash' ? 'مطابقة الخزينة' : 'الشيفتات'
-  const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق.' : 'كل الشيفتات المسجلة مع حالتها ونقدية الفتح والإغلاق.'
+  const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق.' : 'سجل الشيفتات والخزينة: نقدية الفتح والعد والفرق وحركات كل شيفت.'
   return <div className="admin-page-content">
     <PageHeader title={title} description={description} />
+    <p className="subheading">{mode === 'cash' ? <>تفاصيل الشيفت وحركاته في <Link href="/admin/shifts">صفحة الشيفتات</Link>.</> : <>الأشخاص وساعات العمل وأيامه في <Link href="/admin/attendance">الحضور وساعات العمل</Link>، وملخص المبيعات في <Link href="/admin/reports">التقارير</Link>.</>}</p>
     {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
     {mode === 'shifts' && <div className="admin-table-tools">
