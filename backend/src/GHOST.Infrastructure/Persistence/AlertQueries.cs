@@ -23,10 +23,10 @@ public sealed class AlertQueries : IAlertQueries
     {
         var alerts = new List<AlertDto>();
 
-        // 1. Closed shifts that are short.
+        // 1. Closed shifts that are short. Every shortage is reported to the Admin; the threshold only sets how urgent it is.
         var shortages = await _db.Shifts.AsNoTracking()
             .Where(s => s.ClosedAt != null && s.ClosedAt >= rangeFrom && s.ClosedAt < rangeTo
-                        && s.CashDifference != null && s.CashDifference <= -t.CashShortageAmount)
+                        && s.CashDifference != null && s.CashDifference < 0)
             .OrderByDescending(s => s.ClosedAt).Take(MaxPerRule)
             .Select(s => new { s.Id, s.StaffUserId, s.ClosedAt, s.CashDifference })
             .ToListAsync(cancellationToken);

@@ -16,6 +16,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [closed, setClosed] = useState(false)
+  const [closedShort, setClosedShort] = useState(false)
 
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
@@ -43,7 +44,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
         await openShift(token, dayId, userId, amount)
         setCash('')
       } else {
-        await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined)
+        const result = await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined) as { belowRequired?: boolean } | null
+        setClosedShort(result?.belowRequired === true)
         setClosed(true)
         setCash('')
         setReason('')
@@ -61,7 +63,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     <div className="page-heading compact"><div><p className="eyebrow">الشيفتات والخزينة</p><h1>الشيفت الحالي</h1><p className="subheading">افتح الشيفت برصيد الخزينة، وأغلقه بعد عدّ النقدية. النظام يحسب المتوقع والفرق.</p></div></div>
     {loading && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>جاري التحميل</strong><p>يرجى الانتظار.</p></div></div>}
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
-    {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>تم تسجيل النقدية المعدودة.</p></div></div>}
+    {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>{closedShort ? 'تم تسجيل النقدية المعدودة وسبب الفرق. النقدية أقل من المطلوب وتم إبلاغ الأدمن.' : 'تم تسجيل النقدية المعدودة.'}</p></div></div>}
     {!loading && shift && <section className="panel" aria-label="الشيفت المفتوح">
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p className="subheading">عُدّ النقدية في الدرج وأدخل المبلغ عند إغلاق الشيفت.</p>

@@ -91,11 +91,31 @@ public sealed class BusinessDaysController : ControllerBase
 
         if (!result.IsSuccess)
         {
+            // Staff count blind: a shortage that needs a reason is reported without the expected cash or the difference.
+            if (!_currentUser.IsAdmin && result.Error is not null
+                && result.Error.StartsWith("A closing reason is required", StringComparison.Ordinal))
+            {
+                return BadRequest(new { error = "Closing reason required: the counted cash is below the required amount.", code = "ReasonRequired" });
+            }
+
             return BadRequest(new { error = result.Error });
         }
 
         if (_currentUser.UserId is { } closer)
             _backupTrigger.Fire(closer);
+
+        // The Admin sees every figure. Staff get only whether the count was below the required amount.
+        if (!_currentUser.IsAdmin)
+        {
+            var closed = result.Value!;
+            return Ok(new
+            {
+                shiftId = closed.ShiftId,
+                status = closed.Status,
+                closingReason = closed.ClosingReason,
+                belowRequired = closed.CashDifference < 0
+            });
+        }
 
         return Ok(result.Value);
     }
