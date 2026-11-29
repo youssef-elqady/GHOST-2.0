@@ -107,6 +107,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     try {
       const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
+      if (sessionId) setDoneSessions((list) => list.filter((x) => x.id !== sessionId))
       setCart({})
       setSessionId('')
       setDiscountType('None'); setDiscountValue(''); setDiscountReason('')
@@ -155,7 +156,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
-      {sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>أضيف أثناء الجلسة</h3>{sessionItemsShown.map((i) => <div key={i.id} className="pos-line"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span /><span className="pos-line-total">{money(i.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
+      {sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{sessionItemsShown.map((i) => <div key={i.id} className="pos-line"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span /><span className="pos-line-total">{money(i.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
       <label className="pos-session">ربط بجلسة منتهية (اختياري)
         <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
           <option value="">بدون جلسة</option>

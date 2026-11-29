@@ -43,7 +43,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
     </div>}
     {sessionId && !ended && <>
       <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} /></div>
-      <SessionItemsPanel token={token} sessionId={sessionId} />
+      <SessionItemsPanel token={token} sessionId={sessionId} deviceName={device.name} />
       <div className="mode-buttons">
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>

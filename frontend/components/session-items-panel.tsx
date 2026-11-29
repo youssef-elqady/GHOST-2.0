@@ -8,7 +8,7 @@ import { formatMoney } from '@/components/session-live'
 import { addSessionItem, getProducts, listSessionItems, removeSessionItem, type ApiProduct, type ApiSessionItem } from '@/lib/ghost-api'
 
 /** Add drinks and snacks to a session while it runs. They join the final invoice on the server, once. */
-export function SessionItemsPanel({ token, sessionId }: { token: string; sessionId: string }) {
+export function SessionItemsPanel({ token, sessionId, deviceName }: { token: string; sessionId: string; deviceName?: string }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   const [items, setItems] = useState<ApiSessionItem[]>([])
   const [error, setError] = useState('')
@@ -32,7 +32,7 @@ export function SessionItemsPanel({ token, sessionId }: { token: string; session
   const total = items.reduce((n, i) => n + i.lineTotal, 0)
 
   return <section className="session-items" aria-label="منتجات الجلسة">
-    <h3>إضافة منتجات لهذه الجلسة</h3>
+    <h3>إضافة منتجات لهذه الجلسة{deviceName ? ` · ${deviceName}` : ''}</h3>
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
     {groupProducts(products, sectionFilter).map((g) => <div key={g.id} className="session-items-section"><h4>{g.label}</h4>
       <div className="session-items-grid">{g.categories.flatMap((c) => c.items).map((p) => {

@@ -110,6 +110,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   const optionsBefore = await sessionOptions.count()
   expect(await sessionOptions.nth(1).textContent(), 'the session option names its device').toContain('·')
   await sp.getByLabel(/ربط بجلسة منتهية/).selectOption({ index: 1 })
+  await expect(sp.getByText(/أضيف أثناء الجلسة ·/), 'the POS items panel names the device').toBeVisible()
   await shot(sp, '08d-staff-bill-session')
   await sp.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
   await expect(sp.getByText(/تم البيع/).first()).toBeVisible()
