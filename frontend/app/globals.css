@@ -493,3 +493,9 @@ h1,h2,h3{letter-spacing:-.01em}
 @keyframes ghost-float{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(0,-22px,0) rotate(12deg)}}
 :root.admin-theme-dark .ghost-glow{opacity:.2}:root.admin-theme-dark .ghost-shape{opacity:.1}
 @media (prefers-reduced-motion:reduce){.ghost-glow,.ghost-shape{animation:none}}
+.intake-new{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0;max-width:520px}
+.intake-new label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.intake-new button{grid-column:1/-1;justify-self:start}
+.admin-login-page .ghost-backdrop{z-index:1}
+.admin-login-page .ghost-shape{opacity:.1;color:#7fbf9f}
+.admin-login-page > :not(.ghost-backdrop){position:relative;z-index:2}

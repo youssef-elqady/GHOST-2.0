@@ -107,7 +107,7 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
       {message && <Alert variant="success">{message}</Alert>}
       <details style={{ marginBottom: 12 }}>
         <summary>منتج جديد غير موجود في القائمة؟</summary>
-        <form aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
+        <form className="intake-new" aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
           <label>اسم المنتج<input value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
           <label>الفئة<input value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
           <label>الوحدة<input value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
@@ -148,7 +148,7 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
         <h3>آخر التوريدات</h3>
         {receipts.length === 0 ? <p className="subheading">لا توجد توريدات.</p> : receipts.slice(0, 20).map((r) => (
           <div key={r.id} style={{ padding: '6px 0' }}>
-            <strong>{money(r.totalCost)}</strong> · {r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+            <strong>{money(r.totalCost)}</strong> · {({ Pending: 'بانتظار الموافقة', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
         ))}
       </div>
