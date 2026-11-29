@@ -39,8 +39,9 @@ test('print: reports and sales fit the page and export to PDF', async ({ browser
     if (over > 4) problems.push(`${r}: print overflow ${over}px`)
     const pdf = await page.pdf({ format: 'A4' })
     fs.writeFileSync(`test-results/print-${r.slice(1)}.pdf`, pdf)
-    // The print stylesheet prints only the receipt (.print-only), so a report prints blank: recorded as a finding, not a failure.
+    // Core added an A4 RTL print stylesheet for pages: a printed report must not be blank.
     console.log(`print ${r}: pdf ${pdf.length} bytes`)
+    if (pdf.length < 6000) problems.push(`${r}: printed page looks blank (${pdf.length} bytes)`)
     await page.screenshot({ path: `test-results/print-${r.slice(1)}.png`, fullPage: true })
     await page.emulateMedia({ media: 'screen' })
   }
