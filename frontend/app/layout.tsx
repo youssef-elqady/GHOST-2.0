@@ -1,6 +1,7 @@
 import Script from 'next/script'
 import type { Metadata, Viewport } from 'next'
 import { ThemeProvider } from '@/components/theme-provider'
+import { ConfirmProvider } from '@/components/confirm-dialog'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </Script>
       </head>
       <body className="antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider><ConfirmProvider>{children}</ConfirmProvider></ThemeProvider>
       </body>
     </html>
   )

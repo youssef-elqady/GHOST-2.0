@@ -8,6 +8,7 @@ import { ALL_CATEGORIES, sectionLabel, sectionOf } from '@/lib/categories'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const productStatus = (s: string) => s === 'Active' ? 'نشط' : s === 'PendingPricing' ? 'بانتظار التسعير' : s === 'Disabled' ? 'معطل' : s
@@ -15,6 +16,7 @@ const receiptStatus = (s: string) => s === 'Pending' ? 'بانتظار المر�
 
 /** Catalog from GET /api/products. Admin can set a price (with a reason), enable or disable, and read stock movements. */
 export function AdminProducts({ token, digits, timezone }: Props) {
+  const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
   const state = useLoad<ApiProduct[]>(() => listAllProducts(token, search.trim() || undefined), [token, revision, search])
@@ -73,7 +75,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <td>
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</button>{' '}
           <button type="button" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</button>{' '}
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm(p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.')) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
+          <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.' })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
           <button type="button" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</button>
           {staffPriceFor === p.id && <div>
             <label>سعر الستاف <input inputMode="decimal" value={staffPrice} onChange={(e) => setStaffPrice(e.target.value)} aria-label={`سعر الستاف ${p.name}`} placeholder="فاضي يعني سعر البيع" /></label>{' '}
@@ -82,7 +84,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           {priceFor === p.id && <div>
             <label>السعر الجديد <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-label={`سعر ${p.name}`} /></label>{' '}
             <label>السبب <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label={`سبب تغيير سعر ${p.name}`} /></label>{' '}
-            <button type="button" disabled={busy || !reason.trim() || !(Number(price) >= 0) || price.trim() === ''} onClick={() => { if (window.confirm(`تغيير سعر ${p.name} إلى ${price}؟`)) void run(() => setProductPrice(token, p.id, Number(price), reason.trim()), 'تم حفظ السعر.').then((ok) => { if (ok) setPriceFor(null) }) }}>حفظ</button>
+            <button type="button" disabled={busy || !reason.trim() || !(Number(price) >= 0) || price.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير السعر', message: `تغيير سعر ${p.name} إلى ${price}؟`, confirmLabel: 'حفظ السعر' })) void run(() => setProductPrice(token, p.id, Number(price), reason.trim()), 'تم حفظ السعر.').then((ok) => { if (ok) setPriceFor(null) }) }}>حفظ</button>
           </div>}
         </td>
       </tr>)}</tbody>
@@ -96,6 +98,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
 
 /** Stock receipts review. Approve, or reject with an explicit money outcome the Admin must choose (ReverseCash is preselected). */
 export function AdminInventory({ token, digits, timezone }: Props) {
+  const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ receipts: ApiReceipt[]; products: ApiProduct[] }>(async () => {
     const [receipts, products] = await Promise.all([listStockReceipts(token), listAllProducts(token)])
@@ -124,7 +127,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
       cashReturnShiftId = shift.id
     }
     const label = outcome === 'ReverseCash' ? 'تعود النقدية إلى الخزينة المفتوحة' : 'لا تعود نقدية ويُحمَّل العجز على الموظف'
-    if (!window.confirm(`رفض الاستلام. ${label}. متابعة؟`)) return
+    if (!(await confirm({ title: 'رفض الاستلام', danger: true, confirmLabel: 'رفض الاستلام', message: `رفض الاستلام. ${label}. متابعة؟` }))) return
     if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم رفض الاستلام.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
   }
   const receipts = state.data?.receipts ?? []
@@ -139,7 +142,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
       <p>{receiptStatus(r.status)} · {when(r.createdAt, timezone)} · الإجمالي {formatCurrency(r.totalCost, digits)}{r.rejectionReason ? ` · سبب الرفض: ${r.rejectionReason}` : ''}</p>
       <ul>{r.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul>
       {r.status === 'Pending' && <>
-        <button type="button" disabled={busy} onClick={() => { if (window.confirm('اعتماد هذا الاستلام؟')) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</button>{' '}
+        <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'اعتماد الاستلام', message: 'اعتماد هذا الاستلام؟', confirmLabel: 'اعتماد' })) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</button>{' '}
         <button type="button" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>رفض</button>
         {rejectFor === r.id && <div>
           <label>سبب الرفض <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الرفض" /></label>

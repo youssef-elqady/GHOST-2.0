@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { getCurrentShift, listSales, refundSale, type ApiSale } from '@/lib/ghost-api'
+import { useConfirm } from '@/components/confirm-dialog'
 
 const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -10,6 +11,7 @@ const statusAr: Record<string, string> = { Paid: 'مدفوعة', Refunded: 'مس
 
 /** Invoice list (Staff see their own, Admin all). Admin can refund a whole invoice: needs a reason and an open shift; the cash leaves that shift. */
 export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: boolean }) {
+  const confirm = useConfirm()
   const [sales, setSales] = useState<ApiSale[]>([])
   const [openShiftId, setOpenShiftId] = useState<string | null>(null)
   const [reasons, setReasons] = useState<Record<string, string>>({})
@@ -32,7 +34,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
     const reason = (reasons[sale.id] ?? '').trim()
     if (!openShiftId) { setError('افتح وردية أولًا. الاسترداد يخرج من الوردية المفتوحة.'); return }
     if (reason.length < 3) { setError('اكتب سبب الاسترداد (إجباري).'); return }
-    if (!window.confirm(`استرداد الفاتورة ${sale.invoiceNumber} كاملة بمبلغ ${money(sale.total)} نقدًا من الدرج؟ الاسترداد للفاتورة بالكامل وليس جزئيًا.${toStock[sale.id] ? '\nسيتم إرجاع الأصناف للمخزون بناءً على تأكيدك أنها استُلمت وصالحة للبيع.' : '\nلن يتم إرجاع شيء للمخزون.'}`)) return
+    if (!(await confirm({ title: 'استرداد فاتورة', danger: true, confirmLabel: 'استرداد', message: `استرداد الفاتورة ${sale.invoiceNumber} كاملة بمبلغ ${money(sale.total)} نقدًا من الدرج؟ الاسترداد للفاتورة بالكامل وليس جزئيًا.${toStock[sale.id] ? '\nسيتم إرجاع الأصناف للمخزون بناءً على تأكيدك أنها استُلمت وصالحة للبيع.' : '\nلن يتم إرجاع شيء للمخزون.'}` }))) return
     setBusy(sale.id)
     try {
       await refundSale(token, sale.id, { reason, returnToStock: toStock[sale.id] === true })

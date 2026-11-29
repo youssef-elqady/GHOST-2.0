@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { type DigitMode } from '@/lib/admin-format'
 import { listBackups, listSettings, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = {
   token: string; digits: DigitMode; timezone: string; dark: boolean
@@ -26,6 +27,7 @@ const settingLabels: Record<string, [string, string]> = {
 }
 
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
+  const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ settings: ApiSetting[]; backups: ApiBackup[] }>(async () => {
     const [settings, backups] = await Promise.all([listSettings(token), listBackups(token)])
@@ -65,10 +67,10 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
           return <tr key={s.key}><td>{settingLabels[s.key]?.[0] ?? s.key}</td><td>{settingLabels[s.key]?.[1] ?? s.description}</td>
             <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabels[s.key]?.[0] ?? s.key} /></td>
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
-            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={() => { if (window.confirm(`تغيير ${settingLabels[s.key]?.[0] ?? s.key} إلى ${value}؟`)) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
+            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabels[s.key]?.[0] ?? s.key} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
       <h2>النسخ الاحتياطي</h2>
-      <button type="button" disabled={busy} onClick={() => { if (window.confirm('تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.')) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
+      <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
       {d.backups.length === 0 ? <p>لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
         <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{b.type}</td><td>{b.status}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
     </>}

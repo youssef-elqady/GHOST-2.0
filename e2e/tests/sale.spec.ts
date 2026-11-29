@@ -68,6 +68,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await ap.goto('/admin/inventory'); await ap.waitForTimeout(1500)
   await shot(ap, '03-admin-inventory-pending')
   await ap.getByRole('button', { name: 'اعتماد' }).first().click()
+  await ap.getByTestId('confirm-yes').click() // in-app confirmation replaced the browser's native box
   await expect(ap.getByRole('status')).toContainText('تم اعتماد الاستلام')
   await shot(ap, '04-admin-inventory-approved')
 

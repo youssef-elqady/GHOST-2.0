@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
 import { createDevice, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
+import { useConfirm } from '@/components/confirm-dialog'
 
 const validOptionalRate = z.string().trim().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) > 0), 'أدخل سعرًا موجبًا صالحًا.')
 const deviceSchema = z.object({
@@ -58,6 +59,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   message: string
   onMessage: (message: string) => void
 }) {
+  const confirm = useConfirm()
   const result = use(getDeviceQuery(token, revision))
   const devices = result.status === 'ready' ? result.devices : []
   const [search, setSearch] = useState('')
@@ -112,7 +114,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
       setError('أدخل سعرًا واحدًا على الأقل. لن يتم استبدال الأسعار بقيم افتراضية.')
       return
     }
-    if (!window.confirm(`حفظ أسعار الساعة للجهاز «${device.name}»؟`)) return
+    if (!(await confirm({ title: 'حفظ الأسعار', message: `حفظ أسعار الساعة للجهاز «${device.name}»؟`, confirmLabel: 'حفظ' }))) return
     setSaving(device.id)
     setError('')
     onMessage('')

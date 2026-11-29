@@ -5,12 +5,14 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { type DigitMode } from '@/lib/admin-format'
 import { createStaffUser, listUsers, resetStaffPassword, setStaffActive, type ApiPaged, type ApiUser } from '@/lib/ghost-api'
+import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const roleLabel = (r: string | null) => r === 'Admin' ? 'مدير' : r === 'Staff' ? 'موظف' : r ?? '—'
 
 /** Users: list from GET /api/users, create Staff, reset a Staff password, deactivate/activate. Admin accounts are read only here. */
 export function AdminUsers({ token, timezone }: Props) {
+  const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
   const state = useLoad<ApiPaged<ApiUser>>(() => listUsers(token, { pageSize: 100 }), [token, revision])
   const [userName, setUserName] = useState('')
@@ -55,7 +57,7 @@ export function AdminUsers({ token, timezone }: Props) {
         <td className="admin-mono">{u.userName}</td><td>{u.fullName}</td><td>{roleLabel(u.role)}</td><td>{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
         <td>{u.role === 'Staff' && <>
           <button type="button" disabled={busy} onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPasswordValue('') }}>تغيير كلمة المرور</button>{' '}
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm(u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟')) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
+          <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: u.isActive ? 'إيقاف حساب' : 'تفعيل حساب', danger: u.isActive, confirmLabel: u.isActive ? 'إيقاف' : 'تفعيل', message: u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟' })) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
           {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" maxLength={128} value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}
         </>}</td>
       </tr>)}</tbody>

@@ -54,6 +54,7 @@ test.describe.serial('staff account lifecycle', () => {
 
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('row', { name: new RegExp(staffName) }).getByRole('button', { name: 'إيقاف' }).click()
+    await page.getByTestId('confirm-yes').click() // in-app confirmation replaced the browser's native box
     await expect(page.getByRole('status')).toContainText('تم إيقاف الحساب')
     const blocked = await (await browser.newContext()).newPage()
     await signIn(blocked, '/', staffName, reset)
