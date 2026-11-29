@@ -45,7 +45,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
 
   // 1. Admin adds a product in the UI
   await signIn(ap, '/admin/login', 'e2e_admin'); await ap.waitForURL(/\/admin$/)
-  await ap.goto('/admin/products'); await ap.waitForLoadState('networkidle')
+  await ap.goto('/admin/products'); await ap.waitForTimeout(1500)
   const form = ap.getByRole('form', { name: 'إضافة منتج' })
   await form.getByLabel('الاسم').fill(name)
   await form.getByLabel('سعر البيع (ج.م)').fill('20')
@@ -63,7 +63,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   expect(rc.status()).toBeLessThan(300)
 
   // 3. Admin approves the receipt in the UI
-  await ap.goto('/admin/inventory'); await ap.waitForLoadState('networkidle')
+  await ap.goto('/admin/inventory'); await ap.waitForTimeout(1500)
   await shot(ap, '03-admin-inventory-pending')
   await ap.getByRole('button', { name: 'اعتماد' }).first().click()
   await expect(ap.getByRole('status')).toContainText('تم اعتماد الاستلام')
@@ -72,7 +72,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 4. Staff sells it for cash in the UI
   await signIn(sp, '/', 'e2e_staff'); await expect(sp.getByText('E2E Staff').first()).toBeVisible()
   await sp.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
-  await sp.waitForLoadState('networkidle')
+  await sp.waitForTimeout(1500)
   await sp.getByRole('button', { name: new RegExp(name) }).click()
   await sp.getByRole('button', { name: 'زيادة' }).click()
   await shot(sp, '05-staff-pos-cart')
@@ -82,22 +82,22 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
 
   // 5. Staff starts a session on an available device in the UI
   await sp.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
-  await sp.waitForLoadState('networkidle')
+  await sp.waitForTimeout(1500)
   await sp.locator('button.device-card.available').first().click({ timeout: 20_000 })
   await shot(sp, '07-staff-session-modal')
   await sp.getByRole('button', { name: 'بدء الجلسة' }).click()
   await sp.waitForTimeout(1500)
   await shot(sp, '08-staff-session-started')
   await sp.getByRole('button', { name: /سجل نشاطي/ }).first().click()
-  await sp.waitForLoadState('networkidle')
+  await sp.waitForTimeout(1500)
   await shot(sp, '09-staff-history')
   await sp.getByRole('button', { name: /الفواتير والمدفوعات/ }).first().click()
-  await sp.waitForLoadState('networkidle')
+  await sp.waitForTimeout(1500)
   await shot(sp, '10-staff-invoices')
 
   // 6. Admin sees the results
   for (const [r, n] of [['/sales', '11-admin-sales'], ['/sessions', '12-admin-sessions'], ['/products', '13-admin-products-stock'], ['/cash-reconciliation', '14-admin-reconciliation'], ['/shifts', '15-admin-shifts'], ['', '16-admin-overview'], ['/reports', '17-admin-reports'], ['/audit-logs', '18-admin-audit']]) {
-    await ap.goto('/admin' + r); await ap.waitForLoadState('networkidle')
+    await ap.goto('/admin' + r); await ap.waitForTimeout(1500)
     await shot(ap, n)
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
