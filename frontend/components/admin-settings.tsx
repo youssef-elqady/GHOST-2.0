@@ -41,7 +41,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
   }
   const d = state.data
   return <div className="admin-page-content">
-    <PageHeader title="الإعدادات" description="إعدادات النظام من الخادم، والنسخ الاحتياطي، وتفضيلات العرض لهذا المتصفح." />
+    <PageHeader title="الإعدادات" description="إعدادات النظام والنسخ الاحتياطي وتفضيلات العرض." />
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />

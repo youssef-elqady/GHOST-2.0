@@ -31,7 +31,7 @@ test('admin: every admin page opens on real data', async ({ page }) => {
     await page.goto(route)
     await page.waitForLoadState('networkidle')
     const body = await page.locator('body').innerText()
-    expect.soft(body, `${route} shows demo/unavailable text`).not.toMatch(/توضيحي|Demo|غير متاح/)
+    expect.soft(body, `${route} shows demo/unavailable text`).not.toMatch(/توضيحي|Demo|غير متاح|\bAPI\b|endpoint|الذاكرة/)
     expect.soft(await page.locator('.admin-source--demo, .admin-source--unavailable').count(), `${route} demo badge`).toBe(0)
     await page.screenshot({ path: `test-results/admin-${route.replace(/\//g, '_')}.png`, fullPage: true })
   }

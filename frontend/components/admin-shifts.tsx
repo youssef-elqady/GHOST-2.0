@@ -21,7 +21,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   const items = state.data?.items ?? []
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   const title = mode === 'cash' ? 'مطابقة الخزينة' : 'الشيفتات'
-  const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق، من الخادم مباشرة.' : 'كل الشيفتات المسجلة مع حالتها ونقدية الفتح والإغلاق.'
+  const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق.' : 'كل الشيفتات المسجلة مع حالتها ونقدية الفتح والإغلاق.'
   return <div className="admin-page-content">
     <PageHeader title={title} description={description} />
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
@@ -50,7 +50,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
   const shift = state.data?.shift
   const cash = state.data?.cash
   return <div className="admin-page-content">
-    <PageHeader title="تفاصيل الشيفت" description="بيانات الشيفت ودفتر الخزينة من الخادم." />
+    <PageHeader title="تفاصيل الشيفت" description="بيانات الشيفت وحركات الخزينة." />
     <Link href="/admin/shifts" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الشيفتات</Link>
     <Status loading={state.loading} error={state.error} />
     {shift && cash && <>

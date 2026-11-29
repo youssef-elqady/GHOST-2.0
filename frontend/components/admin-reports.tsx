@@ -41,7 +41,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   return <div className="admin-page-content">
-    <PageHeader title="التقارير" description="أرقام الفترة من الخادم مباشرة. التصدير والطباعة لنفس الأرقام المعروضة." />
+    <PageHeader title="التقارير" description="أرقام الفترة المختارة، مع تصدير Excel وطباعة." />
     {r.picker}
     <Status loading={state.loading} error={state.error} />
     {d && <>
@@ -93,7 +93,7 @@ export function AdminEmployees({ token, digits }: Props) {
   const rows = state.data ?? []
   const m = (v: number) => formatCurrency(v, digits)
   return <div className="admin-page-content">
-    <PageHeader title="الموظفون" description="أداء كل موظف في الفترة من الخادم مباشرة. لإضافة موظف أو تغيير كلمة مروره افتح صفحة المستخدمين." />
+    <PageHeader title="الموظفون" description="أداء كل موظف في الفترة. لإضافة موظف أو تغيير كلمة مروره افتح صفحة المستخدمين." />
     {r.picker}
     <Status loading={state.loading} error={state.error} />
     {state.data && rows.length === 0 && <p>لا توجد بيانات موظفين في الفترة.</p>}

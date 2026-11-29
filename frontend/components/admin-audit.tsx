@@ -19,7 +19,7 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
   const items = state.data?.items ?? []
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   return <div className="admin-page-content">
-    <PageHeader title="سجل التدقيق" description="كل العمليات المسجلة من الخادم، للقراءة فقط." />
+    <PageHeader title="سجل التدقيق" description="كل العمليات المسجلة في النظام." />
     <label>الإجراء <input value={action} onChange={(e) => { setPage(1); setAction(e.target.value) }} placeholder="مثال: Sale.Refunded" aria-label="تصفية حسب الإجراء" /></label>{' '}
     <label>الكيان <input value={entityType} onChange={(e) => { setPage(1); setEntityType(e.target.value) }} placeholder="مثال: Sale" aria-label="تصفية حسب الكيان" /></label>
     <Status loading={state.loading} error={state.error} />

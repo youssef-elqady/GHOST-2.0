@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { changePassword, login, type PasswordChangeRequired } from '@/lib/ghost-api'
 import { useAdminAuth } from '@/lib/admin-auth'
 
@@ -53,14 +53,14 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
         <div className="admin-login-pitch">
           <p>{audience === 'staff' ? 'مساحة الموظفين' : 'مساحة الإدارة'}</p>
           <h1>رؤية واضحة لتشغيل المكان.</h1>
-          <span>تابع الأجهزة والتقارير والإعدادات من لوحة واحدة. تُعرض البيانات التجريبية بوضوح منفصلة عن بيانات النظام.</span>
+          <span>الأجهزة والجلسات والمبيعات والتقارير في مكان واحد.</span>
         </div>
-        <footer><ShieldCheck /> جلسة دخول آمنة — لا تُحفظ بيانات الدخول على هذا الجهاز.</footer>
+        
         <div className="admin-login-geometry" aria-hidden="true" />
       </aside>
       <section className="admin-login-form-side">
         <div className="admin-login-card">
-          <span className="admin-source admin-source--live"><i /> مصادقة عبر GHOST API</span>
+          
           <h2>{step === 'login' ? 'تسجيل الدخول' : 'تغيير كلمة المرور'}</h2>
           <p>{step === 'login' ? (audience === 'staff' ? 'أدخل بيانات حسابك للمتابعة إلى لوحة التشغيل.' : 'أدخل بيانات حساب الإدارة للمتابعة.') : 'يتطلب الحساب كلمة مرور جديدة قبل فتح لوحة الإدارة.'}</p>
           <form className="admin-login-form" onSubmit={submit}>
@@ -73,7 +73,7 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
             <button className="admin-login-submit" type="submit" disabled={busy}>{busy ? 'جارٍ التحقق…' : step === 'login' ? 'تسجيل الدخول' : 'حفظ كلمة المرور'}{!busy && <ArrowLeft />}</button>
           </form>
           {step === 'password' && <button className="admin-back-login" onClick={() => { setStep('login'); setError(''); setPasswordToken('') }}>العودة لتسجيل الدخول</button>}
-          <div className="admin-login-security"><LockKeyhole /><span>رمز الدخول يبقى في الذاكرة فقط ويُحذف عند انتهاء الجلسة.</span></div>
+          
         </div>
       </section>
     </main>

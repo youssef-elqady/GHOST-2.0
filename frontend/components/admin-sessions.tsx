@@ -23,7 +23,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
   const names = new Map((state.data?.devices ?? []).map((d) => [d.id, d.name]))
   const pages = state.data ? Math.max(1, Math.ceil(state.data.list.totalCount / state.data.list.pageSize)) : 1
   return <div className="admin-page-content">
-    <PageHeader title="الجلسات" description="كل الجلسات من الخادم مباشرة، للقراءة فقط." />
+    <PageHeader title="الجلسات" description="كل الجلسات." />
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
@@ -47,7 +47,7 @@ export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props
   const s = state.data?.session
   const names = new Map((state.data?.devices ?? []).map((d) => [d.id, d.name]))
   return <div className="admin-page-content">
-    <PageHeader title="تفاصيل الجلسة" description="المقاطع والإيقافات المؤقتة كما سجلها الخادم. السعر المعروض هو سعر الساعة المطبق وقت التشغيل." />
+    <PageHeader title="تفاصيل الجلسة" description="المقاطع والإيقافات المؤقتة. السعر المعروض هو سعر الساعة وقت التشغيل." />
     <Link href="/admin/sessions" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الجلسات</Link>
     <Status loading={state.loading} error={state.error} />
     {s && <>

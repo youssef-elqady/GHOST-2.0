@@ -17,7 +17,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
   const state = useLoad<ApiSale[]>(() => listSales(token, { status: status || undefined }), [token, status])
   const items = state.data ?? []
   return <div className="admin-page-content">
-    <PageHeader title="المبيعات والفواتير" description="الفواتير من الخادم مباشرة." />
+    <PageHeader title="المبيعات والفواتير" description="كل الفواتير." />
     <label>الحالة <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد فواتير مطابقة.</p>}
@@ -43,7 +43,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
     catch (e) { setPrintErr(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.') }
   }
   return <div className="admin-page-content">
-    <PageHeader title="تفاصيل الفاتورة" description="بنود الفاتورة والإجماليات كما سجلها الخادم." />
+    <PageHeader title="تفاصيل الفاتورة" description="بنود الفاتورة والإجماليات." />
     <Link href="/admin/sales" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الفواتير</Link>
     <Status loading={state.loading} error={state.error} />
     {s && <>

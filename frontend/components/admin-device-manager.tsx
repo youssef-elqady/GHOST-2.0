@@ -46,7 +46,7 @@ function deviceStatusTone(status: string, isActive: boolean) {
 }
 
 function DeviceManagerLoading() {
-  return <div className="admin-loading-state" role="status">جارٍ تحميل الأجهزة من API…</div>
+  return <div className="admin-loading-state" role="status">جارٍ تحميل الأجهزة…</div>
 }
 
 function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, onMessage }: {
@@ -128,10 +128,10 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
 
   const requestError = result.status === 'error' ? result.message : ''
   return <section className="admin-device-manager" aria-label="إدارة الأجهزة">
-    <Alert variant="info"><Gamepad2 aria-hidden="true" /><span><strong>العمليات المتاحة من API</strong><small>عرض الأجهزة وإنشاؤها وتحديث الأسعار المحفوظة فقط. لا تتوفر عمليات صيانة أو تفعيل أو سجل جلسات.</small></span></Alert>
+    
     {(error || requestError) && <Alert variant="warning"><span><strong>تعذر إكمال العملية</strong><small>{error || requestError}</small></span><button className="admin-inline-action" onClick={onRefresh}>إعادة المحاولة</button></Alert>}
     {message && <Alert variant="success"><Check aria-hidden="true" /><span>{message}</span></Alert>}
-    {!deviceId && <section className="admin-device-create"><div><h2>إضافة جهاز</h2><p>أدخل سعرًا واحدًا على الأقل كما يتطلب API؛ لا تُضاف أسعار افتراضية.</p></div>
+    {!deviceId && <section className="admin-device-create"><div><h2>إضافة جهاز</h2><p>أدخل سعرًا واحدًا على الأقل.</p></div>
       <form className="admin-device-form" onSubmit={form.handleSubmit(create)}>
         <label>اسم الجهاز<input {...form.register('name')} aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? 'device-name-error' : undefined} placeholder="مثال: PS5 — 1" maxLength={100} />{form.formState.errors.name && <small id="device-name-error" role="alert">{form.formState.errors.name.message}</small>}</label>
         <label>الفئة<input {...form.register('category')} aria-invalid={Boolean(form.formState.errors.category)} aria-describedby={form.formState.errors.category ? 'device-category-error' : undefined} placeholder="Room" maxLength={100} />{form.formState.errors.category && <small id="device-category-error" role="alert">{form.formState.errors.category.message}</small>}</label>
@@ -141,14 +141,14 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
       </form>
     </section>}
     {deviceId && <Link className="admin-back-link" href="/admin/devices"><ArrowUpLeft aria-hidden="true" />العودة إلى الأجهزة</Link>}
-    <div className="admin-devices-heading"><div><h2>{deviceId ? 'تفاصيل الجهاز' : 'الأجهزة المحفوظة'}</h2><p><span className={`admin-source admin-source--${requestError ? 'unavailable' : 'live'}`}><i aria-hidden="true" />{requestError ? 'غير متاح' : 'مباشر من API'}</span>{!deviceId && ` · ${devices.length} جهاز`}</p></div><button className="admin-secondary-button" onClick={onRefresh}><RefreshCw aria-hidden="true" />تحديث</button></div>
+    <div className="admin-devices-heading"><div><h2>{deviceId ? 'تفاصيل الجهاز' : 'الأجهزة المحفوظة'}</h2><p>{!deviceId && `${devices.length} جهاز`}</p></div><button className="admin-secondary-button" onClick={onRefresh}><RefreshCw aria-hidden="true" />تحديث</button></div>
     {!deviceId && <label className="admin-device-search"><Search aria-hidden="true" /><span className="sr-only">البحث في الأجهزة</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الفئة أو الحالة" /></label>}
-    {requestError ? null : visibleDevices.length === 0 ? <Empty icon={<Gamepad2 aria-hidden="true" />} title={deviceId ? 'لم يتم العثور على الجهاز' : 'لا توجد أجهزة محفوظة'} description={deviceId ? 'تحقق من المعرف أو ارجع إلى قائمة الأجهزة.' : 'أضف جهازًا من النموذج أعلاه أو تحقق من اتصال API.'} /> : groups.map((category) => <section className="admin-device-group" key={category}><header><div><Gamepad2 aria-hidden="true" /><h3>{category || 'بلا فئة'}</h3></div><span>{visibleDevices.filter((device) => device.category === category).length} جهاز</span></header><div className="admin-device-list">{visibleDevices.filter((device) => device.category === category).map((device) => {
+    {requestError ? null : visibleDevices.length === 0 ? <Empty icon={<Gamepad2 aria-hidden="true" />} title={deviceId ? 'لم يتم العثور على الجهاز' : 'لا توجد أجهزة محفوظة'} description={deviceId ? 'تحقق من المعرف أو ارجع إلى قائمة الأجهزة.' : 'أضف جهازًا من النموذج أعلاه.'} /> : groups.map((category) => <section className="admin-device-group" key={category}><header><div><Gamepad2 aria-hidden="true" /><h3>{category || 'بلا فئة'}</h3></div><span>{visibleDevices.filter((device) => device.category === category).length} جهاز</span></header><div className="admin-device-list">{visibleDevices.filter((device) => device.category === category).map((device) => {
       const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
       return <article className="admin-device-row" key={device.id}><div className="admin-device-name"><strong>{device.name}</strong><span className="admin-mono">{device.id}</span><Badge tone={deviceStatusTone(device.status, device.isActive)}>{deviceStatusLabel(device.status, device.isActive)}</Badge>{!deviceId && <Link href={`/admin/devices/${encodeURIComponent(device.id)}`} className="admin-row-link">تفاصيل الجهاز</Link>}</div>
         <label>سعر Single (ج.م / ساعة)<input inputMode="decimal" type="number" step="any" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'single') ? undefined : 'غير محدد'} /></label>
         <label>سعر Multi (ج.م / ساعة)<input inputMode="decimal" type="number" step="any" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'multi') ? undefined : 'غير محدد'} /></label>
-        <small className="admin-device-rate-note">اترك السعر الحالي فارغًا للاحتفاظ به؛ لا تدعم API حذف سعر محفوظ.</small>
+        <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
         <button className="admin-secondary-button" onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)}><Save aria-hidden="true" />{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</button>
       </article>
     })}</div></section>)}

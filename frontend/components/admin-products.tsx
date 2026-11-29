@@ -31,7 +31,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   }
   const items = state.data ?? []
   return <div className="admin-page-content">
-    <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي من الخادم. تغيير السعر يُسجَّل في التدقيق مع السبب." />
+    <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي. تغيير السعر يُسجَّل في التدقيق مع السبب." />
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
@@ -61,7 +61,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   </div>
 }
 
-/** Stock receipts review. Approve, or reject with an explicit money outcome the Admin must choose (the API requires it; no default is preselected). */
+/** Stock receipts review. Approve, or reject with an explicit money outcome the Admin must choose (ReverseCash is preselected). */
 export function AdminInventory({ token, digits, timezone }: Props) {
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ receipts: ApiReceipt[]; products: ApiProduct[] }>(async () => {
@@ -96,7 +96,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   }
   const receipts = state.data?.receipts ?? []
   return <div className="admin-page-content">
-    <PageHeader title="المخزون" description="مراجعة استلامات البضاعة من الخادم. الموافقة والرفض عمليات مسجلة في التدقيق." />
+    <PageHeader title="المخزون" description="مراجعة استلامات البضاعة. الموافقة والرفض عمليات مسجلة في التدقيق." />
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />

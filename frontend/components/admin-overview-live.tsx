@@ -17,7 +17,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   return <div className="admin-page-content">
-    <PageHeader title="نظرة عامة" description="أرقام اليوم من الخادم مباشرة." />
+    <PageHeader title="نظرة عامة" description="ملخص اليوم." />
     <Status loading={state.loading} error={state.error} />
     {d && <>
       <dl>
