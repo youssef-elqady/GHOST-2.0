@@ -49,6 +49,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   const form = ap.getByRole('form', { name: 'إضافة منتج' })
   await form.getByLabel('الاسم').fill(name)
   await form.getByLabel('سعر البيع (ج.م)').fill('20')
+  await expect(form.getByTestId('name-counter')).toContainText('/ 150')
+  await expect(form.getByLabel('وحدة البيع')).toHaveValue('قطعة')
   await shot(ap, '01-admin-add-product-form')
   await form.getByRole('button', { name: 'إضافة' }).click()
   await expect(ap.getByRole('status')).toContainText('تمت إضافة المنتج')

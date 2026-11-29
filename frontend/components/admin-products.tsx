@@ -47,12 +47,12 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي. تغيير السعر يُسجَّل في التدقيق مع السبب." />
     <form aria-label="إضافة منتج" onSubmit={(e) => void addProduct(e)}>
       <h2>إضافة منتج</h2>
-      <label>الاسم <input required value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
-      <label>الباركود (اختياري) <input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
+      <label>الاسم <input required maxLength={150} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /><small data-testid="name-counter">{np.name.length} / 150</small>{np.name.trim() !== '' && /^[0-9٠-٩\s.,-]+$/.test(np.name) && <small role="alert" style={{ color: '#b42318' }}>الاسم أرقام فقط. تأكد أنه اسم المنتج.</small>}</label>
+      <label>الباركود (اختياري) <input dir="ltr" maxLength={64} value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
       <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-      <label>الوحدة <input required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
-      <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} /></label>
-      <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} /></label>
+      <label>وحدة البيع <select required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })}>{['قطعة', 'زجاجة', 'علبة', 'كوب', 'كيس', 'كرتونة'].map((u) => <option key={u} value={u}>{u}</option>)}</select><small>تُقاس بها الكمية، مثل قطعة أو زجاجة. عدد الوحدات يُسجَّل عند التوريد.</small></label>
+      <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} />{np.price.trim() !== '' && !(Number(np.price) >= 0) && <small role="alert" style={{ color: '#b42318' }}>اكتب سعرًا صحيحًا بالأرقام.</small>}</label>
+      <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} />{!(Number(np.minStock) >= 0) && <small role="alert" style={{ color: '#b42318' }}>اكتب عددًا صحيحًا لا يقل عن صفر.</small>}</label>
       <button type="submit" disabled={busy || !validNew}>إضافة</button>
     </form>
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
