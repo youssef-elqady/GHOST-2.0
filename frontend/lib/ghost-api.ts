@@ -1,4 +1,4 @@
-import { translateServerMessage } from './server-messages'
+import { translateServerMessage } from './server-messages.ts'
 export type ApiDeviceRate = { id: string; playType: 'Single' | 'Multi' | string; hourlyRate: number }
 export type ApiDevice = { id: string; name: string; category: string; status: string; isActive: boolean; rates: ApiDeviceRate[] }
 export type RateInput = { playType: 'Single' | 'Multi'; hourlyRate: number }
