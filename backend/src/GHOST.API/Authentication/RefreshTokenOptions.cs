@@ -9,6 +9,14 @@ public sealed record RefreshTokenOptions
     /// <summary>Admin and staff screens keep separate refresh cookies, so both can be signed in in one browser.</summary>
     public static string CookieNameFor(Microsoft.AspNetCore.Http.HttpRequest request) =>
         string.Equals(request.Headers[PortalHeaderName].ToString(), "admin", StringComparison.OrdinalIgnoreCase) ? AdminCookieName : CookieName;
+    /// <summary>Own cookie first; when the browser has only the other portal's cookie (an admin who signed in on the staff entry), use that one.</summary>
+    public static string? ReadRefreshCookie(Microsoft.AspNetCore.Http.HttpRequest request)
+    {
+        var own = CookieNameFor(request);
+        var other = own == AdminCookieName ? CookieName : AdminCookieName;
+        return request.Cookies.TryGetValue(own, out var v) && !string.IsNullOrEmpty(v) ? v
+            : request.Cookies.TryGetValue(other, out var o) ? o : null;
+    }
     public const string CookiePath = "/api/auth";
     public const string RequestHeaderName = "X-GHOST-Request";
     public const string RequestHeaderValue = "1";

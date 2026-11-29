@@ -292,7 +292,7 @@ public sealed class AuthController : ControllerBase
         if (!RefreshRequestGuard.IsTrusted(Request, _refreshOptions))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "untrusted_request" });
 
-        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieNameFor(Request), out var rawToken);
+        var rawToken = RefreshTokenOptions.ReadRefreshCookie(Request);
         var result = await _refreshTokens.RotateAsync(rawToken, cancellationToken);
 
         switch (result.Outcome)
@@ -361,7 +361,7 @@ public sealed class AuthController : ControllerBase
         if (!RefreshRequestGuard.IsTrusted(Request, _refreshOptions))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "untrusted_request" });
 
-        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieNameFor(Request), out var rawToken);
+        var rawToken = RefreshTokenOptions.ReadRefreshCookie(Request);
         var revoked = await _refreshTokens.RevokeFamilyByTokenAsync(
             rawToken,
             RefreshTokenService.LogoutReason,
