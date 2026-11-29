@@ -390,15 +390,28 @@
 
 /* Invoice printing: only the receipt is printed. */
 .print-only { display: none; }
+/* Print. Pages print as A4, RTL, black on white, without navigation or buttons.
+   The POS receipt prints as an 80mm slip: it sets body.receipt-printing, which hides everything but the slip. */
+.print-only{display:none}
+@page{size:A4;margin:12mm}
 @media print {
-  body * { visibility: hidden; }
-  .print-only, .print-only * { visibility: visible; }
-  .print-only { display: block; position: absolute; inset: 0 auto auto 0; width: 80mm; padding: 4mm; }
+  html,body{background:#fff !important;color:#000 !important}
+  .no-print,.admin-sidebar,.admin-topbar,.admin-footer,.admin-scrim,.sidebar,.topbar,.modal-backdrop,.ghost-backdrop,.theme-toggle,nav,button:not(.print-keep){display:none !important}
+  .admin-v2,.app-shell,.admin-shell{display:block !important;min-height:0 !important}
+  .admin-page-content,.content-area,main{width:100% !important;max-width:none !important;margin:0 !important;padding:0 !important;box-shadow:none !important}
+  .admin-table-scroll{overflow:visible !important}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{border:1px solid #999;padding:4px 6px;text-align:right}
+  thead{display:table-header-group}tr{break-inside:avoid}
+  h1,h2,h3{break-after:avoid}
+  .admin-stat-card,.admin-card,.panel{box-shadow:none !important;border:1px solid #bbb !important;break-inside:avoid;background:#fff !important}
+  a{color:#000;text-decoration:none}
+  body.receipt-printing *{visibility:hidden}
+  body.receipt-printing .print-only,body.receipt-printing .print-only *{visibility:visible}
+  body.receipt-printing .print-only{display:block !important}
 }
-
-@media print {
-  .no-print, .admin-sidebar, .admin-topbar, .admin-footer, .admin-scrim { display: none !important; }
-  .admin-v2 { display: block !important; }
+@media print and (min-width:0){
+  body.receipt-printing .print-only{position:absolute;top:0;inset-inline-start:0;width:80mm;padding:4mm;font-size:12px}
 }
 
 /* Admin content: one consistent look for stat cards, forms, tables and lists */

@@ -71,7 +71,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     try {
       const result = await printInvoice(token, saleId)
       setReceipt(result.sale)
-      setTimeout(() => window.print(), 50)
+      setTimeout(() => {
+        document.body.classList.add('receipt-printing')
+        window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
+        window.print()
+      }, 50)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر تسجيل الطباعة.')
     } finally {
