@@ -66,7 +66,7 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   await s.page.getByRole('button', { name: /شيفتي/ }).first().click()
   await expect(s.page.getByTestId('drawer-withdrawals')).toBeVisible()
   await expect(s.page.getByText('أكياس نظافة')).toBeVisible()
-  await expect(s.page.getByText(/عجز|الرصيد المتوقع/)).toHaveCount(0)
+  await expect(s.page.getByText(/الرصيد المتوقع|النقدية المتوقعة/)).toHaveCount(0)
   await s.page.screenshot({ path: 'test-results/zz9-staff-withdrawals.png', fullPage: true })
   await s.page.getByRole('button', { name: /توريد المخزون/ }).first().click()
   await settle(s.page)

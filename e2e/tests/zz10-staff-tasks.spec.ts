@@ -34,7 +34,8 @@ test('admin creates a task, staff sees and completes it, admin sees it done', as
   const mine = await (await request.get(`${API}/api/staff-tasks`, { headers: S })).json()
   expect((mine as { title: string }[]).some((t) => t.title === title)).toBe(true)
   await st.page.getByTestId('staff-tasks').locator('li', { hasText: title }).getByTestId('task-done').click()
-  await expect(st.page.getByTestId('staff-tasks')).not.toContainText(title)
+  // the card disappears when no task is left, so count the task rows instead of reading the card
+  await expect(st.page.getByTestId('staff-tasks').locator('li', { hasText: title })).toHaveCount(0)
 
   // admin sees it as done
   await admin.page.reload()

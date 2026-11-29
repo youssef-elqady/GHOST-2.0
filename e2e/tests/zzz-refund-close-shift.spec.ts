@@ -27,7 +27,7 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   await s.page.getByRole('button', { name: /شيفتي/ }).first().click()
   await expect(s.page.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible()
   await s.page.screenshot({ path: 'test-results/close-1-form.png', fullPage: true })
-  await s.page.locator('input[inputmode="decimal"]').first().fill('500')
+  await s.page.getByLabel('النقدية المعدودة (ج.م)').fill('500')
   await s.page.getByLabel(/سبب الفرق/).fill('فرق متوقع بعد الاسترداد في الاختبار')
   await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
   await s.page.waitForTimeout(2000)
