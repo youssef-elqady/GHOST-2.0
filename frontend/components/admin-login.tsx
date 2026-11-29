@@ -1,5 +1,6 @@
 'use client'
 
+import { ThemeToggle } from '@/components/theme-toggle'
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
@@ -50,6 +51,7 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
 
   return (
     <main className="admin-login-page" dir="rtl">
+    <div className="login-theme"><ThemeToggle /></div>
     <GhostBackdrop />
       <aside className="admin-login-aside">
         <Link href="/" className="admin-login-brand" aria-label="GHOST الرئيسية"><span className="admin-login-brand-mark"><GhostMark size={22} /></span> GHOST</Link>

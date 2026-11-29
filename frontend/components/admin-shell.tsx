@@ -1,5 +1,6 @@
 'use client'
 
+import { useTheme } from '@/components/theme-provider'
 import { GhostMark } from '@/components/ghost-mark'
 import { GhostBackdrop } from '@/components/ghost-backdrop'
 import Link from 'next/link'
@@ -66,7 +67,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const [openGroups, setOpenGroups] = useState<string[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [initialPreferences] = useState(readAdminPreferences)
-  const [dark, setDark] = useState(initialPreferences.dark)
+  const { isDark: dark, setTheme } = useTheme()
   const [digits, setDigits] = useState<DigitMode>(initialPreferences.digits)
   const [timezone, setTimezone] = useState(initialPreferences.timezone)
   const title = useMemo(() => titles[section] ?? 'لوحة الإدارة', [section])
@@ -79,8 +80,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   if (!token) return <main className="admin-boot" aria-live="polite">جارٍ التحقق من جلسة الإدارة…</main>
   if (user && !user.roles.includes('Admin')) return <main className="admin-boot" aria-live="polite" dir="rtl">جارٍ التحويل…</main>
   const changeTheme = (nextDark: boolean) => {
-    window.localStorage.setItem('ghost-admin-theme', nextDark ? 'dark' : 'light')
-    setDark(nextDark)
+    setTheme(nextDark ? 'dark' : 'light')
   }
   const navLink = ({ key, label, icon: Icon }: (typeof items)[number]) => <Link key={key} href={key === 'overview' ? '/admin' : `/admin/${key}`} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined} aria-current={section === key ? 'page' : undefined} className={`admin-nav-link ${section === key ? 'is-active' : ''}`} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" /><span>{label}</span></Link>
   const logout = () => { void endSession().then(() => router.replace('/admin/login')) }
