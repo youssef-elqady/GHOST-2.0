@@ -3,7 +3,7 @@
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
-import { categoryLabel } from '@/lib/labels'
+import { categoryLabel, itemDescriptionLabel } from '@/lib/labels'
 import { LiveTimer } from '@/components/session-live'
 import { StaffPos } from '@/components/staff-pos'
 import { SessionControls } from '@/components/staff-session-controls'
@@ -145,7 +145,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand-row">
           <div className="brand-mark"><GhostMark size={22} /></div>
-          <div><strong>GHOST</strong><span>PLAYSTATION LOUNGE</span></div>
+          <div><strong>GHOST</strong><span>صالة الألعاب</span></div>
           <button className="icon-button mobile-close" aria-label="إغلاق القائمة" onClick={() => setMobileNav(false)}><X size={18} /></button>
         </div>
         <div className="venue-card"><span className="venue-dot" />نقطة التشغيل</div>
@@ -206,7 +206,7 @@ function HistoryView({ token }: { token: string }) {
         const deviceName = new Map(devices.map((d) => [d.id, d.name]))
         const num = new Intl.NumberFormat('ar-EG-u-nu-latn')
         const items: HistoryRow[] = [
-          ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${i.description} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: x.status === 'Refunded' ? 'مستردة' : 'مدفوعة', tone: x.status === 'Refunded' ? 'warn' : 'ok', amount: x.total })),
+          ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${itemDescriptionLabel(i.description)} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: x.status === 'Refunded' ? 'مستردة' : 'مدفوعة', tone: x.status === 'Refunded' ? 'warn' : 'ok', amount: x.total })),
           ...sessions.items.map((x): HistoryRow => ({ at: x.startedAt, kind: 'session', title: `جلسة لعب${x.currentDeviceId && deviceName.get(x.currentDeviceId) ? ` · ${deviceName.get(x.currentDeviceId)}` : ''}`, detail: x.status === 'Active' ? 'قيد التشغيل الآن' : x.status === 'Completed' ? 'انتهت وبانتظار الفاتورة أو تمت فوترتها' : 'ملغاة', badge: x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة', tone: x.status === 'Active' ? 'ok' : x.status === 'Completed' ? 'muted' : 'warn' })),
         ].sort((p, q) => q.at.localeCompare(p.at))
         setRows(items)

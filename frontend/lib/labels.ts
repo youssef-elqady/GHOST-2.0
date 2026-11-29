@@ -33,3 +33,7 @@ export const timezoneLabel = (zone: string) => TIMEZONE[zone] ?? zone
 export const categoryLabel = (category: string) => category.split(/\s+/).map((w) => CATEGORY[w] ?? w).join(' ')
 export const AUDIT_ACTIONS = Object.keys(AUDIT).filter((k) => k.split('.').length === 2)
 export const ENTITY_TYPES = Object.keys(ENTITY)
+const ITEM: Record<string, string> = { 'Gaming session': 'وقت اللعب', 'Gaming': 'وقت اللعب' }
+/** Invoice line text: the server names the gaming line in English. Products keep the name the owner typed. */
+export const itemDescriptionLabel = (d: string) => ITEM[d] ?? d
+export const actorLabel = (actorType: string) => (actorType === 'System' ? 'النظام' : actorType)

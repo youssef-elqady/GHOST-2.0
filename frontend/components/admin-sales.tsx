@@ -1,5 +1,6 @@
 'use client'
 
+import { itemDescriptionLabel } from '@/lib/labels'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
@@ -58,7 +59,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
       </dl>
       <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
-        <tbody>{s.items.map((it, i) => <tr key={i}><td>{it.description}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
+        <tbody>{s.items.map((it, i) => <tr key={i}><td>{itemDescriptionLabel(it.description)}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
       </table></div>
       <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
       {printMsg && <p role="status">{printMsg}</p>}

@@ -1,6 +1,6 @@
 'use client'
 
-import { AUDIT_ACTIONS, ENTITY_TYPES, auditActionLabel, entityTypeLabel } from '@/lib/labels'
+import { actorLabel, AUDIT_ACTIONS, ENTITY_TYPES, auditActionLabel, entityTypeLabel } from '@/lib/labels'
 import { Fragment, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -28,7 +28,7 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">المستخدم</th><th scope="col">الإجراء</th><th scope="col">الكيان</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((a) => <Fragment key={a.id}>
-        <tr><td>{when(a.at, timezone)}</td><td>{a.userName ?? a.actorType}</td><td>{auditActionLabel(a.action)}</td><td>{entityTypeLabel(a.entityType)}</td>
+        <tr><td>{when(a.at, timezone)}</td><td>{a.userName ?? actorLabel(a.actorType)}</td><td>{auditActionLabel(a.action)}</td><td>{entityTypeLabel(a.entityType)}</td>
           <td>{(a.oldValues || a.newValues) && <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? 'إخفاء' : 'القيم'}</button>}</td></tr>
         {open === a.id && <tr><td colSpan={5}><pre dir="ltr" style={{ whiteSpace: 'pre-wrap' }}>{a.oldValues ? `قبل: ${a.oldValues}\n` : ''}{a.newValues ? `بعد: ${a.newValues}` : ''}</pre></td></tr>}
       </Fragment>)}</tbody>

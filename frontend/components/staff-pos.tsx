@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
+import { itemDescriptionLabel } from '@/lib/labels'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
@@ -122,7 +123,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
     {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p><button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
-    {receipt && <div className="print-only" dir="rtl"><h2>GHOST</h2><p>فاتورة {receipt.invoiceNumber}</p><table><tbody>{receipt.items.map((i, n) => <tr key={n}><td>{i.description}</td><td>{i.quantity}</td><td>{money(i.lineTotal)}</td></tr>)}</tbody></table>{receipt.discountAmount > 0 && <p>خصم: {money(receipt.discountAmount)}</p>}<p><b>الإجمالي: {money(receipt.total)}</b></p></div>}
+    {receipt && <div className="print-only" dir="rtl"><h2>GHOST</h2><p>فاتورة {receipt.invoiceNumber}</p><table><tbody>{receipt.items.map((i, n) => <tr key={n}><td>{itemDescriptionLabel(i.description)}</td><td>{i.quantity}</td><td>{money(i.lineTotal)}</td></tr>)}</tbody></table>{receipt.discountAmount > 0 && <p>خصم: {money(receipt.discountAmount)}</p>}<p><b>الإجمالي: {money(receipt.total)}</b></p></div>}
     <div className="pos-layout">
     <div className="pos-products">
     <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
