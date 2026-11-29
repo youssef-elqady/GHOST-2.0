@@ -1,0 +1,67 @@
+'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { PageHeader } from '@/components/ui/page-header'
+import { Status, useLoad, when } from '@/components/admin-common'
+import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { getDevices, getSession, listSessions, type ApiDevice, type ApiPaged, type ApiSessionDetail, type ApiSessionSummary } from '@/lib/ghost-api'
+
+const PAGE_SIZE = 25
+const statusLabel = (s: string) => s === 'Active' ? 'نشطة' : s === 'Completed' ? 'مكتملة' : s === 'Cancelled' ? 'ملغاة' : s
+type Props = { token: string; digits: DigitMode; timezone: string }
+
+export function AdminSessionList({ token, digits, timezone }: Props) {
+  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState('')
+  const state = useLoad<{ list: ApiPaged<ApiSessionSummary>; devices: ApiDevice[] }>(async () => {
+    const [list, devices] = await Promise.all([listSessions(token, { status: status || undefined, page, pageSize: PAGE_SIZE }), getDevices(token)])
+    return { list, devices }
+  }, [token, page, status])
+  const items = state.data?.list.items ?? []
+  const names = new Map((state.data?.devices ?? []).map((d) => [d.id, d.name]))
+  const pages = state.data ? Math.max(1, Math.ceil(state.data.list.totalCount / state.data.list.pageSize)) : 1
+  return <div className="admin-page-content">
+    <PageHeader title="الجلسات" description="كل الجلسات من الخادم مباشرة، للقراءة فقط." />
+    <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
+    <Status loading={state.loading} error={state.error} />
+    {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
+    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
+      <thead><tr><th scope="col">البداية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col" /></tr></thead>
+      <tbody>{items.map((s) => <tr key={s.id}>
+        <td>{when(s.startedAt, timezone)}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
+        <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
+        <td><Link href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
+      </tr>)}</tbody>
+    </table></div>}
+    {state.data && <nav aria-label="الصفحات"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
+  </div>
+}
+
+export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props & { sessionId: string }) {
+  const state = useLoad<{ session: ApiSessionDetail; devices: ApiDevice[] }>(async () => {
+    const [session, devices] = await Promise.all([getSession(token, sessionId), getDevices(token)])
+    return { session, devices }
+  }, [token, sessionId])
+  const s = state.data?.session
+  const names = new Map((state.data?.devices ?? []).map((d) => [d.id, d.name]))
+  return <div className="admin-page-content">
+    <PageHeader title="تفاصيل الجلسة" description="المقاطع والإيقافات المؤقتة كما سجلها الخادم. السعر المعروض هو سعر الساعة المطبق وقت التشغيل." />
+    <Link href="/admin/sessions" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الجلسات</Link>
+    <Status loading={state.loading} error={state.error} />
+    {s && <>
+      <dl>
+        <div><dt>الحالة</dt><dd>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</dd></div>
+        <div><dt>البداية</dt><dd>{when(s.startedAt, timezone)}</dd></div>
+        {s.cancelledAt && <div><dt>وقت الإلغاء</dt><dd>{when(s.cancelledAt, timezone)}</dd></div>}
+        {s.cancellationReason && <div><dt>سبب الإلغاء</dt><dd>{s.cancellationReason}</dd></div>}
+      </dl>
+      <h3>المقاطع</h3>
+      {s.segments.map((g, i) => <div key={g.id}>
+        <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : g.playType} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
+        {g.pauses.length > 0 && <ul>{g.pauses.map((p, j) => <li key={j}>إيقاف مؤقت: {when(p.startedAt, timezone)} → {when(p.endedAt, timezone)}{p.reason ? ` · ${p.reason}` : ''}</li>)}</ul>}
+      </div>)}
+    </>}
+  </div>
+}

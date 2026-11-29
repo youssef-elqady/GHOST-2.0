@@ -135,3 +135,7 @@ export function listShifts(token: string, query: { status?: string; staffUserId?
 }
 export function getShift(token: string, id: string) { return request<ApiShift>(`/api/shifts/${enc(id)}`, undefined, token) }
 export function getShiftCash(token: string, id: string) { return request<ApiCashSummary>(`/api/shifts/${enc(id)}/cash`, undefined, token) }
+export type ApiSegment = { id: string; deviceId: string; playType: string; appliedHourlyRate: number; startedAt: string; endedAt: string | null; pauses: { startedAt: string; endedAt: string | null; reason: string | null }[] }
+export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; segments: ApiSegment[] }
+export function getSession(token: string, id: string) { return request<ApiSessionDetail>(`/api/sessions/${enc(id)}`, undefined, token) }
+export function getSale(token: string, id: string) { return request<ApiSale>(`/api/sales/${enc(id)}`, undefined, token) }

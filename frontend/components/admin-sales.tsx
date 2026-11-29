@@ -1,0 +1,68 @@
+'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { PageHeader } from '@/components/ui/page-header'
+import { Status, useLoad, when } from '@/components/admin-common'
+import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { getSale, listSales, printInvoice, type ApiSale } from '@/lib/ghost-api'
+
+const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s
+type Props = { token: string; digits: DigitMode; timezone: string }
+
+/** Invoices list. The API returns every invoice for Admin; the page filters by status only. */
+export function AdminSaleList({ token, digits, timezone }: Props) {
+  const [status, setStatus] = useState('')
+  const state = useLoad<ApiSale[]>(() => listSales(token, { status: status || undefined }), [token, status])
+  const items = state.data ?? []
+  return <div className="admin-page-content">
+    <PageHeader title="المبيعات والفواتير" description="الفواتير من الخادم مباشرة." />
+    <label>الحالة <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
+    <Status loading={state.loading} error={state.error} />
+    {!state.loading && !state.error && items.length === 0 && <p>لا توجد فواتير مطابقة.</p>}
+    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
+      <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col" /></tr></thead>
+      <tbody>{items.map((s) => <tr key={s.id}>
+        <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{statusLabel(s.status)}</td>
+        <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
+        <td><Link href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
+      </tr>)}</tbody>
+    </table></div>}
+  </div>
+}
+
+export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { saleId: string }) {
+  const state = useLoad<ApiSale>(() => getSale(token, saleId), [token, saleId])
+  const [printMsg, setPrintMsg] = useState('')
+  const [printErr, setPrintErr] = useState('')
+  const s = state.data
+  async function print() {
+    setPrintErr(''); setPrintMsg('')
+    try { const r = await printInvoice(token, saleId); setPrintMsg(r.label); window.print() }
+    catch (e) { setPrintErr(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.') }
+  }
+  return <div className="admin-page-content">
+    <PageHeader title="تفاصيل الفاتورة" description="بنود الفاتورة والإجماليات كما سجلها الخادم." />
+    <Link href="/admin/sales" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الفواتير</Link>
+    <Status loading={state.loading} error={state.error} />
+    {s && <>
+      <dl>
+        <div><dt>رقم الفاتورة</dt><dd className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</dd></div>
+        <div><dt>الحالة</dt><dd>{statusLabel(s.status)}</dd></div>
+        <div><dt>الوقت</dt><dd>{when(s.createdAt, timezone)}</dd></div>
+        <div><dt>المجموع قبل الخصم</dt><dd className="admin-mono">{formatCurrency(s.subtotal, digits)}</dd></div>
+        <div><dt>الخصم</dt><dd className="admin-mono">{formatCurrency(s.discountAmount, digits)}</dd></div>
+        <div><dt>الإجمالي</dt><dd className="admin-mono">{formatCurrency(s.total, digits)}</dd></div>
+        <div><dt>المدفوع</dt><dd className="admin-mono">{formatCurrency(s.paidTotal, digits)}</dd></div>
+      </dl>
+      <div className="admin-table-scroll"><table className="admin-data-table">
+        <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
+        <tbody>{s.items.map((it, i) => <tr key={i}><td>{it.description}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
+      </table></div>
+      <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
+      {printMsg && <p role="status">{printMsg}</p>}
+      {printErr && <p role="alert" className="admin-login-error">{printErr}</p>}
+    </>}
+  </div>
+}

@@ -1,36 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Status, useLoad, when } from '@/components/admin-common'
 import { PageHeader } from '@/components/ui/page-header'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
 
 const PAGE_SIZE = 25
-const when = (iso: string | null, timezone: string) => iso ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(iso)) : '—'
 const statusLabel = (s: string) => s === 'Open' ? 'مفتوحة' : s === 'Closed' ? 'مغلقة' : s
 
 type Props = { token: string; digits: DigitMode; timezone: string }
-
-function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const key = JSON.stringify(deps)
-  const [done, setDone] = useState<{ key: string; data?: T; error?: string }>({ key: '' })
-  useEffect(() => {
-    let live = true
-    load().then((data) => { if (live) setDone({ key, data }) }, (e) => { if (live) setDone({ key, error: e instanceof Error ? e.message : 'تعذر التحميل.' }) })
-    return () => { live = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  const loading = done.key !== key
-  return { data: loading ? undefined : done.data, error: loading ? undefined : done.error, loading }
-}
-
-function Status({ loading, error }: { loading: boolean; error?: string }) {
-  if (loading) return <p aria-live="polite">جارٍ التحميل…</p>
-  if (error) return <p role="alert" className="admin-login-error">{error}</p>
-  return null
-}
 
 /** Shifts list (mode "shifts") or closed-shift cash reconciliation list (mode "cash"). Real data from GET /api/shifts. */
 export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode: 'shifts' | 'cash' }) {
