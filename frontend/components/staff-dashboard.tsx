@@ -1,5 +1,6 @@
 'use client'
 
+import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
 import { StaffPos } from '@/components/staff-pos'
@@ -140,7 +141,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
     <main className="app-shell" dir="rtl">
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand-row">
-          <div className="brand-mark">G</div>
+          <div className="brand-mark"><GhostMark size={20} /></div>
           <div><strong>GHOST</strong><span>PLAYSTATION LOUNGE</span></div>
           <button className="icon-button mobile-close" aria-label="إغلاق القائمة" onClick={() => setMobileNav(false)}><X size={18} /></button>
         </div>

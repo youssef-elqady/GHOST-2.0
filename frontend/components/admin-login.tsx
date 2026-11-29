@@ -1,5 +1,6 @@
 'use client'
 
+import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -51,7 +52,7 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
     <main className="admin-login-page" dir="rtl">
     <GhostBackdrop />
       <aside className="admin-login-aside">
-        <Link href="/" className="admin-login-brand" aria-label="GHOST الرئيسية"><span className="admin-login-brand-mark">G</span> GHOST</Link>
+        <Link href="/" className="admin-login-brand" aria-label="GHOST الرئيسية"><span className="admin-login-brand-mark"><GhostMark size={20} /></span> GHOST</Link>
         <div className="admin-login-pitch">
           <p>{audience === 'staff' ? 'مساحة الموظفين' : 'مساحة الإدارة'}</p>
           <h1>رؤية واضحة لتشغيل المكان.</h1>
