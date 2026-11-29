@@ -157,7 +157,7 @@ public sealed class AuthController : ControllerBase
 
         var roles = await _userManager.GetRolesAsync(user);
         var refreshToken = await _refreshTokens.StartFamilyAsync(user.Id, cancellationToken);
-        SetRefreshCookie(refreshToken);
+        SetLoginRefreshCookie(refreshToken, roles);
         var accessToken = _tokenService.CreateAccessToken(user, roles, refreshToken.FamilyId);
         await _auditWriter.WriteUserAsync(
             user.Id,
@@ -270,7 +270,7 @@ public sealed class AuthController : ControllerBase
 
         var roles = await _userManager.GetRolesAsync(user);
         var refreshToken = await _refreshTokens.StartFamilyAsync(user.Id, cancellationToken);
-        SetRefreshCookie(refreshToken);
+        SetLoginRefreshCookie(refreshToken, roles);
         var accessToken = _tokenService.CreateAccessToken(user, roles, refreshToken.FamilyId);
 
         return Ok(new AuthenticatedResponse(
@@ -377,6 +377,29 @@ public sealed class AuthController : ControllerBase
 
         ClearRefreshCookie();
         return NoContent();
+    }
+
+    /// <summary>
+    /// A new sign-in must never leave a refresh cookie of a different person where the other screen will read it.
+    /// The admin screen reads its own cookie first, so a leftover staff session there made an admin who signed in on the
+    /// staff entry bounce between "/" and "/admin". Rules:
+    ///  - a non-admin who signs in on the admin screen gets the staff cookie, never the admin one;
+    ///  - an admin who signs in on the staff entry gets the staff cookie and any stale admin cookie is removed,
+    ///    so the admin screen falls back to the fresh admin session.
+    /// </summary>
+    private void SetLoginRefreshCookie(IssuedRefreshToken token, IEnumerable<string> roles)
+    {
+        var isAdmin = roles.Contains("Admin", StringComparer.Ordinal);
+        var viaAdminScreen = RefreshTokenOptions.CookieNameFor(Request) == RefreshTokenOptions.AdminCookieName;
+        var name = isAdmin && viaAdminScreen ? RefreshTokenOptions.AdminCookieName : RefreshTokenOptions.CookieName;
+        Response.Cookies.Append(
+            name,
+            token.RawValue,
+            RefreshRequestGuard.CreateCookieOptions(_environment.IsDevelopment(), token.ExpiresAtUtc));
+        if (isAdmin && !viaAdminScreen)
+            Response.Cookies.Delete(
+                RefreshTokenOptions.AdminCookieName,
+                RefreshRequestGuard.CreateCookieOptions(_environment.IsDevelopment(), null));
     }
 
     private void SetRefreshCookie(IssuedRefreshToken token) =>
