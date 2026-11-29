@@ -88,6 +88,13 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await sp.getByRole('button', { name: 'بدء الجلسة' }).click()
   await sp.waitForTimeout(1500)
   await shot(sp, '08-staff-session-started')
+  // 5b. Staff ends the running session; it must leave the running state and bill gaming time
+  await sp.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
+  await shot(sp, '08b-staff-session-manage')
+  await sp.getByRole('button', { name: 'إنهاء الجلسة' }).click()
+  await sp.waitForTimeout(2000)
+  await shot(sp, '08c-staff-session-ended')
+  await expect(sp.locator('button.device-card', { hasText: 'قيد التشغيل' })).toHaveCount(0)
   await sp.getByRole('button', { name: /سجل نشاطي/ }).first().click()
   await sp.waitForTimeout(1500)
   await shot(sp, '09-staff-history')
