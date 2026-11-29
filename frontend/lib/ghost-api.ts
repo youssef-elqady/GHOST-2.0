@@ -139,3 +139,13 @@ export type ApiSegment = { id: string; deviceId: string; playType: string; appli
 export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; segments: ApiSegment[] }
 export function getSession(token: string, id: string) { return request<ApiSessionDetail>(`/api/sessions/${enc(id)}`, undefined, token) }
 export function getSale(token: string, id: string) { return request<ApiSale>(`/api/sales/${enc(id)}`, undefined, token) }
+export type ApiAuditLog = { id: string; userId: string | null; userName: string | null; actorType: string; action: string; entityType: string; entityId: string | null; oldValues: string | null; newValues: string | null; at: string }
+export function listAuditLogs(token: string, query: { action?: string; entityType?: string; from?: string; to?: string; page?: number; pageSize?: number } = {}) {
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
+  return request<ApiPaged<ApiAuditLog>>(`/api/audit-logs${qs ? `?${qs}` : ''}`, undefined, token)
+}
+export type ApiUser = { id: string; userName: string; fullName: string; email: string | null; role: string | null; isActive: boolean; mustChangePassword: boolean; createdAt: string }
+export function listUsers(token: string, query: { role?: string; isActive?: boolean; page?: number; pageSize?: number } = {}) {
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
+  return request<ApiPaged<ApiUser>>(`/api/users${qs ? `?${qs}` : ''}`, undefined, token)
+}
