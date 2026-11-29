@@ -125,6 +125,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await expect(sheet).toContainText('التاريخ والوقت')
   await expect(sheet).toContainText('الكاشير')
   await expect(sheet).toContainText('وقت اللعب')
+  await expect(sheet.getByTestId('invoice-play')).toContainText('تفاصيل وقت اللعب')
+  await expect(sheet.getByTestId('invoice-play')).toContainText('السعر / ساعة')
   await expect(sheet).toContainText('طريقة الدفع')
   await expect(sheet).toContainText('نقدًا')
   await expect(sheet).toContainText('شكرًا لزيارتكم')

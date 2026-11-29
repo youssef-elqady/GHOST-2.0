@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { InvoiceSheet } from '@/components/invoice-sheet'
-import { getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
+import { getSaleGaming, type ApiSaleGaming, getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s
 const PAGE = 50
@@ -47,6 +47,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
   const state = useLoad<ApiSale>(() => getSale(token, saleId), [token, saleId])
   const [printMsg, setPrintMsg] = useState('')
   const [copy, setCopy] = useState(false)
+  const gamingState = useLoad<ApiSaleGaming | null>(() => getSaleGaming(token, saleId), [token, saleId])
   const [printErr, setPrintErr] = useState('')
   const s = state.data
   async function print() {
@@ -72,7 +73,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{s.items.map((it, i) => <tr key={i}><td>{itemDescriptionLabel(it.description)}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
       </table></div>
-      <InvoiceSheet sale={s} isCopy={copy} />
+      <InvoiceSheet sale={s} isCopy={copy} gaming={gamingState.data} />
       <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
       {printMsg && <p role="status">{printMsg}</p>}
       {printErr && <p role="alert" className="admin-login-error">{printErr}</p>}

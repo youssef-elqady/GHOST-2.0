@@ -19,9 +19,11 @@ public sealed class SalesController : ControllerBase
     private readonly SaleHandler _handler;
     private readonly ShiftAccess _shiftAccess;
     private readonly ICurrentUser _currentUser;
+    private readonly GHOST.Application.Reads.ISaleGamingQueries _gaming;
 
-    public SalesController(SaleHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser)
+    public SalesController(SaleHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser, GHOST.Application.Reads.ISaleGamingQueries gaming)
     {
+        _gaming = gaming;
         _handler = handler;
         _shiftAccess = shiftAccess;
         _currentUser = currentUser;
@@ -102,6 +104,19 @@ public sealed class SalesController : ControllerBase
             return Forbid();
 
         return Ok(result.Value);
+    }
+
+    /// <summary>Play time behind the invoice's gaming line (device, start, end, billable time, rate). Read-only.</summary>
+    [HttpGet("{id:guid}/gaming")]
+    public async Task<IActionResult> GetGaming(Guid id, CancellationToken cancellationToken)
+    {
+        var sale = await _handler.GetAsync(id, cancellationToken);
+        if (!sale.IsSuccess)
+            return NotFound(new { error = sale.Error });
+        if (!_currentUser.IsAdmin && sale.Value!.CreatedById != _currentUser.UserId)
+            return Forbid();
+        var detail = await _gaming.GetAsync(id, cancellationToken);
+        return detail is null ? NoContent() : Ok(detail);
     }
 
     [HttpPost("{id:guid}/print")]

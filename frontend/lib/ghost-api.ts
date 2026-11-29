@@ -122,6 +122,10 @@ export function checkout(token: string, input: CheckoutInput) { return request<A
 export type ApiInvoicePrint = { sale: ApiSale; isCopy: boolean; label: string }
 /** Registers the print on the server (audited, first print is the original, later ones are copies). Staff can print only their own invoices. */
 export function printInvoice(token: string, saleId: string) { return request<ApiInvoicePrint>(`/api/sales/${enc(saleId)}/print`, { method: 'POST' }, token) }
+export type ApiGamingSegment = { deviceName: string; playType: string; hourlyRate: number; startedAt: string; endedAt: string | null; billableSeconds: number }
+export type ApiSaleGaming = { sessionId: string; startedAt: string; endedAt: string | null; billableSeconds: number; segments: ApiGamingSegment[] }
+/** Play time behind an invoice's gaming line (read-only). Resolves to null when the invoice has no session. */
+export async function getSaleGaming(token: string, saleId: string): Promise<ApiSaleGaming | null> { return (await request<ApiSaleGaming | undefined>(`/api/sales/${enc(saleId)}/gaming`, undefined, token)) ?? null }
 export function newIdempotencyKey() { return globalThis.crypto.randomUUID() }
 export function getProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products?status=Active${search ? `&search=${enc(search)}` : ''}`, undefined, token) }
 export type ApiOutageItem = { sessionId: string; deviceId: string | null; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; amountIfEndedAtOutageStart: number; billableSecondsSoFar: number }

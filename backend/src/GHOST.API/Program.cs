@@ -128,6 +128,7 @@ builder.Services.AddScoped<GHOST.Application.Sales.IInvoiceNumberGapQuery, GHOST
 builder.Services.AddScoped<GHOST.Application.Alerts.IAlertQueries, GHOST.Infrastructure.Persistence.AlertQueries>();
 builder.Services.AddScoped<GHOST.Application.Alerts.AlertsHandler>();
 builder.Services.AddScoped<GHOST.Application.Reads.IOperationsReadQueries, GHOST.Infrastructure.Persistence.OperationsReadQueries>();
+builder.Services.AddScoped<GHOST.Application.Reads.ISaleGamingQueries, GHOST.Infrastructure.Persistence.SaleGamingQueries>();
 builder.Services.AddScoped<GHOST.Application.Reads.OperationsReadHandler>();
 builder.Services.AddScoped<GHOST.Application.Reads.IAttendanceQueries, GHOST.Infrastructure.Persistence.AttendanceQueries>();
 builder.Services.Configure<GHOST.API.Backup.ScheduledBackupOptions>(
