@@ -163,7 +163,8 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
       const sub = r2(lines.reduce((s, l) => s + l.qty * l.p.price, 0))
       const pct = rand() < 0.2 ? pick([5, 10]) : 0
       const expected = r2(sub - (pct ? r2(sub * pct / 100) : 0))
-      const ck = await call(S, 'post', '/api/sales/checkout', { shiftId: shift.id, items: lines.map((l) => ({ productId: l.p.id, quantity: l.qty })), discount: pct ? { type: 'Percent', value: pct, reason: 'خصم اختبار' } : undefined, idempotencyKey: `sim-p-${c}-${k}-${Date.now()}` })
+      // only an Admin may give a discount (business rule): discounted invoices are rung up by the admin on the staff shift
+      const ck = await call(pct ? A : S, 'post', '/api/sales/checkout', { shiftId: shift.id, items: lines.map((l) => ({ productId: l.p.id, quantity: l.qty })), discount: pct ? { type: 'Percent', value: pct, reason: 'خصم اختبار' } : undefined, idempotencyKey: `sim-p-${c}-${k}-${Date.now()}` })
       if (ck.status < 300) {
         if (Math.abs(ck.body.total - expected) > 0.011) failures.push(`cycle ${c}: invoice total ${ck.body.total} but expected ${expected} (subtotal ${sub}, discount ${pct}%)`)
         if (pct) discountsDone++
