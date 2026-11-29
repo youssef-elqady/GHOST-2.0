@@ -269,7 +269,7 @@
   --admin-green: #147653;
   --admin-green-soft: #e8f3ed;
   --admin-gold: #9b7437;
-  --admin-navy: #14283b;
+  --admin-navy: #10202e;
   --background: var(--admin-bg);
   --foreground: var(--admin-text);
   --card: var(--admin-surface);
@@ -349,7 +349,7 @@
 .admin-v2 .admin-inline-action { color: var(--admin-green); }
 .admin-v2 button:focus-visible,.admin-v2 a:focus-visible,.admin-login-page button:focus-visible,.admin-login-page a:focus-visible,.admin-login-page input:focus-visible { outline: 2px solid #805f2d; outline-offset: 2px; }
 .admin-v2 input:focus-visible,.admin-v2 select:focus-visible { border-color: var(--admin-green); outline: 2px solid color-mix(in srgb, var(--admin-green) 35%, transparent); outline-offset: 1px; }
-.admin-login-aside { background: #14283b; }
+.admin-login-aside { background: #10202e; }
 .admin-login-brand-mark { border-color: #627f92; color: #e0c487; }
 
 .admin-stock-list { display:grid;gap:14px; }
@@ -457,3 +457,24 @@
 .content-area>.panel{margin:0 42px 24px}
 .panel{margin-bottom:14px}
 .inner-page .panel{margin-bottom:14px}
+
+/* One brand palette for login, staff and admin: navy surfaces, emerald primary, gold only for the logo mark and small accents */
+:root{--brand-navy:#10202e;--brand-navy-2:#162b3d;--brand-green:#1f7a5a;--brand-green-hover:#19664b;--brand-green-soft:#e6f2ec;--brand-gold:#d2a858;--brand-bg:#f4f6f7;--brand-line:#e1e7ea;--brand-text:#17232d;--brand-muted:#6a7884}
+:root{--background:var(--brand-bg);--foreground:var(--brand-text);--line:var(--brand-line);--muted:var(--brand-muted);--sidebar:var(--brand-navy);--gold:var(--brand-green);--gold-soft:var(--brand-green-soft);--focus-ring:var(--brand-green);--shadow:0 1px 2px rgba(16,32,46,.05),0 8px 24px rgba(16,32,46,.07)}
+.dark{--background:#0c151d;--foreground:#eaf1f5;--card:#142230;--line:#233545;--muted:#93a3b0;--sidebar:#09121a;--gold:#43b78b;--gold-soft:#16352b;--focus-ring:#43b78b}
+.brand-mark{border-color:var(--brand-gold)!important;color:var(--brand-gold)!important}
+.nav-item.active{box-shadow:inset -3px 0 var(--brand-green)}
+.nav-item.active svg{color:#5fd0a2}
+.primary-button,.add-product-button,:where(.content-area) :where(form button,button[type=submit]){background:var(--brand-green);color:#fff}
+.primary-button:hover,:where(.content-area) :where(form button):hover{background:var(--brand-green-hover)}
+.secondary-button{background:var(--brand-green-soft);color:var(--brand-green)}
+.admin-v2,.admin-v2 .admin-sidebar{--admin-navy:var(--brand-navy)}
+.admin-sidebar{background:var(--brand-navy)!important}
+.admin-login-page .admin-login-submit,.admin-login-submit{background:var(--brand-green)!important}
+.admin-login-submit:hover{background:var(--brand-green-hover)!important}
+.panel,.device-card,.product-card,.admin-page-content dl>div,.admin-table-scroll,.admin-page-content form{box-shadow:var(--shadow)}
+.panel,.device-card,.product-card{border-radius:14px}
+h1,h2,h3{letter-spacing:-.01em}
+.page-heading h1{font-size:28px;font-weight:700}
+.device-card:not(:disabled):hover{box-shadow:0 12px 28px rgba(16,32,46,.12)}
+.admin-login-aside{background:var(--brand-navy)!important}

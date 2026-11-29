@@ -13,6 +13,18 @@ type Props = {
 }
 
 /** Server settings (GET/PUT /api/settings, validated by the server within min/max), backups, and local display preferences. */
+const settingLabels: Record<string, [string, string]> = {
+  'Sessions:CancelWindowSeconds': ['مهلة إلغاء الجلسة', 'عدد الثواني بعد بدء الجلسة التي يستطيع فيها الموظف إلغاءها دون المدير.'],
+  'Alerts:WithdrawalAmount': ['تنبيه السحب', 'تنبيه عندما يساوي سحب واحد هذا المبلغ أو أكثر.'],
+  'Alerts:CashShortageAmount': ['تنبيه عجز الخزينة', 'تنبيه عندما يُغلق شيفت بعجز يساوي هذا المبلغ أو أكثر.'],
+  'Alerts:DiscountPercent': ['تنبيه الخصم', 'تنبيه عندما يبلغ خصم الفاتورة هذه النسبة من إجماليها أو أكثر.'],
+  'Alerts:CancellationsPerShift': ['تنبيه الإلغاءات', 'تنبيه عندما يلغي شيفت واحد هذا العدد من الجلسات أو أكثر.'],
+  'Alerts:StocktakeLossValue': ['تنبيه خسارة الجرد', 'تنبيه عندما يخسر جرد معتمد هذه القيمة بسعر التكلفة أو أكثر.'],
+  'Sales:MaxProductDiscountPercent': ['أقصى خصم على المنتجات (%)', 'أكبر خصم يستطيع المدير منحه على منتجات الفاتورة.'],
+  'Sales:MaxGamingDiscountPercent': ['أقصى خصم على وقت اللعب (%)', 'أكبر خصم يستطيع المدير منحه على وقت اللعب في الفاتورة.'],
+  'Sales:AllowZeroTotalInvoice': ['السماح بفاتورة إجماليها صفر', '1 يسمح للمدير بخصم الفاتورة حتى يصبح إجماليها صفرًا. 0 (الافتراضي) يمنع ذلك.'],
+}
+
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ settings: ApiSetting[]; backups: ApiBackup[] }>(async () => {
@@ -50,10 +62,10 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
       <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col" /></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
-          return <tr key={s.key}><td className="admin-mono">{s.key}</td><td>{s.description}</td>
-            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={s.key} /></td>
+          return <tr key={s.key}><td>{settingLabels[s.key]?.[0] ?? s.key}</td><td>{settingLabels[s.key]?.[1] ?? s.description}</td>
+            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabels[s.key]?.[0] ?? s.key} /></td>
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
-            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={() => { if (window.confirm(`تغيير ${s.key} إلى ${value}؟`)) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
+            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={() => { if (window.confirm(`تغيير ${settingLabels[s.key]?.[0] ?? s.key} إلى ${value}؟`)) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
       <h3>النسخ الاحتياطي</h3>
       <button type="button" disabled={busy} onClick={() => { if (window.confirm('تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.')) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
