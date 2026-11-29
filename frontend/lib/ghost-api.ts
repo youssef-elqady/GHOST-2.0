@@ -169,3 +169,11 @@ export function getDailyReport(token: string, from: string, to: string) { return
 export function getShiftReport(token: string, from: string, to: string) { return request<ApiShiftReportRow[]>(`/api/reports/shifts?${range(from, to)}`, undefined, token) }
 export function getEmployeeReport(token: string, from: string, to: string) { return request<ApiEmployeeReportRow[]>(`/api/reports/employees?${range(from, to)}`, undefined, token) }
 export function getDeviceReport(token: string, from: string, to: string) { return request<ApiDeviceReportRow[]>(`/api/reports/devices?${range(from, to)}`, undefined, token) }
+export type ApiSetting = { key: string; description: string; value: number; default: number; min: number; max: number; isDefault: boolean; updatedAt: string | null }
+export function listSettings(token: string) { return request<ApiSetting[]>('/api/settings', undefined, token) }
+export function updateSetting(token: string, key: string, value: string) { return request<ApiSetting>(`/api/settings/${key.split('/').map(enc).join('/')}`, { method: 'PUT', body: JSON.stringify({ value }) }, token) }
+export type ApiBackup = { id: string; type: string; status: string; filePath: string | null; sizeBytes: number | null; error: string | null; createdAt: string; verifiedAt: string | null; prunedAt: string | null; externalCopy: string | null }
+export function listBackups(token: string) { return request<ApiBackup[]>('/api/backups', undefined, token) }
+export function runBackup(token: string) { return request<ApiBackup>('/api/backups', { method: 'POST' }, token) }
+export type ApiAlert = { type: string; severity: string; occurredAt: string; entityType: string; entityId: string; staffUserId: string | null; staffName: string | null; amount: number; threshold: number; detail: string | null }
+export function listAlerts(token: string) { return request<ApiAlert[]>('/api/alerts', undefined, token) }

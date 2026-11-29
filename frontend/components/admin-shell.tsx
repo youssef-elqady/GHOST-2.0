@@ -26,10 +26,10 @@ const items = [
 ]
 const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
-type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string; demoMode: boolean }
+type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 
 function readAdminPreferences(): AdminPreferences {
-  const defaults: AdminPreferences = { dark: false, digits: 'western', timezone: 'Africa/Cairo', demoMode: false }
+  const defaults: AdminPreferences = { dark: false, digits: 'western', timezone: 'Africa/Cairo' }
   if (typeof window === 'undefined') return defaults
   try {
     const theme = window.localStorage.getItem('ghost-admin-theme')
@@ -39,7 +39,6 @@ function readAdminPreferences(): AdminPreferences {
       dark: theme === 'dark' || (theme === null && window.matchMedia('(prefers-color-scheme: dark)').matches),
       digits: digits === 'arabic' || digits === 'western' ? digits : defaults.digits,
       timezone: timezone === 'UTC' || timezone === 'Africa/Cairo' ? timezone : defaults.timezone,
-      demoMode: window.localStorage.getItem('ghost-admin-demo') === 'true',
     }
   } catch {
     return defaults
@@ -55,7 +54,6 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const [dark, setDark] = useState(initialPreferences.dark)
   const [digits, setDigits] = useState<DigitMode>(initialPreferences.digits)
   const [timezone, setTimezone] = useState(initialPreferences.timezone)
-  const [demoMode, setDemoMode] = useState(initialPreferences.demoMode)
   const title = useMemo(() => titles[section] ?? 'لوحة الإدارة', [section])
   useEffect(() => { if (!token && !restoring) router.replace('/admin/login') }, [token, restoring, router])
   useEffect(() => {
@@ -81,7 +79,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
     </aside>
     <section className="admin-main-column">
       <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
-      <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} demoMode={demoMode} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone); setDemoMode(preferences.demoMode) }} />
+      <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone) }} />
       <footer className="admin-footer"><ShieldCheck />بيانات الإدارة تُعرض من الخادم مباشرة.</footer>
     </section>
   </main>

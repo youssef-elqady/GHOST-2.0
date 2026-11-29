@@ -1,0 +1,69 @@
+'use client'
+
+import { useState } from 'react'
+import { PageHeader } from '@/components/ui/page-header'
+import { Status, useLoad, when } from '@/components/admin-common'
+import { type DigitMode } from '@/lib/admin-format'
+import { listBackups, listSettings, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
+
+type Props = {
+  token: string; digits: DigitMode; timezone: string; dark: boolean
+  onThemeChanged: (dark: boolean) => void
+  onPreferencesSaved: (preferences: { digits: DigitMode; timezone: string }) => void
+}
+
+/** Server settings (GET/PUT /api/settings, validated by the server within min/max), backups, and local display preferences. */
+export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
+  const [revision, setRevision] = useState(0)
+  const state = useLoad<{ settings: ApiSetting[]; backups: ApiBackup[] }>(async () => {
+    const [settings, backups] = await Promise.all([listSettings(token), listBackups(token)])
+    return { settings, backups }
+  }, [token, revision])
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [nextDigits, setNextDigits] = useState<DigitMode>(digits)
+  const [nextTimezone, setNextTimezone] = useState(timezone)
+  const [saved, setSaved] = useState(false)
+
+  async function run(action: () => Promise<unknown>, done: string) {
+    setBusy(true); setError(''); setMessage('')
+    try { await action(); setMessage(done); setRevision((r) => r + 1); return true }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
+    finally { setBusy(false) }
+  }
+  function savePreferences() {
+    window.localStorage.setItem('ghost-admin-digits', nextDigits)
+    window.localStorage.setItem('ghost-admin-timezone', nextTimezone)
+    onPreferencesSaved({ digits: nextDigits, timezone: nextTimezone })
+    setSaved(true)
+  }
+  const d = state.data
+  return <div className="admin-page-content">
+    <PageHeader title="الإعدادات" description="إعدادات النظام من الخادم، والنسخ الاحتياطي، وتفضيلات العرض لهذا المتصفح." />
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    <Status loading={state.loading} error={state.error} />
+    {d && <>
+      <h3>إعدادات النظام</h3>
+      <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col" /></tr></thead>
+        <tbody>{d.settings.map((s) => {
+          const value = edits[s.key] ?? String(s.value)
+          return <tr key={s.key}><td className="admin-mono">{s.key}</td><td>{s.description}</td>
+            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={s.key} /></td>
+            <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
+            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={() => { if (window.confirm(`تغيير ${s.key} إلى ${value}؟`)) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
+        })}</tbody></table></div>
+      <h3>النسخ الاحتياطي</h3>
+      <button type="button" disabled={busy} onClick={() => { if (window.confirm('تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.')) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
+      {d.backups.length === 0 ? <p>لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
+        <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{b.type}</td><td>{b.status}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
+    </>}
+    <h3>تفضيلات العرض (هذا المتصفح فقط)</h3>
+    <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
+    <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">Western · 123</option><option value="arabic">العربية · ١٢٣</option></select></label>{' '}
+    <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">Africa/Cairo</option><option value="UTC">UTC</option></select></label>{' '}
+    <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
+  </div>
+}
