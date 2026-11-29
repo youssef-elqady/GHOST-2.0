@@ -615,3 +615,4 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .session-item-btn{display:grid;justify-items:center;gap:2px;padding:8px;border:1px solid var(--brand-line);border-radius:12px;background:transparent;font:inherit;cursor:pointer}
 .session-item-btn:disabled{opacity:.5;cursor:not-allowed}.session-item-btn small{color:var(--muted)}
 .login-theme{position:absolute;top:16px;inset-inline-start:16px;z-index:2}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

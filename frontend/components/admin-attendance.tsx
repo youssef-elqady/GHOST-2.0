@@ -209,7 +209,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
         </label>
         {timeline && timeline.items.length === 0 && <p>لا توجد أحداث في هذه الفترة.</p>}
         {timeline && timeline.items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-timeline">
-          <thead><tr><th scope="col">الوقت</th><th scope="col">الموظف</th><th scope="col">الحدث</th><th scope="col">التفاصيل</th><th scope="col" /></tr></thead>
+          <thead><tr><th scope="col">الوقت</th><th scope="col">الموظف</th><th scope="col">الحدث</th><th scope="col">التفاصيل</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
           <tbody>{timeline.items.map((event) => <EventRow key={event.id} event={event} digits={digits} timezone={timezone}
             open={openRow === event.id} onToggle={() => setOpenRow(openRow === event.id ? null : event.id)} />)}</tbody>
         </table></div>}
@@ -241,7 +241,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
       {tab === 'shifts' && (shiftRows.length === 0
         ? <p>لا توجد شيفتات في هذه الفترة.</p>
         : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-shifts">
-          <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col" /></tr></thead>
+          <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
           <tbody>{shiftRows.map((row) => <tr key={row.shiftId} data-testid="attendance-shift-row">
             <td>{row.staffName ?? '—'}</td>
             <td>{when(row.openedAt, timezone)}</td>
