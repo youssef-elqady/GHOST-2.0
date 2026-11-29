@@ -410,8 +410,34 @@
   body.receipt-printing .print-only,body.receipt-printing .print-only *{visibility:visible}
   body.receipt-printing .print-only{display:block !important}
 }
+@page invoice{size:A5;margin:0}
+@media print {
+  body.receipt-printing .print-only{page:invoice}
+}
+.invoice-sheet{font-family:inherit}
 @media print and (min-width:0){
-  body.receipt-printing .print-only{position:absolute;top:0;inset-inline-start:0;width:80mm;padding:4mm;font-size:12px}
+  body.receipt-printing .print-only{position:absolute;top:0;inset-inline:0;width:100%;padding:14mm 12mm;background:#fff;color:#10202e;font-size:12.5px;line-height:1.7}
+  .invoice-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:3px solid #10202e}
+  .invoice-brand{display:flex;align-items:center;gap:10px}
+  .invoice-mark{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:#10202e;color:#e6c46a;font-weight:800;font-size:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-brand strong{display:block;font-size:20px;letter-spacing:.08em}
+  .invoice-brand small{display:block;color:#5d6b66;font-size:11px}
+  .invoice-title{display:flex;align-items:center;gap:8px}
+  .invoice-title h2{margin:0;font-size:24px;color:#1f7a5a}
+  .invoice-copy{border:1px solid #1f7a5a;color:#1f7a5a;border-radius:99px;padding:1px 10px;font-size:11px}
+  .invoice-meta{display:grid !important;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 !important}
+  .invoice-meta>div{display:flex !important;flex-direction:row !important;justify-content:space-between;gap:8px;padding:6px 0 !important;border:0 !important;border-bottom:1px solid #dfe6e3 !important;border-radius:0 !important;background:none !important;box-shadow:none !important}
+  .invoice-meta dt{color:#5d6b66;font-size:12px}
+  .invoice-meta dd{margin:0 !important;font-size:13px !important;font-weight:600 !important}
+  .invoice-table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+  .invoice-table th{background:#10202e !important;color:#fff;border:0;padding:8px 10px;text-align:right;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-table td{border:0;border-bottom:1px solid #e3e9e6;padding:9px 10px;text-align:right}
+  .invoice-table th:not(:first-child),.invoice-table td:not(:first-child){text-align:left;white-space:nowrap}
+  .invoice-totals{margin-top:14px;margin-inline-start:auto;width:62%}
+  .invoice-totals p{display:flex;justify-content:space-between;margin:0;padding:5px 0;border-bottom:1px solid #eef2f0}
+  .invoice-totals .invoice-grand{margin:6px 0;padding:9px 12px;border:0;background:#10202e;color:#fff;border-radius:8px;font-size:16px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-foot{margin-top:26px;padding-top:12px;border-top:1px dashed #9aa8a2;text-align:center;display:flex;flex-direction:column;gap:2px;color:#5d6b66}
+  .invoice-foot strong{color:#1f7a5a;font-size:15px}
 }
 
 /* Admin content: one consistent look for stat cards, forms, tables and lists */
