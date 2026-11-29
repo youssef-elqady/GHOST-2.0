@@ -1,0 +1,139 @@
+using GHOST.Application.Expenses;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace GHOST.Infrastructure.Persistence;
+
+/// <summary>
+/// Expense and salary reads. Every figure comes from the append-only rows: an expense or payment counts when it is not a
+/// reversal, and a reversal counts as the negative of what it reverses.
+/// </summary>
+public sealed class ExpenseQueries : IExpenseQueries
+{
+    /// <summary>The headings the shop uses; the admin can also type a new one, which then joins this list.</summary>
+    public static readonly IReadOnlyList<string> FixedCategories =
+    [
+        "مرتبات", "إيجار", "كهرباء ومياه", "صيانة وتصليح", "مستلزمات", "سلف", "أخرى"
+    ];
+
+    private readonly GHOSTDbContext _db;
+
+    public ExpenseQueries(GHOSTDbContext db) => _db = db;
+
+    public async Task<ExpensePage> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.PaidAt >= from && e.PaidAt < to)
+            .OrderByDescending(e => e.PaidAt)
+            .Select(e => new
+            {
+                e.Id,
+                e.PaidAt,
+                e.Category,
+                e.Amount,
+                e.Source,
+                e.StaffUserId,
+                e.Note,
+                IsReversal = e.ReversalOfId != null
+            })
+            .Take(2000)
+            .ToListAsync(cancellationToken);
+
+        var staffIds = rows.Where(r => r.StaffUserId != null).Select(r => r.StaffUserId!.Value).Distinct().ToList();
+        var names = await _db.Users.AsNoTracking()
+            .Where(u => staffIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.UserName })
+            .ToListAsync(cancellationToken);
+
+        string? NameOf(Guid? id) => id is null
+            ? null
+            : names.FirstOrDefault(n => n.Id == id)?.FullName ?? names.FirstOrDefault(n => n.Id == id)?.UserName;
+
+        var items = rows
+            .Select(r => new ExpenseRow(
+                r.Id,
+                r.PaidAt,
+                r.Category,
+                r.IsReversal ? -r.Amount : r.Amount,
+                r.Source == MoneySource.Drawer ? "Drawer" : "Outside",
+                r.StaffUserId,
+                NameOf(r.StaffUserId),
+                r.Note,
+                r.IsReversal))
+            .ToList();
+
+        var byCategory = items
+            .GroupBy(i => i.Category)
+            .Select(g => new ExpenseCategoryRow(g.Key, g.Count(i => !i.IsReversal), g.Sum(i => i.Amount)))
+            .OrderByDescending(c => c.Amount)
+            .ToList();
+
+        return new ExpensePage(
+            items,
+            byCategory,
+            items.Sum(i => i.Amount),
+            items.Where(i => i.Source == "Drawer").Sum(i => i.Amount),
+            items.Where(i => i.Source == "Outside").Sum(i => i.Amount));
+    }
+
+    public async Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        var used = await _db.ExpenseEntries.AsNoTracking()
+            .Select(e => e.Category)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return FixedCategories
+            .Concat(used.Where(u => !FixedCategories.Contains(u)).OrderBy(u => u))
+            .ToList();
+    }
+
+    public async Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
+    {
+        var from = new DateOnly(month.Year, month.Month, 1);
+        var to = from.AddMonths(1);
+        var fromAt = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var toAt = new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+        // Staff are the users in the Staff role; an inactive account still keeps its salary history.
+        var staff = await (
+                from u in _db.Users.AsNoTracking()
+                join ur in _db.UserRoles on u.Id equals ur.UserId
+                join r in _db.Roles on ur.RoleId equals r.Id
+                where r.Name == "Staff"
+                select new { u.Id, u.FullName, u.UserName })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var terms = await _db.StaffSalaryTerms.AsNoTracking()
+            .Where(t => t.EffectiveFrom < to)
+            .OrderByDescending(t => t.EffectiveFrom)
+            .ToListAsync(cancellationToken);
+
+        var entries = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
+            .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
+            .ToListAsync(cancellationToken);
+
+        var items = staff.Select(s =>
+        {
+            var term = terms.FirstOrDefault(t => t.StaffUserId == s.Id);
+            var monthly = term?.MonthlyAmount ?? 0m;
+            var mine = entries.Where(e => e.StaffUserId == s.Id).ToList();
+            var paid = mine.Where(e => e.Category == "مرتبات").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
+            var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
+            return new SalaryRow(
+                s.Id,
+                s.FullName ?? s.UserName ?? string.Empty,
+                monthly,
+                paid,
+                advances,
+                decimal.Round(monthly - paid - advances, 2, MidpointRounding.AwayFromZero));
+        })
+        .OrderBy(r => r.Name)
+        .ToList();
+
+        return new SalaryPage(from, to, items, items.Sum(i => i.MonthlyAmount), items.Sum(i => i.Paid), items.Sum(i => i.Remaining));
+    }
+}

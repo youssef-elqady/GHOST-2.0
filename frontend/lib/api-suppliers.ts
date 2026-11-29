@@ -115,3 +115,59 @@ export function slugToSupplierName(slug: string): string {
     return ''
   }
 }
+
+/** Supplier money: balance due, payments and their reversals (GET/POST /api/supplier-payments). Admin only. */
+
+export type SupplierBalanceRow = {
+  name: string
+  purchasedOnCredit: number
+  paid: number
+  balance: number
+  creditReceiptCount: number
+  paymentCount: number
+  lastPaymentAt: string | null
+}
+
+export type SupplierBalancePage = {
+  items: SupplierBalanceRow[]
+  totalBalance: number
+  totalPurchasedOnCredit: number
+  totalPaid: number
+}
+
+export type SupplierPaymentRow = {
+  id: string
+  paidAt: string
+  amount: number
+  source: 'Drawer' | 'Outside'
+  shiftId: string | null
+  receiptId: string | null
+  note: string | null
+  createdByName: string | null
+  isReversal: boolean
+}
+
+export type SupplierAccount = { summary: SupplierBalanceRow; payments: SupplierPaymentRow[] }
+
+export function getSupplierBalances(token: string) {
+  return apiRequest<SupplierBalancePage>('/api/supplier-payments/balances', undefined, token)
+}
+
+export function getSupplierAccount(token: string, name: string) {
+  return apiRequest<SupplierAccount>(`/api/supplier-payments/account?name=${encodeURIComponent(name)}`, undefined, token)
+}
+
+export function recordSupplierPayment(
+  token: string,
+  input: { supplierName: string; amount: number; paidAt: string; source: 'Drawer' | 'Outside'; note?: string | null },
+) {
+  return apiRequest<{ paymentId: string; supplierName: string; amount: number; supplierBalanceAfter: number }>(
+    '/api/supplier-payments',
+    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: crypto.randomUUID() }) },
+    token,
+  )
+}
+
+export function reverseSupplierPayment(token: string, id: string, reason: string) {
+  return apiRequest<unknown>(`/api/supplier-payments/${encodeURIComponent(id)}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }, token)
+}

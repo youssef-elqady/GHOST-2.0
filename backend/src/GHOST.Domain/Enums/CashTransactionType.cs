@@ -11,5 +11,8 @@ public enum CashTransactionType
     HandoverOut = 7,
     HandoverIn = 8,
     Refund = 9,
-    Adjustment = 10
+    Adjustment = 10,
+
+    /// <summary>Cash paid to a supplier against an on-credit receipt.</summary>
+    SupplierPayment = 11
 }

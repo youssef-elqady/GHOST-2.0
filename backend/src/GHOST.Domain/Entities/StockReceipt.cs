@@ -59,6 +59,9 @@ public sealed class StockReceipt : BaseEntity
     public string? RequestFingerprint { get; private set; }
 
     public StockReceiptStatus Status { get; private set; }
+
+    /// <summary>Cash at delivery (default) or on credit, which leaves the amount as a payable on the supplier's account.</summary>
+    public StockReceiptPaymentTerms PaymentTerms { get; private set; } = StockReceiptPaymentTerms.PaidInCash;
     public decimal TotalCost { get; private set; }
     public Guid? DecidedById { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
@@ -79,7 +82,8 @@ public sealed class StockReceipt : BaseEntity
     /// </summary>
     public static StockReceipt Receive(Shift shift, Guid staffId, string? supplierName, IReadOnlyList<Line> lines,
         string? invoiceReference = null, string? notes = null,
-        string? idempotencyKey = null, string? requestFingerprint = null)
+        string? idempotencyKey = null, string? requestFingerprint = null,
+        StockReceiptPaymentTerms paymentTerms = StockReceiptPaymentTerms.PaidInCash)
     {
         var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
         if (key is { Length: > MaxIdempotencyKeyLength })
@@ -107,7 +111,8 @@ public sealed class StockReceipt : BaseEntity
             Notes = note,
             IdempotencyKey = key,
             RequestFingerprint = key is null ? null : requestFingerprint,
-            Status = StockReceiptStatus.Pending
+            Status = StockReceiptStatus.Pending,
+            PaymentTerms = paymentTerms
         };
 
         foreach (var line in lines)
@@ -123,7 +128,7 @@ public sealed class StockReceipt : BaseEntity
 
         receipt.TotalCost = receipt._items.Sum(i => i.LineTotal);
 
-        if (receipt.TotalCost > 0)
+        if (receipt.TotalCost > 0 && paymentTerms == StockReceiptPaymentTerms.PaidInCash)
         {
             // Throws when the drawer cannot cover it or the shift is closed (BD-14).
             shift.RecordCash(

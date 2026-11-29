@@ -121,6 +121,91 @@ public sealed class SupplierQueries : ISupplierQueries
             .ToList();
     }
 
+    public async Task<SupplierBalancePage> GetBalancesAsync(CancellationToken cancellationToken = default)
+    {
+        // Purchases on credit are the only payables; a receipt paid in cash left the drawer when it was received.
+        var credit = await _db.StockReceipts.AsNoTracking()
+            .Where(r => r.Status == StockReceiptStatus.Approved && r.PaymentTerms == StockReceiptPaymentTerms.OnCredit)
+            .GroupBy(r => r.SupplierName)
+            .Select(g => new { Name = g.Key, Purchased = g.Sum(r => r.TotalCost), Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        var payments = await _db.SupplierPayments.AsNoTracking()
+            .GroupBy(p => p.SupplierName)
+            .Select(g => new
+            {
+                Name = g.Key,
+                Paid = g.Sum(p => p.ReversalOfId == null ? p.Amount : -p.Amount),
+                Count = g.Count(p => p.ReversalOfId == null),
+                Last = g.Max(p => (DateTimeOffset?)p.PaidAt)
+            })
+            .ToListAsync(cancellationToken);
+
+        var names = credit.Select(c => c.Name)
+            .Union(payments.Select(p => p.Name))
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .ToList();
+
+        var items = names.Select(name =>
+        {
+            var purchased = credit.FirstOrDefault(c => c.Name == name)?.Purchased ?? 0m;
+            var count = credit.FirstOrDefault(c => c.Name == name)?.Count ?? 0;
+            var payment = payments.FirstOrDefault(p => p.Name == name);
+            var paid = payment?.Paid ?? 0m;
+            return new SupplierBalanceRow(
+                name!,
+                purchased,
+                paid,
+                decimal.Round(purchased - paid, 2, MidpointRounding.AwayFromZero),
+                count,
+                payment?.Count ?? 0,
+                payment?.Last);
+        })
+        .OrderByDescending(r => r.Balance)
+        .ThenBy(r => r.Name)
+        .ToList();
+
+        return new SupplierBalancePage(items, items.Sum(i => i.Balance), items.Sum(i => i.PurchasedOnCredit), items.Sum(i => i.Paid));
+    }
+
+    public async Task<SupplierAccount?> GetAccountAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var supplier = (name ?? string.Empty).Trim();
+        if (supplier.Length == 0)
+            return null;
+
+        var balances = await GetBalancesAsync(cancellationToken);
+        var summary = balances.Items.FirstOrDefault(i => string.Equals(i.Name, supplier, StringComparison.Ordinal));
+        if (summary is null)
+            return null;
+
+        var rows = await _db.SupplierPayments.AsNoTracking()
+            .Where(p => p.SupplierName == supplier)
+            .OrderByDescending(p => p.PaidAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+
+        var creatorIds = rows.Select(r => r.CreatedById).Distinct().ToList();
+        var creators = await _db.Users.AsNoTracking()
+            .Where(u => creatorIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.UserName })
+            .ToListAsync(cancellationToken);
+
+        var payments = rows.Select(r => new SupplierPaymentRow(
+            r.Id,
+            r.PaidAt,
+            r.ReversalOfId == null ? r.Amount : -r.Amount,
+            r.Source == MoneySource.Drawer ? "Drawer" : "Outside",
+            r.ShiftId,
+            r.ReceiptId,
+            r.Note,
+            creators.FirstOrDefault(c => c.Id == r.CreatedById)?.FullName
+                ?? creators.FirstOrDefault(c => c.Id == r.CreatedById)?.UserName,
+            r.ReversalOfId != null)).ToList();
+
+        return new SupplierAccount(summary, payments);
+    }
+
     public async Task<SupplierDetail?> GetAsync(
         string? name,
         DateTimeOffset? from,

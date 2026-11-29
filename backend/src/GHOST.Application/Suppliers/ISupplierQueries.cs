@@ -79,6 +79,38 @@ public sealed record SupplierDetail(
     int Page,
     int PageSize);
 
+
+/// <summary>What one supplier is owed: approved on-credit receipts minus payments already made.</summary>
+public sealed record SupplierBalanceRow(
+    string Name,
+    decimal PurchasedOnCredit,
+    decimal Paid,
+    decimal Balance,
+    int CreditReceiptCount,
+    int PaymentCount,
+    DateTimeOffset? LastPaymentAt);
+
+public sealed record SupplierBalancePage(
+    IReadOnlyList<SupplierBalanceRow> Items,
+    decimal TotalBalance,
+    decimal TotalPurchasedOnCredit,
+    decimal TotalPaid);
+
+public sealed record SupplierPaymentRow(
+    Guid Id,
+    DateTimeOffset PaidAt,
+    decimal Amount,
+    string Source,
+    Guid? ShiftId,
+    Guid? ReceiptId,
+    string? Note,
+    string? CreatedByName,
+    bool IsReversal);
+
+public sealed record SupplierAccount(
+    SupplierBalanceRow Summary,
+    IReadOnlyList<SupplierPaymentRow> Payments);
+
 /// <summary>Read-only supplier views over stock receipts. No writes: receipts stay the only source of intake facts.</summary>
 public interface ISupplierQueries
 {
@@ -86,6 +118,12 @@ public interface ISupplierQueries
 
     /// <summary>Supplier names for the staff intake picker, most recently used first.</summary>
     Task<IReadOnlyList<string>> GetNamesAsync(string? search, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Balance due per supplier: approved on-credit receipts minus net payments.</summary>
+    Task<SupplierBalancePage> GetBalancesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>One supplier's account: its balance and every payment, newest first.</summary>
+    Task<SupplierAccount?> GetAccountAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>One supplier with its product and receipt breakdown, or null when no receipt matches the name.</summary>
     Task<SupplierDetail?> GetAsync(

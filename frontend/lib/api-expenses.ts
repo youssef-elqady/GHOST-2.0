@@ -1,0 +1,82 @@
+import { apiRequest } from '@/lib/ghost-api'
+
+/** Expenses under a named heading and staff salaries (GET/POST /api/expenses, /api/salaries). Admin only. */
+
+export type MoneySource = 'Drawer' | 'Outside'
+
+export type ExpenseRow = {
+  id: string
+  paidAt: string
+  category: string
+  amount: number
+  source: MoneySource
+  staffUserId: string | null
+  staffName: string | null
+  note: string | null
+  isReversal: boolean
+}
+
+export type ExpenseCategoryRow = { category: string; count: number; amount: number }
+
+export type ExpensePage = {
+  items: ExpenseRow[]
+  byCategory: ExpenseCategoryRow[]
+  total: number
+  drawerTotal: number
+  outsideTotal: number
+}
+
+export type SalaryRow = {
+  staffUserId: string
+  name: string
+  monthlyAmount: number
+  paid: number
+  advances: number
+  remaining: number
+}
+
+export type SalaryPage = {
+  from: string
+  to: string
+  items: SalaryRow[]
+  totalMonthly: number
+  totalPaid: number
+  totalRemaining: number
+}
+
+const range = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+
+export function getExpenses(token: string, from: string, to: string) {
+  return apiRequest<ExpensePage>(`/api/expenses?${range(from, to)}`, undefined, token)
+}
+
+export function getExpenseCategories(token: string) {
+  return apiRequest<string[]>('/api/expenses/categories', undefined, token)
+}
+
+export function recordExpense(
+  token: string,
+  input: { category: string; amount: number; paidAt: string; source: MoneySource; staffUserId?: string | null; note?: string | null },
+) {
+  return apiRequest<{ expenseId: string; category: string; amount: number; source: string; shiftId: string | null; cashTransactionId: string | null }>(
+    '/api/expenses',
+    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: crypto.randomUUID() }) },
+    token,
+  )
+}
+
+export function reverseExpense(token: string, id: string, reason: string) {
+  return apiRequest<unknown>(`/api/expenses/${encodeURIComponent(id)}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }, token)
+}
+
+export function getSalaries(token: string, month: string) {
+  return apiRequest<SalaryPage>(`/api/salaries?month=${encodeURIComponent(month)}`, undefined, token)
+}
+
+export function setSalary(token: string, staffUserId: string, monthlyAmount: number, effectiveFrom: string) {
+  return apiRequest<{ id: string }>(
+    `/api/salaries/${encodeURIComponent(staffUserId)}`,
+    { method: 'PUT', body: JSON.stringify({ monthlyAmount, effectiveFrom }) },
+    token,
+  )
+}

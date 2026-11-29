@@ -1,0 +1,76 @@
+using GHOST.Application.Abstractions.Persistence;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace GHOST.Infrastructure.Persistence.Repositories;
+
+public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
+{
+    private readonly GHOSTDbContext _dbContext;
+
+    public MoneyLedgerRepository(GHOSTDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public Task<bool> SupplierHasReceiptsAsync(string supplierName, CancellationToken cancellationToken = default)
+    {
+        var name = (supplierName ?? string.Empty).Trim();
+        if (name.Length == 0)
+            return Task.FromResult(false);
+
+        return _dbContext.StockReceipts.AsNoTracking()
+            .AnyAsync(r => r.SupplierName == name, cancellationToken);
+    }
+
+    public async Task<decimal> SupplierBalanceAsync(string supplierName, CancellationToken cancellationToken = default)
+    {
+        var name = (supplierName ?? string.Empty).Trim();
+        if (name.Length == 0)
+            return 0m;
+
+        var credit = await _dbContext.StockReceipts.AsNoTracking()
+            .Where(r => r.SupplierName == name
+                        && r.Status == StockReceiptStatus.Approved
+                        && r.PaymentTerms == StockReceiptPaymentTerms.OnCredit)
+            .SumAsync(r => (decimal?)r.TotalCost, cancellationToken) ?? 0m;
+
+        var paid = await _dbContext.SupplierPayments.AsNoTracking()
+            .Where(p => p.SupplierName == name)
+            .SumAsync(p => (decimal?)(p.ReversalOfId == null ? p.Amount : -p.Amount), cancellationToken) ?? 0m;
+
+        return decimal.Round(credit - paid, 2, MidpointRounding.AwayFromZero);
+    }
+
+    public async Task AddPaymentAsync(SupplierPayment payment, CancellationToken cancellationToken = default)
+        => await _dbContext.SupplierPayments.AddAsync(payment, cancellationToken);
+
+    public Task<SupplierPayment?> GetPaymentAsync(Guid paymentId, CancellationToken cancellationToken = default)
+        => _dbContext.SupplierPayments.FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken);
+
+    public Task<bool> PaymentAlreadyReversedAsync(Guid paymentId, CancellationToken cancellationToken = default)
+        => _dbContext.SupplierPayments.AsNoTracking().AnyAsync(p => p.ReversalOfId == paymentId, cancellationToken);
+
+    public async Task AddExpenseAsync(ExpenseEntry entry, CancellationToken cancellationToken = default)
+        => await _dbContext.ExpenseEntries.AddAsync(entry, cancellationToken);
+
+    public Task<ExpenseEntry?> GetExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default)
+        => _dbContext.ExpenseEntries.FirstOrDefaultAsync(e => e.Id == expenseId, cancellationToken);
+
+    public Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default)
+        => _dbContext.ExpenseEntries.AsNoTracking().AnyAsync(e => e.ReversalOfId == expenseId, cancellationToken);
+
+    public Task<bool> StaffExistsAsync(Guid userId, CancellationToken cancellationToken = default)
+        => _dbContext.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken);
+
+    public Task<StaffSalaryTerm?> LatestSalaryTermAsync(Guid staffUserId, CancellationToken cancellationToken = default)
+        => _dbContext.StaffSalaryTerms.AsNoTracking()
+            .Where(t => t.StaffUserId == staffUserId)
+            .OrderByDescending(t => t.EffectiveFrom)
+            .ThenByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task AddSalaryTermAsync(StaffSalaryTerm term, CancellationToken cancellationToken = default)
+        => await _dbContext.StaffSalaryTerms.AddAsync(term, cancellationToken);
+}

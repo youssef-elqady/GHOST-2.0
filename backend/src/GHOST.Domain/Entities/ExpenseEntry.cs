@@ -1,0 +1,114 @@
+using GHOST.Domain.Common;
+using GHOST.Domain.Enums;
+using GHOST.Domain.Exceptions;
+
+namespace GHOST.Domain.Entities;
+
+/// <summary>
+/// One expense of the shop under a named heading (rent, salaries, utilities, maintenance, supplies or a heading the admin
+/// types). Append-only like the cash ledger: a mistake is corrected by a reversal row, never by an update or a delete.
+/// An expense paid from the drawer also writes a cash movement, linked here, so the shift close stays exact and the
+/// profit statement never counts the same pound twice.
+/// </summary>
+public sealed class ExpenseEntry : BaseEntity
+{
+    public const int MaxCategoryLength = 50;
+    public const int MaxNoteLength = 500;
+    public const int MaxIdempotencyKeyLength = 64;
+
+    public string Category { get; private set; } = string.Empty;
+
+    public decimal Amount { get; private set; }
+
+    public DateTimeOffset PaidAt { get; private set; }
+
+    public MoneySource Source { get; private set; }
+
+    /// <summary>The shift whose drawer paid it; null when it was paid from outside the drawer.</summary>
+    public Guid? ShiftId { get; private set; }
+
+    /// <summary>The staff member a salary or advance belongs to; null for rent, utilities and the like.</summary>
+    public Guid? StaffUserId { get; private set; }
+
+    /// <summary>The drawer movement this expense produced, when it was paid from the drawer.</summary>
+    public Guid? CashTransactionId { get; private set; }
+
+    public string? Note { get; private set; }
+
+    public Guid CreatedById { get; private set; }
+
+    public Guid? ReversalOfId { get; private set; }
+
+    public string? IdempotencyKey { get; private set; }
+
+    private ExpenseEntry()
+    {
+    }
+
+    public bool IsReversal => ReversalOfId is not null;
+
+    public static ExpenseEntry Record(
+        string category,
+        decimal amount,
+        DateTimeOffset paidAt,
+        MoneySource source,
+        Guid createdById,
+        Guid? shiftId = null,
+        Guid? staffUserId = null,
+        Guid? cashTransactionId = null,
+        string? note = null,
+        string? idempotencyKey = null)
+    {
+        var heading = (category ?? string.Empty).Trim();
+        if (heading.Length == 0)
+            throw new BusinessRuleValidationException("An expense needs a heading.");
+        if (heading.Length > MaxCategoryLength)
+            throw new BusinessRuleValidationException($"An expense heading cannot exceed {MaxCategoryLength} characters.");
+        if (amount <= 0)
+            throw new BusinessRuleValidationException("An expense must be greater than zero.");
+        if (source == MoneySource.Drawer && shiftId is null)
+            throw new BusinessRuleValidationException("An expense paid from the drawer needs the shift it was paid from.");
+
+        var trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmedNote is { Length: > MaxNoteLength })
+            throw new BusinessRuleValidationException($"Note cannot exceed {MaxNoteLength} characters.");
+
+        var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+        if (key is { Length: > MaxIdempotencyKeyLength })
+            throw new BusinessRuleValidationException($"Idempotency key cannot exceed {MaxIdempotencyKeyLength} characters.");
+
+        return new ExpenseEntry
+        {
+            Category = heading,
+            Amount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero),
+            PaidAt = paidAt,
+            Source = source,
+            ShiftId = shiftId,
+            StaffUserId = staffUserId,
+            CashTransactionId = cashTransactionId,
+            Note = trimmedNote,
+            CreatedById = createdById,
+            IdempotencyKey = key
+        };
+    }
+
+    public static ExpenseEntry Reverse(ExpenseEntry original, Guid createdById, string? reason = null, Guid? cashTransactionId = null)
+    {
+        if (original.IsReversal)
+            throw new BusinessRuleValidationException("A reversal cannot itself be reversed.");
+
+        return new ExpenseEntry
+        {
+            Category = original.Category,
+            Amount = original.Amount,
+            PaidAt = DateTimeOffset.UtcNow,
+            Source = original.Source,
+            ShiftId = original.ShiftId,
+            StaffUserId = original.StaffUserId,
+            CashTransactionId = cashTransactionId,
+            Note = string.IsNullOrWhiteSpace(reason) ? $"عكس مصروف {original.Id}" : reason.Trim(),
+            CreatedById = createdById,
+            ReversalOfId = original.Id
+        };
+    }
+}

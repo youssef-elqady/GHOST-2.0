@@ -1,0 +1,56 @@
+using GHOST.API.Security;
+using GHOST.Application.Abstractions.CurrentUser;
+using GHOST.Application.Expenses;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GHOST.API.Controllers;
+
+/// <summary>The monthly salary of each staff member and what has been paid or advanced against it. Admin only.</summary>
+[ApiController]
+[Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+[Route("api/salaries")]
+public sealed class SalariesController : ControllerBase
+{
+    private readonly ExpensesHandler _handler;
+    private readonly IExpenseQueries _queries;
+    private readonly ICurrentUser _currentUser;
+
+    public SalariesController(ExpensesHandler handler, IExpenseQueries queries, ICurrentUser currentUser)
+    {
+        _handler = handler;
+        _queries = queries;
+        _currentUser = currentUser;
+    }
+
+    public sealed record SetSalaryRequest(decimal MonthlyAmount, DateOnly? EffectiveFrom);
+
+    /// <summary>A month as yyyy-MM; today's month when omitted.</summary>
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? month, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var wanted = today;
+        if (!string.IsNullOrWhiteSpace(month))
+        {
+            if (!DateOnly.TryParseExact(month.Trim() + "-01", "yyyy-MM-dd", out var parsed))
+                return BadRequest(new { error = "The month must be written as yyyy-MM." });
+            wanted = parsed;
+        }
+
+        return Ok(await _queries.GetSalariesAsync(wanted, cancellationToken));
+    }
+
+    [HttpPut("{staffUserId:guid}")]
+    public async Task<IActionResult> Set(Guid staffUserId, [FromBody] SetSalaryRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var result = await _handler.SetSalaryAsync(
+            new SetSalaryCommand(actorId, staffUserId, request.MonthlyAmount, request.EffectiveFrom ?? DateOnly.FromDateTime(DateTime.UtcNow)),
+            cancellationToken);
+
+        return result.IsSuccess ? Ok(new { id = result.Value }) : BadRequest(new { error = result.Error });
+    }
+}

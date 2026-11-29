@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 // A route passes only if it opens, shows no demo or unavailable marker, raises no page error and no failed API call.
 const adminRoutes = [
   '/admin', '/admin/analytics', '/admin/audit-logs', '/admin/cash-reconciliation', '/admin/devices', '/admin/employees',
-  '/admin/inventory', '/admin/products', '/admin/profit', '/admin/reports', '/admin/sales', '/admin/sessions', '/admin/settings', '/admin/suppliers',
+  '/admin/expenses', '/admin/inventory', '/admin/products', '/admin/profit', '/admin/reports', '/admin/sales', '/admin/sessions', '/admin/settings', '/admin/suppliers',
   '/admin/shifts', '/admin/users-roles',
 ]
 const password = process.env.E2E_PASSWORD ?? ''

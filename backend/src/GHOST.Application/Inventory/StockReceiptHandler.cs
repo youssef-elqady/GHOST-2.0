@@ -18,7 +18,8 @@ public sealed record CreateReceiptCommand(
     IReadOnlyList<ReceiptLineInput> Lines,
     string? InvoiceReference = null,
     string? Notes = null,
-    string? IdempotencyKey = null);
+    string? IdempotencyKey = null,
+    bool OnCredit = false);
 
 public sealed record RejectReceiptCommand(
     Guid ReceiptId,
@@ -120,7 +121,8 @@ public sealed class StockReceiptHandler
                 .ToList();
 
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
-                command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command));
+                command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),
+                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
             await _receipts.AddAsync(receipt, cancellationToken);
 
             _audit.Record(

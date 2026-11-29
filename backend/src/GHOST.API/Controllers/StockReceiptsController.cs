@@ -26,7 +26,7 @@ public sealed class StockReceiptsController : ControllerBase
 
     public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate);
 
-    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null);
+    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool OnCredit = false);
 
     public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome Outcome, Guid? CashReturnShiftId);
 
@@ -51,7 +51,8 @@ public sealed class StockReceiptsController : ControllerBase
                 (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate)).ToList(),
                 request.InvoiceReference,
                 request.Notes,
-                request.IdempotencyKey),
+                request.IdempotencyKey,
+                request.OnCredit),
             cancellationToken);
 
         return result.IsSuccess

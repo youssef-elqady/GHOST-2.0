@@ -26,6 +26,9 @@ public sealed class GHOSTDbContext
     public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<ExpenseEntry> ExpenseEntries => Set<ExpenseEntry>();
+    public DbSet<StaffSalaryTerm> StaffSalaryTerms => Set<StaffSalaryTerm>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<ProductPriceHistory> ProductPriceHistory => Set<ProductPriceHistory>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();

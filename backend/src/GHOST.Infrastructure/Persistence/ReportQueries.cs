@@ -114,6 +114,21 @@ public sealed class ReportQueries : IReportQueries
             .Select(g => new { Category = g.Key, Count = g.Count(), Amount = g.Sum(c => c.Amount) })
             .ToListAsync(cancellationToken);
 
+        // Money paid from outside the drawer (rent, salaries, repairs) is an expense of the month even though no shift saw
+        // it. Expenses paid from the drawer are already in the cash ledger, so only the outside ones are added here.
+        var outside = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.PaidAt >= from && e.PaidAt < to && e.Source == MoneySource.Outside)
+            .GroupBy(e => e.Category)
+            .Select(g => new
+            {
+                Category = g.Key,
+                Count = g.Count(e => e.ReversalOfId == null),
+                Amount = g.Sum(e => e.ReversalOfId == null ? e.Amount : -e.Amount)
+            })
+            .ToListAsync(cancellationToken);
+
+        var outsideTotal = outside.Sum(e => e.Amount);
+
         var statement = ProfitMath.Compute(new ProfitInputs(
             dashboard.GrossRevenue,
             dashboard.Refunds,
@@ -121,7 +136,7 @@ public sealed class ReportQueries : IReportQueries
             dashboard.ProductRevenue,
             dashboard.Discounts,
             dashboard.ProductCost,
-            dashboard.Expenses,
+            dashboard.Expenses + outsideTotal,
             dashboard.Withdrawals,
             dashboard.StockPurchases));
 
@@ -131,6 +146,9 @@ public sealed class ReportQueries : IReportQueries
             statement,
             expenses
                 .Select(e => new ExpenseCategoryRow(e.Category, e.Count, e.Amount))
+                .Concat(outside.Select(e => new ExpenseCategoryRow(e.Category, e.Count, e.Amount)))
+                .GroupBy(e => e.Category)
+                .Select(g => new ExpenseCategoryRow(g.Key, g.Sum(x => x.Count), g.Sum(x => x.Amount)))
                 .OrderByDescending(e => e.Amount)
                 .ToList());
     }

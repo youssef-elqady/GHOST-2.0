@@ -1,0 +1,31 @@
+using GHOST.Domain.Entities;
+
+namespace GHOST.Application.Abstractions.Persistence;
+
+/// <summary>Reads and appends the money rows that are not tied to a single shift: supplier payments, expense entries and salary terms.</summary>
+public interface IMoneyLedgerRepository
+{
+    /// <summary>True when at least one receipt carries this supplier's name, so a payment cannot land on a typo.</summary>
+    Task<bool> SupplierHasReceiptsAsync(string supplierName, CancellationToken cancellationToken = default);
+
+    /// <summary>What is still owed to a supplier: approved on-credit receipts minus net payments.</summary>
+    Task<decimal> SupplierBalanceAsync(string supplierName, CancellationToken cancellationToken = default);
+
+    Task AddPaymentAsync(SupplierPayment payment, CancellationToken cancellationToken = default);
+
+    Task<SupplierPayment?> GetPaymentAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+    Task<bool> PaymentAlreadyReversedAsync(Guid paymentId, CancellationToken cancellationToken = default);
+
+    Task AddExpenseAsync(ExpenseEntry entry, CancellationToken cancellationToken = default);
+
+    Task<ExpenseEntry?> GetExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default);
+
+    Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default);
+
+    Task<bool> StaffExistsAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<StaffSalaryTerm?> LatestSalaryTermAsync(Guid staffUserId, CancellationToken cancellationToken = default);
+
+    Task AddSalaryTermAsync(StaffSalaryTerm term, CancellationToken cancellationToken = default);
+}
