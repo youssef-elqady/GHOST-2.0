@@ -12,7 +12,8 @@ export const when = (iso: string | null, timezone: string) => {
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const key = JSON.stringify(deps)
+  // The access token rotates every few minutes. It is not data identity: ignoring it avoids a second fetch (and a loading flash) after each refresh. Requests always use the latest token.
+  const key = JSON.stringify(deps.filter((d) => !(typeof d === 'string' && d.startsWith('eyJ'))))
   const [done, setDone] = useState<{ key: string; data?: T; error?: string }>({ key: '' })
   useEffect(() => {
     let live = true
