@@ -80,3 +80,33 @@ export function setSalary(token: string, staffUserId: string, monthlyAmount: num
     token,
   )
 }
+
+export type ConsumptionRow = {
+  id: string
+  takenAt: string
+  staffUserId: string
+  staffName: string
+  productName: string
+  quantity: number
+  unitPrice: number
+  amount: number
+  isReversal: boolean
+}
+
+export type ConsumptionPage = { items: ConsumptionRow[]; total: number }
+
+export function getConsumptions(token: string, from: string, to: string) {
+  return apiRequest<ConsumptionPage>(`/api/staff-consumptions?${range(from, to)}`, undefined, token)
+}
+
+export function recordConsumption(token: string, input: { productId: string; quantity: number; staffUserId?: string | null; note?: string | null }) {
+  return apiRequest<{ id: string; amount: number; unitPrice: number; stockAfter: number }>(
+    '/api/staff-consumptions',
+    { method: 'POST', body: JSON.stringify(input) },
+    token,
+  )
+}
+
+export function reverseConsumption(token: string, id: string, reason: string) {
+  return apiRequest<unknown>(`/api/staff-consumptions/${encodeURIComponent(id)}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }, token)
+}

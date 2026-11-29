@@ -36,7 +36,8 @@ public sealed record ProductDto(
     decimal WarningStock,
     string Status,
     string StockLevel,
-    bool TrackStock);
+    bool TrackStock,
+    decimal? StaffPrice = null);
 
 public sealed record StockMovementDto(
     Guid Id,
@@ -131,6 +132,37 @@ public sealed class InventoryHandler
             return Result<ProductDto>.Failure(exception.Message);
         }
         catch (PersistenceConflictException exception)
+        {
+            return Result<ProductDto>.Failure(exception.Message);
+        }
+    }
+
+    /// <summary>The price staff are charged when they take this product; null clears it back to the sale price.</summary>
+    public async Task<Result<ProductDto>> SetStaffPriceAsync(
+        Guid productId,
+        Guid actorUserId,
+        decimal? staffPrice,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<ProductDto>.Failure("Product was not found.");
+
+        try
+        {
+            var old = product.StaffPrice;
+            product.SetStaffPrice(staffPrice, actorUserId);
+            _audit.Record(
+                actorUserId,
+                "Product.StaffPriceSet",
+                "Product",
+                product.Id.ToString(),
+                JsonSerializer.Serialize(new { old, @new = staffPrice }));
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto>.Success(ToDto(product));
+        }
+        catch (BusinessRuleValidationException exception)
         {
             return Result<ProductDto>.Failure(exception.Message);
         }
@@ -285,7 +317,7 @@ public sealed class InventoryHandler
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Name, p.Barcode, p.Sku, p.Category, p.Unit, p.SalePrice, p.AvgCost,
         p.StockQuantity, p.MinStock, p.WarningStock, p.Status.ToString(), p.StockLevel.ToString(),
-        p.TrackStock);
+        p.TrackStock, p.StaffPrice);
 
     private static StockMovementDto ToDto(StockMovement m) => new(
         m.Id, m.Type.ToString(), m.QtyDelta, m.UnitCost, m.BalanceAfter, m.ShiftId, m.UserId,

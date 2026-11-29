@@ -39,6 +39,8 @@ public sealed class ProductsController : ControllerBase
         decimal? WarningStock,
         bool? TrackStock);
 
+    public sealed record SetStaffPriceRequest(decimal? StaffPrice);
+
     public sealed record SetPriceRequest(decimal Price, string? Reason);
 
     public sealed record AdjustStockRequest(
@@ -101,6 +103,18 @@ public sealed class ProductsController : ControllerBase
             return Unauthorized();
 
         var result = await _handler.SetPriceAsync(id, actorId, request.Price, request.Reason, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>The price staff are charged when they take this product (like wholesale). Null clears it.</summary>
+    [HttpPut("{id:guid}/staff-price")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetStaffPrice(Guid id, [FromBody] SetStaffPriceRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var result = await _handler.SetStaffPriceAsync(id, actorId, request.StaffPrice, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

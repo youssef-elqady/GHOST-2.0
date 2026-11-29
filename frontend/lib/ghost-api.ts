@@ -97,7 +97,7 @@ export type ApiShift = { id: string; businessDayId: string; staffUserId: string;
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number; isInvoiced?: boolean }
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string }
-export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean }
+export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null }
 export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */
@@ -178,6 +178,7 @@ export function setStaffActive(token: string, id: string, active: boolean) { ret
 export function listAllProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products${search ? `?search=${enc(search)}` : ''}`, undefined, token) }
 export function createProduct(token: string, input: { name: string; barcode?: string; category: string; unit: string; salePrice?: number; minStock?: number; trackStock: boolean }) { return request<ApiProduct>('/api/products', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function setProductPrice(token: string, id: string, price: number, reason?: string) { return request<unknown>(`/api/products/${enc(id)}/price`, { method: 'PUT', body: JSON.stringify({ price, reason }) }, token) }
+export function setProductStaffPrice(token: string, id: string, staffPrice: number | null) { return request<unknown>(`/api/products/${enc(id)}/staff-price`, { method: 'PUT', body: JSON.stringify({ staffPrice }) }, token) }
 export function setProductEnabled(token: string, id: string, enabled: boolean) { return request<unknown>(`/api/products/${enc(id)}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' }, token) }
 export function approveReceipt(token: string, id: string) { return request<ApiReceipt>(`/api/stock-receipts/${enc(id)}/approve`, { method: 'POST' }, token) }
 export type ReceiptRejectionOutcomeName = 'ReverseCash' | 'ChargeToStaff'
