@@ -1,38 +1,133 @@
 'use client'
 
+import { useMemo, useState } from 'react'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { getDashboard, getDevices, listAlerts, type ApiAlert, type ApiDashboard, type ApiDevice } from '@/lib/ghost-api'
+import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
+type Period = 'day' | 'week' | 'month'
+const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
+const ALERT_AR: Record<string, string> = {
+  CashShortage: 'عجز في الخزينة', RepeatedCancellations: 'إلغاءات متكررة', LargeDiscount: 'خصم كبير', LargeWithdrawal: 'سحب نقدي كبير', StocktakeLoss: 'فرق جرد',
+  BackupFailed: 'فشل النسخ الاحتياطي', ExternalBackupFailed: 'فشل النسخ الخارجي', OutageReviewPending: 'انقطاع بانتظار المراجعة', CompletedSessionNotInvoiced: 'جلسة منتهية بلا فاتورة', RefundedSessionInvoice: 'استرداد فاتورة جلسة',
+}
+const SEVERITY_AR: Record<string, string> = { Info: 'معلومة', Warning: 'تنبيه', Critical: 'حرج' }
+const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
+const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
+const pad = (n: number) => String(n).padStart(2, '0')
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const parseYmd = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d) }
+const weekStart = (d: Date) => addDays(d, -((d.getDay() + 1) % 7)) // weeks start on Saturday
 
-/** Overview: today's totals (GET /api/reports/dashboard), device counts, and recent alerts. Every number comes from the server. */
+/** Sum the server's daily rows into day, week or month buckets. Nothing is estimated: a bucket is the sum of its rows. */
+export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { key: string; label: string; gaming: number; products: number }[] {
+  const count = period === 'day' ? 14 : period === 'week' ? 12 : 12
+  const keys: { key: string; label: string }[] = []
+  for (let i = count - 1; i >= 0; i--) {
+    if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) }) }
+    else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) }) }
+    else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: d.toLocaleDateString('ar-EG', { month: 'short', year: '2-digit' }) }) }
+  }
+  const map = new Map(keys.map((k) => [k.key, { ...k, gaming: 0, products: 0 }]))
+  for (const r of rows) {
+    const d = parseYmd(r.date)
+    const k = period === 'day' ? ymd(d) : period === 'week' ? ymd(weekStart(d)) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+    const b = map.get(k); if (b) { b.gaming += r.gamingRevenue; b.products += r.productRevenue }
+  }
+  return keys.map((k) => map.get(k.key)!)
+}
+
+type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; alerts: ApiAlert[] }
+
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
-  const state = useLoad<{ dash: ApiDashboard; devices: ApiDevice[]; alerts: ApiAlert[] }>(async () => {
-    const from = startOfToday(); const to = new Date(from); to.setDate(to.getDate() + 1)
-    const [dash, devices, alerts] = await Promise.all([getDashboard(token, from.toISOString(), to.toISOString()), getDevices(token), listAlerts(token)])
-    return { dash, devices, alerts }
+  const [period, setPeriod] = useState<Period>('day')
+  const state = useLoad<Data>(async () => {
+    const t0 = startOfDay(new Date()); const t1 = addDays(t0, 1); const y0 = addDays(t0, -1); const m0 = new Date(t0.getFullYear(), t0.getMonth() - 11, 1)
+    const iso = (d: Date) => d.toISOString()
+    const [dash, yesterday, daily, devices, shifts, openList, alerts] = await Promise.all([
+      getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(t0)), getDailyReport(token, iso(m0), iso(t1)),
+      getDeviceReport(token, iso(addDays(t0, -29)), iso(t1)), getShiftReport(token, iso(addDays(t0, -29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token),
+    ])
+    const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
+    return { dash, yesterday, daily, devices, shifts, open, alerts }
   }, [token])
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
-  return <div className="admin-page-content">
-    <PageHeader title="نظرة عامة" description="ملخص اليوم." />
+  const n = (v: number) => formatDigits(String(v), digits)
+  const buckets = useMemo(() => (d ? bucketize(d.daily, period, startOfDay(new Date())) : []), [d, period])
+  const gamingTotal = buckets.reduce((s, b) => s + b.gaming, 0)
+  const productsTotal = buckets.reduce((s, b) => s + b.products, 0)
+  const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
+  const hasRevenue = gamingTotal + productsTotal > 0
+  const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
+  const pct = d && d.yesterday.grossRevenue > 0 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
+  const drawer = d ? d.open.reduce((s, o) => s + o.cash.expectedCash, 0) : 0
+  const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
+  const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
+
+  return <div className="admin-page-content ov">
+    <PageHeader title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
     <Status loading={state.loading} error={state.error} />
     {d && <>
-      <dl>
-        <div><dt>فواتير اليوم</dt><dd>{formatDigits(String(d.dash.invoiceCount), digits)}</dd></div>
-        <div><dt>إيراد اليوم</dt><dd className="admin-mono">{m(d.dash.grossRevenue)}</dd></div>
-        <div><dt>صافي الإيراد</dt><dd className="admin-mono">{m(d.dash.netRevenue)}</dd></div>
-        <div><dt>جلسات نشطة الآن</dt><dd>{formatDigits(String(d.dash.activeSessions), digits)}</dd></div>
-        <div><dt>استلامات بانتظار المراجعة</dt><dd>{formatDigits(String(d.dash.pendingReceipts), digits)}</dd></div>
-        <div><dt>منتجات بانتظار التسعير</dt><dd>{formatDigits(String(d.dash.pendingPricingProducts), digits)}</dd></div>
-        <div><dt>الأجهزة (نشطة / الكل)</dt><dd>{formatDigits(`${d.devices.filter((x) => x.isActive).length} / ${d.devices.length}`, digits)}</dd></div>
-      </dl>
-      <h3>مخزون منخفض</h3>
-      {d.dash.lowStock.length === 0 ? <p>لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.map((p) => <li key={p.productId}>{p.name}: {formatDigits(String(p.stockQuantity), digits)} (الحد الأدنى {formatDigits(String(p.minStock), digits)})</li>)}</ul>}
-      <h3>تنبيهات آخر 7 أيام</h3>
-      {d.alerts.length === 0 ? <p>لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 20).map((a, i) => <li key={i}>{when(a.occurredAt, timezone)} · {a.type} · {a.severity}{a.staffName ? ` · ${a.staffName}` : ''} · {m(a.amount)}{a.detail ? ` · ${a.detail}` : ''}</li>)}</ul>}
+      <div className="ov-stats">
+        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct !== null ? ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪` : ''}`} id="today" />
+        <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} id="invoices" />
+        <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} id="sessions" />
+        <Stat icon={<Clock size={18} />} label="ورديات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد وردية مفتوحة'} id="shifts" />
+      </div>
+
+      <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
+        <div className="ov-chart-head">
+          <div><h3>الإيراد</h3><p>ساعات اللعب مقابل المنتجات</p></div>
+          <div className="ov-seg" role="tablist" aria-label="الفترة">
+            {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+          </div>
+        </div>
+        <p className="ov-chart-total" data-testid="chart-total" data-gaming={gamingTotal.toFixed(2)} data-products={productsTotal.toFixed(2)} data-total={(gamingTotal + productsTotal).toFixed(2)}>
+          إجمالي الفترة: <strong>{m(gamingTotal + productsTotal)}</strong> · ساعات اللعب {m(gamingTotal)} · المنتجات {m(productsTotal)}
+        </p>
+        {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={280}>
+          <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--line)" />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+            <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
+            <Tooltip formatter={(v) => m(Number(v))} />
+            <Legend />
+            <Bar dataKey="gaming" name="ساعات اللعب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
+          </BarChart></ResponsiveContainer></div> : <p className="ov-empty">لا توجد إيرادات في هذه الفترة بعد.</p>}
+      </section>
+
+      <div className="ov-grid">
+        <Panel title="الأكثر مبيعًا" icon={<TrendingUp size={16} />}>
+          {d.dash.topProducts.length === 0 ? <p className="ov-empty">لا توجد مبيعات اليوم.</p> : <ul>{d.dash.topProducts.slice(0, 5).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.quantity)} · {m(p.revenue)}</b></li>)}</ul>}
+        </Panel>
+        <Panel title="الأجهزة الأكثر نشاطًا (٣٠ يومًا)" icon={<Gamepad2 size={16} />}>
+          {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
+        </Panel>
+        <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
+          {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></li>)}</ul>}
+        </Panel>
+        <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
+          <ul><li><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></li><li><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></li></ul>
+        </Panel>
+        <Panel title="فروق الخزينة عند إغلاق الوردية" icon={<Banknote size={16} />}>
+          {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></li>)}</ul>}
+        </Panel>
+        <Panel title="آخر النشاط" icon={<Activity size={16} />}>
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><span>{ALERT_AR[a.type] ?? 'تنبيه'}{a.staffName ? ` · ${a.staffName}` : ''}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></li>)}</ul>}
+        </Panel>
+      </div>
     </>}
   </div>
+}
+
+function Stat({ icon, label, value, note, id }: { icon: React.ReactNode; label: string; value: string; note: string; id: string }) {
+  return <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div></div>
+}
+function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return <section className="ui-card ui-card--padded ov-panel"><h3>{icon}{title}</h3>{children}</section>
 }
