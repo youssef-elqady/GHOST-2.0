@@ -155,11 +155,12 @@ export function AdminProfit({ token, digits }: Props) {
       <div className={styles.cards}>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h2><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h2>
-          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
+          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h2><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h2>
-          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
+          {worst.length > 0 && worst.every((r) => r.cost === 0) && <p className={styles.empty} data-testid="no-cost-note">منتجات بلا تكلفة شراء مسجلة هامشها 100٪ دائمًا. سجّل التوريد بتكلفته ليظهر الترتيب الحقيقي.</p>}
+          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
       </div>
 
