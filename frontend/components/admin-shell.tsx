@@ -5,7 +5,7 @@ import { GhostBackdrop } from '@/components/ghost-backdrop'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, BarChart3, Boxes, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Settings, ShieldCheck, Sun, Users, Wallet, X } from 'lucide-react'
+import { Activity, BarChart3, Boxes, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Settings, ShieldCheck, Sun, Truck, Users, Wallet, X } from 'lucide-react'
 import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
 import { AdminSectionView } from '@/components/admin-section-view'
@@ -17,6 +17,7 @@ const items = [
   { key: 'devices', label: 'الأجهزة', icon: Gamepad2 },
   { key: 'products', label: 'المنتجات', icon: Package },
   { key: 'inventory', label: 'المخزون', icon: Boxes },
+  { key: 'suppliers', label: 'الموردون', icon: Truck },
   { key: 'sales', label: 'المبيعات والفواتير', icon: Wallet },
   { key: 'employees', label: 'الموظفون', icon: Users },
   { key: 'shifts', label: 'الشيفتات', icon: Wallet },
@@ -28,13 +29,13 @@ const items = [
 ]
 const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'ops', label: 'التشغيل', keys: ['sessions', 'devices', 'sales'] },
-  { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'inventory'] },
+  { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'inventory', 'suppliers'] },
   { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'reports', 'analytics'] },
   { id: 'people', label: 'الأفراد', keys: ['employees', 'users-roles'] },
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 

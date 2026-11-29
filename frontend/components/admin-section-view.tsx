@@ -13,6 +13,8 @@ import { AdminAuditLogs } from '@/components/admin-audit'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
 import { AdminAnalytics, AdminEmployees, AdminReports } from '@/components/admin-reports'
+import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
+import { slugToSupplierName } from '@/lib/api-suppliers'
 import { AdminSaleDetail, AdminSaleList } from '@/components/admin-sales'
 import { AdminOverviewLive } from '@/components/admin-overview-live'
 import { AdminSettings } from '@/components/admin-settings'
@@ -42,6 +44,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'sales': return recordId ? <AdminSaleDetail {...common} saleId={recordId} /> : <AdminSaleList {...common} />
     case 'products': return <AdminProducts {...common} />
     case 'inventory': return <AdminInventory {...common} />
+    case 'suppliers': return recordId ? <AdminSupplierDetail {...common} name={slugToSupplierName(recordId)} /> : <AdminSuppliers {...common} />
     case 'reports': return <AdminReports {...common} />
     case 'employees': return <AdminEmployees {...common} />
     case 'analytics': return <AdminAnalytics {...common} />

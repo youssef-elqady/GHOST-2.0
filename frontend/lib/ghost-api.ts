@@ -73,6 +73,8 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
+/** Thin shared wrapper for area API modules (lib/api-<area>.ts) so token refresh and error copy stay in one place. */
+export function apiRequest<T>(path: string, init?: RequestInit, token?: string) { return request<T>(path, init, token) }
 export function login(username: string, password: string) { return request<AuthResponse | PasswordChangeRequired>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }) }
 export function changePassword(token: string, currentPassword: string, newPassword: string) { return request<AuthResponse>('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }, token) }
 export function getDevices(token?: string): Promise<ApiDevice[]> { return request('/api/devices', undefined, token) }
