@@ -661,3 +661,6 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .pos-change label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .pos-change p{margin:0;font-size:15px}
 .pos-change small{color:#6d7a75}
+
+.session-modal{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.session-items-scroll{max-height:168px;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:2px}

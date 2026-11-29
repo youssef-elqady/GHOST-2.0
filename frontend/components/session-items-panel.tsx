@@ -29,6 +29,13 @@ export function SessionItemsPanel({ token, sessionId, deviceName }: { token: str
     try { await action(); setRevision((r) => r + 1) } catch (e) { setError(e instanceof Error ? e.message : 'تعذر إكمال العملية.') } finally { setBusy(false) }
   }
   const taken = (id: string) => items.filter((i) => i.productId === id).reduce((n, i) => n + i.quantity, 0)
+  // One row per product and price, with its quantity. Display only: the stored session items are unchanged.
+  const groups = Object.values(items.reduce<Record<string, { key: string; productId: string; productName: string; unitPrice: number; quantity: number; lineTotal: number; rows: ApiSessionItem[] }>>((acc, i) => {
+    const key = `${i.productId}|${i.unitPrice}`
+    const g = acc[key] ?? (acc[key] = { key, productId: i.productId, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0, rows: [] })
+    g.quantity += i.quantity; g.lineTotal += i.lineTotal; g.rows.push(i)
+    return acc
+  }, {}))
   const total = items.reduce((n, i) => n + i.lineTotal, 0)
 
   return <section className="session-items" aria-label="منتجات الجلسة">
@@ -42,10 +49,12 @@ export function SessionItemsPanel({ token, sessionId, deviceName }: { token: str
         </button>
       })}</div></div>)}
     {items.length > 0 && <div className="session-items-list">
-      {items.map((i) => <div key={i.id} className="pos-line"><span className="pos-line-name">{i.productName}<small>{formatMoney(i.unitPrice)} × {i.quantity}</small></span>
-        <span className="pos-qty"><button aria-label="إنقاص" disabled={busy} onClick={() => act(async () => { await removeSessionItem(token, sessionId, i.id); if (i.quantity > 1) await addSessionItem(token, sessionId, i.productId, i.quantity - 1) })}><Minus size={14} /></button><b>{i.quantity}</b><button aria-label="زيادة" disabled={busy} onClick={() => act(() => addSessionItem(token, sessionId, i.productId, 1))}><Plus size={14} /></button></span>
-        <span className="pos-line-total">{formatMoney(i.lineTotal)}</span>
-        <button aria-label="حذف" className="pos-del" disabled={busy} onClick={() => act(() => removeSessionItem(token, sessionId, i.id))}><Trash2 size={14} /></button></div>)}
+      <div className="session-items-scroll" data-testid="session-items-scroll">
+      {groups.map((g) => <div key={g.key} className="pos-line" data-testid="session-item-row"><span className="pos-line-name">{g.productName}<small>{formatMoney(g.unitPrice)} × {g.quantity}</small></span>
+        <span className="pos-qty"><button aria-label="إنقاص" disabled={busy} onClick={() => act(async () => { const last = g.rows[g.rows.length - 1]; await removeSessionItem(token, sessionId, last.id); if (last.quantity > 1) await addSessionItem(token, sessionId, last.productId, last.quantity - 1) })}><Minus size={14} /></button><b>{g.quantity}</b><button aria-label="زيادة" disabled={busy} onClick={() => act(() => addSessionItem(token, sessionId, g.productId, 1))}><Plus size={14} /></button></span>
+        <span className="pos-line-total">{formatMoney(g.lineTotal)}</span>
+        <button aria-label="حذف" className="pos-del" disabled={busy} onClick={() => act(async () => { for (const r of g.rows) await removeSessionItem(token, sessionId, r.id) })}><Trash2 size={14} /></button></div>)}
+      </div>
       <p className="pos-total"><span>إجمالي المنتجات</span><b>{formatMoney(total)}</b></p>
     </div>}
     {error && <p className="admin-login-error" role="alert">{error}</p>}
