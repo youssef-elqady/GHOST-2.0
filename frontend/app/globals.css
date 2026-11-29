@@ -412,30 +412,32 @@
 }
 .invoice-format{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-inline-start:10px}
 @media print and (min-width:0){
-  body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-inline:0;width:100%;background:#fff;color:#10202e;line-height:1.6;font-size:12px;padding:6mm 5mm}
+  body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-inline:0;width:100%;background:#fff;color:#000;line-height:1.6;font-size:12px;padding:6mm 5mm}
   .invoice-sheet.fmt-a5{padding:14mm 16mm;font-size:14px}
-  .invoice-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:8px;border-bottom:2px solid #10202e;text-align:center}
+  .invoice-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:8px;border-bottom:2px solid #000;text-align:center}
   .invoice-mark{display:inline-flex;align-items:center;justify-content:center;color:#000}
   .invoice-head strong{font-size:22px;letter-spacing:.18em;margin-top:2px}
-  .invoice-head small{color:#5d6b66;font-size:11px}
-  .invoice-head .invoice-quip{margin-top:2px;font-size:12px;color:#10202e;font-weight:600}
+  .invoice-head small{color:#555;font-size:11px}
   .invoice-id{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0;font-size:14px}
-  .invoice-id em{font-style:normal;border:1px solid #1f7a5a;color:#1f7a5a;border-radius:99px;padding:0 8px;font-size:11px}
-  .invoice-block{margin:0 0 8px;padding:6px 0;border-top:1px dashed #9aa8a2}
-  .invoice-block h3{margin:0 0 4px;font-size:12px;color:#1f7a5a}
+  .invoice-id em{font-style:normal;border:1px solid #222;color:#222;border-radius:99px;padding:0 8px;font-size:11px}
+  .invoice-block{margin:0 0 8px;padding:6px 0;border-top:1px dashed #888}
+  .invoice-block h3{margin:0 0 4px;font-size:12px;color:#222}
   .invoice-seg{margin-bottom:4px;padding-bottom:2px}
   .invoice-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}
-  .invoice-row span{color:#5d6b66}
+  .invoice-row span{color:#555}
   .invoice-row b{font-weight:600}
-  .invoice-row.strong{margin-top:3px;padding-top:3px;border-top:1px solid #dfe6e3}
-  .invoice-row.strong b,.invoice-row.strong span{color:#10202e;font-weight:700}
+  .invoice-row.strong{margin-top:3px;padding-top:3px;border-top:1px solid #ccc}
+  .invoice-row.strong b,.invoice-row.strong span{color:#000;font-weight:700}
   .invoice-table{width:100%;border-collapse:collapse;font-size:inherit;margin-bottom:2px}
-  .invoice-table th{border:0;border-bottom:1px solid #10202e;padding:3px 2px;text-align:right;font-size:11px;color:#5d6b66;font-weight:600}
-  .invoice-table td{border:0;border-bottom:1px solid #eef2f0;padding:4px 2px;text-align:right}
+  .invoice-table th{border:0;border-bottom:1px solid #000;padding:3px 2px;text-align:right;font-size:11px;color:#555;font-weight:600}
+  .invoice-table td{border:0;border-bottom:1px solid #ddd;padding:4px 2px;text-align:right}
   .invoice-table th:not(:first-child),.invoice-table td:not(:first-child){text-align:left;white-space:nowrap}
-  .invoice-due{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:8px 10px;background:#10202e;color:#fff;border-radius:8px;font-size:17px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .invoice-foot{margin-top:10px;padding-top:8px;border-top:1px dashed #9aa8a2;text-align:center;display:flex;flex-direction:column;color:#5d6b66;font-size:11px}
-  .invoice-foot strong{color:#1f7a5a;font-size:14px}
+  .invoice-due{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:8px 10px;border:2px solid #000;border-radius:6px;background:none;color:#000;font-size:17px;font-weight:700}
+  .invoice-sheet{position:relative;overflow:hidden}
+  .invoice-sheet>*{position:relative;z-index:1}
+  .invoice-sheet.fmt-a5::before{content:'';position:absolute;z-index:0;inset:22% 8% 8% 8%;background:url('/brand/logo.png') center/contain no-repeat;opacity:.055;filter:grayscale(1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-foot{margin-top:10px;padding-top:8px;border-top:1px dashed #888;text-align:center;display:flex;flex-direction:column;color:#555;font-size:11px}
+  .invoice-foot strong{color:#222;font-size:14px}
 }
 
 /* Admin content: one consistent look for stat cards, forms, tables and lists */

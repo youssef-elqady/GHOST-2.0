@@ -40,7 +40,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null,
     <style>{`@media print{@page{size:${format === 'thermal' ? '80mm auto' : 'A5'};margin:0}}`}</style>
     <header className="invoice-head">
       <span className="invoice-mark" aria-hidden="true"><BrandLogo size={format === 'thermal' ? 52 : 80} /></span>
-      <strong>GHOST</strong><small className="invoice-quip">يالهوي هندفع كل ده</small>
+      <strong>GHOST</strong>
     </header>
     <div className="invoice-id">
       <span>فاتورة <b dir="ltr">{sale.invoiceNumber}</b></span>
@@ -73,6 +73,6 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null,
     </div>}
     {sale.discountAmount > 0 && <div className="invoice-block"><Row k="الخصم" v={`− ${num(sale.discountAmount)} ج.م`} /></div>}
     <div className="invoice-due"><span>المطلوب</span><b data-testid="invoice-total">{num(sale.total)} ج.م</b></div>
-    <footer className="invoice-foot"><strong>شكرًا لزيارتكم</strong><span>نتمنى لكم وقتًا ممتعًا</span></footer>
+    <footer className="invoice-foot"><strong>شكرًا لاختياركم GHOST</strong><span>نسعد بخدمتكم دائمًا</span></footer>
   </section>
 }
