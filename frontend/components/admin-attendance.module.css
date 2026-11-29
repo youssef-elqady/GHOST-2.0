@@ -20,6 +20,22 @@
   min-width: 160px;
 }
 
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 220px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+}
+
 .quick {
   display: flex;
   gap: 6px;

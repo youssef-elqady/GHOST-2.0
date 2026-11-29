@@ -67,6 +67,11 @@ const eventLabel = (event: AttendanceEvent) =>
     ? (changeLabels[event.action] ?? kindLabels.change)
     : (kindLabels[event.kind] ?? kindLabels.change)
 
+const linkLabel = (event: AttendanceEvent) =>
+  event.kind === 'shift-open' ? 'فتح الشيفت'
+    : event.kind === 'shift-close' ? 'تفاصيل الشيفت'
+      : event.invoiceNumber ? 'فتح الفاتورة' : 'فتح السجل'
+
 const kindFilters: { value: AttendanceKindFilter; label: string }[] = [
   { value: 'all', label: 'كل الأحداث' },
   { value: 'auth', label: 'الدخول والخروج' },
@@ -202,7 +207,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
       </div>
 
       {tab === 'timeline' && <>
-        <label className={styles.field}>نوع الحدث
+        <label className={`${styles.field} ${styles.filter}`}>نوع الحدث
           <select value={kind} aria-label="نوع الحدث" onChange={(event) => pickKind(event.target.value as AttendanceKindFilter)}>
             {kindFilters.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
@@ -268,10 +273,7 @@ function EventRow({ event, digits, timezone, open, onToggle }: {
       ? (event.entityId ? `/admin/shifts/${event.entityId}` : null)
       : null
 
-  const details = [
-    event.amount !== null ? formatCurrency(event.amount, digits) : null,
-    event.note,
-  ].filter(Boolean)
+  const hasDetails = event.amount !== null || Boolean(event.note)
 
   return <>
     <tr>
@@ -279,9 +281,13 @@ function EventRow({ event, digits, timezone, open, onToggle }: {
       <td>{event.userName ?? (event.actorType === 'System' ? 'النظام' : '—')}</td>
       <td>{eventLabel(event)}</td>
       <td>
-        {details.length > 0 && <span>{details.join(' · ')}</span>}
-        {target && <>{details.length > 0 ? ' · ' : ''}<Link href={target}>{event.invoiceNumber ? 'فتح الفاتورة' : 'فتح الشيفت'}</Link></>}
-        {details.length === 0 && !target && '—'}
+        {/* A flex row keeps the order the same on screen as in the markup; joined text mixed Arabic with numbers and flipped. */}
+        <span className={styles.details}>
+          {event.amount !== null && <span className="admin-mono">{formatCurrency(event.amount, digits)}</span>}
+          {event.note && <span>{event.note}</span>}
+          {target && <Link href={target}>{linkLabel(event)}</Link>}
+          {!hasDetails && !target && <span>—</span>}
+        </span>
       </td>
       <td><button type="button" onClick={onToggle} aria-expanded={open}>{open ? 'إخفاء' : 'السجل'}</button></td>
     </tr>
