@@ -38,4 +38,23 @@ public sealed class ShiftShortageAlertTests
         Assert.Equal(20m, alerts.Single(a => a.EntityId == small.Id).Amount);
         Assert.Equal("Critical", alerts.Single(a => a.EntityId == large.Id).Severity);
     }
+
+    [Theory]
+    [InlineData(10, "Critical")]   // shortage 20 >= 3 x 10
+    [InlineData(50, "Warning")]    // 20 < 150
+    [InlineData(500, "Warning")]   // raising the setting never hides the alert, it only lowers the urgency
+    public async Task TheSetting_ChangesOnlyTheSeverity_NeverWhetherTheAlertAppears(int threshold, string expected)
+    {
+        var s = new BusinessDay(new DateOnly(2026, 11, 29)).OpenShift(Guid.NewGuid(), 250m);
+        s.Close(230m, "عجز");
+
+        await using var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Shifts.Add(s);
+        await db.SaveChangesAsync();
+
+        var t = new AlertThresholds(500, threshold, 20, 3, 200);
+        var alert = Assert.Single((await new AlertQueries(db).GetAlertsAsync(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), t))
+            .Where(a => a.Type == AlertTypes.CashShortage));
+        Assert.Equal(expected, alert.Severity);
+    }
 }
