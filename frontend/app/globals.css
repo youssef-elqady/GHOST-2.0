@@ -625,3 +625,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pos-reason{color:#b42f2f;font-size:11px}
 .session-items-section h4{margin:8px 0 6px;font-size:12px;color:var(--muted)}
 .cell-sub{display:block;color:var(--muted);font-size:11px}
+
+/* Text selection: always a readable pair (fixed colours, not theme variables). */
+::selection { background: #b9e2cf; color: #10202e; -webkit-text-fill-color: #10202e; }
+html.dark ::selection { background: #2f7a60; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+.admin-sidebar ::selection, .sidebar ::selection { background: #2f7a60; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+input::selection, textarea::selection, select::selection { background: #b9e2cf; color: #10202e; }
+html.dark input::selection, html.dark textarea::selection { background: #2f7a60; color: #ffffff; }
