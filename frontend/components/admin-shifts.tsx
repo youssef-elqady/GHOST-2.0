@@ -2,15 +2,28 @@
 
 import { AdminBusinessDay } from '@/components/admin-business-day'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { reconciliation } from '@/lib/reconciliation'
 import { PageHeader } from '@/components/ui/page-header'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatDuration, hoursByStaff, shiftMs } from '@/lib/work-hours'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
 
 const PAGE_SIZE = 25
+const dayStart = (d: string) => d ? new Date(`${d}T00:00:00`).toISOString() : undefined
+const dayAfter = (d: string) => { if (!d) return undefined; const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
+/** Every shift opened in the period, all pages, so the per-employee totals do not depend on the page being shown. */
+async function allShifts(token: string, from?: string, to?: string) {
+  const out: ApiShift[] = []
+  for (let page = 1; page <= 50; page++) {
+    const r = await listShifts(token, { from, to, page, pageSize: 100 })
+    out.push(...r.items)
+    if (out.length >= r.totalCount || r.items.length === 0) break
+  }
+  return out
+}
 const statusLabel = (s: string) => s === 'Open' ? 'مفتوحة' : s === 'Closed' ? 'مغلقة' : s
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -19,7 +32,16 @@ type Props = { token: string; digits: DigitMode; timezone: string }
 export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode: 'shifts' | 'cash' }) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState(mode === 'cash' ? 'Closed' : '')
-  const state = useLoad<ApiPaged<ApiShift>>(() => listShifts(token, { status: status || undefined, page, pageSize: PAGE_SIZE }), [token, page, status])
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
+  const fromIso = dayStart(fromDay)
+  const toIso = dayAfter(toDay)
+  const validPeriod = !fromDay || !toDay || fromDay <= toDay
+  const hours = useLoad<ApiShift[]>(() => mode === 'shifts' && validPeriod ? allShifts(token, fromIso, toIso) : Promise.resolve([]), [token, mode, fromIso, toIso, validPeriod])
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t) }, [])
+  const staffHours = hoursByStaff(hours.data ?? [], now)
+  const state = useLoad<ApiPaged<ApiShift>>(() => listShifts(token, { status: status || undefined, from: validPeriod ? fromIso : undefined, to: validPeriod ? toIso : undefined, page, pageSize: PAGE_SIZE }), [token, page, status, fromIso, toIso, validPeriod])
   const items = state.data?.items ?? []
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   const title = mode === 'cash' ? 'مطابقة الخزينة' : 'الشيفتات'
@@ -28,12 +50,24 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     <PageHeader title={title} description={description} />
     {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
+    {mode === 'shifts' && <div className="admin-table-tools">
+      <label>من <input type="date" value={fromDay} onChange={(e) => { setPage(1); setFromDay(e.target.value) }} aria-label="من تاريخ" /></label>
+      <label>إلى <input type="date" value={toDay} onChange={(e) => { setPage(1); setToDay(e.target.value) }} aria-label="إلى تاريخ" /></label>
+      <button type="button" onClick={() => { setPage(1); setFromDay(''); setToDay('') }}>كل الفترة</button>
+      {!validPeriod && <span role="alert">اختر فترة صحيحة.</span>}
+    </div>}
+    {mode === 'shifts' && staffHours.length > 0 && <div className="admin-table-scroll" data-testid="staff-hours"><table className="admin-data-table">
+      <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>ساعات العمل لكل موظف في الفترة المحددة</caption>
+      <thead><tr><th scope="col">الموظف</th><th scope="col">عدد الشيفتات</th><th scope="col">إجمالي ساعات العمل</th></tr></thead>
+      <tbody>{staffHours.map((h) => <tr key={h.staffUserId}><td>{h.staffName}</td><td className="admin-mono">{formatDigits(String(h.shifts), digits)}</td><td className="admin-mono" data-testid="staff-hours-total">{formatDigits(formatDuration(h.ms), digits)}{h.hasOpenShift && <small> (تشمل شيفتًا جاريًا حتى الآن)</small>}</td></tr>)}</tbody>
+    </table></div>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+      <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th>{mode === 'shifts' && <th scope="col">مدة العمل</th>}<th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>
+        {mode === 'shifts' && <td className="admin-mono" data-testid="shift-duration">{formatDigits(formatDuration(shiftMs(s, now)), digits)}{s.closedAt === null && <small> (جارية)</small>}</td>}
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
