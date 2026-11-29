@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { adminPage, adminRoutes, staffNavs, staffPage } from './support/helpers'
+import { adminPage, adminRoutes, staffNavs, staffPage, settle } from './support/helpers'
 
 // Dark mode: forced through the saved theme, screenshots of every screen, readable body text, no overflow, and the toggle works.
 async function check(page: Page, label: string, problems: string[]) {
@@ -21,13 +21,13 @@ test('dark mode: admin and staff screens', async ({ browser }) => {
   const problems: string[] = []
   const a = await adminPage(browser, 'dark')
   for (const r of adminRoutes) {
-    await a.page.goto('/admin' + r); await a.page.waitForLoadState('networkidle')
+    await a.page.goto('/admin' + r); await settle(a.page)
     await a.page.screenshot({ path: `test-results/dark-admin-${r.replace(/\W/g, '') || 'home'}.png`, fullPage: true })
     await check(a.page, `admin${r}`, problems)
   }
   const s = await staffPage(browser, 'dark')
   for (const n of staffNavs) {
-    await s.page.getByRole('button', { name: new RegExp(n) }).first().click(); await s.page.waitForLoadState('networkidle')
+    await s.page.getByRole('button', { name: new RegExp(n) }).first().click(); await settle(s.page)
     await s.page.screenshot({ path: `test-results/dark-staff-${n.replace(/\s/g, '_')}.png`, fullPage: true })
     await check(s.page, `staff ${n}`, problems)
   }

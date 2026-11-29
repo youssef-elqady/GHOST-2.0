@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import * as fs from 'node:fs'
-import { adminPage, adminRoutes, API } from './support/helpers'
+import { adminPage, adminRoutes, API, settle } from './support/helpers'
 
 // Accessibility (critical violations fail; the rest is written to test-results/a11y.json), print layout, and measured speed.
 test('a11y: no critical violations on admin screens', async ({ browser }) => {
@@ -10,7 +10,7 @@ test('a11y: no critical violations on admin screens', async ({ browser }) => {
   const report: Record<string, { id: string; impact: string | null | undefined; nodes: number }[]> = {}
   const critical: string[] = []
   for (const r of ['', '/devices', '/products', '/inventory', '/sales', '/reports', '/shifts']) {
-    await page.goto('/admin' + r); await page.waitForLoadState('networkidle')
+    await page.goto('/admin' + r); await settle(page)
     const res = await new AxeBuilder({ page }).analyze()
     report['/admin' + r] = res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))
     for (const v of res.violations) if (v.impact === 'critical') critical.push(`/admin${r}: ${v.id} (${v.nodes.length})`)
@@ -26,7 +26,7 @@ test('print: reports and sales fit the page and export to PDF', async ({ browser
   const { page } = await adminPage(browser)
   const problems: string[] = []
   for (const r of ['/reports', '/sales']) {
-    await page.goto('/admin' + r); await page.waitForLoadState('networkidle')
+    await page.goto('/admin' + r); await settle(page)
     await page.emulateMedia({ media: 'print' })
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     if (over > 4) problems.push(`${r}: print overflow ${over}px`)
@@ -55,13 +55,13 @@ test('perf: page loads and API calls stay fast', async ({ browser }) => {
     const t0 = Date.now()
     await page.goto('/admin' + r)
     const loadMs = await page.evaluate(() => Math.round((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).loadEventEnd))
-    await page.waitForLoadState('networkidle')
+    await settle(page)
     pages.push({ route: '/admin' + r, loadMs, settledMs: Date.now() - t0, apiCalls: calls.length - before })
   }
   fs.writeFileSync('test-results/perf.json', JSON.stringify({ pages, slowestApi: [...calls].sort((a, b) => b.ms - a.ms).slice(0, 10) }, null, 2))
   console.table(pages)
   console.log('slowest API calls', JSON.stringify([...calls].sort((a, b) => b.ms - a.ms).slice(0, 5)))
-  const slowPages = pages.filter((p) => p.settledMs > 4000).map((p) => `${p.route} ${p.settledMs}ms`)
+  const slowPages = pages.filter((p) => p.loadMs > 3000).map((p) => `${p.route} load ${p.loadMs}ms`)
   const chatty = pages.filter((p) => p.apiCalls > 25).map((p) => `${p.route} made ${p.apiCalls} API calls`)
   const slowApi = calls.filter((c) => c.ms > 1500).map((c) => `${c.path} ${c.ms}ms`)
   expect([...slowPages, ...chatty, ...slowApi]).toEqual([])

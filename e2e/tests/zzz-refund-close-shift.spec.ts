@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, API, pw, staffPage, visibleText } from './support/helpers'
+import { adminPage, API, pw, staffPage, visibleText, settle } from './support/helpers'
 
 // Runs last on the shared throwaway DB: admin refunds a paid invoice (cash comes out of the open shift), staff closes the shift
 // with the counted cash, and the admin sees the closed shift and the refund. Money rules are only observed here, never changed.
@@ -37,12 +37,12 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   expect(t).toMatch(/تم إغلاق الشيفت|فتح شيفت|السبب/)
 
   const a = await adminPage(browser)
-  await a.page.goto('/admin/shifts'); await a.page.waitForLoadState('networkidle')
+  await a.page.goto('/admin/shifts'); await settle(a.page)
   await a.page.screenshot({ path: 'test-results/close-3-admin-shifts.png', fullPage: true })
-  await a.page.goto('/admin/sales'); await a.page.waitForLoadState('networkidle')
+  await a.page.goto('/admin/sales'); await settle(a.page)
   await a.page.screenshot({ path: 'test-results/close-4-admin-sales-refunded.png', fullPage: true })
   expect(await visibleText(a.page)).toContain('مستردة')
-  await a.page.goto('/admin/reports'); await a.page.waitForLoadState('networkidle')
+  await a.page.goto('/admin/reports'); await settle(a.page)
   await a.page.screenshot({ path: 'test-results/close-5-admin-reports.png', fullPage: true })
   expect(problems).toEqual([])
 })

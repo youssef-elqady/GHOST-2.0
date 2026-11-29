@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, adminRoutes, latinWords, staffNavs, staffPage, visibleText } from './support/helpers'
+import { adminPage, adminRoutes, latinWords, staffNavs, staffPage, visibleText, settle } from './support/helpers'
 
 // Arabic-only copy sweep: every admin and staff screen must show no Latin word (brand and seeded names are allowed, see helpers).
 test('admin screens show Arabic copy only', async ({ browser }) => {
@@ -8,7 +8,7 @@ test('admin screens show Arabic copy only', async ({ browser }) => {
   const found: string[] = []
   for (const r of adminRoutes) {
     await page.goto('/admin' + r)
-    await page.waitForLoadState('networkidle')
+    await settle(page)
     const w = latinWords(await visibleText(page))
     if (w.length) found.push(`/admin${r}: ${w.join(', ')}`)
   }
@@ -21,7 +21,7 @@ test('staff screens show Arabic copy only', async ({ browser }) => {
   const found: string[] = []
   for (const n of staffNavs) {
     await page.getByRole('button', { name: new RegExp(n) }).first().click()
-    await page.waitForLoadState('networkidle')
+    await settle(page)
     const w = latinWords(await visibleText(page))
     if (w.length) found.push(`${n}: ${w.join(', ')}`)
   }

@@ -38,3 +38,9 @@ export function latinWords(text: string): string[] {
   const cleaned = text.replace(latinAllow, ' ')
   return Array.from(new Set(cleaned.match(/[A-Za-z]{2,}/g) ?? []))
 }
+
+/** Bounded settle: pages with live polling never reach network idle, so wait at most 4 s, then a short pause. Never hangs. */
+export async function settle(page: Page) {
+  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined)
+  await page.waitForTimeout(300)
+}
