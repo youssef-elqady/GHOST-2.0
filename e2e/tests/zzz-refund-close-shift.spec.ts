@@ -28,13 +28,14 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   await expect(s.page.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible()
   await s.page.screenshot({ path: 'test-results/close-1-form.png', fullPage: true })
   await s.page.locator('input[inputmode="decimal"]').first().fill('500')
+  await s.page.getByLabel(/سبب الفرق/).fill('فرق متوقع بعد الاسترداد في الاختبار')
   await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
   await s.page.waitForTimeout(2000)
   await s.page.screenshot({ path: 'test-results/close-2-after.png', fullPage: true })
   const t = await visibleText(s.page)
   // closing with a difference may ask for a reason: record what the screen says instead of guessing
   console.log('close shift screen mentions closed:', /تم إغلاق الشيفت/.test(t))
-  expect(t).toMatch(/تم إغلاق الشيفت|فتح شيفت|السبب/)
+  expect(t).toContain('تم إغلاق الشيفت')
 
   const a = await adminPage(browser)
   await a.page.goto('/admin/shifts'); await settle(a.page)

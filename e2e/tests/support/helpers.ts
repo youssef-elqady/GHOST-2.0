@@ -33,10 +33,11 @@ export async function staffPage(browser: Browser, theme?: 'dark' | 'light'): Pro
 export const visibleText = (page: Page) => page.locator('body').innerText()
 
 /** Latin words that are allowed on screen: the brand, seeded test user names, and technical tokens a user never reads as words. */
-export const latinAllow = /\b(GHOST|E2E|Admin|Staff|e2e_admin|e2e_staff|PDF|CSV|Excel|xlsx|PS[45]?|PlayStation|PC|EGP|ID|OK)\b/gi
+export const latinAllow = /\b(GHOST|E2E|Admin|Staff|e2e_admin|e2e_staff|PDF|CSV|Excel|xlsx|PS[45]?|PlayStation|PC|EGP|ID|OK|LOUNGE|VIP|Room|SUP|GS)\b/g
 export function latinWords(text: string): string[] {
+  // Ids are shown as short hex fragments (a-f only): not words. Seeded data and brand names are in the allow list above.
   const cleaned = text.replace(latinAllow, ' ')
-  return Array.from(new Set(cleaned.match(/[A-Za-z]{2,}/g) ?? []))
+  return Array.from(new Set((cleaned.match(/[A-Za-z]{2,}/g) ?? []).filter((w) => !/^[a-f]{2,4}$/.test(w))))
 }
 
 /** Bounded settle: pages with live polling never reach network idle, so wait at most 4 s, then a short pause. Never hangs. */
