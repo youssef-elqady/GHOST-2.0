@@ -91,6 +91,12 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 5b. Staff ends the running session; it must leave the running state and bill gaming time
   await sp.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
   await shot(sp, '08b-staff-session-manage')
+  // 5b-2. Staff adds a product to the running session in the modal; it must show on the list with no error, then land once on the bill
+  const itemsPanel = sp.getByLabel('منتجات الجلسة')
+  await itemsPanel.getByRole('button', { name: /كولا اختبار/ }).first().click()
+  await expect(itemsPanel.getByRole('alert')).toHaveCount(0)
+  await expect(itemsPanel.getByText(/كولا اختبار/).nth(1)).toBeVisible({ timeout: 10_000 })
+  await shot(sp, '08b2-staff-session-item-added')
   await sp.getByRole('button', { name: 'إنهاء الجلسة' }).click()
   await expect(sp.getByText('انتهت الجلسة')).toBeVisible()
   await expect(sp.getByText('قيمة الوقت (تقديرية)')).toBeVisible()
