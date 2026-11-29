@@ -59,7 +59,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     <Status loading={state.loading} error={state.error} />
     {d && <>
       <h3>إعدادات النظام</h3>
-      <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col" aria-label="إجراءات" /></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
           return <tr key={s.key}><td>{settingLabels[s.key]?.[0] ?? s.key}</td><td>{settingLabels[s.key]?.[1] ?? s.description}</td>

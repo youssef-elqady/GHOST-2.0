@@ -28,7 +28,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">البداية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <thead><tr><th scope="col">البداية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{when(s.startedAt, timezone)}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
         <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>

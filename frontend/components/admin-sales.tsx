@@ -22,7 +22,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد فواتير مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{statusLabel(s.status)}</td>
         <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>

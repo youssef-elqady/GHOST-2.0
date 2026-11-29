@@ -118,7 +118,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
     await shot(ap, n)
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
-    if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold)').toMatch(/كولا اختبار\s+—\s+مشروبات\s+20 ج.م\s+8\s/)
+    if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold)').toMatch(/كولا اختبار\s+—\s+مشروبات\s+20 ج.م[\s\S]*?\s8\s+نشط/)
   }
   expect(problems).toEqual([])
 })

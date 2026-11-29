@@ -35,7 +35,7 @@ test('dark mode: admin and staff screens', async ({ browser }) => {
 })
 
 test('theme toggle switches and remembers the choice', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('ghost-theme', 'light'))
+  await page.addInitScript(() => { if (!window.localStorage.getItem('ghost-theme')) window.localStorage.setItem('ghost-theme', 'light') })
   await page.goto('/')
   await expect(page.locator('html')).not.toHaveClass(/dark/)
   await page.getByRole('button', { name: 'تفعيل الوضع الداكن' }).first().click()

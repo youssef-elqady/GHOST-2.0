@@ -50,7 +50,7 @@ export function AdminUsers({ token, timezone }: Props) {
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((u) => <tr key={u.id}>
         <td className="admin-mono">{u.userName}</td><td>{u.fullName}</td><td>{roleLabel(u.role)}</td><td>{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
         <td>{u.role === 'Staff' && <>
