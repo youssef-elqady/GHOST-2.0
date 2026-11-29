@@ -3,7 +3,7 @@ using GHOST.Domain.Enums;
 
 namespace GHOST.Tests.Inventory;
 
-public sealed class StockReceiptNotFromDrawerTests
+public sealed class StockReceiptStaffOnCreditTests
 {
     private static readonly Guid Staff = Guid.NewGuid();
     private static readonly Guid Admin = Guid.NewGuid();
@@ -18,7 +18,7 @@ public sealed class StockReceiptNotFromDrawerTests
         var (shift, cola) = Setup(500m);
 
         var receipt = StockReceipt.Receive(shift, Staff, "مصطفى", new[] { new StockReceipt.Line(cola, 10, 12m, null) },
-            paymentTerms: StockReceiptPaymentTerms.NotFromDrawer);
+            paymentTerms: StockReceiptPaymentTerms.OnCredit);
 
         Assert.Equal(120m, receipt.TotalCost);
         Assert.Equal(10m, cola.StockQuantity);
@@ -32,7 +32,7 @@ public sealed class StockReceiptNotFromDrawerTests
         var (shift, cola) = Setup(0m);
 
         var receipt = StockReceipt.Receive(shift, Staff, null, new[] { new StockReceipt.Line(cola, 5, 30m, null) },
-            paymentTerms: StockReceiptPaymentTerms.NotFromDrawer);
+            paymentTerms: StockReceiptPaymentTerms.OnCredit);
 
         Assert.Equal(150m, receipt.TotalCost);
         Assert.Equal(5m, cola.StockQuantity);
@@ -53,7 +53,7 @@ public sealed class StockReceiptNotFromDrawerTests
     {
         var (shift, cola) = Setup(500m);
         var receipt = StockReceipt.Receive(shift, Staff, null, new[] { new StockReceipt.Line(cola, 10, 12m, null) },
-            paymentTerms: StockReceiptPaymentTerms.NotFromDrawer);
+            paymentTerms: StockReceiptPaymentTerms.OnCredit);
 
         receipt.Reject(Admin, "خطأ", ReceiptRejectionOutcome.ReverseCash,
             new Dictionary<Guid, Product> { [cola.Id] = cola }, shift);

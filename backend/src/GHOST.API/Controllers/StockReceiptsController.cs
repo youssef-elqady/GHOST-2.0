@@ -47,14 +47,15 @@ public sealed class StockReceiptsController : ControllerBase
             new CreateReceiptCommand(
                 request.ShiftId,
                 actorId,
-                request.SupplierName,
+                // A payable needs a supplier name to appear on a supplier's account.
+                !_currentUser.IsAdmin && string.IsNullOrWhiteSpace(request.SupplierName) ? "بدون مورد" : request.SupplierName,
                 (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate)).ToList(),
                 request.InvoiceReference,
                 request.Notes,
                 request.IdempotencyKey,
-                request.OnCredit,
-                // Staff record what arrived; it never leaves the drawer short or blocks the entry. The Admin settles the cost.
-                NotFromDrawer: !_currentUser.IsAdmin),
+                // Staff record what arrived. It never takes cash from the drawer or blocks on an empty one: it is owed on
+                // the supplier's account and the Admin settles it later. Admin entries keep the choice they make.
+                _currentUser.IsAdmin ? request.OnCredit : true),
             cancellationToken);
 
         return result.IsSuccess

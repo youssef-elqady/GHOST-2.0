@@ -159,7 +159,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <h3>آخر التوريدات</h3>
         {receipts.length === 0 ? <p className="subheading">لا توجد توريدات.</p> : receipts.slice(0, 20).map((r) => (
           <div key={r.id} style={{ padding: '6px 0' }}>
-            <strong>{money(r.totalCost)}</strong> · {({ Pending: 'بانتظار الموافقة', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+            <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
         ))}
       </div>

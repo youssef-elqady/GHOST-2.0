@@ -19,8 +19,7 @@ public sealed record CreateReceiptCommand(
     string? InvoiceReference = null,
     string? Notes = null,
     string? IdempotencyKey = null,
-    bool OnCredit = false,
-    bool NotFromDrawer = false);
+    bool OnCredit = false);
 
 public sealed record RejectReceiptCommand(
     Guid ReceiptId,
@@ -43,7 +42,8 @@ public sealed record ReceiptDto(
     string? RejectionReason,
     string? RejectionOutcome,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<ReceiptItemDto> Items);
+    IReadOnlyList<ReceiptItemDto> Items,
+    string PaymentTerms = "PaidInCash");
 
 /// <summary>Stock receipt workflow (SRS FR-34, FR-35).</summary>
 public sealed class StockReceiptHandler
@@ -123,9 +123,7 @@ public sealed class StockReceiptHandler
 
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
                 command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),
-                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit
-                    : command.NotFromDrawer ? GHOST.Domain.Enums.StockReceiptPaymentTerms.NotFromDrawer
-                    : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
+                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
             await _receipts.AddAsync(receipt, cancellationToken);
 
             _audit.Record(
@@ -247,5 +245,6 @@ public sealed class StockReceiptHandler
     private static ReceiptDto ToDto(StockReceipt r) => new(
         r.Id, r.ShiftId, r.CreatedById, r.SupplierName, r.InvoiceReference, r.Notes, r.Status.ToString(), r.TotalCost,
         r.RejectionReason, r.RejectionOutcome?.ToString(), r.CreatedAt,
-        r.Items.Select(i => new ReceiptItemDto(i.ProductId, i.Quantity, i.UnitCost, i.LineTotal, i.ExpiryDate)).ToList());
+        r.Items.Select(i => new ReceiptItemDto(i.ProductId, i.Quantity, i.UnitCost, i.LineTotal, i.ExpiryDate)).ToList(),
+        r.PaymentTerms.ToString());
 }
