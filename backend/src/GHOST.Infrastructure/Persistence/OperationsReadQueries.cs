@@ -16,6 +16,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
         from s in shifts
         join u in _db.Users.AsNoTracking() on s.StaffUserId equals u.Id into users
         from u in users.DefaultIfEmpty()
+        orderby s.OpenedAt descending
         select new ShiftDto(s.Id, s.BusinessDayId, s.StaffUserId, u == null ? null : u.FullName, s.Status,
             s.OpenedAt, s.ClosedAt, s.OpeningCash, s.ExpectedCash, s.ActualCash, s.CashDifference, s.ClosingReason);
 
@@ -25,7 +26,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
 
     public Task<ShiftDto?> GetOpenShiftOfAsync(Guid staffUserId, CancellationToken ct) =>
         ShiftProjection(_db.Shifts.AsNoTracking().Where(s => s.StaffUserId == staffUserId && s.Status == ShiftStatus.Open))
-            .OrderByDescending(s => s.OpenedAt).FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct);
 
     public Task<ShiftDto?> GetShiftAsync(Guid shiftId, CancellationToken ct) =>
         ShiftProjection(_db.Shifts.AsNoTracking().Where(s => s.Id == shiftId)).FirstOrDefaultAsync(ct);
@@ -39,7 +40,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
         if (f.Status is { } status) q = q.Where(s => s.Status == status);
         var total = await q.CountAsync(ct);
         var items = await ShiftProjection(q.OrderByDescending(s => s.OpenedAt).Skip((page - 1) * pageSize).Take(pageSize))
-            .OrderByDescending(s => s.OpenedAt).ToListAsync(ct);
+            .ToListAsync(ct);
         return new PagedResult<ShiftDto>(items, page, pageSize, total);
     }
 
@@ -103,9 +104,10 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
             from a in q.OrderByDescending(a => a.At).Skip((page - 1) * pageSize).Take(pageSize)
             join u in _db.Users.AsNoTracking() on a.UserId equals u.Id into users
             from u in users.DefaultIfEmpty()
+            orderby a.At descending
             select new AuditLogDto(a.Id, a.UserId, u == null ? null : u.FullName, a.ActorType, a.Action, a.EntityType,
                 a.EntityId, a.OldValues, a.NewValues, a.At))
-            .OrderByDescending(a => a.At).ToListAsync(ct);
+            .ToListAsync(ct);
         return new PagedResult<AuditLogDto>(items, page, pageSize, total);
     }
 

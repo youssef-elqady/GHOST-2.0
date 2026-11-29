@@ -42,7 +42,7 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
       cache: 'no-store',
     })
   } catch {
-    throw new Error('لا يمكن الوصول إلى GHOST API. تحقق من تشغيل الخدمة وإعداد عنوانها.')
+    throw new Error('تعذر الاتصال بالنظام. تأكد أن النظام يعمل ثم حاول مرة أخرى.')
   }
 }
 
@@ -66,7 +66,9 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
       invalid_request: 'راجع الحقول المدخلة وحاول مرة أخرى.', username_taken: 'اسم المستخدم مستخدم بالفعل.', staff_user_not_found: 'حساب الموظف غير موجود.', password_rejected: 'كلمة المرور لا تحقق المتطلبات.', password_or_user_rejected: 'تعذر إنشاء الحساب. تحقق من اسم المستخدم وكلمة المرور.',
     }
     const passwordCodes = payload?.codes?.map((code) => ({ PasswordTooShort: 'كلمة المرور أقصر من الحد المطلوب.', PasswordRequiresDigit: 'أضف رقمًا واحدًا على الأقل.', PasswordRequiresLower: 'أضف حرفًا صغيرًا واحدًا على الأقل.', PasswordRequiresUpper: 'أضف حرفًا كبيرًا واحدًا على الأقل.', PasswordRequiresNonAlphanumeric: 'أضف رمزًا خاصًا واحدًا على الأقل.', PasswordMismatch: 'كلمة المرور الحالية غير صحيحة.' }[code])).filter(Boolean)
-    throw new Error((error && messages[error]) || passwordCodes?.join(' ') || `تعذر إكمال الطلب (HTTP ${response.status}).`)
+    const known = (error && messages[error]) || passwordCodes?.join(' ')
+    const fallback = response.status === 404 ? 'غير موجود.' : response.status === 403 ? 'غير مسموح لك بهذا الإجراء.' : response.status >= 500 ? 'حدث خطأ في النظام. حاول مرة أخرى، وإن تكرر أبلغ المدير.' : 'تعذر إكمال الطلب.'
+    throw Object.assign(new Error(known || fallback), { status: response.status })
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
@@ -89,7 +91,7 @@ export type ApiProduct = { id: string; name: string; barcode: string | null; sku
 export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */
-async function orNull<T>(call: Promise<T>): Promise<T | null> { try { return await call } catch (e) { if (e instanceof Error && e.message.includes('HTTP 404')) return null; throw e } }
+async function orNull<T>(call: Promise<T>): Promise<T | null> { try { return await call } catch (e) { if ((e as { status?: number })?.status === 404) return null; throw e } }
 export function getCurrentBusinessDay(token: string) { return orNull(request<ApiBusinessDay>('/api/business-days/current', undefined, token)) }
 export function getCurrentShift(token: string) { return orNull(request<ApiShift>('/api/shifts/current', undefined, token)) }
 export function openShift(token: string, businessDayId: string, staffUserId: string, openingCash: number) { return request<{ shiftId: string }>(`/api/business-days/${enc(businessDayId)}/shifts`, { method: 'POST', body: JSON.stringify({ staffUserId, openingCash }) }, token) }

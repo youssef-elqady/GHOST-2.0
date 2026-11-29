@@ -19,6 +19,7 @@ async function login(page: Page, username: string, start: string) {
 function watch(page: Page) {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message))
+  page.on('requestfailed', (r) => { if (r.url().includes('/api/') && !(r.failure()?.errorText ?? '').includes('ABORTED')) problems.push(`network failure ${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText}`) })
   page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`) })
   return problems
 }
