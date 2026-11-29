@@ -203,7 +203,8 @@ public sealed class StockReceipt : BaseEntity
                 sourceId: Id);
         }
 
-        if (outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0)
+        // A receipt that never took cash from the drawer has nothing to give back to it.
+        if (outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0 && PaymentTerms != StockReceiptPaymentTerms.NotFromDrawer)
         {
             if (cashReturnShift is null)
                 throw new BusinessRuleValidationException(

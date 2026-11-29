@@ -52,7 +52,9 @@ public sealed class StockReceiptsController : ControllerBase
                 request.InvoiceReference,
                 request.Notes,
                 request.IdempotencyKey,
-                request.OnCredit),
+                request.OnCredit,
+                // Staff record what arrived; it never leaves the drawer short or blocks the entry. The Admin settles the cost.
+                NotFromDrawer: !_currentUser.IsAdmin),
             cancellationToken);
 
         return result.IsSuccess

@@ -13,7 +13,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { 
 /**
  * Staff stock intake: register received goods (existing product), see own receipts, correct a mistaken quantity.
  * Entries are never edited or deleted. A correction is a new linked entry with a mandatory reason and only removes stock.
- * Under the current rules the cost of a receipt leaves the open shift's drawer when it is recorded.
+ * A staff receipt never touches the drawer: the cost is recorded for the Admin to settle.
  */
 export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; shiftId: string | null; onOpenShift?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
@@ -108,7 +108,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   return (
     <section className="panel" aria-label="توريد المخزون">
       <div className="panel-heading"><div><h2>توريد المخزون</h2><p>سجّل البضاعة المستلمة. لا يمكن تعديل أو حذف أي توريد، والتصحيح يتم بحركة مرتبطة بسبب.</p></div></div>
-      {!shiftId && <Alert variant="warning">لا يمكن تسجيل توريد قبل فتح الشيفت، لأن تكلفة التوريد تُخصم من درج الشيفت. {onOpenShift && <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك الآن ←</button>} يمكنك إضافة منتج جديد بدون شيفت.</Alert>}
+      {!shiftId && <Alert variant="warning">لا يمكن تسجيل توريد قبل فتح الشيفت، لأن التوريد يُسجَّل على الشيفت المفتوح. {onOpenShift && <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك الآن ←</button>} يمكنك إضافة منتج جديد بدون شيفت.</Alert>}
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
       <details className="intake-details">
@@ -136,7 +136,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         </label>
         <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
         <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
-        <p className="subheading intake-wide">تكلفة التوريد تُخصم من درج الشيفت المفتوح وقت التسجيل.</p>
+        <p className="subheading intake-wide">تكلفة التوريد لا تُخصم من الدرج. يراجعها الأدمن ويعتمدها.</p>
         <button type="submit" className="primary-button intake-wide" disabled={busy || !shiftId}>تسجيل التوريد</button>
         {!shiftId && <p className="subheading intake-wide" data-testid="intake-blocked">الزر غير متاح لأنه لا يوجد شيفت مفتوح.</p>}
       </form>

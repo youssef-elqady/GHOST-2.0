@@ -19,7 +19,8 @@ public sealed record CreateReceiptCommand(
     string? InvoiceReference = null,
     string? Notes = null,
     string? IdempotencyKey = null,
-    bool OnCredit = false);
+    bool OnCredit = false,
+    bool NotFromDrawer = false);
 
 public sealed record RejectReceiptCommand(
     Guid ReceiptId,
@@ -122,7 +123,9 @@ public sealed class StockReceiptHandler
 
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
                 command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),
-                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
+                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit
+                    : command.NotFromDrawer ? GHOST.Domain.Enums.StockReceiptPaymentTerms.NotFromDrawer
+                    : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
             await _receipts.AddAsync(receipt, cancellationToken);
 
             _audit.Record(
