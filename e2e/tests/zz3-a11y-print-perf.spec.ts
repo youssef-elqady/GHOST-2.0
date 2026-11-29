@@ -13,6 +13,13 @@ test('a11y: no critical violations on admin screens', async ({ browser }) => {
     await page.goto('/admin' + r); await settle(page)
     const res = await new AxeBuilder({ page }).analyze()
     report['/admin' + r] = res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))
+    for (const v of res.violations) {
+      if (v.id !== 'color-contrast' && v.id !== 'heading-order') continue
+      for (const n of v.nodes.slice(0, 12)) {
+        const d = (n.any[0]?.data ?? {}) as { fgColor?: string; bgColor?: string; contrastRatio?: number; expectedContrastRatio?: string }
+        console.log(`AXE ${v.id} /admin${r} target=${JSON.stringify(n.target)} fg=${d.fgColor ?? ''} bg=${d.bgColor ?? ''} ratio=${d.contrastRatio ?? ''} need=${d.expectedContrastRatio ?? ''} msg=${(n.any[0]?.message ?? '').slice(0, 90)}`)
+      }
+    }
     for (const v of res.violations) if (v.impact === 'critical') critical.push(`/admin${r}: ${v.id} (${v.nodes.length})`)
   }
   fs.mkdirSync('test-results', { recursive: true })
@@ -66,4 +73,21 @@ test('perf: page loads and API calls stay fast', async ({ browser }) => {
   const chatty = pages.filter((p) => p.apiCalls > 25).map((p) => `${p.route} made ${p.apiCalls} API calls`)
   const slowApi = calls.filter((c) => c.ms > 1500).map((c) => `${c.path} ${c.ms}ms`)
   expect([...slowPages, ...chatty, ...slowApi]).toEqual([])
+})
+
+// Which request is still open when /admin/sales is "not idle"? Logs every request with start/end and the ones unfinished at 3 s.
+test('trace: requests on /admin/sales', async ({ browser }) => {
+  test.setTimeout(60_000)
+  const { page } = await adminPage(browser)
+  const t0 = Date.now()
+  const open = new Map<string, number>()
+  const done: string[] = []
+  page.on('request', (r) => { if (!/_next\/static|\.(png|svg|woff2?|ico)$/.test(r.url())) open.set(r.url() + '#' + r.method() + '#' + Date.now(), Date.now() - t0) })
+  page.on('requestfinished', (r) => { for (const k of open.keys()) if (k.startsWith(r.url() + '#' + r.method())) { done.push(`${r.method()} ${new URL(r.url()).pathname} start=${open.get(k)}ms end=${Date.now() - t0}ms`); open.delete(k); break } })
+  await page.goto('/admin/sales')
+  await page.waitForTimeout(3500)
+  console.log('SALES TRACE finished:\n' + done.join('\n'))
+  console.log('SALES TRACE still open at 3.5s:\n' + [...open.entries()].map(([k, v]) => `${k.split('#')[1]} ${new URL(k.split('#')[0]).pathname} started ${v}ms`).join('\n'))
+  const r = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.duration > 500).map((e) => `${e.name} ${Math.round(e.duration)}ms`))
+  console.log('SALES TRACE resources over 500ms: ' + JSON.stringify(r))
 })
