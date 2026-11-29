@@ -179,7 +179,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await ap.getByRole('link', { name: 'التفاصيل' }).first().click()
   await ap.waitForURL(/\/admin\/sales\/[0-9a-f-]{36}$/)
   await expect(ap.getByText('تفاصيل الفاتورة').first()).toBeVisible({ timeout: 15_000 })
-  await expect(ap.getByTestId('invoice-sheet')).toBeVisible()
+  await expect(ap.getByText('سعر الوحدة').first()).toBeVisible()
   await shot(ap, '16-admin-sale-detail')
   expect(problems).toEqual([])
 })
