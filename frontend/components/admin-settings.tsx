@@ -77,5 +77,6 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
     <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">القاهرة (توقيت مصر)</option><option value="UTC">التوقيت العالمي</option></select></label>{' '}
     <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
+    <p className="admin-login-credit">تطوير: يوسف القاضي</p>
   </div>
 }
