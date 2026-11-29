@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { InvoiceFormatPicker, InvoiceSheet, useInvoiceFormat } from '@/components/invoice-sheet'
+import { InvoiceSheet } from '@/components/invoice-sheet'
 import { type ApiSaleGaming, getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s
@@ -47,7 +47,6 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
   const state = useLoad<ApiSale>(() => getSale(token, saleId), [token, saleId])
   const [printMsg, setPrintMsg] = useState('')
   const [copy, setCopy] = useState(false)
-  const [invoiceFormat, setInvoiceFormat] = useInvoiceFormat()
   const [gaming, setGaming] = useState<ApiSaleGaming | null>(null)
   const [printErr, setPrintErr] = useState('')
   const s = state.data
@@ -74,8 +73,8 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{s.items.map((it, i) => <tr key={i}><td>{itemDescriptionLabel(it.description)}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
       </table></div>
-      <InvoiceSheet sale={s} isCopy={copy} gaming={gaming} format={invoiceFormat} />
-      <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button><InvoiceFormatPicker format={invoiceFormat} onChange={setInvoiceFormat} />
+      <InvoiceSheet sale={s} isCopy={copy} gaming={gaming} />
+      <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
       {printMsg && <p role="status">{printMsg}</p>}
       {printErr && <p role="alert" className="admin-login-error">{printErr}</p>}
     </>}

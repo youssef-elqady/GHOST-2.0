@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
-import { InvoiceFormatPicker, InvoiceSheet, useInvoiceFormat } from '@/components/invoice-sheet'
+import { changeFor } from '@/lib/change'
+import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
@@ -23,7 +24,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId ?? '')
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
-  const [invoiceFormat, setInvoiceFormat] = useInvoiceFormat()
+  const [received, setReceived] = useState('')
+  const [receivedForReceipt, setReceivedForReceipt] = useState('')
   const [receiptGaming, setReceiptGaming] = useState<ApiSaleGaming | null>(null)
   const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
@@ -110,6 +112,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     try {
       const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
+      setReceivedForReceipt(received)
+      setReceived('')
       if (sessionId) setDoneSessions((list) => list.filter((x) => x.id !== sessionId))
       setCart({})
       setSessionId('')
@@ -128,8 +132,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
-    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p><button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button><InvoiceFormatPicker format={invoiceFormat} onChange={setInvoiceFormat} /></div></div>}
-    {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} format={invoiceFormat} />}
+    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p>{(() => { const r = changeFor(receivedForReceipt, receipt.total); return r.kind === 'change' ? <p data-testid="receipt-change">المستلم {money(Number(receivedForReceipt.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))))} · الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="receipt-change" role="status">المستلم أقل من الإجمالي. المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}<button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
+    {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
     <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -171,6 +175,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
       <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>
+      <div className="pos-change" data-testid="pos-change">
+        <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => setReceived(e.target.value)} placeholder="مثال: 200" /></label>
+        {(() => { const r = changeFor(received, total + sessionItemsTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
+        {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
+      </div>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
     </section>
     </div>

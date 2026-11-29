@@ -1,12 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import { BrandLogo } from '@/components/brand-logo'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 
-export type InvoiceFormat = 'thermal' | 'a5'
-const KEY = 'ghost-invoice-format'
 const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 const stamp = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
@@ -14,32 +11,18 @@ const hhmm = (seconds: number) => { const m = Math.round(seconds / 60); return `
 const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 
-/** Which paper the cashier prints on. Remembered on this device. */
-export function useInvoiceFormat(): [InvoiceFormat, (f: InvoiceFormat) => void] {
-  const [format, setFormat] = useState<InvoiceFormat>(() => { try { return typeof window !== 'undefined' && window.localStorage.getItem(KEY) === 'a5' ? 'a5' : 'thermal' } catch { return 'thermal' } })
-  return [format, (f) => { setFormat(f); try { window.localStorage.setItem(KEY, f) } catch { /* not remembered */ } }]
-}
-
-export function InvoiceFormatPicker({ format, onChange }: { format: InvoiceFormat; onChange: (f: InvoiceFormat) => void }) {
-  return <label className="invoice-format no-print">حجم الورق
-    <select value={format} onChange={(e) => onChange(e.target.value as InvoiceFormat)}>
-      <option value="thermal">إيصال 80 مم</option>
-      <option value="a5">A5</option>
-    </select></label>
-}
-
 const Row = ({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) => <div className={strong ? 'invoice-row strong' : 'invoice-row'}><span>{k}</span><b>{v}</b></div>
 
 /** The printed invoice. Every figure is the server's; the only sum made here is the products subtotal, shown for reading. */
-export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null, format = 'thermal' }: { sale: ApiSale; cashierName?: string; isCopy?: boolean; gaming?: ApiSaleGaming | null; format?: InvoiceFormat }) {
+export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null }: { sale: ApiSale; cashierName?: string; isCopy?: boolean; gaming?: ApiSaleGaming | null }) {
   const playLine = sale.items.find((i) => i.itemType === 'Gaming')
   const products = sale.items.filter((i) => i.itemType !== 'Gaming')
   const productsTotal = products.reduce((sum, i) => sum + i.lineTotal, 0)
   const segments = gaming?.segments ?? []
-  return <section className={`print-only invoice-sheet fmt-${format}`} dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
-    <style>{`@media print{@page{size:${format === 'thermal' ? '80mm auto' : 'A5'};margin:0}}`}</style>
+  return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
+    <style>{'@media print{@page{size:80mm auto;margin:0}}'}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={format === 'thermal' ? 52 : 80} /></span>
+      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={52} /></span>
       <strong>GHOST</strong>
     </header>
     <div className="invoice-id">

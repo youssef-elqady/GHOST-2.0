@@ -410,10 +410,8 @@
   body.receipt-printing .print-only,body.receipt-printing .print-only *{visibility:visible}
   body.receipt-printing .print-only{display:block !important}
 }
-.invoice-format{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-inline-start:10px}
 @media print and (min-width:0){
   body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-inline:0;width:100%;background:#fff;color:#000;line-height:1.6;font-size:12px;padding:6mm 5mm}
-  .invoice-sheet.fmt-a5{padding:14mm 16mm;font-size:14px}
   .invoice-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:8px;border-bottom:2px solid #000;text-align:center}
   .invoice-mark{display:inline-flex;align-items:center;justify-content:center;color:#000}
   .invoice-head strong{font-size:22px;letter-spacing:.18em;margin-top:2px}
@@ -435,7 +433,7 @@
   .invoice-due{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:8px 10px;border:2px solid #000;border-radius:6px;background:none;color:#000;font-size:17px;font-weight:700}
   .invoice-sheet{position:relative;overflow:hidden}
   .invoice-sheet>*{position:relative;z-index:1}
-  .invoice-sheet.fmt-a5::before{content:'';position:absolute;z-index:0;inset:22% 8% 8% 8%;background:url('/brand/logo.png') center/contain no-repeat;opacity:.055;filter:grayscale(1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-sheet::before{content:'';position:absolute;z-index:0;inset:30% 6% 6% 6%;background:url('/brand/logo.png') center/contain no-repeat;opacity:.05;filter:grayscale(1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .invoice-foot{margin-top:10px;padding-top:8px;border-top:1px dashed #888;text-align:center;display:flex;flex-direction:column;color:#555;font-size:11px}
   .invoice-foot strong{color:#222;font-size:14px}
 }
@@ -658,3 +656,8 @@ html.dark ::selection { background: #2f7a60; color: #ffffff; -webkit-text-fill-c
 .admin-sidebar ::selection, .sidebar ::selection { background: #2f7a60; color: #ffffff; -webkit-text-fill-color: #ffffff; }
 input::selection, textarea::selection, select::selection { background: #b9e2cf; color: #10202e; }
 html.dark input::selection, html.dark textarea::selection { background: #2f7a60; color: #ffffff; }
+
+.pos-change{display:flex;flex-direction:column;gap:4px;margin:10px 0;padding:10px;border:1px dashed var(--admin-line,#cfd8d4);border-radius:10px}
+.pos-change label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.pos-change p{margin:0;font-size:15px}
+.pos-change small{color:#6d7a75}

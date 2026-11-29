@@ -76,8 +76,19 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await sp.getByRole('button', { name: new RegExp(name) }).click()
   await sp.getByRole('button', { name: 'زيادة' }).click()
   await shot(sp, '05-staff-pos-cart')
+  // change helper: display only
+  const recv = sp.getByLabel(/المبلغ المستلم من العميل/)
+  await expect(sp.getByTestId('pos-change-result'), 'empty input shows nothing').toHaveCount(0)
+  await recv.fill('100000')
+  await expect(sp.getByTestId('pos-change-result')).toContainText('الباقي للعميل')
+  await shot(sp, '05b-staff-pos-change')
+  await recv.fill('0')
+  await expect(sp.getByTestId('pos-change-result')).toContainText('المتبقي على العميل')
+  await shot(sp, '05c-staff-pos-short')
+  await recv.fill('100000')
   await sp.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
   await expect(sp.getByText(/تم البيع/).first()).toBeVisible()
+  await expect(sp.getByTestId('receipt-change')).toContainText('الباقي للعميل')
   await shot(sp, '06-staff-pos-sold')
 
   // 5. Staff starts a session on an available device in the UI
@@ -130,7 +141,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   for (const label of ['الصنف', 'العدد', 'السعر', 'إجمالي المنتجات']) await expect(invoiceProducts).toContainText(label)
   await expect(sheet).toContainText('المطلوب')
   await expect(sheet).toContainText('نقدًا')
-  await expect(sheet).toContainText('شكرًا لزيارتكم')
+  await expect(sheet).toContainText('شكرًا لاختياركم GHOST')
   await sp.evaluate(() => document.body.classList.add('receipt-printing'))
   await sp.emulateMedia({ media: 'print' })
   await expect(sheet).toBeVisible()
