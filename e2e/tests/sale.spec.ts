@@ -32,7 +32,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   const shift = await sh.json()
 
   const devs = await (await request.get(`${API}/api/devices`, { headers: A })).json()
-  for (const d of devs.slice(0, 3)) console.log('rates', d.name, (await request.put(`${API}/api/devices/${d.id}/rates`, { headers: A, data: { rates: [{ playType: 'Single', hourlyRate: 30 }, { playType: 'Multi', hourlyRate: 45 }] } })).status())
+  for (const d of devs) console.log('rates', d.name, (await request.put(`${API}/api/devices/${d.id}/rates`, { headers: A, data: { rates: [{ playType: 'Single', hourlyRate: 30 }, { playType: 'Multi', hourlyRate: 45 }] } })).status())
   const ctxA = await browser.newContext(); const ap = await ctxA.newPage()
   const ctxS = await browser.newContext(); const sp = await ctxS.newPage()
   for (const p of [ap, sp]) {
