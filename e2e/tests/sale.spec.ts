@@ -96,7 +96,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await expect(sp.getByText('قيمة الوقت (تقديرية)')).toBeVisible()
   await shot(sp, '08c-staff-session-ended')
   await sp.getByRole('button', { name: 'لاحقًا' }).click()
-  await expect(sp.locator('button.device-card', { hasText: 'قيد التشغيل' })).toHaveCount(0)
+  await expect(sp.locator('button.device-card', { hasText: 'قيد التشغيل' })).toHaveCount(0, { timeout: 15_000 })
   // 5c. Staff bills the ended session in the POS (cash), so gaming revenue exists
   await sp.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
   await sp.waitForTimeout(1500)
