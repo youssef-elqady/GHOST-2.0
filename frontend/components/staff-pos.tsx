@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
-import { categoryLabel } from '@/lib/labels'
-import { ProductThumb, useProductImages } from '@/components/product-thumb'
+import { groupProducts } from '@/lib/categories'
+import { SectionIcon } from '@/components/product-thumb'
+import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { checkout, listSessionItems, type ApiSessionItem, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
@@ -25,7 +26,6 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountValue, setDiscountValue] = useState('')
   const [discountReason, setDiscountReason] = useState('')
   const [printing, setPrinting] = useState(false)
-  const images = useProductImages(token)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
   useEffect(() => {
     if (!sessionId) return
@@ -57,7 +57,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const lines = Object.entries(cart).map(([id, quantity]) => ({ product: byId.get(id)!, quantity })).filter((l) => l.product)
   const total = lines.reduce((sum, l) => sum + l.product.salePrice * l.quantity, 0)
+  const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
   const shown = products.filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.barcode === search.trim())
+  const groups = groupProducts(shown, sectionFilter)
 
   const discountNumber = Number(discountValue)
   const discountValid = discountType === 'None' || (Number.isFinite(discountNumber) && discountNumber > 0 && (discountType === 'Fixed' || discountNumber <= 100) && discountReason.trim().length > 0)
@@ -126,14 +128,22 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
-    <div className="pos-grid">{shown.map((p) => {
+    <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
+    {groups.map((g) => <section key={g.id} className="pos-section" aria-label={g.label}>
+      <h2 className="pos-section-title"><SectionIcon id={g.id} size={17} />{g.label}</h2>
+      {g.categories.map((c) => <div key={c.name} className="pos-category">
+        {g.categories.length > 1 && <h3>{c.name}</h3>}
+        <div className="pos-grid">{c.items.map((p) => {
       const out = p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? ((cart[p.id] ?? 0) > 0 ? 'كل المتاح في السلة' : 'نفد المخزون') : ''
       return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out} title={reason || undefined} onClick={() => change(p.id, 1)}>
-        <ProductThumb url={images[p.id]} category={p.category} name={p.name} size={52} /><span className="pos-name">{p.name}</span><span className="pos-cat">{categoryLabel(p.category)}</span>
+        <span className="pos-name">{p.name}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
+        {out && <small className="pos-reason">{reason}</small>}
       </button>
-    })}</div>
+        })}</div>
+      </div>)}
+    </section>)}
     </div>
     <section className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>

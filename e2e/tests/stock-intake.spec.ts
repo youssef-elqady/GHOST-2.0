@@ -18,7 +18,7 @@ test('new product from stock intake, pending admin pricing', async ({ browser, r
   await sp.getByRole('button', { name: /توريد المخزون/ }).first().click()
   await sp.getByText('منتج جديد غير موجود في القائمة؟').click()
   const f = sp.getByRole('form', { name: 'منتج جديد' })
-  await f.getByLabel('اسم المنتج').fill('شيبسي جديد'); await f.getByLabel('الفئة').fill('سناكس')
+  await f.getByLabel('اسم المنتج').fill('شيبسي جديد'); await f.getByLabel('الفئة').selectOption('شيبسي')
   await sp.screenshot({ path: 'test-results/intake-1-new-product-form.png', fullPage: true })
   await f.getByRole('button', { name: 'إضافة المنتج' }).click()
   await expect(sp.getByText(/تمت إضافة المنتج/)).toBeVisible()

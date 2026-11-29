@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { Minus, Plus, Trash2 } from 'lucide-react'
-import { ProductThumb, useProductImages } from '@/components/product-thumb'
+import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
+import { groupProducts } from '@/lib/categories'
 import { formatMoney } from '@/components/session-live'
 import { addSessionItem, getProducts, listSessionItems, removeSessionItem, type ApiProduct, type ApiSessionItem } from '@/lib/ghost-api'
 
@@ -13,7 +14,7 @@ export function SessionItemsPanel({ token, sessionId }: { token: string; session
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
-  const images = useProductImages(token)
+  const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
 
   useEffect(() => { getProducts(token).then((p) => setProducts(p.filter((x) => x.status === 'Active'))).catch(() => undefined) }, [token])
   useEffect(() => {
@@ -32,12 +33,14 @@ export function SessionItemsPanel({ token, sessionId }: { token: string; session
 
   return <section className="session-items" aria-label="منتجات الجلسة">
     <h3>إضافة منتجات لهذه الجلسة</h3>
-    <div className="session-items-grid">{products.map((p) => {
-      const out = p.trackStock && taken(p.id) >= p.stockQuantity
-      return <button key={p.id} type="button" className="session-item-btn" disabled={busy || out} title={out ? 'نفد المخزون' : undefined} onClick={() => act(() => addSessionItem(token, sessionId, p.id, 1))}>
-        <ProductThumb url={images[p.id]} category={p.category} name={p.name} size={36} /><span>{p.name}</span><small>{formatMoney(p.salePrice)}</small>
-      </button>
-    })}</div>
+    <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
+    {groupProducts(products, sectionFilter).map((g) => <div key={g.id} className="session-items-section"><h4>{g.label}</h4>
+      <div className="session-items-grid">{g.categories.flatMap((c) => c.items).map((p) => {
+        const out = p.trackStock && taken(p.id) >= p.stockQuantity
+        return <button key={p.id} type="button" className="session-item-btn" disabled={busy || out} title={out ? 'نفد المخزون' : undefined} onClick={() => act(() => addSessionItem(token, sessionId, p.id, 1))}>
+          <span>{p.name}</span><small>{formatMoney(p.salePrice)}</small>
+        </button>
+      })}</div></div>)}
     {items.length > 0 && <div className="session-items-list">
       {items.map((i) => <div key={i.id} className="pos-line"><span className="pos-line-name">{i.productName}<small>{formatMoney(i.unitPrice)} × {i.quantity}</small></span>
         <span className="pos-qty"><button aria-label="إنقاص" disabled={busy} onClick={() => act(async () => { await removeSessionItem(token, sessionId, i.id); if (i.quantity > 1) await addSessionItem(token, sessionId, i.productId, i.quantity - 1) })}><Minus size={14} /></button><b>{i.quantity}</b><button aria-label="زيادة" disabled={busy} onClick={() => act(() => addSessionItem(token, sessionId, i.productId, 1))}><Plus size={14} /></button></span>

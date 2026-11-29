@@ -1,5 +1,6 @@
 'use client'
 
+import { ALL_CATEGORIES } from '@/lib/categories'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -114,7 +115,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <summary><Plus size={16} /> منتج جديد غير موجود في القائمة؟</summary>
         <form className="intake-new" aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
           <label>اسم المنتج<input value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
-          <label>الفئة<input value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
+          <label>الفئة<select value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}><option value="">اختر الفئة</option>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
           <label>الوحدة<input value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
           <label>الباركود (اختياري)<input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
           <button type="submit" disabled={busy}>إضافة المنتج</button>

@@ -2,10 +2,12 @@
 
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
-import { ProductThumb, useProductImages } from '@/components/product-thumb'
+import { SectionIcon } from '@/components/product-thumb'
+import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
+import { ALL_CATEGORIES, sectionLabel, sectionOf } from '@/lib/categories'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, uploadProductImage, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const productStatus = (s: string) => s === 'Active' ? 'نشط' : s === 'PendingPricing' ? 'بانتظار التسعير' : s === 'Disabled' ? 'معطل' : s
@@ -20,11 +22,11 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
-  const images = useProductImages(token, revision)
+  const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات', unit: 'قطعة', price: '', minStock: '0' })
+  const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات غازية', unit: 'قطعة', price: '', minStock: '0' })
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true); setError(''); setMessage('')
@@ -45,7 +47,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       <h3>إضافة منتج</h3>
       <label>الاسم <input required value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
       <label>الباركود (اختياري) <input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
-      <label>الفئة <input required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
+      <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
       <label>الوحدة <input required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
       <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} /></label>
       <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} /></label>
@@ -56,10 +58,11 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد منتجات.</p>}
+    {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
-      <tbody>{items.map((p) => <tr key={p.id}>
-                <td><span className="cell-with-thumb"><ProductThumb url={images[p.id]} category={p.category} name={p.name} size={34} />{p.name}</span></td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}</td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
+      <tbody>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <tr key={p.id}>
+                <td><span className="cell-with-thumb"><SectionIcon id={sectionOf(p.category, p.name)} size={16} />{p.name}</span></td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}<small className="cell-sub">{sectionLabel(sectionOf(p.category, p.name))}</small></td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
         <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
         <td className="admin-mono" data-testid="product-profit" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
         <td className="admin-mono" data-testid="product-margin" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
@@ -67,7 +70,6 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <td>
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>تغيير السعر</button>{' '}
           <button type="button" disabled={busy} onClick={() => { if (window.confirm(p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.')) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
-          <label className="link-button" style={{ cursor: 'pointer' }}>صورة المنتج<input type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label={`صورة ${p.name}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => uploadProductImage(token, p.id, f), 'تم حفظ صورة المنتج.') }} /></label>{' '}
           <button type="button" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>الحركات</button>
           {priceFor === p.id && <div>
             <label>السعر الجديد <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-label={`سعر ${p.name}`} /></label>{' '}
