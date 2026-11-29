@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/GHOST.Tests/GHOST.Tests.csproj" />
     <Project Path="tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj" />
+    <Project Path="tests/GHOST.E2ESeed/GHOST.E2ESeed.csproj" />
   </Folder>
 </Solution>
