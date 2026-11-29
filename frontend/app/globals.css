@@ -549,3 +549,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .intake-wide{grid-column:1/-1}.intake-title{grid-column:1/-1;margin:6px 0 0;font-size:16px}
 @media(max-width:560px){.intake-form{grid-template-columns:1fr}}
 .intake-new input{width:100%}
+/* Admin sidebar groups */
+.admin-nav-group{margin-top:6px}
+.admin-nav-group-head{width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:0;padding:8px 11px 4px;font:inherit;font-size:11px;letter-spacing:.04em;color:#8ea0ac;cursor:pointer}
+.admin-nav-group-head:hover{color:#fff}
+.admin-nav-group-head svg{width:14px;height:14px;transition:transform .18s}
+.admin-nav-group.is-open .admin-nav-group-head svg{transform:rotate(-90deg)}
+.admin-nav-group-body{display:grid;gap:2px}
+.admin-v2 .admin-nav-link{min-height:36px}
+@media(prefers-reduced-motion:reduce){.admin-nav-group-head svg{transition:none}}

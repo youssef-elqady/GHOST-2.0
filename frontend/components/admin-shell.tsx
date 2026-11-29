@@ -26,6 +26,14 @@ const items = [
   { key: 'users-roles', label: 'المستخدمون والصلاحيات', icon: Users },
   { key: 'settings', label: 'الإعدادات', icon: Settings },
 ]
+const groups: { id: string; label: string; keys: string[] }[] = [
+  { id: 'ops', label: 'التشغيل', keys: ['sessions', 'devices', 'sales'] },
+  { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'inventory'] },
+  { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'reports', 'analytics'] },
+  { id: 'people', label: 'الأفراد', keys: ['employees', 'users-roles'] },
+  { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
+]
+const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
 const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
@@ -51,6 +59,8 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const { token, restoring, user, logout: endSession } = useAdminAuth()
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
+  const activeGroup = groups.find((g) => g.keys.includes(section))?.id
+  const [openGroups, setOpenGroups] = useState<string[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [initialPreferences] = useState(readAdminPreferences)
   const [dark, setDark] = useState(initialPreferences.dark)
@@ -69,16 +79,22 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
     window.localStorage.setItem('ghost-admin-theme', nextDark ? 'dark' : 'light')
     setDark(nextDark)
   }
+  const navLink = ({ key, label, icon: Icon }: (typeof items)[number]) => <Link key={key} href={key === 'overview' ? '/admin' : `/admin/${key}`} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined} aria-current={section === key ? 'page' : undefined} className={`admin-nav-link ${section === key ? 'is-active' : ''}`} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" /><span>{label}</span></Link>
   const logout = () => { void endSession().then(() => router.replace('/admin/login')) }
   return <main className={`admin-v2 ${collapsed ? 'is-collapsed' : ''}`} dir="rtl">
     <GhostBackdrop />
     {menuOpen && <button className="admin-scrim" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} />}
     <aside className={`admin-sidebar ${menuOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="admin-brand"><span className="admin-brand-mark"><GhostMark size={22} /></span><span><strong>GHOST</strong><small>مركز الإدارة</small></span><button className="admin-icon-button admin-mobile-close" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}><X /></button></div>
-      <div className="admin-branch"><span className="admin-branch-icon"><ShieldCheck /></span><span>إدارة المكان</span><small>موقع واحد</small></div>
-      <p className="admin-nav-caption">إدارة المكان</p>
       <nav className="admin-nav" aria-label="تنقل الإدارة">
-        {items.map(({ key, label, icon: Icon }) => <Link key={key} href={key === 'overview' ? '/admin' : `/admin/${key}`} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined} aria-current={section === key ? 'page' : undefined} className={`admin-nav-link ${section === key ? 'is-active' : ''}`} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" /><span>{label}</span></Link>)}
+        {navLink(itemByKey.overview)}
+        {groups.map((g) => {
+          const open = collapsed || g.id === activeGroup || openGroups.includes(g.id)
+          return <div key={g.id} className={`admin-nav-group ${open ? 'is-open' : ''}`}>
+            {!collapsed && <button type="button" className="admin-nav-group-head" aria-expanded={open} onClick={() => setOpenGroups((cur) => (cur.includes(g.id) ? cur.filter((x) => x !== g.id) : [...cur, g.id]))} data-group={g.id}><span>{g.label}</span><ChevronLeft aria-hidden="true" /></button>}
+            {open && <div className="admin-nav-group-body">{g.keys.map((k) => navLink(itemByKey[k]))}</div>}
+          </div>
+        })}
       </nav>
       <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{user?.roles?.join('، ') || 'موظف'}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div>
     </aside>
