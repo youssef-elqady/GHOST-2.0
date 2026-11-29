@@ -1,5 +1,6 @@
 'use client'
 
+import { GhostBackdrop } from '@/components/ghost-backdrop'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
@@ -68,6 +69,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   }
   const logout = () => { void endSession().then(() => router.replace('/admin/login')) }
   return <main className={`admin-v2 ${collapsed ? 'is-collapsed' : ''}`} dir="rtl">
+    <GhostBackdrop />
     {menuOpen && <button className="admin-scrim" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} />}
     <aside className={`admin-sidebar ${menuOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="admin-brand"><span className="admin-brand-mark">G</span><span><strong>GHOST</strong><small>مركز الإدارة</small></span><button className="admin-icon-button admin-mobile-close" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}><X /></button></div>

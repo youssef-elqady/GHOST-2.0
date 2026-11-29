@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { changePassword, login, type PasswordChangeRequired } from '@/lib/ghost-api'
+import { GhostBackdrop } from '@/components/ghost-backdrop'
 import { useAdminAuth } from '@/lib/admin-auth'
 
 export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redirectTo?: string; audience?: 'admin' | 'staff' } = {}) {
@@ -48,6 +49,7 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
 
   return (
     <main className="admin-login-page" dir="rtl">
+    <GhostBackdrop />
       <aside className="admin-login-aside">
         <Link href="/" className="admin-login-brand" aria-label="GHOST الرئيسية"><span className="admin-login-brand-mark">G</span> GHOST</Link>
         <div className="admin-login-pitch">
