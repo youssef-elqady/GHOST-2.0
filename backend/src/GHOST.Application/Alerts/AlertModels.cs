@@ -3,6 +3,8 @@ namespace GHOST.Application.Alerts;
 public static class AlertTypes
 {
     public const string CashShortage = "CashShortage";
+    /// <summary>A shift closed with more cash than expected. Information for the Admin, naming the staff member. No threshold.</summary>
+    public const string CashSurplus = "CashSurplus";
     public const string RepeatedCancellations = "RepeatedCancellations";
     public const string LargeDiscount = "LargeDiscount";
     public const string LargeWithdrawal = "LargeWithdrawal";

@@ -81,7 +81,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     {!loading && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>
-      {shift && <label>سبب الفرق (مطلوب عند وجود فرق)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
       <button type="submit" disabled={busy || !validAmount}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}
   </div>

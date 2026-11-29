@@ -133,7 +133,8 @@ public sealed class Shift : BaseEntity
 
         var difference = actualCash - ExpectedCash;
 
-        if (difference != 0 && string.IsNullOrWhiteSpace(closingReason))
+        // Only a shortage needs an explanation. Equal or more cash than expected closes without a reason (the Admin is told about a surplus).
+        if (difference < 0 && string.IsNullOrWhiteSpace(closingReason))
         {
             throw new BusinessRuleValidationException(
                 $"A closing reason is required when there is a cash difference (Difference: {difference:N2}).");

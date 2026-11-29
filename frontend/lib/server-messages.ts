@@ -1,6 +1,6 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
-  [/^A closing reason is required when there is a cash difference/, 'يوجد فرق في النقدية. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
+  [/^A closing reason is required when there is a cash difference/, 'يوجد عجز في النقدية. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
   [/^Another shift is already open on the register/, 'يوجد شيفت مفتوح بالفعل على الخزينة. يجب إغلاقه أولًا قبل فتح شيفت جديد.'],
   [/^Staff member already has an active open shift/, 'لديك شيفت مفتوح بالفعل.'],
   [/^Shift is already closed/, 'هذا الشيفت مُغلق بالفعل.'],

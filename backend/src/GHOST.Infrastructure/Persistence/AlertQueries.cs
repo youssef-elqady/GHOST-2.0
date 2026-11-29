@@ -34,6 +34,17 @@ public sealed class AlertQueries : IAlertQueries
             AlertTypes.CashShortage, Severity(-s.CashDifference!.Value, t.CashShortageAmount), s.ClosedAt!.Value,
             "Shift", s.Id, s.StaffUserId, null, -s.CashDifference!.Value, t.CashShortageAmount, null)));
 
+        // 1b. Closed shifts that have more cash than expected: information for the Admin, with the staff member named.
+        var surpluses = await _db.Shifts.AsNoTracking()
+            .Where(s => s.ClosedAt != null && s.ClosedAt >= rangeFrom && s.ClosedAt < rangeTo
+                        && s.CashDifference != null && s.CashDifference > 0)
+            .OrderByDescending(s => s.ClosedAt).Take(MaxPerRule)
+            .Select(s => new { s.Id, s.StaffUserId, s.ClosedAt, s.CashDifference })
+            .ToListAsync(cancellationToken);
+        alerts.AddRange(surpluses.Select(s => new AlertDto(
+            AlertTypes.CashSurplus, "Info", s.ClosedAt!.Value,
+            "Shift", s.Id, s.StaffUserId, null, s.CashDifference!.Value, 0, null)));
+
         // 2. Many cancellations inside one shift, attributed to that shift's staff.
         var cancelled = await _db.Sessions.AsNoTracking()
             .Where(s => s.Status == SessionStatus.Cancelled && s.CancelledAt != null
