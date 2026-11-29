@@ -684,3 +684,20 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .admin-login-card{width:min(420px,100%)}
 .admin-login-credit{margin:22px 0 0;text-align:center;font-size:11px;color:var(--admin-muted,#7a8781);opacity:.8}
 @media(max-width:820px){.admin-login-page{grid-template-columns:1fr}.admin-login-aside{min-height:auto;padding:22px 24px 26px;gap:22px}.admin-login-pitch h1{font-size:26px}.admin-login-geometry{display:none}.admin-login-form-side{min-height:auto;padding:24px 16px 36px}}
+
+/* In-app confirmation (replaces the browser's native confirm box) */
+.ghost-confirm-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,12,16,.55);backdrop-filter:blur(3px)}
+.ghost-confirm{width:min(420px,100%);padding:22px 22px 18px;border:1px solid var(--line,#d9e0dd);border-radius:14px;background:var(--card,#fff);color:var(--foreground,#18211e);box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:right}
+.ghost-confirm h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.ghost-confirm p{margin:0;font-size:13px;line-height:1.8;color:var(--muted,#5f6d68);white-space:pre-line}
+.ghost-confirm-actions{display:flex;gap:10px;margin-top:20px;justify-content:flex-start}
+.ghost-confirm-actions button{min-height:38px;padding:0 20px;border-radius:9px;border:1px solid var(--line,#d9e0dd);font:inherit;font-size:13px;cursor:pointer}
+.ghost-confirm-ok{background:var(--admin-green,#2f8f6b);border-color:transparent!important;color:#fff}
+.ghost-confirm-ok.danger{background:#b4443c}
+.ghost-confirm-cancel{background:transparent;color:var(--foreground,#18211e)}
+.ghost-confirm-actions button:focus-visible{outline:2px solid var(--focus-ring,#e1bf7a);outline-offset:2px}
+@media (max-width:480px){.ghost-confirm-actions{flex-direction:column-reverse}.ghost-confirm-actions button{width:100%}}
+.admin-subtitle{margin:18px 0 8px;font-size:13px;font-weight:700;color:var(--admin-text,inherit)}
+.admin-data-table tfoot td{padding:11px 14px;border-top:2px solid var(--admin-line,#d9e0dd);color:var(--admin-text,inherit);font-size:12px}
+/* Tables sit on a solid surface so the decorative background shapes never show through the cells */
+.admin-page-content .admin-data-table{background:var(--admin-surface,var(--card,#fff))}

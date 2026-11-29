@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatDuration, shiftMs, twelveHourShifts, workedDays } from '@/lib/work-hours'
 import { listUsers, type ApiPaged, type ApiUser } from '@/lib/ghost-api'
 import {
   getAttendanceShifts,
@@ -67,6 +68,11 @@ const eventLabel = (event: AttendanceEvent) =>
     ? (changeLabels[event.action] ?? kindLabels.change)
     : (kindLabels[event.kind] ?? kindLabels.change)
 
+const entityLabels: Record<string, string> = {
+  Sale: 'فاتورة', Shift: 'شيفت', User: 'مستخدم', Product: 'منتج', Session: 'جلسة', Setting: 'إعداد',
+  StockReceipt: 'توريد مخزون', Stocktake: 'جرد', Backup: 'نسخة احتياطية', Device: 'جهاز',
+}
+
 const linkLabel = (event: AttendanceEvent) =>
   event.kind === 'shift-open' ? 'فتح الشيفت'
     : event.kind === 'shift-close' ? 'تفاصيل الشيفت'
@@ -124,6 +130,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
   const [page, setPage] = useState(1)
   const [openRow, setOpenRow] = useState<string | null>(null)
 
+  const monthDays = Number(todayInZone(timezone).slice(8, 10))
   const range = useMemo(() => rangeFor(day, days, timezone), [day, days, timezone])
 
   const state = useLoad<{
@@ -157,6 +164,12 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
     sales: staffRows.reduce((sum, row) => sum + row.salesTotal, 0),
   }), [staffRows])
 
+  const [now] = useState(() => Date.now())
+  const hoursFor = (userId: string) => {
+    const own = shiftRows.filter((shift) => shift.staffUserId === userId)
+    const ms = own.reduce((sum, shift) => sum + shiftMs(shift, now), 0)
+    return { ms, days: workedDays(own, timezone), running: own.some((shift) => shift.closedAt === null) }
+  }
   const resetTo = (nextDay: string, nextDays: number) => {
     setDay(nextDay)
     setDays(nextDays)
@@ -180,6 +193,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
         <button type="button" className={day === todayInZone(timezone) && days === 1 ? styles.quickActive : undefined} onClick={() => resetTo(todayInZone(timezone), 1)}>اليوم</button>
         <button type="button" className={days === 1 && day === shiftDay(todayInZone(timezone), -1) ? styles.quickActive : undefined} onClick={() => resetTo(shiftDay(todayInZone(timezone), -1), 1)}>أمس</button>
         <button type="button" className={days === 7 ? styles.quickActive : undefined} onClick={() => resetTo(todayInZone(timezone), 7)}>آخر ٧ أيام</button>
+        <button type="button" className={days === monthDays ? styles.quickActive : undefined} onClick={() => resetTo(todayInZone(timezone), monthDays)}>هذا الشهر</button>
       </div>
       <label className={styles.field}>الموظف
         <select value={staffUserId} aria-label="الموظف" onChange={(event) => pickStaff(event.target.value)}>
@@ -212,13 +226,14 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
             {kindFilters.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        {timeline && timeline.items.length === 0 && <p>لا توجد أحداث في هذه الفترة.</p>}
-        {timeline && timeline.items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-timeline">
+        {kind === 'shift' && <ShiftsTable rows={shiftRows} digits={digits} timezone={timezone} now={now} />}
+        {kind !== 'shift' && timeline && timeline.items.length === 0 && <p>لا توجد أحداث في هذه الفترة.</p>}
+        {kind !== 'shift' && timeline && timeline.items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-timeline">
           <thead><tr><th scope="col">الوقت</th><th scope="col">الموظف</th><th scope="col">الحدث</th><th scope="col">التفاصيل</th><th scope="col" aria-label="إجراءات" /></tr></thead>
           <tbody>{timeline.items.map((event) => <EventRow key={event.id} event={event} digits={digits} timezone={timezone}
             open={openRow === event.id} onToggle={() => setOpenRow(openRow === event.id ? null : event.id)} />)}</tbody>
         </table></div>}
-        {timeline && timeline.totalCount > 0 && <nav aria-label="الصفحات" className={styles.pager}>
+        {kind !== 'shift' && timeline && timeline.totalCount > 0 && <nav aria-label="الصفحات" className={styles.pager}>
           <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
           <span>{formatDigits(`${page} / ${pages}`, digits)}</span>
           <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button>
@@ -228,12 +243,17 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
       {tab === 'staff' && (staffRows.length === 0
         ? <p>لا يوجد حضور مسجل في هذه الفترة.</p>
         : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-staff">
-          <thead><tr><th scope="col">الموظف</th><th scope="col">دخول</th><th scope="col">أول دخول</th><th scope="col">آخر خروج</th><th scope="col">شيفتات فتح</th><th scope="col">شيفتات إغلاق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col">مرتجعات</th><th scope="col">فرق الخزينة</th></tr></thead>
+          <thead><tr><th scope="col">الموظف</th><th scope="col">دخول</th><th scope="col">أول دخول</th><th scope="col">آخر خروج</th><th scope="col">أيام العمل</th><th scope="col">ساعات العمل</th><th scope="col">بحساب شيفت ١٢ ساعة</th><th scope="col">شيفتات فتح</th><th scope="col">شيفتات إغلاق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col">مرتجعات</th><th scope="col">فرق الخزينة</th></tr></thead>
           <tbody>{staffRows.map((row) => <tr key={row.userId} data-testid="attendance-staff-row">
             <td>{row.userName ?? '—'}</td>
             <td className="admin-mono">{formatDigits(row.logins, digits)}</td>
             <td>{when(row.firstLoginAt, timezone)}</td>
             <td>{when(row.lastLogoutAt, timezone)}</td>
+            {(() => { const h = hoursFor(row.userId); return <>
+              <td className="admin-mono" data-testid="attendance-days">{formatDigits(h.days, digits)}</td>
+              <td className="admin-mono" data-testid="attendance-hours">{h.ms === 0 ? '—' : formatDigits(formatDuration(h.ms), digits)}{h.running && <small> (يشمل شيفتًا جاريًا)</small>}</td>
+              <td className="admin-mono">{h.ms === 0 ? '—' : formatDigits(twelveHourShifts(h.ms), digits)}</td>
+            </> })()}
             <td className="admin-mono">{formatDigits(row.shiftsOpened, digits)}</td>
             <td className="admin-mono">{formatDigits(row.shiftsClosed, digits)}</td>
             <td className="admin-mono">{formatDigits(row.invoices, digits)}</td>
@@ -243,25 +263,30 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
           </tr>)}</tbody>
         </table></div>)}
 
-      {tab === 'shifts' && (shiftRows.length === 0
-        ? <p>لا توجد شيفتات في هذه الفترة.</p>
-        : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-shifts">
-          <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col" aria-label="إجراءات" /></tr></thead>
-          <tbody>{shiftRows.map((row) => <tr key={row.shiftId} data-testid="attendance-shift-row">
-            <td>{row.staffName ?? '—'}</td>
-            <td>{when(row.openedAt, timezone)}</td>
-            <td>{when(row.closedAt, timezone)}</td>
-            <td>{row.status === 'Open' ? 'مفتوح' : 'مغلق'}</td>
-            <td className="admin-mono">{formatCurrency(row.openingCash, digits)}</td>
-            <td className="admin-mono">{row.actualCash === null ? '—' : formatCurrency(row.actualCash, digits)}</td>
-            <td className="admin-mono">{row.cashDifference === null ? '—' : formatCurrency(row.cashDifference, digits)}</td>
-            <td className="admin-mono">{formatDigits(row.invoices, digits)}</td>
-            <td className="admin-mono">{formatCurrency(row.salesTotal, digits)}</td>
-            <td><Link prefetch={false} href={`/admin/shifts/${row.shiftId}`}>التفاصيل</Link></td>
-          </tr>)}</tbody>
-        </table></div>)}
+      {tab === 'shifts' && <ShiftsTable rows={shiftRows} digits={digits} timezone={timezone} now={now} />}
     </>}
   </div>
+}
+
+/** One row per shift: opened, closed and how long it lasted, together. */
+function ShiftsTable({ rows, digits, timezone, now }: { rows: ShiftAttendance[]; digits: DigitMode; timezone: string; now: number }) {
+  if (rows.length === 0) return <p>لا توجد شيفتات في هذه الفترة.</p>
+  return <div className="admin-table-scroll"><table className="admin-data-table" data-testid="attendance-shifts">
+    <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">المدة</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">فواتير</th><th scope="col">إجمالي المبيعات</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+    <tbody>{rows.map((row) => <tr key={row.shiftId} data-testid="attendance-shift-row">
+      <td>{row.staffName ?? '—'}</td>
+      <td>{when(row.openedAt, timezone)}</td>
+      <td>{row.closedAt ? when(row.closedAt, timezone) : '—'}</td>
+      <td className="admin-mono" data-testid="attendance-shift-duration">{formatDigits(formatDuration(shiftMs(row, now)), digits)}{!row.closedAt && <small> (جارٍ)</small>}</td>
+      <td>{row.status === 'Open' ? 'مفتوح' : 'مغلق'}</td>
+      <td className="admin-mono">{formatCurrency(row.openingCash, digits)}</td>
+      <td className="admin-mono">{row.actualCash === null ? '—' : formatCurrency(row.actualCash, digits)}</td>
+      <td className="admin-mono">{row.cashDifference === null ? '—' : formatCurrency(row.cashDifference, digits)}</td>
+      <td className="admin-mono">{formatDigits(row.invoices, digits)}</td>
+      <td className="admin-mono">{formatCurrency(row.salesTotal, digits)}</td>
+      <td><Link prefetch={false} href={`/admin/shifts/${row.shiftId}`}>التفاصيل</Link></td>
+    </tr>)}</tbody>
+  </table></div>
 }
 
 function EventRow({ event, digits, timezone, open, onToggle }: {
@@ -291,6 +316,16 @@ function EventRow({ event, digits, timezone, open, onToggle }: {
       </td>
       <td><button type="button" onClick={onToggle} aria-expanded={open}>{open ? 'إخفاء' : 'السجل'}</button></td>
     </tr>
-    {open && <tr><td colSpan={5}><pre dir="ltr" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{event.action}{event.invoiceNumber ? ` · invoice ${event.invoiceNumber}` : ''}{event.entityId ? ` · ${event.entityType} ${event.entityId}` : ` · ${event.entityType}`}</pre></td></tr>}
+    {open && <tr><td colSpan={5}>
+      <dl className={styles.detailList}>
+        <div><dt>الحدث</dt><dd>{eventLabel(event)}</dd></div>
+        <div><dt>الموظف</dt><dd>{event.userName ?? (event.actorType === 'System' ? 'النظام' : '—')}</dd></div>
+        <div><dt>الوقت</dt><dd>{when(event.at, timezone)}</dd></div>
+        {event.entityType && entityLabels[event.entityType] && <div><dt>يخص</dt><dd>{entityLabels[event.entityType]}{event.invoiceNumber ? ` ${event.invoiceNumber}` : ''}</dd></div>}
+        {event.amount !== null && <div><dt>المبلغ</dt><dd className="admin-mono">{formatCurrency(event.amount, digits)}</dd></div>}
+        {event.note && <div><dt>ملاحظة</dt><dd>{event.note}</dd></div>}
+        {target && <div><dt>التفاصيل</dt><dd><Link href={target}>{linkLabel(event)}</Link></dd></div>}
+      </dl>
+    </td></tr>}
   </>
 }

@@ -26,36 +26,42 @@ export function AdminIntakeReport({ token }: { token: string }) {
   }
 
   const totalCost = (rows ?? []).reduce((s, r) => s + r.cost, 0)
-  const byUser = new Map<string, { ops: number; qty: number; cost: number }>()
+  const byUser = new Map<string, { name: string; ops: number; qty: number; cost: number }>()
   for (const r of rows ?? []) {
-    const u = byUser.get(r.userId) ?? { ops: 0, qty: 0, cost: 0 }
+    const u = byUser.get(r.userId) ?? { name: r.userName ?? 'غير معروف', ops: 0, qty: 0, cost: 0 }
+    if (r.userName) u.name = r.userName
     u.ops += r.operations; u.qty += r.quantity; u.cost += r.cost
     byUser.set(r.userId, u)
   }
+  const num = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)
 
   return (
-    <section className="panel" aria-label="تقرير التوريد" style={{ margin: '0 0 16px' }}>
-      <div className="panel-heading"><div><h2>تقرير التوريد</h2><p>إجمالي ما سجله كل موظف من توريدات في الفترة</p></div></div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من" />
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى" />
-        <button type="button" disabled={busy} onClick={() => void load()}>عرض</button>
-      </div>
-      {error && <Alert variant="warning">{error}</Alert>}
-      {rows && rows.length === 0 && <p className="subheading">لا توجد توريدات في هذه الفترة.</p>}
-      {rows && rows.length > 0 && (
-        <>
-          <h2>لكل موظف</h2>
-          {[...byUser.entries()].map(([id, u]) => (
-            <div key={id} style={{ padding: '4px 0' }}>موظف {id.slice(0, 8)} · {u.ops} عملية · كمية {u.qty} · تكلفة {money(u.cost)}</div>
-          ))}
-          <h2>لكل منتج</h2>
-          {rows.map((r) => (
-            <div key={`${r.userId}-${r.productId}`} style={{ padding: '4px 0' }}>{r.productName} · موظف {r.userName ?? 'غير معروف'} · {r.operations} عملية · كمية {r.quantity} · تكلفة {money(r.cost)}</div>
-          ))}
-          <strong>الإجمالي: {money(totalCost)}</strong>
-        </>
-      )}
-    </section>
+    <div className="admin-page-content" style={{ paddingTop: 0 }}>
+      <section className="panel" aria-label="تقرير التوريد" data-testid="intake-report">
+        <div className="panel-heading"><div><h2>تقرير التوريد</h2><p>ما سجّله كل موظف من توريدات خلال الفترة المختارة</p></div></div>
+        <div className="admin-table-tools">
+          <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من" /></label>
+          <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى" /></label>
+          <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void load()}>{busy ? 'جارٍ التحميل…' : 'عرض'}</button>
+        </div>
+        {error && <Alert variant="warning">{error}</Alert>}
+        {rows && rows.length === 0 && <p className="subheading">لا توجد توريدات في هذه الفترة.</p>}
+        {rows && rows.length > 0 && (
+          <>
+            <h3 className="admin-subtitle">حسب الموظف</h3>
+            <div className="admin-table-scroll"><table className="admin-data-table">
+              <thead><tr><th>الموظف</th><th>عدد العمليات</th><th>الكمية</th><th>التكلفة</th></tr></thead>
+              <tbody>{[...byUser.entries()].map(([id, u]) => <tr key={id}><td><strong>{u.name}</strong></td><td className="admin-mono">{num(u.ops)}</td><td className="admin-mono">{num(u.qty)}</td><td className="admin-mono">{money(u.cost)}</td></tr>)}</tbody>
+            </table></div>
+            <h3 className="admin-subtitle">حسب المنتج</h3>
+            <div className="admin-table-scroll"><table className="admin-data-table">
+              <thead><tr><th>المنتج</th><th>الموظف</th><th>عدد العمليات</th><th>الكمية</th><th>التكلفة</th></tr></thead>
+              <tbody>{rows.map((r) => <tr key={`${r.userId}-${r.productId}`}><td><strong>{r.productName}</strong></td><td>{r.userName ?? 'غير معروف'}</td><td className="admin-mono">{num(r.operations)}</td><td className="admin-mono">{num(r.quantity)}</td><td className="admin-mono">{money(r.cost)}</td></tr>)}</tbody>
+              <tfoot><tr><td colSpan={4}><strong>الإجمالي</strong></td><td className="admin-mono"><strong>{money(totalCost)}</strong></td></tr></tfoot>
+            </table></div>
+          </>
+        )}
+      </section>
+    </div>
   )
 }

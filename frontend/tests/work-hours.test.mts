@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatDuration, hoursByStaff, shiftMs } from '../lib/work-hours.ts'
+import { formatDuration, hoursByStaff, shiftMs, twelveHourShifts, workedDays } from '../lib/work-hours.ts'
 
 const now = Date.parse('2026-11-29T20:00:00Z')
 
@@ -25,4 +25,16 @@ test('totals per employee, flags a running shift, most hours first', () => {
     { staffUserId: 'a', staffName: 'علي', openedAt: '2026-11-29T19:00:00Z', closedAt: null },
   ], now)
   assert.deepEqual(rows.map((r) => [r.staffUserId, r.shifts, r.ms / 3600000, r.hasOpenShift]), [['b', 1, 8, false], ['a', 2, 5, true]])
+})
+
+test('worked days counts distinct days on the shop clock, not UTC', () => {
+  // 22:30Z on the 28th is already the 29th in Cairo (UTC+2)
+  const shifts = [{ openedAt: '2026-11-28T22:30:00Z' }, { openedAt: '2026-11-29T08:00:00Z' }, { openedAt: '2026-11-30T08:00:00Z' }]
+  assert.equal(workedDays(shifts, 'Africa/Cairo'), 2)
+  assert.equal(workedDays(shifts, 'UTC'), 3)
+})
+test('twelve hour shifts: one decimal', () => {
+  assert.equal(twelveHourShifts(12 * 3600000), 1)
+  assert.equal(twelveHourShifts(30 * 3600000), 2.5)
+  assert.equal(twelveHourShifts(0), 0)
 })

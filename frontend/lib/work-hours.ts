@@ -32,3 +32,19 @@ export function hoursByStaff(shifts: ShiftSpan[], now: number): StaffHours[] {
   }
   return [...map.values()].sort((a, b) => b.ms - a.ms)
 }
+
+/** Distinct calendar days (on the shop's clock) on which the employee opened a shift. */
+export function workedDays(shifts: Pick<ShiftSpan, 'openedAt'>[], timeZone: string): number {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const days = new Set<string>()
+  for (const s of shifts) {
+    const t = Date.parse(s.openedAt)
+    if (Number.isFinite(t)) days.add(fmt.format(new Date(t)))
+  }
+  return days.size
+}
+
+/** Hours expressed as 12-hour shifts, one decimal. A planning figure only; it changes nothing. */
+export function twelveHourShifts(ms: number): number {
+  return Math.round((ms / 3_600_000 / 12) * 10) / 10
+}

@@ -125,3 +125,8 @@
   gap: 10px;
   margin-top: 12px;
 }
+
+.detailList { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 22px; margin: 0; padding: 6px 4px; }
+.detailList div { display: flex; flex-direction: column; gap: 3px; }
+.detailList dt { color: var(--admin-muted, #6d7a75); font-size: 11px; }
+.detailList dd { margin: 0; font-size: 13px; color: var(--admin-text, inherit); }
