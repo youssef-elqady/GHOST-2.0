@@ -32,6 +32,9 @@ public sealed class Product : BaseEntity
 
     public decimal AvgCost { get; private set; }
 
+    /// <summary>The price this product is charged to staff at when they take it; null means the normal sale price.</summary>
+    public decimal? StaffPrice { get; private set; }
+
     public decimal StockQuantity { get; private set; }
 
     /// <summary>Below this the stock is critical (SRS default: less than 10).</summary>
@@ -136,6 +139,23 @@ public sealed class Product : BaseEntity
         ValidateThresholds(minStock, warningStock);
         MinStock = minStock;
         WarningStock = warningStock;
+        MarkAsUpdated();
+    }
+
+    /// <summary>Sets the price staff are charged when they take this product. Null clears it back to the sale price.</summary>
+    public void SetStaffPrice(decimal? staffPrice, Guid userId)
+    {
+        if (staffPrice is { } price)
+        {
+            if (price < 0)
+                throw new BusinessRuleValidationException("A staff price cannot be negative.");
+            StaffPrice = decimal.Round(price, 2, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            StaffPrice = null;
+        }
+
         MarkAsUpdated();
     }
 

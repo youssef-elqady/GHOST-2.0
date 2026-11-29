@@ -28,4 +28,10 @@ public interface IMoneyLedgerRepository
     Task<StaffSalaryTerm?> LatestSalaryTermAsync(Guid staffUserId, CancellationToken cancellationToken = default);
 
     Task AddSalaryTermAsync(StaffSalaryTerm term, CancellationToken cancellationToken = default);
+
+    Task AddConsumptionAsync(StaffConsumption consumption, CancellationToken cancellationToken = default);
+
+    Task<StaffConsumption?> GetConsumptionAsync(Guid consumptionId, CancellationToken cancellationToken = default);
+
+    Task<bool> ConsumptionAlreadyReversedAsync(Guid consumptionId, CancellationToken cancellationToken = default);
 }

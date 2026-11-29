@@ -111,6 +111,12 @@ public sealed class ExpenseQueries : IExpenseQueries
             .OrderByDescending(t => t.EffectiveFrom)
             .ToListAsync(cancellationToken);
 
+        var consumed = await _db.StaffConsumptions.AsNoTracking()
+            .Where(c => c.TakenAt >= fromAt && c.TakenAt < toAt)
+            .GroupBy(c => c.StaffUserId)
+            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.ReversalOfId == null ? c.Amount : -c.Amount) })
+            .ToListAsync(cancellationToken);
+
         var entries = await _db.ExpenseEntries.AsNoTracking()
             .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
             .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
@@ -122,7 +128,8 @@ public sealed class ExpenseQueries : IExpenseQueries
             var monthly = term?.MonthlyAmount ?? 0m;
             var mine = entries.Where(e => e.StaffUserId == s.Id).ToList();
             var paid = mine.Where(e => e.Category == "مرتبات").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
-            var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
+            var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount)
+                + (consumed.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m);
             return new SalaryRow(
                 s.Id,
                 s.FullName ?? s.UserName ?? string.Empty,

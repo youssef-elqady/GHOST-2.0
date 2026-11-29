@@ -73,4 +73,13 @@ public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
 
     public async Task AddSalaryTermAsync(StaffSalaryTerm term, CancellationToken cancellationToken = default)
         => await _dbContext.StaffSalaryTerms.AddAsync(term, cancellationToken);
+
+    public async Task AddConsumptionAsync(StaffConsumption consumption, CancellationToken cancellationToken = default)
+        => await _dbContext.StaffConsumptions.AddAsync(consumption, cancellationToken);
+
+    public Task<StaffConsumption?> GetConsumptionAsync(Guid consumptionId, CancellationToken cancellationToken = default)
+        => _dbContext.StaffConsumptions.FirstOrDefaultAsync(c => c.Id == consumptionId, cancellationToken);
+
+    public Task<bool> ConsumptionAlreadyReversedAsync(Guid consumptionId, CancellationToken cancellationToken = default)
+        => _dbContext.StaffConsumptions.AsNoTracking().AnyAsync(c => c.ReversalOfId == consumptionId, cancellationToken);
 }

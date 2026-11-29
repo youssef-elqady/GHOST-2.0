@@ -14,5 +14,8 @@ public enum StockMovementType
     PurchaseReversal = 9,
 
     /// <summary>Reduces stock to fix an intake entered with too large a quantity. Always linked to the original movement.</summary>
-    IntakeCorrection = 10
+    IntakeCorrection = 10,
+
+    /// <summary>A staff member took a product: stock drops and the amount is charged to them at the staff price.</summary>
+    StaffConsumption = 11
 }
