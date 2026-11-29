@@ -70,7 +70,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   }, [token, revision])
   const [rejectFor, setRejectFor] = useState<string | null>(null)
   const [reason, setReason] = useState('')
-  const [outcome, setOutcome] = useState<ReceiptRejectionOutcomeName | ''>('')
+  const [outcome, setOutcome] = useState<ReceiptRejectionOutcomeName | ''>('ReverseCash')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -92,7 +92,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     }
     const label = outcome === 'ReverseCash' ? 'تعود النقدية إلى الخزينة المفتوحة' : 'لا تعود نقدية ويُحمَّل العجز على الموظف'
     if (!window.confirm(`رفض الاستلام. ${label}. متابعة؟`)) return
-    if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم رفض الاستلام.')) { setRejectFor(null); setReason(''); setOutcome('') }
+    if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم رفض الاستلام.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
   }
   const receipts = state.data?.receipts ?? []
   return <div className="admin-page-content">
@@ -107,10 +107,10 @@ export function AdminInventory({ token, digits, timezone }: Props) {
       <ul>{r.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul>
       {r.status === 'Pending' && <>
         <button type="button" disabled={busy} onClick={() => { if (window.confirm('اعتماد هذا الاستلام؟')) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</button>{' '}
-        <button type="button" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('') }}>رفض</button>
+        <button type="button" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>رفض</button>
         {rejectFor === r.id && <div>
           <label>سبب الرفض <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الرفض" /></label>
-          <fieldset><legend>مصير المبلغ (اختر)</legend>
+          <fieldset><legend>مصير المبلغ (الافتراضي: تعود للدرج)</legend>
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ReverseCash'} onChange={() => setOutcome('ReverseCash')} /> تعود النقدية إلى الخزينة المفتوحة حاليًا</label>{' '}
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ChargeToStaff'} onChange={() => setOutcome('ChargeToStaff')} /> لا تعود نقدية ويُحمَّل العجز على الموظف</label>
           </fieldset>
