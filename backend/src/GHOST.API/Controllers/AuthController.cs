@@ -381,7 +381,7 @@ public sealed class AuthController : ControllerBase
 
     private void SetRefreshCookie(IssuedRefreshToken token) =>
         Response.Cookies.Append(
-            RefreshTokenOptions.CookieNameFor(Request),
+            RefreshTokenOptions.ResponseCookieNameFor(Request),
             token.RawValue,
             RefreshRequestGuard.CreateCookieOptions(
                 _environment.IsDevelopment(),
@@ -389,7 +389,7 @@ public sealed class AuthController : ControllerBase
 
     private void ClearRefreshCookie() =>
         Response.Cookies.Delete(
-            RefreshTokenOptions.CookieNameFor(Request),
+            RefreshTokenOptions.ResponseCookieNameFor(Request),
             RefreshRequestGuard.CreateCookieOptions(_environment.IsDevelopment(), null));
 
     private IActionResult RefreshRejected()

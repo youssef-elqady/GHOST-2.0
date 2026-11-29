@@ -13,9 +13,14 @@ public sealed record RefreshTokenOptions
     public static string? ReadRefreshCookie(Microsoft.AspNetCore.Http.HttpRequest request)
     {
         var own = CookieNameFor(request);
-        if (request.Cookies.TryGetValue(own, out var v) && !string.IsNullOrEmpty(v)) return v;
-        return own == AdminCookieName && request.Cookies.TryGetValue(CookieName, out var o) ? o : null;
+        if (request.Cookies.TryGetValue(own, out var v) && !string.IsNullOrEmpty(v)) { request.HttpContext.Items[UsedCookieItem] = own; return v; }
+        if (own == AdminCookieName && request.Cookies.TryGetValue(CookieName, out var o) && !string.IsNullOrEmpty(o)) { request.HttpContext.Items[UsedCookieItem] = CookieName; return o; }
+        return null;
     }
+    private const string UsedCookieItem = "ghost.refresh.cookie";
+    /// <summary>The cookie the token was read from keeps being the one that is rotated or cleared, so a fallback never leaves a stale cookie behind.</summary>
+    public static string ResponseCookieNameFor(Microsoft.AspNetCore.Http.HttpRequest request) =>
+        request.HttpContext.Items.TryGetValue(UsedCookieItem, out var n) && n is string name ? name : CookieNameFor(request);
     public const string CookiePath = "/api/auth";
     public const string RequestHeaderName = "X-GHOST-Request";
     public const string RequestHeaderValue = "1";
