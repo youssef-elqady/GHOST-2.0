@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
+import { ProductThumb, useProductImages } from '@/components/product-thumb'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, uploadProductImage, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const productStatus = (s: string) => s === 'Active' ? 'نشط' : s === 'PendingPricing' ? 'بانتظار التسعير' : s === 'Disabled' ? 'معطل' : s
@@ -19,6 +20,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
+  const images = useProductImages(token, revision)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -57,7 +59,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col" /></tr></thead>
       <tbody>{items.map((p) => <tr key={p.id}>
-        <td>{p.name}</td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}</td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
+                <td><span className="cell-with-thumb"><ProductThumb url={images[p.id]} category={p.category} name={p.name} size={34} />{p.name}</span></td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}</td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
         <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
         <td className="admin-mono" data-testid="product-profit" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
         <td className="admin-mono" data-testid="product-margin" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
@@ -65,6 +67,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <td>
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>تغيير السعر</button>{' '}
           <button type="button" disabled={busy} onClick={() => { if (window.confirm(p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.')) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
+          <label className="link-button" style={{ cursor: 'pointer' }}>صورة المنتج<input type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label={`صورة ${p.name}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => uploadProductImage(token, p.id, f), 'تم حفظ صورة المنتج.') }} /></label>{' '}
           <button type="button" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>الحركات</button>
           {priceFor === p.id && <div>
             <label>السعر الجديد <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-label={`سعر ${p.name}`} /></label>{' '}

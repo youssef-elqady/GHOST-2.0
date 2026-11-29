@@ -38,7 +38,7 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
     return await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       credentials: 'include',
-      headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers },
+      headers: { Accept: 'application/json', ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers },
       cache: 'no-store',
     })
   } catch {
@@ -184,3 +184,20 @@ export function listBackups(token: string) { return request<ApiBackup[]>('/api/b
 export function runBackup(token: string) { return request<ApiBackup>('/api/backups', { method: 'POST' }, token) }
 export type ApiAlert = { type: string; severity: string; occurredAt: string; entityType: string; entityId: string; staffUserId: string | null; staffName: string | null; amount: number; threshold: number; detail: string | null }
 export function listAlerts(token: string) { return request<ApiAlert[]>('/api/alerts', undefined, token) }
+
+export type ApiSessionItem = { id: string; productId: string; productName: string; quantity: number; unitPrice: number; lineTotal: number; addedAt: string }
+export function listSessionItems(token: string, sessionId: string) { return request<ApiSessionItem[]>(`/api/sessions/${enc(sessionId)}/items`, undefined, token) }
+export function addSessionItem(token: string, sessionId: string, productId: string, quantity: number) { return request<ApiSessionItem>(`/api/sessions/${enc(sessionId)}/items`, { method: 'POST', body: JSON.stringify({ productId, quantity }) }, token) }
+export function removeSessionItem(token: string, sessionId: string, itemId: string) { return request<unknown>(`/api/sessions/${enc(sessionId)}/items/${enc(itemId)}`, { method: 'DELETE' }, token) }
+
+export type ApiProductImage = { productId: string; version: number }
+export function listProductImages(token: string) { return request<ApiProductImage[]>('/api/products/images', undefined, token) }
+export async function fetchProductImage(token: string, productId: string): Promise<Blob | null> {
+  const response = await send(`/api/products/${enc(productId)}/image`, { headers: { Accept: 'image/*' } }, currentToken ?? token)
+  return response.ok ? response.blob() : null
+}
+export function uploadProductImage(token: string, productId: string, file: File) {
+  const form = new FormData(); form.append('file', file)
+  return request<unknown>(`/api/products/${enc(productId)}/image`, { method: 'PUT', body: form }, token)
+}
+export function deleteProductImage(token: string, productId: string) { return request<unknown>(`/api/products/${enc(productId)}/image`, { method: 'DELETE' }, token) }

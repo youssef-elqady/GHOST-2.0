@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
-import { checkout, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { ProductThumb, useProductImages } from '@/components/product-thumb'
+import { checkout, listSessionItems, type ApiSessionItem, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
 
@@ -23,6 +24,16 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountValue, setDiscountValue] = useState('')
   const [discountReason, setDiscountReason] = useState('')
   const [printing, setPrinting] = useState(false)
+  const images = useProductImages(token)
+  const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
+  useEffect(() => {
+    if (!sessionId) return
+    let cancelled = false
+    listSessionItems(token, sessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [token, sessionId])
+  const sessionItemsShown = sessionId ? sessionItems : []
+  const sessionItemsTotal = sessionItemsShown.reduce((sum, i) => sum + i.lineTotal, 0)
 
   useEffect(() => {
     if (!shiftId) return
@@ -114,7 +125,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       const out = p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? ((cart[p.id] ?? 0) > 0 ? 'كل المتاح في السلة' : 'نفد المخزون') : ''
       return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out} title={reason || undefined} onClick={() => change(p.id, 1)}>
-        <span className="pos-name">{p.name}</span><span className="pos-cat">{p.category}</span>
+        <ProductThumb url={images[p.id]} category={p.category} name={p.name} size={52} /><span className="pos-name">{p.name}</span><span className="pos-cat">{p.category}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
       </button>
     })}</div>
@@ -126,6 +137,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
+      {sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>أضيف أثناء الجلسة</h3>{sessionItemsShown.map((i) => <div key={i.id} className="pos-line"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span /><span className="pos-line-total">{money(i.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
       <label className="pos-session">ربط بجلسة منتهية (اختياري)
         <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
           <option value="">بدون جلسة</option>
@@ -136,7 +148,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
-      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total)}</b></p>
+      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
     </section>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
+import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
 import { completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName } from '@/lib/ghost-api'
 
@@ -42,6 +43,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
     </div>}
     {sessionId && !ended && <>
       <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} /></div>
+      <SessionItemsPanel token={token} sessionId={sessionId} />
       <div className="mode-buttons">
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>
