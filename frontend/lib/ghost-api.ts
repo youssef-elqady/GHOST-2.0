@@ -15,13 +15,15 @@ export function configureApiAuth(handlers: { token: string | null; onRefreshed?:
   if (handlers.onRefreshed) onTokenRefreshed = handlers.onRefreshed
 }
 
+/** Admin screens (under /admin) and staff screens keep separate sign-in cookies. */
+const portalHeader = (): Record<string, string> => (typeof window !== 'undefined' && (window.location?.pathname ?? '').startsWith('/admin') ? { 'X-GHOST-Portal': 'admin' } : {})
 const NO_REFRESH_PATHS = ['/api/auth/login', '/api/auth/change-password', '/api/auth/refresh', '/api/auth/logout']
 let refreshing: Promise<AuthResponse | null> | null = null
 
 /** One shared refresh for parallel calls. Returns null when the refresh cookie is missing, expired or revoked. */
 export function refreshAccessToken(): Promise<AuthResponse | null> {
   refreshing ??= fetch(`${API_BASE_URL}/api/auth/refresh`, {
-    method: 'POST', credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json', 'X-GHOST-Request': '1' },
+    method: 'POST', credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
   }).then(async (r) => {
     if (!r.ok) return null
     const body = await r.json().catch(() => null) as AuthResponse | null
@@ -31,7 +33,7 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
 }
 
 export async function logoutRequest() {
-  try { await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'X-GHOST-Request': '1' } }) } catch { /* offline: local session is cleared anyway */ }
+  try { await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'X-GHOST-Request': '1', ...portalHeader() } }) } catch { /* offline: local session is cleared anyway */ }
 }
 
 async function send(path: string, init: RequestInit | undefined, token?: string): Promise<Response> {
@@ -39,7 +41,7 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
     return await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       credentials: 'include',
-      headers: { Accept: 'application/json', ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers },
+      headers: { Accept: 'application/json', ...portalHeader(), ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers },
       cache: 'no-store',
     })
   } catch {

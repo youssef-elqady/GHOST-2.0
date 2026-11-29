@@ -4,6 +4,11 @@ public sealed record RefreshTokenOptions
 {
     public const string SectionName = "Authentication:RefreshToken";
     public const string CookieName = "ghost_refresh";
+    public const string AdminCookieName = "ghost_refresh_admin";
+    public const string PortalHeaderName = "X-GHOST-Portal";
+    /// <summary>Admin and staff screens keep separate refresh cookies, so both can be signed in in one browser.</summary>
+    public static string CookieNameFor(Microsoft.AspNetCore.Http.HttpRequest request) =>
+        string.Equals(request.Headers[PortalHeaderName].ToString(), "admin", StringComparison.OrdinalIgnoreCase) ? AdminCookieName : CookieName;
     public const string CookiePath = "/api/auth";
     public const string RequestHeaderName = "X-GHOST-Request";
     public const string RequestHeaderValue = "1";

@@ -292,7 +292,7 @@ public sealed class AuthController : ControllerBase
         if (!RefreshRequestGuard.IsTrusted(Request, _refreshOptions))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "untrusted_request" });
 
-        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieName, out var rawToken);
+        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieNameFor(Request), out var rawToken);
         var result = await _refreshTokens.RotateAsync(rawToken, cancellationToken);
 
         switch (result.Outcome)
@@ -361,7 +361,7 @@ public sealed class AuthController : ControllerBase
         if (!RefreshRequestGuard.IsTrusted(Request, _refreshOptions))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "untrusted_request" });
 
-        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieName, out var rawToken);
+        Request.Cookies.TryGetValue(RefreshTokenOptions.CookieNameFor(Request), out var rawToken);
         var revoked = await _refreshTokens.RevokeFamilyByTokenAsync(
             rawToken,
             RefreshTokenService.LogoutReason,
@@ -381,7 +381,7 @@ public sealed class AuthController : ControllerBase
 
     private void SetRefreshCookie(IssuedRefreshToken token) =>
         Response.Cookies.Append(
-            RefreshTokenOptions.CookieName,
+            RefreshTokenOptions.CookieNameFor(Request),
             token.RawValue,
             RefreshRequestGuard.CreateCookieOptions(
                 _environment.IsDevelopment(),
@@ -389,7 +389,7 @@ public sealed class AuthController : ControllerBase
 
     private void ClearRefreshCookie() =>
         Response.Cookies.Delete(
-            RefreshTokenOptions.CookieName,
+            RefreshTokenOptions.CookieNameFor(Request),
             RefreshRequestGuard.CreateCookieOptions(_environment.IsDevelopment(), null));
 
     private IActionResult RefreshRejected()
