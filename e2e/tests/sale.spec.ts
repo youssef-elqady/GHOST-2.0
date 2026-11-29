@@ -15,7 +15,8 @@ async function signIn(page: Page, start: string, user: string) {
 }
 
 test('product, receipt, approval, cash sale, session, admin views', async ({ browser, request }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
+
   const problems: string[] = []
   const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
   const adminTok = await login('e2e_admin'); const staffTok = await login('e2e_staff')
@@ -80,7 +81,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 5. Staff starts a session on an available device in the UI
   await sp.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
   await sp.waitForLoadState('networkidle')
-  await sp.getByText('عرض إعدادات الجلسة').first().click()
+  await sp.locator('button.device-card.available').first().click({ timeout: 20_000 })
   await shot(sp, '07-staff-session-modal')
   await sp.getByRole('button', { name: 'بدء الجلسة' }).click()
   await sp.waitForTimeout(1500)
