@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Status, useLoad, when } from '@/components/admin-common'
+import { reconciliation } from '@/lib/reconciliation'
 import { PageHeader } from '@/components/ui/page-header'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
@@ -30,12 +31,13 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+      <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th><th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
+        <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b style={{ color: r.ok ? 'var(--emerald, #1f7a5a)' : '#b42318' }}>{r.label}</b> : '—' })()}</td>
         <td><Link prefetch={false} href={`/admin/shifts/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
@@ -67,6 +69,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         <div><dt>المتوقع</dt><dd className="admin-mono">{formatCurrency(cash.expectedCash, digits)}</dd></div>
         <div><dt>المعدود</dt><dd className="admin-mono">{shift.actualCash === null ? '—' : formatCurrency(shift.actualCash, digits)}</dd></div>
         <div><dt>الفرق</dt><dd className="admin-mono">{shift.cashDifference === null ? '—' : formatCurrency(shift.cashDifference, digits)}</dd></div>
+        {shift.cashDifference !== null && <div><dt>المطابقة</dt><dd data-testid="cash-match">{reconciliation(shift.cashDifference)?.label}</dd></div>}
         {shift.closingReason && <div><dt>سبب الإغلاق</dt><dd>{shift.closingReason}</dd></div>}
       </dl>
       <h2>حركات الخزينة</h2>
