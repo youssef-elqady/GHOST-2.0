@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
 import { checkout, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
-const money = (value: number) => `${new Intl.NumberFormat('ar-EG').format(value)} ج.م`
+const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
-export function StaffPos({ token, shiftId, isAdmin = false, onSold }: { token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
+export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null }: { initialSessionId?: string | null; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -17,7 +17,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold }: { token: s
   const [receipt, setReceipt] = useState<ApiSale | null>(null)
   // One key per cart content: a retry after a timeout reuses it, so the server can never charge twice.
   const keyRef = useRef<string>(newIdempotencyKey())
-  const [sessionId, setSessionId] = useState('')
+  const [sessionId, setSessionId] = useState(initialSessionId ?? '')
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
   const [discountValue, setDiscountValue] = useState('')
@@ -105,28 +105,40 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold }: { token: s
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
     {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p><button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
     {receipt && <div className="print-only" dir="rtl"><h2>GHOST</h2><p>فاتورة {receipt.invoiceNumber}</p><table><tbody>{receipt.items.map((i, n) => <tr key={n}><td>{i.description}</td><td>{i.quantity}</td><td>{money(i.lineTotal)}</td></tr>)}</tbody></table>{receipt.discountAmount > 0 && <p>خصم: {money(receipt.discountAmount)}</p>}<p><b>الإجمالي: {money(receipt.total)}</b></p></div>}
-    <input aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
+    <div className="pos-layout">
+    <div className="pos-products">
+    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
-    {!loading && shown.length === 0 && <p>لا توجد منتجات مطابقة.</p>}
-    <div className="device-grid">{shown.map((p) => <button key={p.id} className="device-card available" disabled={!shiftId || (p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0))} onClick={() => change(p.id, 1)}>
-      <h4>{p.name}</h4><p>{p.category}</p><strong>{money(p.salePrice)}</strong>{p.trackStock && <small>المتاح {p.stockQuantity}</small>}</button>)}</div>
-    <section className="panel" aria-label="سلة البيع">
-      <div className="panel-heading"><div><h2>السلة</h2></div></div>
-      {lines.length === 0 && <p>السلة فارغة.</p>}
-      {lines.map((l) => <div key={l.product.id} className="form-grid"><span>{l.product.name}</span>
-        <span><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button> {l.quantity} <button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button> <button aria-label="حذف" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></span></div>)}
-      <label>ربط بجلسة منتهية (اختياري)
+    {!loading && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
+    <div className="pos-grid">{shown.map((p) => {
+      const out = p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0)
+      const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? ((cart[p.id] ?? 0) > 0 ? 'كل المتاح في السلة' : 'نفد المخزون') : ''
+      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out} title={reason || undefined} onClick={() => change(p.id, 1)}>
+        <span className="pos-name">{p.name}</span><span className="pos-cat">{p.category}</span>
+        <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
+      </button>
+    })}</div>
+    </div>
+    <section className="panel pos-cart" aria-label="سلة البيع">
+      <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
+      {lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}
+      {lines.map((l) => <div key={l.product.id} className="pos-line"><span className="pos-line-name">{l.product.name}<small>{money(l.product.salePrice)}</small></span>
+        <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
+        <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
+        <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
+      <label className="pos-session">ربط بجلسة منتهية (اختياري)
         <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
           <option value="">بدون جلسة</option>
-          {doneSessions.map((s) => <option key={s.id} value={s.id}>جلسة بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</option>)}
+          {doneSessions.map((s) => <option key={s.id} value={s.id}>جلسة بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</option>)}
         </select></label>
       {isAdmin && <div className="form-grid">
         <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
-      <p>الإجمالي المبدئي: <b>{money(total)}</b></p>
+      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total)}</b></p>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
     </section>
+    </div>
   </div>
 }

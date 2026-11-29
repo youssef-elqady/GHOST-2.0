@@ -4,8 +4,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronLeft, ClipboardCheck } from 'lucide-react'
 import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
 
-const money = (value: number) => `${new Intl.NumberFormat('ar-EG').format(value)} ج.م`
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
+const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
+const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** Live shift screen: open with opening cash, see the open shift, close with the counted cash. The server decides expected cash and differences. */
 export function StaffShiftView({ token, userId, onBack, onChanged }: { token: string; userId: string; onBack: () => void; onChanged?: () => void }) {

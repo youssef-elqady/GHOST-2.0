@@ -3,6 +3,7 @@
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
+import { LiveTimer } from '@/components/session-live'
 import { StaffPos } from '@/components/staff-pos'
 import { SessionControls } from '@/components/staff-session-controls'
 import { InvoicesPanel } from '@/components/invoices-panel'
@@ -63,6 +64,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
   const [devicesLoading, setDevicesLoading] = useState(true)
   const [devicesError, setDevicesError] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState('overview')
+  const [billSession, setBillSession] = useState<string | null>(null)
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null)
   const [mode, setMode] = useState<'single' | 'multi'>('single')
   const [mobileNav, setMobileNav] = useState(false)
@@ -166,8 +168,8 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
           
         </>}
 
-        {activeNav === 'devices' && <DevicesView devices={devices} onBack={() => setActiveNav('overview')} onSelect={(device) => setSelectedDevice(device)} />}
-        {activeNav === 'products' && <StaffPos token={token} shiftId={shift?.id ?? null} isAdmin={isAdmin} />}
+        {activeNav === 'devices' && <DevicesView token={token} sessionOf={(id) => activeSessions.find((x) => x.currentDeviceId === id)?.id ?? null} devices={devices} onBack={() => setActiveNav('overview')} onSelect={(device) => setSelectedDevice(device)} />}
+        {activeNav === 'products' && <StaffPos key={billSession ?? 'pos'} initialSessionId={billSession} token={token} shiftId={shift?.id ?? null} isAdmin={isAdmin} />}
         {activeNav === 'intake' && <div className="inner-page"><StaffIntake token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'payments' && <div className="inner-page"><InvoicesPanel token={token} isAdmin={isAdmin} /></div>}
         {activeNav === 'shift' && <StaffShiftView token={token} userId={userId} onChanged={refresh} onBack={() => setActiveNav('overview')} />}
@@ -175,39 +177,57 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
       </section>
 
       {selectedDevice && selectedDevice.status === 'available' && <div className="modal-backdrop" onClick={() => setSelectedDevice(null)}><div className="session-modal" onClick={(e) => e.stopPropagation()}><div className="modal-header"><div><span className="eyebrow session-step">الخطوة 1 من 2 · إعداد الجلسة</span><h2>بدء جلسة جديدة</h2><p><strong>{selectedDevice.name}</strong> · {selectedDevice.room}</p></div><button className="icon-button" onClick={() => setSelectedDevice(null)} aria-label="إغلاق"><X size={18} /></button></div><div className="mode-select"><label>نوع الجلسة</label><div className="mode-buttons"><button className={mode === 'single' ? 'selected' : ''} onClick={() => setMode('single')}><Gamepad2 size={18} /><strong>فردية</strong></button><button className={mode === 'multi' ? 'selected' : ''} onClick={() => setMode('multi')}><Users size={18} /><strong>متعددة</strong></button></div></div><div className="form-grid"><div><label>التسعيرة المعتمدة</label><strong>{(() => { const rate = selectedDevice.rates?.find((item) => item.playType.toLowerCase() === mode); return rate ? `${rate.hourlyRate.toFixed(2)} ج.م / ساعة` : 'لا توجد تسعيرة لهذا النوع. يضبطها المدير من صفحة الأجهزة.' })()}</strong></div><div><label>الشيفت</label><strong>{shift ? 'الشيفت المفتوح جاهز' : <button type="button" className="link-button" onClick={() => { setSelectedDevice(null); setActiveNav('shift') }}>افتح شيفتك أولًا ←</button>}</strong></div></div><div className="modal-note"><ShieldCheck size={16} /> الأسعار حسب إعدادات الجهاز.</div>{startError && <p className="admin-login-error" role="alert">{startError}</p>}{!shift ? <p className="modal-note" data-testid="start-blocked">لا يمكن بدء الجلسة قبل فتح شيفتك. اضغط «افتح شيفتك أولًا» أعلاه.</p> : !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode) ? <p className="modal-note" data-testid="start-blocked">هذا الجهاز بدون سعر لهذا النوع. اطلب من المدير ضبط السعر من صفحة الأجهزة، أو اختر النوع الآخر.</p> : null}<button className="primary-button" disabled={!shift || startBusy || !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode)} onClick={startNow}>{startBusy ? 'جارٍ البدء…' : 'بدء الجلسة'} <ChevronLeft size={16} /></button></div></div>}
-      {selectedDevice && selectedDevice.status === 'playing' && <SessionControls token={token} device={{ id: selectedDevice.id, name: selectedDevice.name, apiStatus: selectedDevice.apiStatus ?? '' }} sessionId={activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.id ?? null} shiftId={shift?.id ?? null} targets={devices.filter((d) => d.status === 'available').map((d) => ({ id: d.id, name: d.name }))} onClose={() => setSelectedDevice(null)} onDone={() => { setSelectedDevice(null); refresh() }} />}
+      {selectedDevice && selectedDevice.status === 'playing' && <SessionControls token={token} device={{ id: selectedDevice.id, name: selectedDevice.name, apiStatus: selectedDevice.apiStatus ?? '' }} sessionId={activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.id ?? null} shiftId={shift?.id ?? null} targets={devices.filter((d) => d.status === 'available').map((d) => ({ id: d.id, name: d.name }))} onClose={() => setSelectedDevice(null)} onDone={() => { setSelectedDevice(null); refresh() }} onBill={(id) => { setBillSession(id); setSelectedDevice(null); setActiveNav('products'); refresh() }} />}
     </main>
   )
 }
 
-function DevicesView({ devices, onBack, onSelect }: { devices: Device[]; onBack: () => void; onSelect: (device: Device) => void }) {
-  return <div className="inner-page"><button className="back-link" onClick={onBack}><ChevronLeft size={16} /> العودة للرئيسية</button><div className="page-heading compact"><div><p className="eyebrow">التشغيل اليومي · الأجهزة المصرّح بها</p><h1>الأجهزة والجلسات</h1><p className="subheading">اختر جهازاً متاحاً لبدء جلسة وفق التسعيرة المعتمدة.</p></div></div><div className="device-groups">{devices.length === 0 && <div className="notice-bar" style={{margin:0}}><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>يضيف المدير الأجهزة من لوحة الإدارة، ثم تظهر هنا.</p></div></div>}{Object.entries(devices.reduce<Record<string, Device[]>>((a, d) => { a[d.room] = [...(a[d.room] || []), d]; return a }, {})).map(([room, items]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{items.length} أجهزة · <b>{items.filter((d) => d.status === 'available').length} متاحة</b></span></div></div><div className="device-grid">{items.map((device) => <button className={`device-card ${device.status}`} key={device.id} disabled={device.status === 'maintenance'} onClick={() => onSelect(device)}><div className="device-card-top"><span className={`status-label ${device.status}`}><i />{statusLabel(device.status)}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'available' ? <span className="start-hint">بدء جلسة فردية أو متعددة <Zap size={14} /></span> : <span className="maintenance-note">{device.status === 'playing' ? 'إدارة الجلسة الجارية' : 'غير متاح مؤقتاً'}</span>}</button>)}</div></section>)}</div></div>
+function DevicesView({ devices, onBack, onSelect, token, sessionOf }: { devices: Device[]; onBack: () => void; onSelect: (device: Device) => void; token: string; sessionOf: (deviceId: string) => string | null }) {
+  return <div className="inner-page"><button className="back-link" onClick={onBack}><ChevronLeft size={16} /> العودة للرئيسية</button><div className="page-heading compact"><div><p className="eyebrow">التشغيل اليومي · الأجهزة المصرّح بها</p><h1>الأجهزة والجلسات</h1><p className="subheading">اختر جهازاً متاحاً لبدء جلسة وفق التسعيرة المعتمدة.</p></div></div><div className="device-groups">{devices.length === 0 && <div className="notice-bar" style={{margin:0}}><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>يضيف المدير الأجهزة من لوحة الإدارة، ثم تظهر هنا.</p></div></div>}{Object.entries(devices.reduce<Record<string, Device[]>>((a, d) => { a[d.room] = [...(a[d.room] || []), d]; return a }, {})).map(([room, items]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{items.length} أجهزة · <b>{items.filter((d) => d.status === 'available').length} متاحة</b></span></div></div><div className="device-grid">{items.map((device) => <button className={`device-card ${device.status}`} key={device.id} disabled={device.status === 'maintenance'} onClick={() => onSelect(device)}><div className="device-card-top"><span className={`status-label ${device.status}`}><i />{statusLabel(device.status)}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'available' ? <span className="start-hint">بدء جلسة فردية أو متعددة <Zap size={14} /></span> : <span className="maintenance-note">{device.status === 'playing' ? <><LiveTimer token={token} sessionId={sessionOf(device.id)} paused={(device.apiStatus ?? '').toLowerCase() === 'paused'} /><br />إدارة الجلسة الجارية</> : 'غير متاح مؤقتاً'}</span>}</button>)}</div></section>)}</div></div>
 }
 
 function statusLabel(status: Device['status']) { return status === 'available' ? 'متاح' : status === 'playing' ? 'قيد التشغيل' : 'صيانة' }
 
+type HistoryRow = { at: string; kind: 'sale' | 'session'; title: string; detail: string; badge: string; tone: 'ok' | 'warn' | 'muted'; amount?: number }
+const dayLabel = (iso: string) => {
+  const d = new Date(iso); const t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1)
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+  return same(d, t) ? 'اليوم' : same(d, y) ? 'أمس' : d.toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full' })
+}
 function HistoryView({ token }: { token: string }) {
-  const [rows, setRows] = useState<{ at: string; text: string }[] | null>(null)
+  const [rows, setRows] = useState<HistoryRow[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let cancelled = false
-    Promise.all([listSales(token), listSessions(token, { pageSize: 50 })])
-      .then(([sales, sessions]) => {
+    Promise.all([listSales(token), listSessions(token, { pageSize: 50 }), getDevices(token).catch(() => [] as ApiDevice[])])
+      .then(([sales, sessions, devices]) => {
         if (cancelled) return
-        const items = [
-          ...sales.map((x) => ({ at: x.createdAt, text: `فاتورة ${x.invoiceNumber} · ${x.status === 'Refunded' ? 'مستردة' : 'مدفوعة'} · ${new Intl.NumberFormat('ar-EG').format(x.total)} ج.م` })),
-          ...sessions.items.map((x) => ({ at: x.startedAt, text: `جلسة ${x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة'}` })),
+        const deviceName = new Map(devices.map((d) => [d.id, d.name]))
+        const num = new Intl.NumberFormat('ar-EG-u-nu-latn')
+        const items: HistoryRow[] = [
+          ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${i.description} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: x.status === 'Refunded' ? 'مستردة' : 'مدفوعة', tone: x.status === 'Refunded' ? 'warn' : 'ok', amount: x.total })),
+          ...sessions.items.map((x): HistoryRow => ({ at: x.startedAt, kind: 'session', title: `جلسة لعب${x.currentDeviceId && deviceName.get(x.currentDeviceId) ? ` · ${deviceName.get(x.currentDeviceId)}` : ''}`, detail: x.status === 'Active' ? 'قيد التشغيل الآن' : x.status === 'Completed' ? 'انتهت وبانتظار الفاتورة أو تمت فوترتها' : 'ملغاة', badge: x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة', tone: x.status === 'Active' ? 'ok' : x.status === 'Completed' ? 'muted' : 'warn' })),
         ].sort((p, q) => q.at.localeCompare(p.at))
         setRows(items)
       })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل السجل.') })
     return () => { cancelled = true }
   }, [token])
+  const groups: { label: string; rows: HistoryRow[] }[] = []
+  for (const r of rows ?? []) { const l = dayLabel(r.at); const g = groups[groups.length - 1]; if (g && g.label === l) g.rows.push(r); else groups.push({ label: l, rows: [r] }) }
   return <div className="inner-page">
     <div className="page-heading compact"><div><p className="eyebrow">سجل النشاط</p><h1>سجل نشاطي</h1><p className="subheading">فواتيرك وجلساتك مرتبة من الأحدث.</p></div></div>
     {error && <p role="alert">{error}</p>}
     {rows === null && !error && <p>جارٍ التحميل…</p>}
-    {rows && rows.length === 0 && <p>لا توجد عمليات بعد.</p>}
-    {rows && rows.length > 0 && <ul className="history-list">{rows.map((r, i) => <li key={i}>{new Date(r.at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })} · {r.text}</li>)}</ul>}
+    {rows && rows.length === 0 && <p className="ov-empty">لا توجد عمليات بعد.</p>}
+    {groups.map((g) => <section key={g.label} className="tl-group" aria-label={g.label}>
+      <h3 className="tl-day">{g.label}</h3>
+      <ol className="tl">{g.rows.map((r, i) => <li key={i} className={`tl-item tl-${r.kind}`}>
+        <span className="tl-dot" aria-hidden="true" />
+        <div className="tl-body"><div className="tl-top"><strong>{r.title}</strong><span className={`tl-badge tl-badge--${r.tone}`}>{r.badge}</span></div>
+          <p>{r.detail}</p>
+          <div className="tl-meta"><time>{new Date(r.at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</time>{r.amount !== undefined && <b>{new Intl.NumberFormat('ar-EG-u-nu-latn').format(r.amount)} ج.م</b>}</div></div>
+      </li>)}</ol>
+    </section>)}
   </div>
 }

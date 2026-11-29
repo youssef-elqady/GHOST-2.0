@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { getIntakeReport, type IntakeReportRow } from '@/lib/ghost-api'
 
-const money = (v: number) => `${new Intl.NumberFormat('ar-EG').format(v)} ج.م`
+const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
 const today = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }

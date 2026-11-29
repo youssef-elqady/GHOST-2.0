@@ -25,7 +25,7 @@ export function AdminBusinessDay({ token }: { token: string }) {
     <div className="bd-icon">{day ? <CalendarCheck size={22} /> : <CalendarX size={22} />}</div>
     <div className="bd-text">
       <strong>{day ? 'يوم العمل مفتوح' : 'لا يوجد يوم عمل مفتوح'}</strong>
-      <p>{day ? `تاريخ يوم العمل ${new Date(day.businessDate).toLocaleDateString('ar-EG', { dateStyle: 'full' })}. يمكن للموظفين فتح الشيفتات.` : 'لا يستطيع الموظفون فتح شيفت قبل فتح يوم العمل.'}</p>
+      <p>{day ? `تاريخ يوم العمل ${new Date(day.businessDate).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full' })}. يمكن للموظفين فتح الشيفتات.` : 'لا يستطيع الموظفون فتح شيفت قبل فتح يوم العمل.'}</p>
       {error && <p role="alert" className="admin-login-error">{error}</p>}
     </div>
     {!day && <button type="button" className="primary-button" disabled={busy} onClick={() => void open()}>{busy ? 'جارٍ الفتح…' : 'فتح يوم عمل اليوم'}</button>}

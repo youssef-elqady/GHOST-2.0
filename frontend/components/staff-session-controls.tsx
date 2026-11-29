@@ -2,13 +2,15 @@
 
 import { useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
+import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
 import { completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName } from '@/lib/ghost-api'
 
 export type ControlDevice = { id: string; name: string; apiStatus: string }
 export type TransferTarget = { id: string; name: string }
 
 /** Actions on a running session. The server enforces every rule (state, shift, rates); the UI shows its Arabic error. */
-export function SessionControls({ token, device, sessionId, shiftId, targets, onClose, onDone }: {
+export function SessionControls({ token, device, sessionId, shiftId, targets, onClose, onDone, onBill }: {
+  onBill?: (sessionId: string) => void;
   token: string; device: ControlDevice; sessionId: string | null; shiftId: string | null
   targets: TransferTarget[]; onClose: () => void; onDone: () => void
 }) {
@@ -16,24 +18,35 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
   const [error, setError] = useState('')
   const [target, setTarget] = useState('')
   const [playType, setPlayType] = useState<PlayTypeName>('Single')
+  const [endedAt, setEndedAt] = useState<number | null>(null)
+  const ended = endedAt !== null
+  const detail = useSessionDetail(token, ended ? sessionId : null)
   const paused = device.apiStatus.toLowerCase() === 'paused'
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, stay = false) {
     if (busy) return
     setBusy(true)
     setError('')
-    try { await action(); onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') } finally { setBusy(false) }
+    try { await action(); if (!stay) onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') } finally { setBusy(false) }
   }
 
   return <div className="modal-backdrop" onClick={onClose}><div className="session-modal" onClick={(e) => e.stopPropagation()}>
     <div className="modal-header"><div><span className="eyebrow session-step">إدارة الجلسة</span><h2>{device.name}</h2><p>{paused ? 'الجلسة متوقفة مؤقتًا' : 'الجلسة قيد التشغيل'}</p></div><button className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={18} /></button></div>
     {!sessionId && <p role="alert">لم يتم العثور على جلسة نشطة لهذا الجهاز. حدّث الصفحة.</p>}
-    {sessionId && <>
+    {sessionId && ended && <div className="bill-panel">
+      <h3>انتهت الجلسة</h3>
+      {detail ? (() => { const u = computeUsage(detail, endedAt ?? 0); const seg = detail.segments[detail.segments.length - 1]; return <dl className="bill-rows"><div><dt>مدة اللعب</dt><dd dir="ltr">{formatElapsed(u.seconds)}</dd></div>{seg && <div><dt>سعر الساعة</dt><dd>{formatMoney(seg.appliedHourlyRate)}</dd></div>}<div><dt>قيمة الوقت (تقديرية)</dt><dd>{formatMoney(u.cost)}</dd></div></dl> })() : <p>جاري تحميل التفاصيل…</p>}
+      <p className="ov-empty">الفاتورة النهائية تُحسب عند المحاسبة، ويمكنك إضافة مشروبات أو منتجات عليها.</p>
+      <button className="primary-button" onClick={() => { onBill?.(sessionId); onDone() }}>المحاسبة وإضافة منتجات</button>
+      <button className="link-button" onClick={onDone}>لاحقًا</button>
+    </div>}
+    {sessionId && !ended && <>
+      <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} /></div>
       <div className="mode-buttons">
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>
           : <button disabled={busy} onClick={() => run(() => pauseSession(token, sessionId))}><Pause size={18} /><strong>إيقاف مؤقت</strong></button>}
-        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={() => run(() => completeSession(token, sessionId, shiftId!))}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
+        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={() => run(async () => { await completeSession(token, sessionId, shiftId!); setEndedAt(Date.now()) }, true)}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
       </div>
       <div className="form-grid">
         <div><label>نقل إلى جهاز متاح</label>

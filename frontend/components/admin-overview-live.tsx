@@ -27,9 +27,9 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
   const count = period === 'day' ? 14 : period === 'week' ? 12 : 12
   const keys: { key: string; label: string }[] = []
   for (let i = count - 1; i >= 0; i--) {
-    if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) }) }
-    else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) }) }
-    else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: d.toLocaleDateString('ar-EG', { month: 'short', year: '2-digit' }) }) }
+    if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' }) }) }
+    else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' }) }) }
+    else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'short', year: '2-digit' }) }) }
   }
   const map = new Map(keys.map((k) => [k.key, { ...k, gaming: 0, products: 0 }]))
   for (const r of rows) {

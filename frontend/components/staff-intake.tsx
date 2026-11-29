@@ -6,8 +6,8 @@ import { Alert } from '@/components/ui/alert'
 import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
 import { getSupplierNames } from '@/lib/api-suppliers'
 
-const money = (v: number) => `${new Intl.NumberFormat('ar-EG').format(v)} ج.م`
-const when = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
+const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
+const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
 /**
  * Staff stock intake: register received goods (existing product), see own receipts, correct a mistaken quantity.
