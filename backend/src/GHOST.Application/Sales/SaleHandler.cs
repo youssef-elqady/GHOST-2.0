@@ -44,7 +44,7 @@ public sealed record SaleDto(
     DateTimeOffset? PaidAt,
     IReadOnlyList<SaleItemDto> Items);
 
-public sealed record InvoicePrintDto(SaleDto Sale, bool IsCopy, string Label);
+public sealed record InvoicePrintDto(SaleDto Sale, bool IsCopy, string Label, GHOST.Application.Reads.SaleGamingDetailDto? Gaming = null);
 
 /// <summary>Checkout, refund and print for invoices (SRS FR-50..57).</summary>
 public sealed class SaleHandler

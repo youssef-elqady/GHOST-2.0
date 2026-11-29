@@ -106,19 +106,6 @@ public sealed class SalesController : ControllerBase
         return Ok(result.Value);
     }
 
-    /// <summary>Play time behind the invoice's gaming line (device, start, end, billable time, rate). Read-only.</summary>
-    [HttpGet("{id:guid}/gaming")]
-    public async Task<IActionResult> GetGaming(Guid id, CancellationToken cancellationToken)
-    {
-        var sale = await _handler.GetAsync(id, cancellationToken);
-        if (!sale.IsSuccess)
-            return NotFound(new { error = sale.Error });
-        if (!_currentUser.IsAdmin && sale.Value!.CreatedById != _currentUser.UserId)
-            return Forbid();
-        var detail = await _gaming.GetAsync(id, cancellationToken);
-        return detail is null ? NoContent() : Ok(detail);
-    }
-
     [HttpPost("{id:guid}/print")]
     public async Task<IActionResult> Print(Guid id, CancellationToken cancellationToken)
     {
@@ -135,7 +122,10 @@ public sealed class SalesController : ControllerBase
         }
 
         var result = await _handler.PrintAsync(id, actorId, cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+        if (!result.IsSuccess)
+            return BadRequest(new { error = result.Error });
+        // Play time behind the gaming line, read-only, so the printed invoice can show it.
+        return Ok(result.Value! with { Gaming = await _gaming.GetAsync(id, cancellationToken) });
     }
 
     [HttpPost("{id:guid}/refund")]

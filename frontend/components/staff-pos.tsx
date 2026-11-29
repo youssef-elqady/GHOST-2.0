@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
-import { InvoiceSheet } from '@/components/invoice-sheet'
+import { InvoiceFormatPicker, InvoiceSheet, useInvoiceFormat } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
-import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, getSaleGaming, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
 
@@ -23,6 +23,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId ?? '')
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
+  const [invoiceFormat, setInvoiceFormat] = useInvoiceFormat()
   const [receiptGaming, setReceiptGaming] = useState<ApiSaleGaming | null>(null)
   const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
@@ -77,7 +78,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     try {
       const result = await printInvoice(token, saleId)
       setReceipt(result.sale)
-      setReceiptGaming(await getSaleGaming(token, saleId).catch(() => null))
+      setReceiptGaming(result.gaming ?? null)
       setTimeout(() => {
         document.body.classList.add('receipt-printing')
         window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
@@ -127,8 +128,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
-    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p><button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
-    {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
+    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p><button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button><InvoiceFormatPicker format={invoiceFormat} onChange={setInvoiceFormat} /></div></div>}
+    {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} format={invoiceFormat} />}
     <div className="pos-layout">
     <div className="pos-products">
     <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
