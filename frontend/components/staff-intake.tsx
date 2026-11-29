@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
-import { correctIntake, createStockReceipt, getProductMovements, getProducts, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
+import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, getProducts, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
 
 const money = (v: number) => `${new Intl.NumberFormat('ar-EG').format(v)} ج.م`
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
@@ -28,13 +28,28 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
   const [corrQty, setCorrQty] = useState<Record<string, string>>({})
   const [corrReason, setCorrReason] = useState<Record<string, string>>({})
   const [key, setKey] = useState(0)
+  const [np, setNp] = useState({ name: '', category: '', unit: 'قطعة', barcode: '' })
+  async function addNewProduct(e: FormEvent) {
+    e.preventDefault()
+    setError(''); setMessage('')
+    if (!np.name.trim() || !np.category.trim() || !np.unit.trim()) { setError('اكتب اسم المنتج وفئته ووحدته.'); return }
+    setBusy(true)
+    try {
+      const created = await createProduct(token, { name: np.name.trim(), category: np.category.trim(), unit: np.unit.trim(), barcode: np.barcode.trim() || undefined, trackStock: true })
+      setNp({ name: '', category: '', unit: 'قطعة', barcode: '' })
+      setKey((k) => k + 1)
+      setProductId(created.id)
+      setMessage('تمت إضافة المنتج. اختر كميته وتكلفته أدناه. سعر البيع يحدده المدير قبل أن يمكن بيعه.')
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إضافة المنتج.') }
+    finally { setBusy(false) }
+  }
   // One key per delivery. A retry of the same content (timeout, double tap) reuses it so the server records it once.
   const receiptKeyRef = useRef<{ signature: string; key: string } | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getProducts(token), listStockReceipts(token)])
-      .then(([p, r]) => { if (!cancelled) { setProducts(p); setReceipts(r) } })
+    Promise.all([listAllProducts(token), listStockReceipts(token)])
+      .then(([p, r]) => { if (!cancelled) { setProducts(p.filter((x) => x.status !== 'Disabled')); setReceipts(r) } })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل البيانات.') })
     return () => { cancelled = true }
   }, [token, key])
@@ -90,10 +105,21 @@ export function StaffIntake({ token, shiftId }: { token: string; shiftId: string
       {!shiftId && <Alert variant="warning">لا توجد وردية مفتوحة.</Alert>}
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
+      <details style={{ marginBottom: 12 }}>
+        <summary>منتج جديد غير موجود في القائمة؟</summary>
+        <form aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
+          <label>اسم المنتج<input value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
+          <label>الفئة<input value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })} /></label>
+          <label>الوحدة<input value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })} /></label>
+          <label>الباركود (اختياري)<input dir="ltr" value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
+          <button type="submit" disabled={busy}>إضافة المنتج</button>
+        </form>
+        <p>سعر البيع وحد التنبيه يحددهما المدير بعد الإضافة.</p>
+      </details>
       <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 520 }}>
         <select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="المنتج">
           <option value="">اختر المنتج</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name} (المخزون {p.stockQuantity})</option>)}
+          {products.map((p) => <option key={p.id} value={p.id}>{p.name} (المخزون {p.stockQuantity}){p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
         </select>
         <input inputMode="decimal" placeholder="الكمية" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" />
         <input inputMode="decimal" placeholder="تكلفة الوحدة (ج.م)" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" />
