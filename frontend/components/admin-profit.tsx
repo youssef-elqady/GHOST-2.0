@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Download, Printer, TrendingDown, TrendingUp } from 'lucide-react'
+import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
@@ -53,6 +54,9 @@ export function AdminProfit({ token, digits }: Props) {
     return [...map.values()].map((c) => ({ ...c, margin: c.revenue === 0 ? 0 : Math.round((c.profit / c.revenue) * 10000) / 100 })).sort((a, b) => b.profit - a.profit)
   }, [rows])
 
+  // Anything selling under a 10% margin is flagged: the owner sees it without hunting through the table.
+  const thin = useMemo(() => rows.filter((r) => r.revenue > 0 && r.marginPercent < 10).slice(0, 5), [rows])
+
   const best = useMemo(() => [...rows].sort((a, b) => b.marginPercent - a.marginPercent).slice(0, 5), [rows])
   const worst = useMemo(() => [...rows].sort((a, b) => a.marginPercent - b.marginPercent).slice(0, 5), [rows])
 
@@ -102,6 +106,11 @@ export function AdminProfit({ token, digits }: Props) {
         <Stat label="مصروفات التشغيل" value={m(s.operatingExpenses)} hint={`${n(d.profit.expensesByCategory.length)} بند`} />
         <Stat label="صافي الربح" value={m(s.netProfit)} hint={`هامش ${n(s.netMarginPercent)}%`} tone={s.netProfit >= 0 ? 'good' : 'bad'} />
       </div>
+
+      {thin.length > 0 && <Alert variant="warning" data-testid="thin-margins">
+        <strong>منتجات هامشها أقل من ١٠٪: </strong>
+        {thin.map((r) => `${r.name} (${n(r.marginPercent)}%)`).join(' · ')} — راجع سعر البيع أو سعر الشراء.
+      </Alert>}
 
       <div className="admin-table-card ui-card">
         <h3>قائمة الدخل</h3>
