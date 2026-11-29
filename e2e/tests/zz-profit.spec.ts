@@ -35,7 +35,8 @@ test('profit: cost and margin per item, income statement and category margins', 
   const profit = await (await request.get(`${API}/api/reports/profit?from=${from}&to=${to}`, { headers: A })).json()
   const s = profit.statement
   // The statement must add up on its own, whatever the shop recorded today.
-  expect(s.netRevenue).toBe(s.grossRevenue - s.refunds)
+  // What staff took at the staff price is its own revenue line, so it is part of net revenue.
+  expect(s.netRevenue).toBe(s.grossRevenue + (s.staffRevenue ?? 0) - s.refunds)
   expect(s.grossProfit).toBe(s.netRevenue - s.productCost)
   expect(s.netProfit).toBe(s.grossProfit - s.operatingExpenses)
   expect(s.grossRevenue).toBeGreaterThanOrEqual(40)
