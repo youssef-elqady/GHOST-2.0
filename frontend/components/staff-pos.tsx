@@ -6,7 +6,7 @@ import { itemDescriptionLabel } from '@/lib/labels'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
-import { checkout, listSessionItems, type ApiSessionItem, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
 
@@ -23,6 +23,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId ?? '')
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
+  const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
   const [discountValue, setDiscountValue] = useState('')
   const [discountReason, setDiscountReason] = useState('')
@@ -41,8 +42,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     if (!shiftId) return
     let cancelled = false
     listSessions(token, { status: 'Completed', shiftId, pageSize: 50 })
-      .then((page) => { if (!cancelled) setDoneSessions(page.items) })
+      .then((page) => { if (!cancelled) setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)) })
       .catch(() => undefined)
+    getDevices(token).then((d) => { if (!cancelled) setDeviceNames(Object.fromEntries(d.map((x) => [x.id, x.name]))) }).catch(() => undefined)
     return () => { cancelled = true }
   }, [token, shiftId, receipt])
 
@@ -157,7 +159,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       <label className="pos-session">ربط بجلسة منتهية (اختياري)
         <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
           <option value="">بدون جلسة</option>
-          {doneSessions.map((s) => <option key={s.id} value={s.id}>جلسة بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</option>)}
+          {doneSessions.map((s) => <option key={s.id} value={s.id}>{s.currentDeviceId && deviceNames[s.currentDeviceId] ? `${deviceNames[s.currentDeviceId]} · ` : ''}بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</option>)}
         </select></label>
       {isAdmin && <div className="form-grid">
         <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>

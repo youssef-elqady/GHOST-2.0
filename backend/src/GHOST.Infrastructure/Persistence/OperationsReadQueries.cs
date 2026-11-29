@@ -71,7 +71,8 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
             .Select(s => new SessionSummaryDto(
                 s.Id, s.StartShiftId, s.EndShiftId, s.Status, s.CreatedAt, s.CancelledAt, s.IsVoided,
                 s.Segments.OrderByDescending(g => g.StartedAt).Select(g => (Guid?)g.DeviceId).FirstOrDefault(),
-                s.Segments.Count()))
+                s.Segments.Count(),
+                _db.Sales.Any(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided)))
             .ToListAsync(ct);
         return new PagedResult<SessionSummaryDto>(items, page, pageSize, total);
     }
