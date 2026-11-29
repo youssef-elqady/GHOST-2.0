@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using GHOST.API.Authentication;
@@ -215,7 +216,7 @@ public sealed class AuthController : ControllerBase
 
         // Persist the flag change together with the password hash update performed by Identity.
         user.MustChangePassword = false;
-        user.UpdatedAt = DateTimeOffset.UtcNow;
+        user.UpdatedAt = GhostClock.UtcNow;
 
         var changeResult = await _userManager.ChangePasswordAsync(
             user,

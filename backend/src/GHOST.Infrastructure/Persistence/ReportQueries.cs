@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.Application.Reports;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -277,7 +278,7 @@ public sealed class ReportQueries : IReportQueries
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
+        var now = GhostClock.UtcNow;
         var perDevice = new Dictionary<Guid, DeviceAccumulator>();
 
         foreach (var session in sessions)
@@ -333,7 +334,7 @@ public sealed class ReportQueries : IReportQueries
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
+        var now = GhostClock.UtcNow;
         var ticks = sessions.Sum(s => s.GetTotalBillableDuration(now).Ticks);
         return decimal.Round((decimal)TimeSpan.FromTicks(ticks).TotalHours, 2);
     }

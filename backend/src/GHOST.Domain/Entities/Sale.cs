@@ -74,7 +74,7 @@ public sealed class Payment
         Method = method;
         Amount = amount;
         ReceivedById = receivedById;
-        PaidAt = DateTimeOffset.UtcNow;
+        PaidAt = GhostClock.UtcNow;
     }
 }
 
@@ -102,7 +102,7 @@ public sealed class Refund
         Reason = reason;
         ApprovedById = approvedById;
         ReturnedToStock = returnedToStock;
-        CreatedAt = DateTimeOffset.UtcNow;
+        CreatedAt = GhostClock.UtcNow;
     }
 }
 
@@ -258,7 +258,7 @@ public sealed record DiscountInput(
 
         sale.PaidTotal = sale.Total;
         sale.Status = SaleStatus.Paid;
-        sale.PaidAt = DateTimeOffset.UtcNow;
+        sale.PaidAt = GhostClock.UtcNow;
         return sale;
     }
 

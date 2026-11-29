@@ -44,7 +44,7 @@ public sealed class SessionItem : BaseEntity
     {
         if (IsRemoved)
             return;
-        RemovedAt = DateTimeOffset.UtcNow;
+        RemovedAt = GhostClock.UtcNow;
         RemovedById = userId;
         MarkAsUpdated();
     }

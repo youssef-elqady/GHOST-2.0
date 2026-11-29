@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using Microsoft.AspNetCore.Identity;
 
 namespace GHOST.Infrastructure.Identity;
@@ -18,7 +19,7 @@ public sealed class ApplicationUser : IdentityUser<Guid>
 
     public bool MustChangePassword { get; set; }
 
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = GhostClock.UtcNow;
 
     public DateTimeOffset? UpdatedAt { get; set; }
 

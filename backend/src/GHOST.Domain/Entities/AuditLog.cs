@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 namespace GHOST.Domain.Entities;
 
 /// <summary>
@@ -74,7 +75,7 @@ public sealed class AuditLog
             EntityId = entityId,
             OldValues = oldValues,
             NewValues = newValues,
-            At = (at ?? DateTimeOffset.UtcNow).ToUniversalTime()
+            At = (at ?? GhostClock.UtcNow).ToUniversalTime()
         };
     }
 }

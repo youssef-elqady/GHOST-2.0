@@ -34,7 +34,7 @@ public sealed class SessionSegment : BaseEntity
         DeviceId = deviceId;
         PlayType = playType;
         AppliedHourlyRate = appliedHourlyRate;
-        StartedAt = DateTimeOffset.UtcNow;
+        StartedAt = GhostClock.UtcNow;
     }
 
     internal void End()
@@ -45,7 +45,7 @@ public sealed class SessionSegment : BaseEntity
         var activePause = _pauses.FirstOrDefault(p => p.IsActive);
         activePause?.Resume();
 
-        EndedAt = DateTimeOffset.UtcNow;
+        EndedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 
@@ -111,7 +111,7 @@ public sealed class SessionSegment : BaseEntity
 
     public TimeSpan GetBillableDuration(DateTimeOffset? calculateUpTo = null)
     {
-        var end = calculateUpTo ?? DateTimeOffset.UtcNow;
+        var end = calculateUpTo ?? GhostClock.UtcNow;
 
         // A later segment contributes nothing to a historical calculation
         // performed before that segment began (for example, before a transfer).

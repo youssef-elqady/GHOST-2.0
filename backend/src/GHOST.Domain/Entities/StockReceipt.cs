@@ -159,7 +159,7 @@ public sealed class StockReceipt : BaseEntity
         EnsurePending();
         Status = StockReceiptStatus.Approved;
         DecidedById = adminId;
-        DecidedAt = DateTimeOffset.UtcNow;
+        DecidedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 
@@ -220,7 +220,7 @@ public sealed class StockReceipt : BaseEntity
         RejectionReason = reason.Trim();
         RejectionOutcome = outcome;
         DecidedById = adminId;
-        DecidedAt = DateTimeOffset.UtcNow;
+        DecidedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 

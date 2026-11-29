@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.API.Security;
 using GHOST.Application.Reads;
 using Microsoft.AspNetCore.Authorization;
@@ -77,7 +78,7 @@ public sealed class AttendanceController : ControllerBase
     private static bool TryRange(
         DateTimeOffset? from, DateTimeOffset? to, out DateTimeOffset start, out DateTimeOffset end, out string? error)
     {
-        end = to ?? DateTimeOffset.UtcNow;
+        end = to ?? GhostClock.UtcNow;
         start = from ?? end.AddDays(-1);
         error = null;
 

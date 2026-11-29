@@ -50,7 +50,7 @@ public sealed class Shift : BaseEntity
         OpeningCash = openingCash;
         ExpectedCash = openingCash;
         Status = ShiftStatus.Open;
-        OpenedAt = DateTimeOffset.UtcNow;
+        OpenedAt = GhostClock.UtcNow;
 
         _cashTransactions.Add(CashTransaction.Create(
             Id,
@@ -106,7 +106,7 @@ public sealed class Shift : BaseEntity
 
         var entry = CashTransaction.Create(
             Id, type, direction, amount, createdById, reason, category,
-            beneficiaryUserId, sourceType, sourceId, key, DateTimeOffset.UtcNow);
+            beneficiaryUserId, sourceType, sourceId, key, GhostClock.UtcNow);
 
         var newExpected = ExpectedCash + entry.SignedAmount;
         if (newExpected < 0)
@@ -143,7 +143,7 @@ public sealed class Shift : BaseEntity
         CashDifference = difference;
         ClosingReason = closingReason?.Trim();
         Status = ShiftStatus.Closed;
-        ClosedAt = DateTimeOffset.UtcNow;
+        ClosedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 }

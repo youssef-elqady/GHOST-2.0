@@ -11,7 +11,7 @@ public abstract class BaseEntity
     protected BaseEntity()
     {
         Id = Guid.NewGuid();
-        CreatedAt = DateTimeOffset.UtcNow;
+        CreatedAt = GhostClock.UtcNow;
     }
 
     protected BaseEntity(Guid id)
@@ -20,11 +20,11 @@ public abstract class BaseEntity
             throw new ArgumentException("Entity ID cannot be empty.", nameof(id));
 
         Id = id;
-        CreatedAt = DateTimeOffset.UtcNow;
+        CreatedAt = GhostClock.UtcNow;
     }
 
     protected void MarkAsUpdated()
     {
-        UpdatedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = GhostClock.UtcNow;
     }
 }

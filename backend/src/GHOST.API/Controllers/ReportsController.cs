@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.API.Security;
 using GHOST.API.Reports;
 using GHOST.Application.Reports;
@@ -23,7 +24,7 @@ public sealed class ReportsController : ControllerBase
         [FromQuery] DateTimeOffset? to,
         CancellationToken cancellationToken)
     {
-        var end = to ?? DateTimeOffset.UtcNow;
+        var end = to ?? GhostClock.UtcNow;
         var start = from ?? end.AddDays(-1);
 
         if (start >= end)
@@ -154,7 +155,7 @@ public sealed class ReportsController : ControllerBase
     private static bool TryRange(
         DateTimeOffset? from, DateTimeOffset? to, out DateTimeOffset start, out DateTimeOffset end, out string? error)
     {
-        end = to ?? DateTimeOffset.UtcNow;
+        end = to ?? GhostClock.UtcNow;
         start = from ?? end.AddDays(-30);
         error = null;
 

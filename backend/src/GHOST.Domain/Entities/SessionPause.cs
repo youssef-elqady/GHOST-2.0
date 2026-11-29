@@ -44,7 +44,7 @@ public sealed class SessionPause : BaseEntity
             throw new BusinessRuleValidationException("SessionSegment ID cannot be empty.");
 
         SessionSegmentId = segmentId;
-        StartedAt = DateTimeOffset.UtcNow;
+        StartedAt = GhostClock.UtcNow;
         Reason = reason?.Trim();
     }
 
@@ -53,13 +53,13 @@ public sealed class SessionPause : BaseEntity
         if (!IsActive)
             throw new BusinessRuleValidationException("This pause has already been resumed/ended.");
 
-        EndedAt = DateTimeOffset.UtcNow;
+        EndedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 
     public TimeSpan GetDuration(DateTimeOffset? calculateUpTo = null)
     {
-        var effectiveEnd = calculateUpTo ?? DateTimeOffset.UtcNow;
+        var effectiveEnd = calculateUpTo ?? GhostClock.UtcNow;
 
         // A historical calculation must not subtract a pause that had not
         // started yet at the requested point in time.

@@ -86,7 +86,7 @@ public sealed class ShiftHandover : BaseEntity
             Difference = difference,
             Note = string.IsNullOrEmpty(trimmed) ? null : trimmed,
             AcknowledgedById = acknowledgedById,
-            AcknowledgedAt = DateTimeOffset.UtcNow
+            AcknowledgedAt = GhostClock.UtcNow
         };
     }
 }

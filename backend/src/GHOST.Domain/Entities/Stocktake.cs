@@ -113,7 +113,7 @@ public sealed class Stocktake : BaseEntity
             throw new BusinessRuleValidationException($"{missing} product(s) have not been counted yet.");
 
         Status = StocktakeStatus.Submitted;
-        SubmittedAt = DateTimeOffset.UtcNow;
+        SubmittedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 
@@ -136,7 +136,7 @@ public sealed class Stocktake : BaseEntity
 
         Status = StocktakeStatus.Approved;
         DecidedById = adminId;
-        DecidedAt = DateTimeOffset.UtcNow;
+        DecidedAt = GhostClock.UtcNow;
         DecisionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         MarkAsUpdated();
     }
@@ -150,7 +150,7 @@ public sealed class Stocktake : BaseEntity
 
         Status = StocktakeStatus.Rejected;
         DecidedById = adminId;
-        DecidedAt = DateTimeOffset.UtcNow;
+        DecidedAt = GhostClock.UtcNow;
         DecisionNote = reason.Trim();
         MarkAsUpdated();
     }

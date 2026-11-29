@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using System.Text.Json;
 using GHOST.API.Authentication;
 using GHOST.API.Security;
@@ -109,7 +110,7 @@ public sealed class UserManagementController : ControllerBase
             return BadRequest(new { error = "password_rejected", codes = added.Errors.Select(e => e.Code).ToArray() });
 
         user.MustChangePassword = true;
-        user.UpdatedAt = DateTimeOffset.UtcNow;
+        user.UpdatedAt = GhostClock.UtcNow;
         await _users.UpdateAsync(user);
         await _users.UpdateSecurityStampAsync(user);
         await _users.ResetAccessFailedCountAsync(user);
@@ -136,7 +137,7 @@ public sealed class UserManagementController : ControllerBase
             return NoContent();
 
         user.IsActive = active;
-        user.UpdatedAt = DateTimeOffset.UtcNow;
+        user.UpdatedAt = GhostClock.UtcNow;
         await _users.UpdateAsync(user);
         if (!active)
         {

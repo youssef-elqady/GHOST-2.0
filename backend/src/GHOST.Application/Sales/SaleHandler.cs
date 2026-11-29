@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using System.Text.Json;
 using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
@@ -191,7 +192,7 @@ public sealed class SaleHandler
         string? invoiceNumber = null;
         try
         {
-            invoiceNumber = await _sales.NextInvoiceNumberAsync(DateTimeOffset.UtcNow, cancellationToken);
+            invoiceNumber = await _sales.NextInvoiceNumberAsync(GhostClock.UtcNow, cancellationToken);
 
             var discount = command.Discount is { Type: not DiscountType.None } d
                 ? new Sale.DiscountInput(d.Type, d.Value, d.Reason, command.ActorUserId,

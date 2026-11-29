@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
 
@@ -88,7 +89,7 @@ public sealed class StockMovement
             SourceType = sourceType,
             SourceId = sourceId,
             Reason = trimmed,
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = GhostClock.UtcNow
         };
     }
 }

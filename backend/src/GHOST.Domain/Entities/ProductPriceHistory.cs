@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.Domain.Exceptions;
 
 namespace GHOST.Domain.Entities;
@@ -50,7 +51,7 @@ public sealed class ProductPriceHistory
             OldValue = oldValue,
             NewValue = newValue,
             ChangedById = changedById,
-            ChangedAt = DateTimeOffset.UtcNow,
+            ChangedAt = GhostClock.UtcNow,
             Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()
         };
     }

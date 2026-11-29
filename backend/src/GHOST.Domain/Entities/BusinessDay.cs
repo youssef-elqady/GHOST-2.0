@@ -26,7 +26,7 @@ public sealed class BusinessDay : BaseEntity
     {
         BusinessDate = businessDate;
         IsClosed = false;
-        OpenedAt = DateTimeOffset.UtcNow;
+        OpenedAt = GhostClock.UtcNow;
     }
 
     public Shift OpenShift(Guid staffUserId, decimal openingCash)
@@ -67,7 +67,7 @@ public sealed class BusinessDay : BaseEntity
         }
 
         IsClosed = true;
-        ClosedAt = DateTimeOffset.UtcNow;
+        ClosedAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 }

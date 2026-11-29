@@ -138,7 +138,7 @@ public sealed class Session : BaseEntity
         Status = SessionStatus.Cancelled;
         EndShiftId = endShiftId;
         CancellationReason = reason.Trim();
-        CancelledAt = DateTimeOffset.UtcNow;
+        CancelledAt = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 
@@ -162,7 +162,7 @@ public sealed class Session : BaseEntity
         if (cancelWindow < TimeSpan.Zero)
             throw new BusinessRuleValidationException("Cancel window cannot be negative.");
 
-        var at = now ?? DateTimeOffset.UtcNow;
+        var at = now ?? GhostClock.UtcNow;
         var withinWindow = at - StartedAt <= cancelWindow;
         var text = details?.Trim();
 
@@ -184,7 +184,7 @@ public sealed class Session : BaseEntity
 
     public TimeSpan GetTotalBillableDuration(DateTimeOffset? calculateUpTo = null)
     {
-        var calculationTime = calculateUpTo ?? DateTimeOffset.UtcNow;
+        var calculationTime = calculateUpTo ?? GhostClock.UtcNow;
         var totalTicks = _segments.Sum(s => s.GetBillableDuration(calculationTime).Ticks);
         return TimeSpan.FromTicks(totalTicks);
     }
@@ -197,7 +197,7 @@ public sealed class Session : BaseEntity
 
         // Use one timestamp for every segment so an active session is priced
         // against a consistent point in time.
-        var calculationTime = calculateUpTo ?? DateTimeOffset.UtcNow;
+        var calculationTime = calculateUpTo ?? GhostClock.UtcNow;
 
         var billableSegments = _segments.Select(segment =>
             (segment.GetBillableDuration(calculationTime), segment.AppliedHourlyRate));
@@ -210,7 +210,7 @@ public sealed class Session : BaseEntity
         if (gracePeriod < TimeSpan.Zero)
             throw new BusinessRuleValidationException("Grace period cannot be negative.");
 
-        return (DateTimeOffset.UtcNow - CreatedAt) <= gracePeriod;
+        return (GhostClock.UtcNow - CreatedAt) <= gracePeriod;
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 namespace GHOST.Domain.Entities;
 
 /// <summary>Photo of a product, kept apart from the product row so product lists never load image bytes.</summary>
@@ -28,6 +29,6 @@ public sealed class ProductImage
         ContentType = contentType;
         Data = data;
         UpdatedById = updatedById;
-        UpdatedAt = DateTimeOffset.UtcNow;
+        UpdatedAt = GhostClock.UtcNow;
     }
 }

@@ -78,7 +78,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 builder.Services.AddScoped<ShiftAccess>();
 builder.Services.AddSingleton<JwtTokenService>();
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TimeProvider, GHOST.API.GhostTimeProvider>(); // real clock unless a throwaway CI test run moves it (see TestClockGate)
 builder.Services
     .AddOptions<RefreshTokenOptions>()
     .Bind(builder.Configuration.GetSection(RefreshTokenOptions.SectionName));
@@ -161,6 +161,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+if (GHOST.API.Security.TestClockGate.IsAllowed(builder.Configuration.GetConnectionString("DefaultConnection")))
+{
+    GHOST.API.Security.TestClockGate.Map(app);
+}
 app.MapGet("/", () => "GHOST 2.0 API is running");
 
 // Liveness: the process answers. Readiness: database reachable AND every migration applied. Anonymous, local only,
