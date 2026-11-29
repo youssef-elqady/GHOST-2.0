@@ -13,14 +13,20 @@ import { AdminAuditLogs } from '@/components/admin-audit'
 import { AdminAttendance } from '@/components/admin-attendance'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
-import { AdminAnalytics, AdminEmployees, AdminReports } from '@/components/admin-reports'
 import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
 import { AdminProfit } from '@/components/admin-profit'
 import { slugToSupplierName } from '@/lib/api-suppliers'
 import { AdminSaleDetail, AdminSaleList } from '@/components/admin-sales'
-import { AdminOverviewLive } from '@/components/admin-overview-live'
 import { AdminSettings } from '@/components/admin-settings'
+import dynamic from 'next/dynamic'
 import type { DigitMode } from '@/lib/admin-format'
+
+// The chart library is only loaded on screens that draw charts, not on every admin page.
+const loading = () => <p aria-live="polite">جارٍ التحميل…</p>
+const AdminOverviewLive = dynamic(() => import('@/components/admin-overview-live').then((m) => m.AdminOverviewLive), { ssr: false, loading })
+const AdminAnalytics = dynamic(() => import('@/components/admin-reports').then((m) => m.AdminAnalytics), { ssr: false, loading })
+const AdminEmployees = dynamic(() => import('@/components/admin-reports').then((m) => m.AdminEmployees), { ssr: false, loading })
+const AdminReports = dynamic(() => import('@/components/admin-reports').then((m) => m.AdminReports), { ssr: false, loading })
 
 type SectionProps = {
   section: string

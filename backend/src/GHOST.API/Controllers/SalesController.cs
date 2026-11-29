@@ -84,7 +84,6 @@ public sealed class SalesController : ControllerBase
         {
             var paged = await _handler.ListPageAsync(shiftId, status, _currentUser.IsAdmin ? null : actorId, page ?? 1, pageSize ?? 50, cancellationToken);
             Response.Headers["X-Total-Count"] = paged.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            Response.Headers.AccessControlExposeHeaders = "X-Total-Count";
             return Ok(paged.Items);
         }
 
