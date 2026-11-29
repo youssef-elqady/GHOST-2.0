@@ -38,7 +38,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     setError('')
     try {
       if (!shift) {
-        if (!day) throw new Error('لا يوجد يوم عمل مفتوح. اطلب من المدير فتح يوم العمل.')
+        if (!day) throw new Error('لم يبدأ يوم العمل بعد. اطلب من المدير أن يضغط «فتح يوم عمل اليوم» في لوحة الإدارة.')
         await openShift(token, day.id, userId, amount)
         setCash('')
       } else {
@@ -65,7 +65,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p>رصيد الافتتاح: <b>{money(shift.openingCash)}</b></p>
     </section>}
-    {!loading && !shift && !day && <div className="notice-bar"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>لا يوجد يوم عمل مفتوح</strong><p>يفتح المدير يوم العمل أولًا، ثم يمكنك فتح شيفتك.</p></div></div>}
+    {!loading && !shift && !day && <div className="notice-bar"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>لم يبدأ يوم العمل بعد</strong><p>يوم العمل هو بداية يوم التشغيل في النظام. المدير يبدؤه بضغطة واحدة على «فتح يوم عمل اليوم» من لوحة الإدارة، وبعدها تفتح شيفتك وتبدأ الجلسات.</p></div></div>}
     {!loading && (shift || day) && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>

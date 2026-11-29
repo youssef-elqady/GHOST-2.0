@@ -14,10 +14,13 @@ test('admin on the staff entry lands on /admin', async ({ page }) => {
   await expect(page.getByText('نظرة عامة').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/route-1-admin-from-staff-entry.png', fullPage: true })
 })
-test('staff opening /admin is refused', async ({ page }) => {
+test('staff opening /admin is silently sent to the staff screens', async ({ page }) => {
   await signIn(page, '/', 'e2e_staff')
   await expect(page.getByText('E2E Staff').first()).toBeVisible()
   await page.goto('/admin')
-  await expect(page.getByText('هذه الصفحة للمدير فقط')).toBeVisible()
-  await page.screenshot({ path: 'test-results/route-2-staff-refused-on-admin.png', fullPage: true })
+  await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 })
+  await expect(page.getByText('E2E Staff').first()).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('للمدير فقط')
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/route-2-staff-redirected-home.png', fullPage: true })
 })

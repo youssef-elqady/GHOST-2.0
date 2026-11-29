@@ -58,12 +58,13 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const [timezone, setTimezone] = useState(initialPreferences.timezone)
   const title = useMemo(() => titles[section] ?? 'لوحة الإدارة', [section])
   useEffect(() => { if (!token && !restoring) router.replace('/admin/login') }, [token, restoring, router])
+  useEffect(() => { if (user && !user.roles.includes('Admin')) router.replace('/') }, [user, router])
   useEffect(() => {
     document.documentElement.classList.toggle('admin-theme-dark', dark)
     return () => document.documentElement.classList.remove('admin-theme-dark')
   }, [dark])
   if (!token) return <main className="admin-boot" aria-live="polite">جارٍ التحقق من جلسة الإدارة…</main>
-  if (user && !user.roles.includes('Admin')) return <main className="refusal-page" role="alert" dir="rtl"><GhostBackdrop /><div className="refusal-card"><span className="refusal-mark"><GhostMark size={30} /></span><h1>هذه الصفحة للمدير فقط</h1><p>حسابك حساب موظف، ولا يملك صلاحية لوحة الإدارة.</p><div className="refusal-actions"><Link href="/" className="primary-button">الذهاب إلى شاشة التشغيل</Link><button type="button" onClick={() => void endSession()}>تسجيل الخروج</button></div></div></main>
+  if (user && !user.roles.includes('Admin')) return <main className="admin-boot" aria-live="polite" dir="rtl">جارٍ التحويل…</main>
   const changeTheme = (nextDark: boolean) => {
     window.localStorage.setItem('ghost-admin-theme', nextDark ? 'dark' : 'light')
     setDark(nextDark)
