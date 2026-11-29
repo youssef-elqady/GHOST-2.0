@@ -92,3 +92,26 @@ test('trace: requests on /admin/sales', async ({ browser }) => {
   const r = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.duration > 500).map((e) => `${e.name} ${Math.round(e.duration)}ms`))
   console.log('SALES TRACE resources over 500ms: ' + JSON.stringify(r))
 })
+
+// Overview (/admin): every API call with start, end, duration, status, so server time and browser time can be told apart.
+test('trace: API calls on /admin overview', async ({ browser }) => {
+  test.setTimeout(60_000)
+  const { page } = await adminPage(browser)
+  const t0 = Date.now()
+  const rows: string[] = []
+  const starts = new Map<unknown, number>()
+  page.on('request', (r) => { if (r.url().includes('/api/')) starts.set(r, Date.now() - t0) })
+  page.on('requestfinished', async (r) => {
+    if (!starts.has(r)) return
+    const resp = await r.response()
+    const t = r.timing()
+    rows.push(`${r.method()} ${new URL(r.url()).pathname}${new URL(r.url()).search} status=${resp?.status()} start=${starts.get(r)}ms end=${Date.now() - t0}ms wait(server)=${Math.round(t.responseStart - t.requestStart)}ms download=${Math.round(t.responseEnd - t.responseStart)}ms`)
+    starts.delete(r)
+  })
+  await page.goto('/admin')
+  await page.waitForTimeout(6000)
+  const nav = await page.evaluate(() => { const n = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming; const lcp = performance.getEntriesByType('largest-contentful-paint').pop() as PerformanceEntry | undefined; return { domContentLoaded: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd), lcp: lcp ? Math.round(lcp.startTime) : null } })
+  console.log('OVERVIEW TRACE navigation ' + JSON.stringify(nav))
+  console.log('OVERVIEW TRACE API calls:\n' + rows.join('\n'))
+  console.log('OVERVIEW TRACE still open at 6s: ' + JSON.stringify([...starts.entries()].map(([k, v]) => `${(k as { url(): string }).url()} started ${v}ms`)))
+})
