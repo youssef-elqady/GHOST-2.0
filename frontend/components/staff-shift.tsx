@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronLeft, ClipboardCheck } from 'lucide-react'
-import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
+import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, getShiftCash, openShift, type ApiBusinessDay, type ApiCashSummary, type ApiShift } from '@/lib/ghost-api'
 
 const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
+const ENTRY_LABEL: Record<string, string> = { OpeningBalance: 'رصيد الافتتاح', SaleCash: 'بيع نقدي', Expense: 'مصروف', Withdrawal: 'سحب', StockPurchase: 'شراء مخزون', StockPurchaseReversal: 'رد شراء مخزون', HandoverOut: 'تسليم وردية', HandoverIn: 'استلام وردية', Refund: 'استرداد', Adjustment: 'تسوية' }
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** Live shift screen: open with opening cash, see the open shift, close with the counted cash. The server decides expected cash and differences. */
@@ -12,6 +13,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   const [loading, setLoading] = useState(true)
   const [day, setDay] = useState<ApiBusinessDay | null>(null)
   const [shift, setShift] = useState<ApiShift | null>(null)
+  const [drawer, setDrawer] = useState<ApiCashSummary | null>(null)
   const [cash, setCash] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -22,7 +24,10 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   useEffect(() => {
     let cancelled = false
     Promise.all([getCurrentShift(token), getCurrentBusinessDay(token)])
-      .then(([currentShift, currentDay]) => { if (!cancelled) { setShift(currentShift); setDay(currentDay) } })
+      .then(async ([currentShift, currentDay]) => {
+        const summary = currentShift ? await getShiftCash(token, currentShift.id).catch(() => null) : null
+        if (!cancelled) { setShift(currentShift); setDay(currentDay); setDrawer(summary) }
+      })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات الشيفت.') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -64,6 +69,14 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     {!loading && shift && <section className="panel" aria-label="الشيفت المفتوح">
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p>رصيد الافتتاح: <b>{money(shift.openingCash)}</b></p>
+      {drawer && <div data-testid="drawer-summary">
+        <p>النقدية المتوقعة في الدرج الآن: <b data-testid="expected-cash">{money(drawer.expectedCash)}</b></p>
+        <p>إجمالي الداخل: <b>{money(drawer.totalIn)}</b> · إجمالي الخارج: <b>{money(drawer.totalOut)}</b></p>
+        <details><summary>حركة الدرج ({drawer.entries.length})</summary>
+          <ul>{drawer.entries.map((e) => <li key={e.id}>{time(e.createdAt)} · {ENTRY_LABEL[e.type] ?? 'حركة'} · {e.direction === 'In' ? '+' : '−'}{money(e.amount)}{e.reason ? ` · ${e.reason}` : ''}</li>)}</ul>
+        </details>
+        <p className="subheading">عُدّ النقدية في الدرج وقارنها بالمتوقع قبل إغلاق الشيفت.</p>
+      </div>}
     </section>}
     {!loading && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
