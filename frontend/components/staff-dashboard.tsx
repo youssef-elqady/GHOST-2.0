@@ -144,7 +144,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
           <div><strong>GHOST</strong><span>PLAYSTATION LOUNGE</span></div>
           <button className="icon-button mobile-close" aria-label="إغلاق القائمة" onClick={() => setMobileNav(false)}><X size={18} /></button>
         </div>
-        <div className="venue-card"><span className="venue-dot" />فرع أبشواي <b>محلي</b><small>نقطة تشغيل GHOST</small></div>
+        <div className="venue-card"><span className="venue-dot" />نقطة التشغيل</div>
         <nav className="nav-list" aria-label="تنقل الموظف">
           <p className="nav-label">مساحة العمل</p>
           {navItems.map((item) => {

@@ -3,66 +3,68 @@ import { expect, test } from '@playwright/test'
 // Role separation, plain copy and the shift flow, with screenshots. Real API, throwaway DB (CI only).
 const pw = process.env.E2E_PASSWORD ?? ''
 const API = 'http://localhost:5153'
-const bad = /\bAPI\b|endpoint|HTTP \d{3}|الذاكرة|توضيحي|Demo|يلزم/
+const bad = /\bAPI\b|endpoint|HTTP \d{3}|الذاكرة|توضيحي|Demo|يلزم|تعذر الاتصال/
+const navs = ['الرئيسية', 'الأجهزة والجلسات', 'الطلبات والمنتجات', 'توريد المخزون', 'الفواتير والمدفوعات', 'شيفتي', 'سجل نشاطي']
 
-test('login pages, staff screen and admin screen show the right user and plain copy', async ({ page, browser, request }) => {
-  const calls: string[] = []
-  page.on('response', (r) => { if (r.url().includes('/api/')) calls.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`) })
+test('staff flow: login, open shift, every staff screen; admin sees the shift', async ({ page, browser, request }) => {
+  test.setTimeout(180_000)
+  const problems: string[] = []
+  const watch = (p: typeof page) => {
+    p.on('pageerror', (e) => problems.push('pageerror ' + e.message))
+    p.on('console', (m) => { if (m.type() === 'error') problems.push('console ' + m.text().slice(0, 200)) })
+    p.on('requestfailed', (r) => { if (r.url().includes('/api/') && !(r.failure()?.errorText ?? '').includes('ABORTED')) problems.push(`network ${r.method()} ${new URL(r.url()).pathname}`) })
+    p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 500) problems.push(`${r.status()} ${new URL(r.url()).pathname}`) })
+  }
+  watch(page)
+
+  const lg = await request.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: pw }, headers: { 'X-GHOST-Request': '1' } })
+  const token = (await lg.json()).accessToken
+  const auth = { Authorization: `Bearer ${token}` }
+  const today = new Date().toISOString().slice(0, 10)
+  console.log('open business day', (await request.post(`${API}/api/business-days`, { data: { businessDate: today }, headers: auth })).status())
+  console.log('seed devices', (await request.post(`${API}/api/devices/seed-defaults`, { headers: auth })).status())
 
   await page.goto('/')
-  await expect(page.getByPlaceholder('اسم المستخدم')).toBeVisible()
-  await page.screenshot({ path: 'test-results/shot-1-login-staff.png', fullPage: true })
-  expect(await page.locator('body').innerText()).not.toMatch(bad)
-
+  await page.screenshot({ path: 'test-results/shot-01-login.png', fullPage: true })
   await page.getByPlaceholder('اسم المستخدم').fill('e2e_staff')
   await page.getByPlaceholder('كلمة المرور').fill(pw)
   await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
   await expect(page.getByText('E2E Staff').first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: 'test-results/shot-2-staff-no-day.png', fullPage: true })
-  const body1 = await page.locator('body').innerText()
-  expect(body1).not.toContain('E2E Admin')
-  expect(body1).not.toMatch(bad)
 
-  // Admin opens the business day through the API.
-  const lg = await request.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: pw }, headers: { 'X-GHOST-Request': '1' } })
-  const token = (await lg.json()).accessToken
-  const today = new Date().toISOString().slice(0, 10)
-  const od = await request.post(`${API}/api/business-days`, { data: { businessDate: today }, headers: { Authorization: `Bearer ${token}` } })
-  calls.push(`open-business-day ${od.status()}`)
-
-  await page.reload()
-  await expect(page.getByText('E2E Staff').first()).toBeVisible()
-  await page.getByText('شيفتي').first().click()
+  const open = page.getByText('شيفتي').first()
+  await open.click()
   await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: 'test-results/shot-3-staff-shift-form.png', fullPage: true })
+  await page.screenshot({ path: 'test-results/shot-02-staff-shift-form.png', fullPage: true })
   await page.locator('input[inputmode="decimal"]').fill('500')
   await page.getByRole('button', { name: 'فتح الشيفت' }).click()
   await expect(page.getByText('شيفت مفتوح').first()).toBeVisible()
-  await page.screenshot({ path: 'test-results/shot-4-staff-shift-open.png', fullPage: true })
-  const body2 = await page.locator('body').innerText()
-  expect(body2).not.toMatch(bad)
 
-  // Staff is not an admin: /admin must not show the admin dashboard.
-  await page.goto('/admin')
-  await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: 'test-results/shot-5-staff-on-admin-url.png', fullPage: true })
+  let i = 3
+  for (const n of navs) {
+    await page.getByRole('button', { name: new RegExp(n) }).first().click().catch(() => problems.push('nav missing ' + n))
+    await page.waitForLoadState('networkidle')
+    await page.screenshot({ path: `test-results/shot-${String(i++).padStart(2, '0')}-staff-${n.replace(/\s/g, '_')}.png`, fullPage: true })
+    const t = await page.locator('body').innerText()
+    if (bad.test(t)) problems.push(`bad copy on staff screen ${n}: ${t.match(bad)?.[0]}`)
+    expect(t).not.toContain('E2E Admin')
+  }
 
-  // Fresh admin context.
   const ctx = await browser.newContext()
   const ap = await ctx.newPage()
+  watch(ap)
   await ap.goto('/admin/login')
-  await ap.screenshot({ path: 'test-results/shot-6-login-admin.png', fullPage: true })
+  await ap.screenshot({ path: 'test-results/shot-20-admin-login.png', fullPage: true })
   await ap.getByPlaceholder('اسم المستخدم').fill('e2e_admin')
   await ap.getByPlaceholder('كلمة المرور').fill(pw)
   await ap.getByRole('button', { name: 'تسجيل الدخول' }).click()
   await ap.waitForURL(/\/admin$/)
-  await ap.waitForLoadState('networkidle')
-  await ap.screenshot({ path: 'test-results/shot-7-admin-dashboard.png', fullPage: true })
-  expect(await ap.locator('body').innerText()).not.toMatch(bad)
-  await ap.goto('/admin/shifts'); await ap.waitForLoadState('networkidle')
-  await ap.screenshot({ path: 'test-results/shot-8-admin-shifts.png', fullPage: true })
-
-  console.log('API CALLS:\n' + calls.join('\n'))
-  expect(calls.filter((c) => /^5\d\d /.test(c))).toEqual([])
+  for (const r of ['', '/shifts', '/devices', '/users-roles', '/products', '/inventory', '/sales', '/sessions', '/cash-reconciliation', '/reports', '/settings', '/audit-logs', '/employees', '/analytics']) {
+    await ap.goto('/admin' + r)
+    await ap.waitForLoadState('networkidle')
+    await ap.screenshot({ path: `test-results/shot-3${r.replace(/[^a-z]/g, '') || 'home'}.png`.replace('shot-3', 'shot-3-admin-'), fullPage: true })
+    const t = await ap.locator('body').innerText()
+    if (bad.test(t)) problems.push(`bad copy on admin${r}: ${t.match(bad)?.[0]}`)
+    if (r === '/shifts') expect(t).toContain('E2E Staff')
+  }
+  expect(problems).toEqual([])
 })
