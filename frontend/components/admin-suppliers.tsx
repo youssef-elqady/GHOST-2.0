@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
 import { getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -115,6 +116,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
 
   return <div className="admin-page-content">
     <PageHeader title="الموردون" description="كل مورد تعاملنا معه من توريدات المخزون: ما أخذناه منه، الكمية، المبالغ، وآخر توريد. الأسماء تُجمع من التوريدات نفسها." />
+    <AdminSupplierPayments token={token} digits={digits} timezone={timezone} />
     {r.picker}
     <div className="admin-table-tools no-print">
       <span className="admin-search"><Search aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم المورد" aria-label="بحث عن مورد" /></span>
@@ -232,6 +234,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
       </>}
     />
     {r.picker}
+    <AdminSupplierPayments token={token} digits={digits} timezone={timezone} name={name} />
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && !d && <p>لا توجد توريدات مسجلة باسم هذا المورد.</p>}
