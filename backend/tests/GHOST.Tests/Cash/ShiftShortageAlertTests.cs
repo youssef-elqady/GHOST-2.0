@@ -40,8 +40,8 @@ public sealed class ShiftShortageAlertTests
     }
 
     [Theory]
-    [InlineData(10, "Critical")]   // shortage 20 >= 3 x 10
-    [InlineData(50, "Warning")]    // 20 < 150
+    [InlineData(5, "Critical")]    // shortage 20 >= 3 x 5
+    [InlineData(50, "Warning")]    // 20 < 3 x 50
     [InlineData(500, "Warning")]   // raising the setting never hides the alert, it only lowers the urgency
     public async Task TheSetting_ChangesOnlyTheSeverity_NeverWhetherTheAlertAppears(int threshold, string expected)
     {
