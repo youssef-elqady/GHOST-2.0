@@ -19,6 +19,7 @@ public sealed class SessionsController : ControllerBase
     private readonly ShiftAccess _shiftAccess;
     private readonly CancelSessionHandler _cancelSessionHandler;
     private readonly ICurrentUser _currentUser;
+    private readonly SessionItemsHandler _itemsHandler;
 
     public SessionsController(
         StartSessionHandler startSessionHandler,
@@ -26,8 +27,10 @@ public sealed class SessionsController : ControllerBase
         TransferSessionHandler transferSessionHandler,
         ShiftAccess shiftAccess,
         CancelSessionHandler cancelSessionHandler,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        SessionItemsHandler itemsHandler)
     {
+        _itemsHandler = itemsHandler;
         _cancelSessionHandler = cancelSessionHandler;
         _currentUser = currentUser;
         _shiftAccess = shiftAccess;
@@ -71,6 +74,31 @@ public sealed class SessionsController : ControllerBase
         return StatusCode(
             StatusCodes.Status201Created,
             new { sessionId = result.Value });
+    }
+
+    public sealed record AddSessionItemRequest(Guid ProductId, decimal Quantity);
+
+    [HttpGet("{sessionId:guid}/items")]
+    public async Task<IActionResult> ListItems(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var result = await _itemsHandler.ListAsync(sessionId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
+    }
+
+    [HttpPost("{sessionId:guid}/items")]
+    public async Task<IActionResult> AddItem(Guid sessionId, [FromBody] AddSessionItemRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _itemsHandler.AddAsync(sessionId, request.ProductId, request.Quantity, userId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpDelete("{sessionId:guid}/items/{itemId:guid}")]
+    public async Task<IActionResult> RemoveItem(Guid sessionId, Guid itemId, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _itemsHandler.RemoveAsync(sessionId, itemId, userId, cancellationToken);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error });
     }
 
     [HttpPost("{sessionId:guid}/pause")]

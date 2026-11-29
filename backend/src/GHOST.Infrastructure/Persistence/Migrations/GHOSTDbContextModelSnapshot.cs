@@ -456,6 +456,31 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.ProductImage", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ProductId");
+
+                    b.ToTable("ProductImages", (string)null);
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.ProductPriceHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -830,6 +855,46 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Sessions", (string)null);
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.SessionItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AddedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RemovedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("SessionItems", (string)null);
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.SessionPause", b =>
@@ -1628,6 +1693,15 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.ProductImage", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.Product", null)
+                        .WithOne()
+                        .HasForeignKey("GHOST.Domain.Entities.ProductImage", "ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.ProductPriceHistory", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -1727,6 +1801,21 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.HasOne("GHOST.Domain.Entities.Shift", null)
                         .WithMany()
                         .HasForeignKey("StartShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.SessionItem", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Session", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

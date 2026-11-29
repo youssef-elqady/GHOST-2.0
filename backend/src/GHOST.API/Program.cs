@@ -92,6 +92,8 @@ builder.Services.AddScoped<OpenBusinessDayHandler>();
 builder.Services.AddScoped<GHOST.Application.BusinessDays.EnsureOpen.EnsureOpenBusinessDayHandler>();
 builder.Services.AddScoped<CreateDeviceHandler>();
 builder.Services.AddScoped<ISessionRepository, SessionRepository>();
+builder.Services.AddScoped<ISessionItemRepository, SessionItemRepository>();
+builder.Services.AddScoped<GHOST.Application.Sessions.SessionItemsHandler>();
 builder.Services.AddScoped<StartSessionHandler>();
 builder.Services.AddSingleton(
     builder.Configuration.GetSection(SessionPolicy.SectionName).Get<SessionPolicy>()

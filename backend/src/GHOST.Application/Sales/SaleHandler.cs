@@ -56,6 +56,7 @@ public sealed class SaleHandler
     private readonly IAuditTrail _audit;
     private readonly IRejectionAudit? _rejections;
     private readonly ISettingsRepository? _settings;
+    private readonly ISessionItemRepository? _sessionItems;
 
     public SaleHandler(
         ISaleRepository sales,
@@ -65,8 +66,10 @@ public sealed class SaleHandler
         IUnitOfWork unitOfWork,
         IAuditTrail audit,
         IRejectionAudit? rejections = null,
-        ISettingsRepository? settings = null)
+        ISettingsRepository? settings = null,
+        ISessionItemRepository? sessionItems = null)
     {
+        _sessionItems = sessionItems;
         _settings = settings;
         _rejections = rejections;
         _sales = sales;
@@ -152,7 +155,19 @@ public sealed class SaleHandler
         if (shift is null)
             return Result<SaleDto>.Failure("Shift was not found.");
 
-        var ids = command.Lines.Select(l => l.ProductId).Distinct().ToList();
+        // Products added to the session while it ran join this invoice here, once: a session is invoiced once, so they cannot repeat.
+        var saleLines = command.Lines.ToList();
+        if (command.SessionId is { } linkedSession && _sessionItems is not null)
+        {
+            foreach (var item in await _sessionItems.ListActiveAsync(linkedSession, cancellationToken))
+            {
+                var at = saleLines.FindIndex(l => l.ProductId == item.ProductId);
+                if (at >= 0) saleLines[at] = saleLines[at] with { Quantity = saleLines[at].Quantity + item.Quantity };
+                else saleLines.Add(new SaleLineInput(item.ProductId, item.Quantity));
+            }
+        }
+
+        var ids = saleLines.Select(l => l.ProductId).Distinct().ToList();
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<SaleDto>.Failure("A product on the invoice was not found.");
@@ -189,7 +204,7 @@ public sealed class SaleHandler
                 shift,
                 command.ActorUserId,
                 invoiceNumber,
-                command.Lines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity)).ToList(),
+                saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity)).ToList(),
                 gaming,
                 discount,
                 command.IdempotencyKey);

@@ -35,6 +35,8 @@ public sealed class EndpointRoleMatrixTests
         ["ReportsController.Profit"] = A, ["ReportsController.Margins"] = A,
         ["SalesController.Checkout"] = S, ["SalesController.List"] = S, ["SalesController.Get"] = S, ["SalesController.Print"] = S, ["SalesController.Refund"] = A,
         ["SessionsController.Start"] = S, ["SessionsController.Pause"] = S, ["SessionsController.Resume"] = S,
+        ["SessionsController.ListItems"] = S, ["SessionsController.AddItem"] = S, ["SessionsController.RemoveItem"] = S,
+        ["ProductImagesController.List"] = S, ["ProductImagesController.Get"] = S, ["ProductImagesController.Put"] = A, ["ProductImagesController.Delete"] = A,
         ["SessionsController.Transfer"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
         ["SettingsController.List"] = A, ["SettingsController.Update"] = A,
         ["ShiftCashController.AcknowledgeHandover"] = S, ["ShiftCashController.GetSummary"] = S,

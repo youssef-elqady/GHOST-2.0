@@ -16,6 +16,8 @@ public sealed class GHOSTDbContext
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<SessionSegment> SessionSegments => Set<SessionSegment>();
     public DbSet<SessionPause> SessionPauses => Set<SessionPause>();
+    public DbSet<SessionItem> SessionItems => Set<SessionItem>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<CashTransaction> CashTransactions => Set<CashTransaction>();
     public DbSet<ShiftHandover> ShiftHandovers => Set<ShiftHandover>();
