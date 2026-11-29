@@ -269,7 +269,6 @@ function EventRow({ event, digits, timezone, open, onToggle }: {
       : null
 
   const details = [
-    event.invoiceNumber ? `فاتورة ${event.invoiceNumber}` : null,
     event.amount !== null ? formatCurrency(event.amount, digits) : null,
     event.note,
   ].filter(Boolean)
@@ -281,11 +280,11 @@ function EventRow({ event, digits, timezone, open, onToggle }: {
       <td>{eventLabel(event)}</td>
       <td>
         {details.length > 0 && <span>{details.join(' · ')}</span>}
-        {target && <>{details.length > 0 ? ' · ' : ''}<Link href={target}>فتح</Link></>}
+        {target && <>{details.length > 0 ? ' · ' : ''}<Link href={target}>{event.invoiceNumber ? 'فتح الفاتورة' : 'فتح الشيفت'}</Link></>}
         {details.length === 0 && !target && '—'}
       </td>
       <td><button type="button" onClick={onToggle} aria-expanded={open}>{open ? 'إخفاء' : 'السجل'}</button></td>
     </tr>
-    {open && <tr><td colSpan={5}><pre dir="ltr" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{event.action}{event.entityId ? ` · ${event.entityType} ${event.entityId}` : ` · ${event.entityType}`}</pre></td></tr>}
+    {open && <tr><td colSpan={5}><pre dir="ltr" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{event.action}{event.invoiceNumber ? ` · invoice ${event.invoiceNumber}` : ''}{event.entityId ? ` · ${event.entityType} ${event.entityId}` : ` · ${event.entityType}`}</pre></td></tr>}
   </>
 }
