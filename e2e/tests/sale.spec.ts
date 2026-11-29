@@ -117,6 +117,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await itemRows.first().getByRole('button', { name: 'إنقاص' }).click()
   await expect(itemRows.first()).toContainText('× 1', { timeout: 10_000 })
   await expect(sp.getByRole('button', { name: 'إنهاء الجلسة' })).toBeInViewport()
+  await expect(sp.getByRole('button', { name: 'نقل الجلسة' }), 'the transfer button is fully visible without scrolling').toBeInViewport({ ratio: 1 })
   await sp.getByRole('button', { name: 'إنهاء الجلسة' }).click()
   await expect(sp.getByText('انتهت الجلسة')).toBeVisible()
   await expect(sp.getByText('قيمة الوقت (تقديرية)')).toBeVisible()

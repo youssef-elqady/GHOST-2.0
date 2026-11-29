@@ -664,3 +664,5 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 
 .session-modal{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
 .session-items-scroll{max-height:168px;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:2px}
+.session-modal>.primary-button{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px -6px var(--card,#fff)}
+.session-items-scroll{max-height:132px}
