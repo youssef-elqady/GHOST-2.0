@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
-          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153 GHOST_TEST_CLOCK=1
           nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
           for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5153/api/auth/refresh -X POST && break; sleep 1; done
           tail -5 api.log | sed "s/$SQL_PW/***/g"
