@@ -82,7 +82,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
     <section className="admin-main-column">
       <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
       <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} demoMode={demoMode} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone); setDemoMode(preferences.demoMode) }} />
-      <footer className="admin-footer"><ShieldCheck />بيانات الإدارة تُعرض من مصادرها فقط. العناصر التوضيحية مميزة بوضوح.</footer>
+      <footer className="admin-footer"><ShieldCheck />بيانات الإدارة تُعرض من الخادم مباشرة.</footer>
     </section>
   </main>
 }

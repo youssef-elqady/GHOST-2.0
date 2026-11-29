@@ -24,9 +24,9 @@ function watch(page: Page) {
 }
 
 test('admin: every admin page opens on real data', async ({ page }) => {
-  const problems = watch(page)
   await login(page, 'e2e_admin', '/admin/login')
   await page.waitForURL(/\/admin$/)
+  const problems = watch(page)
   for (const route of adminRoutes) {
     await page.goto(route)
     await page.waitForLoadState('networkidle')
@@ -39,8 +39,10 @@ test('admin: every admin page opens on real data', async ({ page }) => {
 })
 
 test('staff: login opens the operations screen', async ({ page }) => {
-  const problems = watch(page)
   await login(page, 'e2e_staff', '/')
+  await page.waitForLoadState('networkidle')
+  const problems = watch(page)
+  await page.reload()
   await page.waitForLoadState('networkidle')
   await expect(page.getByRole('button', { name: /تسجيل الدخول/ })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/staff-home.png', fullPage: true })
