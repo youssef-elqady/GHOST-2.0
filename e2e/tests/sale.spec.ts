@@ -174,5 +174,12 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
     if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold, 1 added to the session)').toMatch(/كولا اختبار\s+—\s+مشروبات[\s\S]*?20 ج.م[\s\S]*?\s7\s+نشط/)
   }
+  // the invoice details link must open a real page, not a 404
+  await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
+  await ap.getByRole('link', { name: 'التفاصيل' }).first().click()
+  await ap.waitForURL(/\/admin\/sales\/[0-9a-f-]{36}$/)
+  await expect(ap.getByText('تفاصيل الفاتورة').first()).toBeVisible({ timeout: 15_000 })
+  await expect(ap.getByTestId('invoice-sheet')).toBeVisible()
+  await shot(ap, '16-admin-sale-detail')
   expect(problems).toEqual([])
 })
