@@ -1,10 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
-import { Status, useLoad, when } from '@/components/admin-common'
+import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 
@@ -40,11 +41,27 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
   return keys.map((k) => map.get(k.key)!)
 }
 
+/** Loads once, then quietly refreshes every 30 seconds while the tab is visible. A failed refresh keeps the last numbers. */
+function useLiveLoad<T>(load: () => Promise<T>, everyMs = 30_000) {
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true })
+  useEffect(() => {
+    let live = true
+    const run = () => load().then((data) => { if (live) setState({ data, loading: false }) }, (e) => { if (live) setState((prev) => prev.data ? prev : { loading: false, error: e instanceof Error ? e.message : 'تعذر التحميل.' }) })
+    void run()
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void run() }, everyMs)
+    return () => { live = false; clearInterval(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return state
+}
+
+const ALERT_ROUTE: Record<string, string> = { CashShortage: '/admin/cash-reconciliation', CompletedSessionNotInvoiced: '/admin/sessions', RefundedSessionInvoice: '/admin/sales', StocktakeLoss: '/admin/inventory', LargeDiscount: '/admin/sales', LargeWithdrawal: '/admin/shifts' }
+
 type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; alerts: ApiAlert[] }
 
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const [period, setPeriod] = useState<Period>('day')
-  const state = useLoad<Data>(async () => {
+  const state = useLiveLoad<Data>(async () => {
     const t0 = startOfDay(new Date()); const t1 = addDays(t0, 1); const y0 = addDays(t0, -1); const m0 = new Date(t0.getFullYear(), t0.getMonth() - 11, 1)
     const iso = (d: Date) => d.toISOString()
     const [dash, yesterday, daily, devices, shifts, openList, alerts] = await Promise.all([
@@ -53,7 +70,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     ])
     const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
     return { dash, yesterday, daily, devices, shifts, open, alerts }
-  }, [token])
+  })
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   const n = (v: number) => formatDigits(String(v), digits)
@@ -64,6 +81,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const hasRevenue = gamingTotal + productsTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
   const pct = d && d.yesterday.grossRevenue > 0 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
+  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === ymd(new Date()))
   const drawer = d ? d.open.reduce((s, o) => s + o.cash.expectedCash, 0) : 0
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
@@ -73,10 +91,10 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     <Status loading={state.loading} error={state.error} />
     {d && <>
       <div className="ov-stats">
-        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct !== null ? ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪` : ''}`} id="today" />
-        <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} id="invoices" />
-        <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} id="sessions" />
-        <Stat icon={<Clock size={18} />} label="ورديات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد وردية مفتوحة'} id="shifts" />
+        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct !== null ? ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪` : ''}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
+        <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
+        <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
+        <Stat icon={<Clock size={18} />} label="ورديات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد وردية مفتوحة'} href="/admin/shifts" id="shifts" />
       </div>
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
@@ -109,24 +127,25 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
         </Panel>
         <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
-          {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></li>)}</ul>}
+          {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><Link href="/admin/inventory"><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
-          <ul><li><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></li><li><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></li></ul>
+          <ul><li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li><li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li></ul>
         </Panel>
         <Panel title="فروق الخزينة عند إغلاق الوردية" icon={<Banknote size={16} />}>
-          {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></li>)}</ul>}
+          {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="آخر النشاط" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><span>{ALERT_AR[a.type] ?? 'تنبيه'}{a.staffName ? ` · ${a.staffName}` : ''}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></li>)}</ul>}
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'}><span>{ALERT_AR[a.type] ?? 'تنبيه'}{a.staffName ? ` · ${a.staffName}` : ''}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
         </Panel>
       </div>
     </>}
   </div>
 }
 
-function Stat({ icon, label, value, note, id }: { icon: React.ReactNode; label: string; value: string; note: string; id: string }) {
-  return <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div></div>
+function Stat({ icon, label, value, note, extra, href, id }: { icon: React.ReactNode; label: string; value: string; note: string; extra?: string; href?: string; id: string }) {
+  const body = <><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div>{extra && <div className="ov-stat-note">{extra}</div>}</>
+  return href ? <Link href={href} className="ui-card ui-card--padded ov-stat ov-stat-link" data-testid={`stat-${id}`}>{body}</Link> : <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}>{body}</div>
 }
 function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return <section className="ui-card ui-card--padded ov-panel"><h2>{icon}{title}</h2>{children}</section>

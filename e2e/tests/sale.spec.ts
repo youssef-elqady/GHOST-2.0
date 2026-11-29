@@ -176,6 +176,13 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
     if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold, 1 added to the session)').toMatch(/كولا اختبار\s+—\s+مشروبات[\s\S]*?20 ج.م[\s\S]*?\s7\s+نشط/)
   }
+  // dashboard cards lead to the page that owns them
+  await ap.goto('/admin'); await expect(ap.getByTestId('stat-today')).toContainText('ج.م', { timeout: 20_000 })
+  await expect(ap.getByTestId('stat-today')).toContainText('وقت اللعب')
+  await shot(ap, '16a-admin-dashboard-links')
+  await ap.getByTestId('stat-today').click(); await ap.waitForURL(/\/admin\/sales$/)
+  await ap.goto('/admin'); await expect(ap.getByTestId('go-receipts')).toBeVisible({ timeout: 20_000 })
+  await ap.getByTestId('go-receipts').click(); await ap.waitForURL(/\/admin\/inventory$/)
   // the invoice details link must open a real page, not a 404
   await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
   await ap.getByRole('link', { name: 'التفاصيل' }).first().click()
