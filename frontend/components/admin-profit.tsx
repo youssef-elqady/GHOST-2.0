@@ -1,5 +1,7 @@
 'use client'
 
+import styles from '@/components/admin-profit.module.css'
+
 import { useMemo, useState } from 'react'
 import { Download, Printer, TrendingDown, TrendingUp } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -150,16 +152,14 @@ export function AdminProfit({ token, digits }: Props) {
         </tr>)}</tbody>
       </table></div>}
 
-      <div className="admin-overview-grid" style={{ marginTop: 18 }}>
-        <div className="admin-table-card ui-card">
+      <div className={styles.cards}>
+        <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h3><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h3>
-          {best.length === 0 ? <p>لا توجد بيانات.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المنتج</th><th scope="col">الوحدات</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
-            <tbody>{best.map((r) => <tr key={r.productId}><td>{r.name}</td><td className="admin-mono">{n(r.units)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td></tr>)}</tbody></table></div>}
+          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
         </div>
-        <div className="admin-table-card ui-card">
+        <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h3><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h3>
-          {worst.length === 0 ? <p>لا توجد بيانات.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المنتج</th><th scope="col">الوحدات</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
-            <tbody>{worst.map((r) => <tr key={r.productId}><td>{r.name}</td><td className="admin-mono">{n(r.units)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td></tr>)}</tbody></table></div>}
+          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}</span></div>)}</div>}
         </div>
       </div>
 
