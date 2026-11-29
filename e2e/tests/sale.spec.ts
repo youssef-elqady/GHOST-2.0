@@ -102,6 +102,9 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await sp.waitForTimeout(1500)
   await shot(sp, '08-staff-session-started')
   // 5b. Staff ends the running session; it must leave the running state and bill gaming time
+  await sp.getByRole('button', { name: /الرئيسية/ }).first().click()
+  await sp.waitForTimeout(1000)
+  await expect(sp.locator('button.device-card.playing').first()).toContainText('إنهاء الجلسة أو إضافة منتج')
   await sp.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
   await shot(sp, '08b-staff-session-manage')
   // 5b-2. Staff adds a product to the running session in the modal; it must show on the list with no error, then land once on the bill
@@ -163,10 +166,14 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await sp.evaluate(() => document.body.classList.remove('receipt-printing'))
   await sp.getByRole('button', { name: /سجل نشاطي/ }).first().click()
   await sp.waitForTimeout(1500)
+  await expect(sp.locator('.tl'), 'staff history shows no amounts').not.toContainText('ج.م')
+  await expect(sp.locator('.tl')).toContainText('فاتورة')
   await shot(sp, '09-staff-history')
   await sp.getByRole('button', { name: /الفواتير والمدفوعات/ }).first().click()
   await sp.waitForTimeout(1500)
   await shot(sp, '10-staff-invoices')
+  await expect(sp.getByText('فواتيرك')).toBeVisible()
+  await expect(sp.locator('.inner-page')).not.toContainText('ج.م')
 
   // 6. Admin sees the results
   for (const [r, n] of [['/sales', '11-admin-sales'], ['/sessions', '12-admin-sessions'], ['/products', '13-admin-products-stock'], ['/cash-reconciliation', '14-admin-reconciliation'], ['/shifts', '15-admin-shifts'], ['', '16-admin-overview'], ['/reports', '17-admin-reports'], ['/audit-logs', '18-admin-audit']]) {

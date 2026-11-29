@@ -49,7 +49,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       {message && <Alert variant="success">{message}</Alert>}
       {sales.length === 0 ? <p className="subheading">لا توجد فواتير.</p> : sales.map((s) => (
         <div key={s.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #ddd)' }}>
-          <strong>{s.invoiceNumber}</strong><span>{statusAr[s.status] ?? s.status}</span><span>{money(s.total)}</span><span>{when(s.createdAt)}</span>
+          <strong>{s.invoiceNumber}</strong><span>{statusAr[s.status] ?? s.status}</span>{isAdmin && <span>{money(s.total)}</span>}<span>{when(s.createdAt)}</span>
           {isAdmin && s.status === 'Paid' && (
             <>
               <input placeholder="سبب الاسترداد (إجباري)" value={reasons[s.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [s.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" />
