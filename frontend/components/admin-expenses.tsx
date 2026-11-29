@@ -255,19 +255,19 @@ export function AdminExpenses({ token, digits }: Props) {
       <h3>اللي أخده الموظفون</h3>
       <div className="admin-table-tools">
         <label className="admin-filter">الموظف
-          <select value={takeForm.staffUserId} onChange={(e) => setTakeForm({ ...takeForm, staffUserId: e.target.value })}>
+          <select data-testid="consumption-staff" value={takeForm.staffUserId} onChange={(e) => setTakeForm({ ...takeForm, staffUserId: e.target.value })}>
             <option value="">اختر الموظف</option>
             {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         <label className="admin-filter">المنتج
-          <select value={takeForm.productId} onChange={(e) => setTakeForm({ ...takeForm, productId: e.target.value })}>
+          <select data-testid="consumption-product" value={takeForm.productId} onChange={(e) => setTakeForm({ ...takeForm, productId: e.target.value })}>
             <option value="">اختر المنتج</option>
             {(d?.products ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <label className="admin-filter">الكمية
-          <input inputMode="decimal" value={takeForm.quantity} onChange={(e) => setTakeForm({ ...takeForm, quantity: e.target.value })} style={{ width: 70 }} />
+          <input data-testid="consumption-qty" inputMode="decimal" value={takeForm.quantity} onChange={(e) => setTakeForm({ ...takeForm, quantity: e.target.value })} style={{ width: 70 }} />
         </label>
         <button type="button" className="admin-secondary-button" onClick={submitTake} disabled={busy}>تسجيل</button>
       </div>

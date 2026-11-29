@@ -53,9 +53,9 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   await page.screenshot({ path: 'test-results/zz-expenses-2-salaries.png', fullPage: true })
 
   // 3) staff consumption: a product taken at the staff price, recorded against the person
-  await page.getByLabel('الموظف', { exact: true }).last().selectOption({ index: 1 })
-  await page.getByLabel('المنتج').selectOption({ index: 1 })
-  await page.getByLabel('الكمية').fill('1')
+  await page.getByTestId('consumption-staff').selectOption({ index: 1 })
+  await page.getByTestId('consumption-product').selectOption({ index: 1 })
+  await page.getByTestId('consumption-qty').fill('1')
   await page.getByRole('button', { name: 'تسجيل', exact: true }).click()
   await expect(page.getByText(/تم تسجيل اللي أخده الموظف/)).toBeVisible()
   await expect(page.getByTestId('consumption-rows')).toContainText('ج.م')

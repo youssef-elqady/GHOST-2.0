@@ -34,9 +34,11 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
   const [tick, setTick] = useState(0)
 
   const balances = useLoad(() => getSupplierBalances(token), [token, tick])
+  // Only suppliers with on-credit receipts have an account; asking for any other name would 404 on every page load.
+  const known = !!active && (balances.data?.items ?? []).some((i) => i.name === active)
   const account = useLoad<SupplierAccount | null>(
-    () => (active ? getSupplierAccount(token, active).catch((e: unknown) => { if ((e as { status?: number })?.status === 404) return null; throw e }) : Promise.resolve(null)),
-    [token, active, tick])
+    () => (known ? getSupplierAccount(token, active) : Promise.resolve(null)),
+    [token, active, known, tick])
 
   const m = (v: number) => formatCurrency(v, digits)
   const n = (v: number) => formatDigits(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v), digits)
@@ -110,7 +112,9 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
 
     {rows.length === 0 && !balances.loading && <p>لا توجد فواتير آجلة على الموردين.</p>}
 
-    {active && <>
+    {active && balances.data && !known && <p>لا توجد فواتير آجلة على {active}، فلا يوجد حساب للمورد بعد.</p>}
+
+    {active && known && <>
       {acct && <div className="admin-stat-grid admin-stat-grid--three" style={{ marginBottom: 12 }}>
         <div className="admin-stat-card ui-card"><p>المورد</p><strong style={{ fontSize: 16 }}>{acct.summary.name}</strong><p>فاتورة آجلة: {n(acct.summary.creditReceiptCount)}</p></div>
         <div className="admin-stat-card ui-card"><p>المستحق الآن</p><strong className="admin-mono" data-testid="supplier-account-balance">{m(acct.summary.balance)}</strong><p>آجل {m(acct.summary.purchasedOnCredit)} · مدفوع {m(acct.summary.paid)}</p></div>
