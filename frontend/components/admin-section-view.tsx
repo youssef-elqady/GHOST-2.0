@@ -17,6 +17,7 @@ import { AdminSessionDetail, AdminSessionList } from '@/components/admin-session
 import { AdminAuditLogs } from '@/components/admin-audit'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
+import { AdminAnalytics, AdminEmployees, AdminReports } from '@/components/admin-reports'
 import { AdminSaleDetail, AdminSaleList } from '@/components/admin-sales'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
 import { formatCurrency, formatDate, formatDigits, type DigitMode } from '@/lib/admin-format'
@@ -351,6 +352,9 @@ export function AdminSectionView(props: SectionProps) {
   if (section === 'users-roles') return <AdminUsers token={token} digits={rest.digits} timezone={rest.timezone} />
   if (section === 'products') return <AdminProducts token={token} digits={rest.digits} timezone={rest.timezone} />
   if (section === 'inventory') return <AdminInventory token={token} digits={rest.digits} timezone={rest.timezone} />
+  if (section === 'reports') return <AdminReports token={token} digits={rest.digits} timezone={rest.timezone} />
+  if (section === 'employees') return <AdminEmployees token={token} digits={rest.digits} timezone={rest.timezone} />
+  if (section === 'analytics') return <AdminAnalytics token={token} digits={rest.digits} timezone={rest.timezone} />
   if (section === 'audit-logs') return <AdminAuditLogs token={token} digits={rest.digits} timezone={rest.timezone} />
   if (section === 'cash-reconciliation') return <AdminShiftList token={token} digits={rest.digits} timezone={rest.timezone} mode="cash" />
   return <DemoPage section={section} token={token} {...rest} />

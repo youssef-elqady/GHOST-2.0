@@ -158,3 +158,14 @@ export function setProductEnabled(token: string, id: string, enabled: boolean) {
 export function approveReceipt(token: string, id: string) { return request<ApiReceipt>(`/api/stock-receipts/${enc(id)}/approve`, { method: 'POST' }, token) }
 export type ReceiptRejectionOutcomeName = 'ReverseCash' | 'ChargeToStaff'
 export function rejectReceipt(token: string, id: string, input: { reason: string; outcome: ReceiptRejectionOutcomeName; cashReturnShiftId?: string }) { return request<ApiReceipt>(`/api/stock-receipts/${enc(id)}/reject`, { method: 'POST', body: JSON.stringify(input) }, token) }
+export type ApiDashboard = { from: string; to: string; invoiceCount: number; grossRevenue: number; gamingRevenue: number; productRevenue: number; discounts: number; refunds: number; netRevenue: number; productCost: number; productProfit: number; expenses: number; withdrawals: number; stockPurchases: number; gamingHours: number; activeSessions: number; pendingReceipts: number; pendingPricingProducts: number; topProducts: { productId: string; name: string; quantity: number; revenue: number; profit: number }[]; lowStock: { productId: string; name: string; stockQuantity: number; minStock: number; level: string }[] }
+export type ApiDailyRow = { date: string; invoices: number; revenue: number; gamingRevenue: number; productRevenue: number }
+export type ApiShiftReportRow = { shiftId: string; staffUserId: string; staffName: string; openedAt: string; closedAt: string | null; status: string; openingCash: number; salesCash: number; expenses: number; withdrawals: number; stockPurchases: number; refunds: number; expectedCash: number; actualCash: number | null; difference: number | null }
+export type ApiEmployeeReportRow = { staffUserId: string; staffName: string; shifts: number; invoices: number; revenue: number; expenses: number; withdrawals: number; cashDifferences: number }
+export type ApiDeviceReportRow = { deviceId: string; name: string; category: string; sessions: number; hours: number; revenue: number }
+const range = (from: string, to: string) => `from=${enc(from)}&to=${enc(to)}`
+export function getDashboard(token: string, from: string, to: string) { return request<ApiDashboard>(`/api/reports/dashboard?${range(from, to)}`, undefined, token) }
+export function getDailyReport(token: string, from: string, to: string) { return request<ApiDailyRow[]>(`/api/reports/daily?${range(from, to)}`, undefined, token) }
+export function getShiftReport(token: string, from: string, to: string) { return request<ApiShiftReportRow[]>(`/api/reports/shifts?${range(from, to)}`, undefined, token) }
+export function getEmployeeReport(token: string, from: string, to: string) { return request<ApiEmployeeReportRow[]>(`/api/reports/employees?${range(from, to)}`, undefined, token) }
+export function getDeviceReport(token: string, from: string, to: string) { return request<ApiDeviceReportRow[]>(`/api/reports/devices?${range(from, to)}`, undefined, token) }

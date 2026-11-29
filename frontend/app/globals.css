@@ -395,3 +395,8 @@
   .print-only, .print-only * { visibility: visible; }
   .print-only { display: block; position: absolute; inset: 0 auto auto 0; width: 80mm; padding: 4mm; }
 }
+
+@media print {
+  .no-print, .admin-sidebar, .admin-topbar, .admin-footer, .admin-scrim { display: none !important; }
+  .admin-v2 { display: block !important; }
+}
