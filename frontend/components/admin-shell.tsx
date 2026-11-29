@@ -73,7 +73,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
     <GhostBackdrop />
     {menuOpen && <button className="admin-scrim" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} />}
     <aside className={`admin-sidebar ${menuOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
-      <div className="admin-brand"><span className="admin-brand-mark"><GhostMark size={20} /></span><span><strong>GHOST</strong><small>مركز الإدارة</small></span><button className="admin-icon-button admin-mobile-close" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}><X /></button></div>
+      <div className="admin-brand"><span className="admin-brand-mark"><GhostMark size={22} /></span><span><strong>GHOST</strong><small>مركز الإدارة</small></span><button className="admin-icon-button admin-mobile-close" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}><X /></button></div>
       <div className="admin-branch"><span className="admin-branch-icon"><ShieldCheck /></span><span>إدارة المكان</span><small>موقع واحد</small></div>
       <p className="admin-nav-caption">إدارة المكان</p>
       <nav className="admin-nav" aria-label="تنقل الإدارة">

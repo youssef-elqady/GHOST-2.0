@@ -118,7 +118,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold }: { token: s
       <label>ربط بجلسة منتهية (اختياري)
         <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
           <option value="">بدون جلسة</option>
-          {doneSessions.map((s) => <option key={s.id} value={s.id}>{new Date(s.startedAt).toLocaleTimeString('ar-EG')} · {s.id.slice(0, 8)}</option>)}
+          {doneSessions.map((s) => <option key={s.id} value={s.id}>جلسة بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</option>)}
         </select></label>
       {isAdmin && <div className="form-grid">
         <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
