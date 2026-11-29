@@ -711,3 +711,15 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .admin-bell-panel li a { display:flex; flex-direction:column; gap:2px; padding:8px; border-radius:8px; color:inherit; text-decoration:none; font-size:13px; }
 .admin-bell-panel li a:hover { background:rgba(127,127,127,.12); }
 .admin-bell-panel small { opacity:.65; font-size:11px; }
+
+.staff-tasks { margin:0 0 18px; padding:16px 18px; border-radius:14px; border:1px solid var(--line, rgba(127,127,127,.25)); background:var(--panel, rgba(127,127,127,.06)); }
+.staff-tasks h2 { margin:0 0 10px; font-size:17px; display:flex; align-items:center; gap:8px; }
+.staff-tasks h2 b { background:#2f6fed; color:#fff; border-radius:10px; padding:1px 9px; font-size:13px; }
+.staff-tasks ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.staff-tasks li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border-radius:10px; background:rgba(127,127,127,.08); }
+.staff-tasks li p { margin:2px 0 0; opacity:.75; font-size:13px; }
+.staff-tasks li small { display:block; margin-top:3px; opacity:.7; }
+.staff-tasks li small.late { color:#c0392b; opacity:1; }
+.staff-tasks button { display:inline-flex; align-items:center; gap:6px; border:0; border-radius:9px; padding:8px 16px; background:#1f9d62; color:#fff; font-weight:600; cursor:pointer; }
+.staff-tasks button:disabled { opacity:.6; cursor:default; }
+.staff-tasks-error { color:#c0392b; margin:0 0 8px; }

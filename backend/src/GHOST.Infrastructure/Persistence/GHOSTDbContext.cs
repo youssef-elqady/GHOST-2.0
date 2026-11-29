@@ -30,6 +30,7 @@ public sealed class GHOSTDbContext
     public DbSet<ExpenseEntry> ExpenseEntries => Set<ExpenseEntry>();
     public DbSet<StaffSalaryTerm> StaffSalaryTerms => Set<StaffSalaryTerm>();
     public DbSet<StaffConsumption> StaffConsumptions => Set<StaffConsumption>();
+    public DbSet<StaffTask> StaffTasks => Set<StaffTask>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<ProductPriceHistory> ProductPriceHistory => Set<ProductPriceHistory>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();

@@ -11,6 +11,7 @@ import { AdminShiftDetail, AdminShiftList } from '@/components/admin-shifts'
 import { AdminSessionDetail, AdminSessionList } from '@/components/admin-sessions'
 import { AdminAuditLogs } from '@/components/admin-audit'
 import { AdminAttendance } from '@/components/admin-attendance'
+import { AdminTasks } from '@/components/admin-tasks'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
 import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
@@ -60,6 +61,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'employees': return <AdminEmployees {...common} />
     case 'analytics': return <AdminAnalytics {...common} />
     case 'attendance': return <AdminAttendance {...common} />
+    case 'tasks': return <AdminTasks {...common} />
     case 'audit-logs': return <AdminAuditLogs {...common} />
     case 'users-roles': return <AdminUsers {...common} />
     case 'settings': return <AdminSettings {...common} dark={props.dark} onThemeChanged={props.onThemeChanged} onPreferencesSaved={props.onPreferencesSaved} />
