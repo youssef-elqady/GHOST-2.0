@@ -59,7 +59,7 @@ public sealed class OpenShiftHandler
         catch (PersistenceConflictException)
         {
             // The single-register rule (one open shift at a time) is enforced by a unique index; say so plainly.
-            return Result<Guid>.Failure("Another shift is already open on the register.");
+            return Result<Guid>.Failure("Another shift is already open on the register: this opening conflicts with it.");
         }
     }
 }
