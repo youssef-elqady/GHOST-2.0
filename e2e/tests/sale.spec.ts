@@ -104,7 +104,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 5b. Staff ends the running session; it must leave the running state and bill gaming time
   await sp.getByRole('button', { name: /الرئيسية/ }).first().click()
   await sp.waitForTimeout(1000)
-  await expect(sp.locator('button.device-card.playing').first()).toContainText('إنهاء الجلسة أو إضافة منتج')
+  await expect(sp.locator('button.device-card.playing').first()).toContainText('فتح الجلسة الجارية')
   await sp.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
   await shot(sp, '08b-staff-session-manage')
   // 5b-2. Staff adds a product to the running session in the modal; it must show on the list with no error, then land once on the bill
