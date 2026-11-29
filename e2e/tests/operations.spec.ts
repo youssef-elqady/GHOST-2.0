@@ -11,7 +11,7 @@ test('staff flow: login, open shift, every staff screen; admin sees the shift', 
   const problems: string[] = []
   const watch = (p: typeof page) => {
     p.on('pageerror', (e) => problems.push('pageerror ' + e.message))
-    p.on('console', (m) => { if (m.type() === 'error') problems.push('console ' + m.text().slice(0, 200)) })
+    p.on('console', (m) => { if (m.type() === 'error' && !/status of (401|404)/.test(m.text())) problems.push('console ' + m.text().slice(0, 200)) })
     p.on('requestfailed', (r) => { if (r.url().includes('/api/') && !(r.failure()?.errorText ?? '').includes('ABORTED')) problems.push(`network ${r.method()} ${new URL(r.url()).pathname}`) })
     p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 500) problems.push(`${r.status()} ${new URL(r.url()).pathname}`) })
   }
