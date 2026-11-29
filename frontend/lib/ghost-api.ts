@@ -46,7 +46,7 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
   }
 }
 
-async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
   let response = await send(path, init, token ? (currentToken ?? token) : undefined)
   if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) {
     const next = await refreshAccessToken()

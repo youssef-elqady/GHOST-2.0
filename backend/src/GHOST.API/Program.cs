@@ -126,6 +126,7 @@ builder.Services.AddScoped<GHOST.Application.Alerts.IAlertQueries, GHOST.Infrast
 builder.Services.AddScoped<GHOST.Application.Alerts.AlertsHandler>();
 builder.Services.AddScoped<GHOST.Application.Reads.IOperationsReadQueries, GHOST.Infrastructure.Persistence.OperationsReadQueries>();
 builder.Services.AddScoped<GHOST.Application.Reads.OperationsReadHandler>();
+builder.Services.AddScoped<GHOST.Application.Reads.IAttendanceQueries, GHOST.Infrastructure.Persistence.AttendanceQueries>();
 builder.Services.Configure<GHOST.API.Backup.ScheduledBackupOptions>(
     builder.Configuration.GetSection(GHOST.API.Backup.ScheduledBackupOptions.SectionName));
 builder.Services.AddScoped<IBackupRepository, GHOST.Infrastructure.Persistence.Repositories.BackupRepository>();

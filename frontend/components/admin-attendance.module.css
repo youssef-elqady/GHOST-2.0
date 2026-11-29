@@ -1,0 +1,111 @@
+/* Attendance screen only. Kept in its own module so it never collides with the shared admin stylesheet. */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.field input,
+.field select {
+  min-width: 160px;
+}
+
+.quick {
+  display: flex;
+  gap: 6px;
+}
+
+.quick button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.quick button:hover {
+  border-color: rgba(212, 175, 55, 0.75);
+}
+
+.quickActive {
+  background: rgba(212, 175, 55, 0.18);
+  border-color: #d4af37;
+  font-weight: 600;
+}
+
+.range {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stats span {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.stats strong {
+  font-size: 1.25rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+  margin-bottom: 14px;
+}
+
+.tabs button {
+  padding: 8px 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+.tabs button:hover {
+  opacity: 1;
+}
+
+.tabActive {
+  border-bottom-color: #d4af37 !important;
+  opacity: 1 !important;
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
