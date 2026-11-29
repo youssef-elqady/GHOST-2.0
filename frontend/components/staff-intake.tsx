@@ -80,7 +80,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       if (receiptKeyRef.current?.signature !== signature) receiptKeyRef.current = { signature, key: newIdempotencyKey() }
       const r = await createStockReceipt(token, { shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c }] })
       receiptKeyRef.current = null
-      setMessage(`تم تسجيل التوريد. الإجمالي ${money(r.totalCost)}. الكمية دخلت المخزون فورًا وهو بانتظار مراجعة الأدمن.`)
+      const added = products.find((x) => x.id === productId)
+      setMessage(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار موافقة الأدمن', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       setQuantity(''); setUnitCost(''); setInvoiceRef(''); setNotes('')
       setKey((k) => k + 1)
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل التوريد.') }
