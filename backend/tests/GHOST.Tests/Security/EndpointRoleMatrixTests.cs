@@ -48,6 +48,7 @@ public sealed class EndpointRoleMatrixTests
         ["OutageReviewController.List"] = A, ["OutageReviewController.Approve"] = A,
         ["SessionReadsController.List"] = S, ["SessionReadsController.Get"] = S,
         ["AuditLogsController.List"] = A, ["UsersController.List"] = A,
+        ["UserManagementController.CreateStaff"] = A, ["UserManagementController.ResetPassword"] = A, ["UserManagementController.Deactivate"] = A, ["UserManagementController.Activate"] = A,
         ["AuthController.ChangePassword"] = "P", // restricted password-change token, checked separately
     };
 
