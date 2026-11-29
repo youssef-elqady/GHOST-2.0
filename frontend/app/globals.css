@@ -440,3 +440,20 @@
 .nav-item small{display:none}
 .admin-login-submit{display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:44px!important;font-size:14px!important}
 .admin-login-submit svg{flex:0 0 auto}
+
+/* Staff screens: baseline for plain form controls, tables and lists (zero specificity, so named classes still win) */
+:where(.content-area) :where(form){display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 42px 18px}
+:where(.content-area) :where(.panel form,.session-modal form,.compose,.history-toolbar){margin:0;border:0;padding:0;background:transparent}
+:where(.content-area) :where(label){display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);min-width:180px}
+:where(.content-area) :where(input,select,textarea){height:42px;padding:0 12px;border:1px solid #cfcfc8;border-radius:9px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px}
+:where(.content-area) :where(textarea){height:auto;padding:10px 12px}
+:where(.content-area) :where(input,select,textarea):focus{outline:2px solid var(--gold);outline-offset:1px}
+:where(.content-area) :where(form button,button[type=submit]){height:42px;padding:0 18px;border:0;border-radius:9px;background:var(--gold);color:#1e170b;font:inherit;font-size:13px;font-weight:700}
+:where(.content-area) :where(form button:disabled){opacity:.5;cursor:not-allowed}
+:where(.content-area) :where(h2){font-size:17px;margin:0 0 6px}
+:where(.content-area) :where(table){width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+:where(.content-area) :where(th){background:var(--background);color:var(--muted);font-size:12px;text-align:right;padding:11px 14px}
+:where(.content-area) :where(td){padding:11px 14px;border-top:1px solid var(--line);font-size:13px}
+.content-area>.panel{margin:0 42px 24px}
+.panel{margin-bottom:14px}
+.inner-page .panel{margin-bottom:14px}
