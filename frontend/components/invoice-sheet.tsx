@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { BrandLogo } from '@/components/brand-logo'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 
@@ -38,7 +39,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null,
   return <section className={`print-only invoice-sheet fmt-${format}`} dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
     <style>{`@media print{@page{size:${format === 'thermal' ? '80mm auto' : 'A5'};margin:0}}`}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 2C7.6 2 4.5 5.4 4.5 9.7V21l2.4-2 2.4 2 2.7-2 2.7 2 2.4-2 2.4 2V9.7C19.5 5.4 16.4 2 12 2Zm-3 8.3a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Zm6 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z" /></svg></span>
+      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={30} /></span>
       <strong>GHOST</strong><small>صالة الألعاب</small>
     </header>
     <div className="invoice-id">

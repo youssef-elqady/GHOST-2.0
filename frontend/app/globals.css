@@ -415,7 +415,7 @@
   body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-inline:0;width:100%;background:#fff;color:#10202e;line-height:1.6;font-size:12px;padding:6mm 5mm}
   .invoice-sheet.fmt-a5{padding:14mm 16mm;font-size:14px}
   .invoice-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:8px;border-bottom:2px solid #10202e;text-align:center}
-  .invoice-mark{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:#10202e;color:#e6c46a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .invoice-mark{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:42px;padding:0 6px;border-radius:12px;background:#10202e;color:#e6c46a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .invoice-head strong{font-size:20px;letter-spacing:.12em}
   .invoice-head small{color:#5d6b66;font-size:11px}
   .invoice-id{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0;font-size:14px}
