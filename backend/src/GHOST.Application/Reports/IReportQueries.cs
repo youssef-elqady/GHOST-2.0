@@ -63,6 +63,27 @@ public sealed record DeviceReportRow(
     decimal Hours,
     decimal Revenue);
 
+/// <summary>Operating expenses for the period, grouped by the category typed when they were recorded.</summary>
+public sealed record ExpenseCategoryRow(string Category, int Count, decimal Amount);
+
+/// <summary>Profit statement for a period, with the expenses behind the net figure broken out.</summary>
+public sealed record ProfitReport(
+    DateTimeOffset From,
+    DateTimeOffset To,
+    ProfitStatement Statement,
+    IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory);
+
+/// <summary>How one product sold and what it earned: units, revenue, the frozen cost, and the profit.</summary>
+public sealed record MarginRow(
+    Guid ProductId,
+    string Name,
+    string Category,
+    decimal Units,
+    decimal Revenue,
+    decimal Cost,
+    decimal Profit,
+    decimal MarginPercent);
+
 public interface IReportQueries
 {
     Task<IReadOnlyList<DailyRow>> GetDailySeriesAsync(
@@ -78,6 +99,18 @@ public interface IReportQueries
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
     Task<DashboardSummary> GetDashboardAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Revenue, cost of the products sold, operating expenses and the resulting net profit.</summary>
+    Task<ProfitReport> GetProfitAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Products that sold in the period with their margin. Refunded invoices are left out.</summary>
+    Task<IReadOnlyList<MarginRow>> GetMarginsAsync(
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken cancellationToken = default);

@@ -1,0 +1,44 @@
+import { apiRequest } from '@/lib/ghost-api'
+
+/** Profit and margin reads (GET /api/reports/profit, /api/reports/margins). Read-only analytics. */
+
+export type ProfitStatement = {
+  grossRevenue: number
+  refunds: number
+  netRevenue: number
+  gamingRevenue: number
+  productRevenue: number
+  discounts: number
+  productCost: number
+  grossProfit: number
+  operatingExpenses: number
+  netProfit: number
+  netMarginPercent: number
+  withdrawals: number
+  stockPurchases: number
+}
+
+export type ExpenseCategoryRow = { category: string; count: number; amount: number }
+
+export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[] }
+
+export type MarginRow = {
+  productId: string
+  name: string
+  category: string
+  units: number
+  revenue: number
+  cost: number
+  profit: number
+  marginPercent: number
+}
+
+const range = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+
+export function getProfit(token: string, from: string, to: string) {
+  return apiRequest<ProfitReport>(`/api/reports/profit?${range(from, to)}`, undefined, token)
+}
+
+export function getMargins(token: string, from: string, to: string) {
+  return apiRequest<MarginRow[]>(`/api/reports/margins?${range(from, to)}`, undefined, token)
+}

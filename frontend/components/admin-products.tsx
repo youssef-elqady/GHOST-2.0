@@ -55,9 +55,12 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد منتجات.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">السعر</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col" /></tr></thead>
+      <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col" /></tr></thead>
       <tbody>{items.map((p) => <tr key={p.id}>
         <td>{p.name}</td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}</td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
+        <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
+        <td className="admin-mono" data-testid="product-profit">{p.avgCost > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
+        <td className="admin-mono" data-testid="product-margin">{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
         <td>{p.trackStock ? formatDigits(String(p.stockQuantity), digits) : 'غير متتبع'}</td><td>{productStatus(p.status)}</td>
         <td>
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>تغيير السعر</button>{' '}

@@ -1,0 +1,168 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Download, Printer, TrendingDown, TrendingUp } from 'lucide-react'
+import { PageHeader } from '@/components/ui/page-header'
+import { Status, useLoad } from '@/components/admin-common'
+import { downloadCsv, toCsv } from '@/lib/csv'
+import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { getMargins, getProfit, type MarginRow, type ProfitReport } from '@/lib/api-profit'
+
+type Props = { token: string; digits: DigitMode; timezone: string }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d }
+const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
+const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
+const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01` }
+
+function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
+  return <div className="admin-stat-card ui-card">
+    <p>{label}</p>
+    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : '#b44b4b' } : undefined}>{value}</strong>
+    {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
+  </div>
+}
+
+/** Profit page: a real income statement from invoices, product cost and recorded expenses, plus margins per item. */
+export function AdminProfit({ token, digits }: Props) {
+  const [from, setFrom] = useState(() => localDay(daysAgo(29)))
+  const [to, setTo] = useState(() => localDay(new Date()))
+  const valid = !!from && !!to && to >= from
+
+  const state = useLoad<{ profit: ProfitReport; margins: MarginRow[] } | null>(async () => {
+    if (!valid) return null
+    const [profit, margins] = await Promise.all([getProfit(token, dayStart(from), dayEnd(to)), getMargins(token, dayStart(from), dayEnd(to))])
+    return { profit, margins }
+  }, [token, from, to])
+
+  const d = state.data
+  const m = (v: number) => formatCurrency(v, digits)
+  const n = (v: number) => formatDigits(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v), digits)
+  const s = d?.profit.statement
+  const rows = useMemo(() => d?.margins ?? [], [d])
+
+  const byCategory = useMemo(() => {
+    const map = new Map<string, { category: string; units: number; revenue: number; cost: number; profit: number }>()
+    for (const r of rows) {
+      const c = map.get(r.category) ?? { category: r.category || 'غير مصنف', units: 0, revenue: 0, cost: 0, profit: 0 }
+      c.units += r.units; c.revenue += r.revenue; c.cost += r.cost; c.profit += r.profit
+      map.set(r.category, c)
+    }
+    return [...map.values()].map((c) => ({ ...c, margin: c.revenue === 0 ? 0 : Math.round((c.profit / c.revenue) * 10000) / 100 })).sort((a, b) => b.profit - a.profit)
+  }, [rows])
+
+  const best = useMemo(() => [...rows].sort((a, b) => b.marginPercent - a.marginPercent).slice(0, 5), [rows])
+  const worst = useMemo(() => [...rows].sort((a, b) => a.marginPercent - b.marginPercent).slice(0, 5), [rows])
+
+  function exportCsv() {
+    if (!d || !s) return
+    const body: (string | number | null)[][] = [
+      ['إيراد الفواتير', s.grossRevenue], ['مرتجعات', -s.refunds], ['صافي الإيراد', s.netRevenue],
+      ['تكلفة المنتجات المباعة', -s.productCost], ['مجمل الربح', s.grossProfit],
+      ['مصروفات التشغيل', -s.operatingExpenses], ['صافي الربح', s.netProfit], ['هامش صافي الربح %', s.netMarginPercent],
+      ['إيراد الألعاب', s.gamingRevenue], ['إيراد المنتجات', s.productRevenue], ['الخصومات', s.discounts],
+      ['مسحوبات المالك (خارج قائمة الدخل)', s.withdrawals], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', s.stockPurchases],
+      ['', ''], ['المصروفات حسب البند', ''],
+      ...d.profit.expensesByCategory.map((e) => [e.category, e.amount] as (string | number)[]),
+      ['', ''], ['الهامش حسب الفئة', ''],
+      ...byCategory.map((c) => [`${c.category} (${c.units} وحدة)`, c.profit] as (string | number)[]),
+      ['', ''], ['المنتج', 'الكمية', 'الإيراد', 'التكلفة', 'الربح', 'الهامش %'],
+      ...rows.map((r) => [r.name, r.units, r.revenue, r.cost, r.profit, r.marginPercent]),
+    ]
+    downloadCsv(`ghost-profit-${from}_${to}`, toCsv(['البند', 'القيمة'], body))
+  }
+
+  return <div className="admin-page-content">
+    <PageHeader
+      title="الأرباح"
+      description="قائمة دخل من أرقام النظام نفسها: الإيراد ناقص تكلفة المنتجات المباعة وناقص المصروفات المسجلة = صافي الربح."
+      actions={<>
+        <button type="button" className="admin-secondary-button no-print" disabled={!d} onClick={exportCsv}><Download aria-hidden="true" />تصدير Excel (CSV)</button>
+        <button type="button" className="admin-secondary-button no-print" onClick={() => window.print()}><Printer aria-hidden="true" />طباعة / PDF</button>
+      </>}
+    />
+    <div className="admin-table-tools no-print">
+      <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" /></label>
+      <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" /></label>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(new Date())); setTo(localDay(new Date())) }}>اليوم</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(6))); setTo(localDay(new Date())) }}>آخر 7 أيام</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(29))); setTo(localDay(new Date())) }}>آخر 30 يوم</button>
+      {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
+    </div>
+    <Status loading={state.loading} error={state.error} />
+
+    {s && d && <>
+      <div className="admin-stat-grid">
+        <Stat label="صافي الإيراد" value={m(s.netRevenue)} hint={`فواتير ${m(s.grossRevenue)} − مرتجعات ${m(s.refunds)}`} />
+        <Stat label="تكلفة المنتجات المباعة" value={m(s.productCost)} hint="بتكلفة مخزّنة وقت البيع" />
+        <Stat label="مجمل الربح" value={m(s.grossProfit)} hint={`هامش ${n(s.netRevenue === 0 ? 0 : Math.round((s.grossProfit / s.netRevenue) * 10000) / 100)}%`} tone={s.grossProfit >= 0 ? 'good' : 'bad'} />
+        <Stat label="مصروفات التشغيل" value={m(s.operatingExpenses)} hint={`${n(d.profit.expensesByCategory.length)} بند`} />
+        <Stat label="صافي الربح" value={m(s.netProfit)} hint={`هامش ${n(s.netMarginPercent)}%`} tone={s.netProfit >= 0 ? 'good' : 'bad'} />
+      </div>
+
+      <div className="admin-table-card ui-card">
+        <h3>قائمة الدخل</h3>
+        <div className="admin-table-scroll"><table className="admin-data-table" data-testid="profit-statement">
+          <thead><tr><th scope="col">البند</th><th scope="col">القيمة</th><th scope="col">من أين</th></tr></thead>
+          <tbody>
+            <tr><td>إيراد الفواتير</td><td className="admin-mono">{m(s.grossRevenue)}</td><td>فواتير مدفوعة في الفترة</td></tr>
+            <tr><td>مرتجعات</td><td className="admin-mono">{m(-s.refunds)}</td><td>مرتجعات مسجلة في الفترة</td></tr>
+            <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>إيراد − مرتجعات</td></tr>
+            <tr><td>تكلفة المنتجات المباعة</td><td className="admin-mono">{m(-s.productCost)}</td><td>تكلفة الوحدة المحفوظة على بند البيع</td></tr>
+            <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة</td></tr>
+            <tr><td>مصروفات تشغيل</td><td className="admin-mono">{m(-s.operatingExpenses)}</td><td>مصروفات مسجلة على الشيفتات</td></tr>
+            <tr><td><strong>صافي الربح</strong></td><td className="admin-mono"><strong data-testid="profit-net">{m(s.netProfit)}</strong></td><td>مجمل الربح − المصروفات</td></tr>
+            <tr><td>هامش صافي الربح</td><td className="admin-mono">{n(s.netMarginPercent)}%</td><td>صافي الربح ÷ صافي الإيراد</td></tr>
+          </tbody>
+        </table></div>
+        <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
+      </div>
+
+      <h3>المصروفات حسب البند</h3>
+      {d.profit.expensesByCategory.length === 0
+        ? <p>لا توجد مصروفات مسجلة في هذه الفترة.</p>
+        : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="expense-categories">
+          <thead><tr><th scope="col">البند</th><th scope="col">عدد الحركات</th><th scope="col">المبلغ</th><th scope="col">النسبة من المصروفات</th></tr></thead>
+          <tbody>{d.profit.expensesByCategory.map((e) => <tr key={e.category}>
+            <td>{e.category}</td><td className="admin-mono">{n(e.count)}</td><td className="admin-mono">{m(e.amount)}</td>
+            <td className="admin-mono">{n(s.operatingExpenses === 0 ? 0 : Math.round((e.amount / s.operatingExpenses) * 10000) / 100)}%</td>
+          </tr>)}</tbody>
+        </table></div>}
+
+      <h3>الهامش حسب الفئة</h3>
+      {byCategory.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="category-margins">
+        <thead><tr><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
+        <tbody>{byCategory.map((c) => <tr key={c.category}>
+          <td><strong>{c.category}</strong></td><td className="admin-mono">{n(c.units)}</td><td className="admin-mono">{m(c.revenue)}</td>
+          <td className="admin-mono">{m(c.cost)}</td><td className="admin-mono">{m(c.profit)}</td><td className="admin-mono">{n(c.margin)}%</td>
+        </tr>)}</tbody>
+      </table></div>}
+
+      <div className="admin-overview-grid" style={{ marginTop: 18 }}>
+        <div className="admin-table-card ui-card">
+          <h3><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h3>
+          {best.length === 0 ? <p>لا توجد بيانات.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المنتج</th><th scope="col">الوحدات</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
+            <tbody>{best.map((r) => <tr key={r.productId}><td>{r.name}</td><td className="admin-mono">{n(r.units)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td></tr>)}</tbody></table></div>}
+        </div>
+        <div className="admin-table-card ui-card">
+          <h3><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h3>
+          {worst.length === 0 ? <p>لا توجد بيانات.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المنتج</th><th scope="col">الوحدات</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
+            <tbody>{worst.map((r) => <tr key={r.productId}><td>{r.name}</td><td className="admin-mono">{n(r.units)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td></tr>)}</tbody></table></div>}
+        </div>
+      </div>
+
+      <h3>ربح كل منتج</h3>
+      {rows.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-margins">
+        <thead><tr><th scope="col">المنتج</th><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.productId}>
+          <td><strong>{r.name}</strong></td><td>{r.category}</td><td className="admin-mono">{n(r.units)}</td>
+          <td className="admin-mono">{m(r.revenue)}</td><td className="admin-mono">{m(r.cost)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td>
+        </tr>)}</tbody>
+      </table></div>}
+      <p className="subheading">الهامش محسوب على الفواتير غير المرتجعة، وبتكلفة الوحدة المحفوظة وقت البيع، فلا يتغير رقم قديم إذا تغيرت تكلفة الشراء اليوم.</p>
+    </>}
+  </div>
+}

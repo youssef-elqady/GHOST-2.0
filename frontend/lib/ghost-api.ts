@@ -89,7 +89,7 @@ export type ApiShift = { id: string; businessDayId: string; staffUserId: string;
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number }
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string }
-export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean }
+export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean }
 export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */

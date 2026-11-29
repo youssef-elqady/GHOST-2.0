@@ -120,6 +120,32 @@ public sealed class ReportsController : ControllerBase
             : Ok(rows);
     }
 
+    /// <summary>Profit statement: revenue, cost of the products sold, expenses by category, net profit.</summary>
+    [HttpGet("profit")]
+    public async Task<IActionResult> Profit(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryRange(from, to, out var start, out var end, out var error))
+            return BadRequest(new { error });
+
+        return Ok(await _queries.GetProfitAsync(start, end, cancellationToken));
+    }
+
+    /// <summary>What each product sold, its frozen cost and its profit, for the period.</summary>
+    [HttpGet("margins")]
+    public async Task<IActionResult> Margins(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryRange(from, to, out var start, out var end, out var error))
+            return BadRequest(new { error });
+
+        return Ok(await _queries.GetMarginsAsync(start, end, cancellationToken));
+    }
+
     private static bool IsCsv(string? format) => string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);
 
     private FileContentResult Csv(string name, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows)

@@ -5,7 +5,7 @@ import { GhostBackdrop } from '@/components/ghost-backdrop'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Settings, ShieldCheck, Sun, Truck, Users, Wallet, X } from 'lucide-react'
+import { Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Settings, ShieldCheck, Sun, TrendingUp, Truck, Users, Wallet, X } from 'lucide-react'
 import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
 import { AdminSectionView } from '@/components/admin-section-view'
@@ -23,6 +23,7 @@ const items = [
   { key: 'shifts', label: 'الشيفتات', icon: Wallet },
   { key: 'cash-reconciliation', label: 'مطابقة الخزينة', icon: Wallet },
   { key: 'attendance', label: 'الحضور والشيفتات', icon: CalendarClock },
+  { key: 'profit', label: 'الأرباح', icon: TrendingUp },
   { key: 'reports', label: 'التقارير', icon: FileText },
   { key: 'audit-logs', label: 'سجل التدقيق', icon: ShieldCheck },
   { key: 'users-roles', label: 'المستخدمون والصلاحيات', icon: Users },
@@ -31,12 +32,12 @@ const items = [
 const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'ops', label: 'التشغيل', keys: ['sessions', 'devices', 'sales'] },
   { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'inventory', 'suppliers'] },
-  { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'reports', 'analytics'] },
+  { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'profit', 'reports', 'analytics'] },
   { id: 'people', label: 'الأفراد', keys: ['employees', 'attendance', 'users-roles'] },
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', attendance: 'الحضور والشيفتات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', attendance: 'الحضور والشيفتات', profit: 'الأرباح', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 

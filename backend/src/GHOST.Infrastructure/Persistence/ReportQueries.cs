@@ -99,6 +99,82 @@ public sealed class ReportQueries : IReportQueries
                 p.Id, p.Name, p.StockQuantity, p.MinStock, p.StockLevel.ToString())).ToList());
     }
 
+    public async Task<ProfitReport> GetProfitAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        // The dashboard already produces every figure the statement needs; this adds the expense breakdown.
+        var dashboard = await GetDashboardAsync(from, to, cancellationToken);
+
+        var expenses = await _db.CashTransactions.AsNoTracking()
+            .Where(c => c.CreatedAt >= from && c.CreatedAt < to && c.Type == CashTransactionType.Expense)
+            .GroupBy(c => c.Category == null || c.Category == "" ? "غير مصنف" : c.Category)
+            .Select(g => new { Category = g.Key, Count = g.Count(), Amount = g.Sum(c => c.Amount) })
+            .ToListAsync(cancellationToken);
+
+        var statement = ProfitMath.Compute(new ProfitInputs(
+            dashboard.GrossRevenue,
+            dashboard.Refunds,
+            dashboard.GamingRevenue,
+            dashboard.ProductRevenue,
+            dashboard.Discounts,
+            dashboard.ProductCost,
+            dashboard.Expenses,
+            dashboard.Withdrawals,
+            dashboard.StockPurchases));
+
+        return new ProfitReport(
+            from,
+            to,
+            statement,
+            expenses
+                .Select(e => new ExpenseCategoryRow(e.Category, e.Count, e.Amount))
+                .OrderByDescending(e => e.Amount)
+                .ToList());
+    }
+
+    public async Task<IReadOnlyList<MarginRow>> GetMarginsAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        // One grouped query. Refunded invoices are left out so the margin is what the shop actually kept.
+        var rows = await _db.Sales.AsNoTracking()
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && s.Status == SaleStatus.Paid)
+            .SelectMany(s => s.Items, (s, i) => i)
+            .Where(i => i.ItemType == SaleItemType.Product && i.ProductId != null)
+            .Join(
+                _db.Products.AsNoTracking(),
+                i => i.ProductId,
+                p => (Guid?)p.Id,
+                (i, p) => new { ProductId = p.Id, p.Name, p.Category, i.Quantity, i.LineTotal, Cost = i.Quantity * i.UnitCostSnapshot })
+            .GroupBy(x => new { x.ProductId, x.Name, x.Category })
+            .Select(g => new
+            {
+                g.Key.ProductId,
+                g.Key.Name,
+                g.Key.Category,
+                Units = g.Sum(x => x.Quantity),
+                Revenue = g.Sum(x => x.LineTotal),
+                Cost = g.Sum(x => x.Cost)
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(r => new MarginRow(
+                r.ProductId,
+                r.Name,
+                r.Category,
+                r.Units,
+                r.Revenue,
+                r.Cost,
+                r.Revenue - r.Cost,
+                ProfitMath.MarginPercent(r.Revenue, r.Revenue - r.Cost)))
+            .OrderByDescending(r => r.Profit)
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<DailyRow>> GetDailySeriesAsync(
         DateTimeOffset from,
         DateTimeOffset to,
