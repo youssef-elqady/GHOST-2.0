@@ -415,9 +415,10 @@
   body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-inline:0;width:100%;background:#fff;color:#10202e;line-height:1.6;font-size:12px;padding:6mm 5mm}
   .invoice-sheet.fmt-a5{padding:14mm 16mm;font-size:14px}
   .invoice-head{display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:8px;border-bottom:2px solid #10202e;text-align:center}
-  .invoice-mark{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:42px;padding:0 6px;border-radius:12px;background:#10202e;color:#e6c46a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .invoice-head strong{font-size:20px;letter-spacing:.12em}
+  .invoice-mark{display:inline-flex;align-items:center;justify-content:center;color:#000}
+  .invoice-head strong{font-size:22px;letter-spacing:.18em;margin-top:2px}
   .invoice-head small{color:#5d6b66;font-size:11px}
+  .invoice-head .invoice-quip{margin-top:2px;font-size:12px;color:#10202e;font-weight:600}
   .invoice-id{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0;font-size:14px}
   .invoice-id em{font-style:normal;border:1px solid #1f7a5a;color:#1f7a5a;border-radius:99px;padding:0 8px;font-size:11px}
   .invoice-block{margin:0 0 8px;padding:6px 0;border-top:1px dashed #9aa8a2}

@@ -39,8 +39,8 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null,
   return <section className={`print-only invoice-sheet fmt-${format}`} dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
     <style>{`@media print{@page{size:${format === 'thermal' ? '80mm auto' : 'A5'};margin:0}}`}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={30} /></span>
-      <strong>GHOST</strong><small>صالة الألعاب</small>
+      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={format === 'thermal' ? 52 : 80} /></span>
+      <strong>GHOST</strong><small className="invoice-quip">يالهوي هندفع كل ده</small>
     </header>
     <div className="invoice-id">
       <span>فاتورة <b dir="ltr">{sale.invoiceNumber}</b></span>
