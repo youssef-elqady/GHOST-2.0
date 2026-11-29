@@ -23,7 +23,7 @@ test.describe.serial('staff account lifecycle', () => {
     await page.goto('/admin/users-roles')
     const form = page.getByRole('form', { name: 'إضافة موظف' })
     await form.getByLabel('اسم المستخدم').fill(staffName)
-    await form.getByLabel('الاسم الكامل').fill('Staff Lifecycle')
+    await form.getByLabel('الاسم الكامل').fill('موظف اختبار')
     await form.getByLabel('كلمة المرور المبدئية').fill(initial)
     await form.getByRole('button', { name: 'إنشاء' }).click()
     await expect(page.getByRole('status')).toContainText('تم إنشاء حساب الموظف')
