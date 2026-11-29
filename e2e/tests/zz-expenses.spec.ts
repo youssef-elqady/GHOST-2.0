@@ -52,13 +52,31 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   await expect(page.getByTestId('salary-rows')).toContainText('3,000')
   await page.screenshot({ path: 'test-results/zz-expenses-2-salaries.png', fullPage: true })
 
-  // 3) staff consumption: a product taken at the staff price, recorded against the person
+  // 3) staff consumption at a real staff price: set 7.5 on the product, take 2, expect 15 charged and deducted
+  const productName = (await page.getByTestId('consumption-product').locator('option').nth(1).textContent())?.trim() ?? ''
+  expect(productName).not.toEqual('')
+  await page.goto('/admin/products')
+  const productRow = page.locator('tr', { hasText: productName }).first()
+  await productRow.getByRole('button', { name: 'الستاف' }).click()
+  await page.getByLabel(`سعر الستاف ${productName}`).fill('7.5')
+  await page.getByRole('button', { name: 'حفظ', exact: true }).click()
+  await expect(page.getByText(/تم حفظ سعر الستاف/)).toBeVisible()
+  await expect(page.locator('tr', { hasText: productName }).first().getByTestId('product-staff-price')).toContainText('7.5')
+  await page.screenshot({ path: 'test-results/zz-expenses-2b-staff-price.png', fullPage: true })
+
+  await page.goto('/admin/expenses')
   await page.getByTestId('consumption-staff').selectOption({ index: 1 })
-  await page.getByTestId('consumption-product').selectOption({ index: 1 })
-  await page.getByTestId('consumption-qty').fill('1')
+  await page.getByTestId('consumption-product').selectOption({ label: productName })
+  await page.getByTestId('consumption-qty').fill('2')
   await page.getByRole('button', { name: 'تسجيل', exact: true }).click()
   await expect(page.getByText(/تم تسجيل اللي أخده الموظف/)).toBeVisible()
-  await expect(page.getByTestId('consumption-rows')).toContainText('ج.م')
+  const consumed = page.getByTestId('consumption-rows').locator('tr', { hasText: productName }).first()
+  await expect(consumed).toContainText('7.5')
+  await expect(consumed).toContainText('15')
+  // the person's salary line: 3,000 minus the 15 taken
+  const salaryRow = page.getByTestId('salary-rows').locator('tr', { hasText: 'E2E Staff' })
+  await expect(salaryRow).toContainText('3,000')
+  await expect(salaryRow).toContainText('2,985')
   await page.screenshot({ path: 'test-results/zz-expenses-3-consumption.png', fullPage: true })
 
   // the same amount shows up as a deduction on the person, never as a drawer expense
