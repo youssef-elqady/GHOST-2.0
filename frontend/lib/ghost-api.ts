@@ -22,13 +22,17 @@ let refreshing: Promise<AuthResponse | null> | null = null
 
 /** One shared refresh for parallel calls. Returns null when the refresh cookie is missing, expired or revoked. */
 export function refreshAccessToken(): Promise<AuthResponse | null> {
-  refreshing ??= fetch(`${API_BASE_URL}/api/auth/refresh`, {
+  const run = () => fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: 'POST', credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
   }).then(async (r) => {
     if (!r.ok) return null
     const body = await r.json().catch(() => null) as AuthResponse | null
     return body?.status === 'authenticated' ? body : null
-  }).catch(() => null).finally(() => { refreshing = null })
+  }).catch(() => null)
+  // Tabs of the same browser share one refresh cookie and tokens are single-use: refresh one tab at a time, so a second tab uses the new cookie instead of replaying the old one.
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined
+  const portal = 'X-GHOST-Portal' in portalHeader() ? 'admin' : 'staff'
+  refreshing ??= (locks ? locks.request(`ghost-refresh-${portal}`, run) : run()).finally(() => { refreshing = null })
   return refreshing
 }
 

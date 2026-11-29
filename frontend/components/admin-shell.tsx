@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Settings, ShieldCheck, Sun, TrendingUp, Truck, Users, Wallet, X } from 'lucide-react'
+import { redirectAllowed } from '@/lib/redirect-guard'
 import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
 import { AdminSectionView } from '@/components/admin-section-view'
@@ -72,11 +73,13 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const [timezone, setTimezone] = useState(initialPreferences.timezone)
   const title = useMemo(() => titles[section] ?? 'لوحة الإدارة', [section])
   useEffect(() => { if (!token && !restoring) router.replace('/admin/login') }, [token, restoring, router])
-  useEffect(() => { if (user && !user.roles.includes('Admin')) router.replace('/') }, [user, router])
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => { if (user && !user.roles.includes('Admin')) { if (redirectAllowed('to-staff')) router.replace('/'); else window.setTimeout(() => setStuck(true), 0) } }, [user, router])
   useEffect(() => {
     document.documentElement.classList.toggle('admin-theme-dark', dark)
     return () => document.documentElement.classList.remove('admin-theme-dark')
   }, [dark])
+  if (stuck) return <main className="admin-boot" dir="rtl"><p>تعذر تحديد نوع حسابك على هذا الجهاز. سجّل الخروج ثم ادخل من جديد.</p><button type="button" onClick={() => { void endSession().then(() => router.replace('/admin/login')) }}>تسجيل الخروج</button></main>
   if (!token) return <main className="admin-boot" aria-live="polite">جارٍ التحقق من جلسة الإدارة…</main>
   if (user && !user.roles.includes('Admin')) return <main className="admin-boot" aria-live="polite" dir="rtl">جارٍ التحويل…</main>
   const changeTheme = (nextDark: boolean) => {
