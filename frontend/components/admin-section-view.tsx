@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { AdminOutageReview } from '@/components/admin-outage-review'
+import { AdminBusinessDay } from '@/components/admin-business-day'
 import { AdminIntakeReport } from '@/components/admin-intake-report'
 import { AdminDeviceManager } from '@/components/admin-device-manager'
 import { AdminShiftDetail, AdminShiftList } from '@/components/admin-shifts'
@@ -33,7 +34,7 @@ export function AdminSectionView(props: SectionProps) {
   const { section, token, recordId, digits, timezone } = props
   const common = { token, digits, timezone }
   switch (section) {
-    case 'overview': return <><AdminOverviewLive {...common} /><AdminOutageReview token={token} /><AdminIntakeReport token={token} /></>
+    case 'overview': return <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminBusinessDay token={token} /></div><AdminOverviewLive {...common} /><AdminOutageReview token={token} /><AdminIntakeReport token={token} /></>
     case 'devices': return <div className="admin-page-content"><PageHeader title="الأجهزة" description="الأجهزة وأسعارها." /><AdminDeviceManager token={token} deviceId={props.deviceId} /></div>
     case 'shifts': return recordId ? <AdminShiftDetail {...common} shiftId={recordId} /> : <AdminShiftList {...common} mode="shifts" />
     case 'cash-reconciliation': return <AdminShiftList {...common} mode="cash" />

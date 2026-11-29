@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminBusinessDay } from '@/components/admin-business-day'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
@@ -24,6 +25,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق.' : 'كل الشيفتات المسجلة مع حالتها ونقدية الفتح والإغلاق.'
   return <div className="admin-page-content">
     <PageHeader title={title} description={description} />
+    {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}

@@ -92,6 +92,7 @@ export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; stat
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */
 async function orNull<T>(call: Promise<T>): Promise<T | null> { try { return await call } catch (e) { if ((e as { status?: number })?.status === 404) return null; throw e } }
+export function openBusinessDay(token: string, businessDate: string) { return request<{ businessDayId: string; businessDate: string }>('/api/business-days', { method: 'POST', body: JSON.stringify({ businessDate }) }, token) }
 export function getCurrentBusinessDay(token: string) { return orNull(request<ApiBusinessDay>('/api/business-days/current', undefined, token)) }
 export function getCurrentShift(token: string) { return orNull(request<ApiShift>('/api/shifts/current', undefined, token)) }
 export function openShift(token: string, businessDayId: string, staffUserId: string, openingCash: number) { return request<{ shiftId: string }>(`/api/business-days/${enc(businessDayId)}/shifts`, { method: 'POST', body: JSON.stringify({ staffUserId, openingCash }) }, token) }

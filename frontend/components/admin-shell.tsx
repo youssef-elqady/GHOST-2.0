@@ -63,7 +63,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
     return () => document.documentElement.classList.remove('admin-theme-dark')
   }, [dark])
   if (!token) return <main className="admin-boot" aria-live="polite">جارٍ التحقق من جلسة الإدارة…</main>
-  if (user && !user.roles.includes('Admin')) return <main className="admin-boot" role="alert" dir="rtl"><h1>هذه الصفحة للمدير فقط</h1><p>حسابك حساب موظف، ولا يملك صلاحية لوحة الإدارة.</p><p><Link href="/">الذهاب إلى شاشة التشغيل</Link> · <button type="button" onClick={() => void endSession()}>تسجيل الخروج</button></p></main>
+  if (user && !user.roles.includes('Admin')) return <main className="refusal-page" role="alert" dir="rtl"><GhostBackdrop /><div className="refusal-card"><span className="refusal-mark"><GhostMark size={30} /></span><h1>هذه الصفحة للمدير فقط</h1><p>حسابك حساب موظف، ولا يملك صلاحية لوحة الإدارة.</p><div className="refusal-actions"><Link href="/" className="primary-button">الذهاب إلى شاشة التشغيل</Link><button type="button" onClick={() => void endSession()}>تسجيل الخروج</button></div></div></main>
   const changeTheme = (nextDark: boolean) => {
     window.localStorage.setItem('ghost-admin-theme', nextDark ? 'dark' : 'light')
     setDark(nextDark)

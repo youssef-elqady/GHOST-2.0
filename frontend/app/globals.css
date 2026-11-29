@@ -516,3 +516,26 @@ h1,h2,h3{letter-spacing:-.01em}
 .ov-panel li b{font-weight:600;white-space:nowrap}.ov-empty{color:var(--muted);font-size:13px;margin:6px 0}
 :root.admin-theme-dark .ov-seg{background:#2d3b34}:root.admin-theme-dark .ov-seg button.is-on{background:#1b2420;color:#eef4f0}
 .brand-mark{transform:none!important}
+
+/* Number inputs: no native spinner box, same look in light and dark */
+input[type=number]{-moz-appearance:textfield;appearance:textfield;color-scheme:light}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+:root.admin-theme-dark input[type=number],:root.dark input[type=number]{color-scheme:dark}
+/* Sidebar: hover is a light tint, active is solid with an accent bar */
+.admin-v2 .admin-nav-link:hover{background:rgba(255,255,255,.07);color:#fff}
+.admin-v2 .admin-nav-link.is-active{background:#1f7a5a;color:#fff;box-shadow:inset -3px 0 0 var(--brand-gold)}
+.admin-v2 .admin-nav-link.is-active:hover{background:#1f7a5a}
+/* Admin-only refusal page */
+.refusal-page{min-height:100vh;display:grid;place-items:center;background:var(--brand-navy);padding:24px}
+.refusal-card{position:relative;z-index:2;width:min(440px,100%);background:var(--card,#fff);border-radius:18px;padding:32px 28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.refusal-mark{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--brand-navy);color:var(--brand-gold);margin-bottom:14px}
+.refusal-card h1{margin:0 0 8px;font-size:22px;color:var(--brand-text)}.refusal-card p{margin:0 0 20px;color:var(--brand-muted)}
+.refusal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.refusal-actions button{border:1px solid var(--brand-line);background:transparent;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer;color:var(--brand-text)}
+.refusal-actions a{text-decoration:none;border-radius:10px;padding:10px 16px;background:var(--brand-green);color:#fff}
+/* Business day card */
+.bd-card{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}.bd-card.is-closed{border-color:#d9a93a;background:#fff8e6}.bd-card.is-open{border-color:#bfe0d0}
+.bd-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--brand-green-soft);color:var(--brand-green)}.is-closed .bd-icon{background:#fdecc0;color:#8a6200}
+.bd-text{flex:1;min-width:200px}.bd-text strong{display:block}.bd-text p{margin:2px 0 0;font-size:13px;color:var(--brand-muted)}
+.link-button{background:none;border:0;padding:0;color:var(--brand-green);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+:root.admin-theme-dark .bd-card.is-closed{background:#3a2f12;border-color:#8a6a1c}:root.admin-theme-dark .refusal-card{background:#1b2420}:root.admin-theme-dark .refusal-card h1{color:#eef4f0}
