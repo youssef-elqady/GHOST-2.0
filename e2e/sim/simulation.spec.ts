@@ -84,7 +84,7 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
   for (let c = 1; c <= CYCLES; c++) {
     await setDay(CYCLES - c)
     const day = cairoDate(Date.now() - (CYCLES - c) * 86400_000); perDay[day] = { gross: 0, refunds: 0, invoices: 0 }
-    if (c % 15 === 0) { A = await login('e2e_admin'); S = await login('e2e_staff') } // access tokens live 10 real minutes
+    if (c % 3 === 0) { A = await login('e2e_admin'); S = await login('e2e_staff') } // refresh sessions last days of test-clock time, so sign in again every 3 simulated days
     // shift
     let cur = await call(S, 'get', '/api/shifts/current')
     if (cur.status === 404) {
