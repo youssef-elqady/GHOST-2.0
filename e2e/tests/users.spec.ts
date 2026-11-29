@@ -50,13 +50,13 @@ test.describe.serial('staff account lifecycle', () => {
 
     const old = await (await browser.newContext()).newPage()
     await signIn(old, '/', staffName, changed)
-    await expect(old.getByRole('alert')).toBeVisible()
+    await expect(old.locator('.admin-login-error')).toBeVisible()
 
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('row', { name: new RegExp(staffName) }).getByRole('button', { name: 'إيقاف' }).click()
     await expect(page.getByRole('status')).toContainText('تم إيقاف الحساب')
     const blocked = await (await browser.newContext()).newPage()
     await signIn(blocked, '/', staffName, reset)
-    await expect(blocked.getByRole('alert')).toBeVisible()
+    await expect(blocked.locator('.admin-login-error')).toBeVisible()
   })
 })
