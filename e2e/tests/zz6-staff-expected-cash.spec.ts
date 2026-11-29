@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Staff see the expected drawer cash on "شيفتي" and it moves when cash leaves the drawer.
+// Decision (owner, reversing the earlier one): staff do NOT see drawer money. Expected cash, opening balance and the drawer
+// movements are Admin only (blind count at close). The Admin still sees the expected cash and it follows an expense.
 // Real API, throwaway DB (CI only).
 const pw = process.env.E2E_PASSWORD ?? ''
 const API = 'http://localhost:5153'
@@ -14,7 +15,7 @@ async function login(page: Page, user: string) {
 }
 const fmt = (n: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(n)} ج.م`
 
-test('staff see the expected drawer cash and it follows an expense', async ({ page, request }) => {
+test('staff are blind to drawer cash; the admin sees it and it follows an expense', async ({ page, request }) => {
   test.setTimeout(120_000)
   const tok = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: H })).json()).accessToken as string
   const A = { Authorization: `Bearer ${await tok('e2e_admin')}` }
@@ -28,24 +29,27 @@ test('staff see the expected drawer cash and it follows an expense', async ({ pa
     cur = await request.get(`${API}/api/shifts/current`, { headers: S })
   }
   const shift = await cur.json()
-  const cashOf = async () => (await (await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: S })).json()).expectedCash as number
+  const cashOf = async () => (await (await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: A })).json()).expectedCash as number
 
+  // API: staff cannot read the drawer, and their own shift record carries no cash figures
+  expect((await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: S })).status(), 'staff are refused the drawer').toBe(403)
+  expect(shift.openingCash).toBe(0)
+  expect(shift.expectedCash).toBe(0)
+
+  // UI: no drawer panel on the staff shift screen
   await login(page, 'e2e_staff')
   await expect(page.getByText('E2E Staff').first()).toBeVisible()
   await page.getByText('شيفتي').first().click()
-  const before = await cashOf()
-  await expect(page.getByTestId('expected-cash')).toHaveText(fmt(before))
-  await page.screenshot({ path: 'test-results/zz6-expected-cash-before.png', fullPage: true })
+  await expect(page.getByRole('heading', { name: /الشيفت الحالي/ })).toBeVisible()
+  await expect(page.getByTestId('drawer-summary')).toHaveCount(0)
+  await expect(page.getByTestId('expected-cash')).toHaveCount(0)
+  await expect(page.getByText('رصيد الافتتاح:')).toHaveCount(0)
+  await expect(page.getByText('حركة الدرج')).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/zz6-staff-blind.png', fullPage: true })
 
+  // Admin still sees the expected cash and it follows an expense
+  const before = await cashOf()
   const r = await request.post(`${API}/api/shifts/${shift.id}/cash/expenses`, { headers: S, data: { amount: 7, category: 'اختبار', reason: 'مصروف اختبار', idempotencyKey: 'zz6-' + Date.now() } })
   expect(r.status()).toBeLessThan(300)
-  const after = await cashOf()
-  expect(after).toBe(before - 7)
-
-  await page.reload()
-  await page.getByText('شيفتي').first().click()
-  await expect(page.getByTestId('expected-cash')).toHaveText(fmt(after))
-  await page.getByText('حركة الدرج').click()
-  await expect(page.getByText('مصروف اختبار').first()).toBeVisible()
-  await page.screenshot({ path: 'test-results/zz6-expected-cash-after.png', fullPage: true })
+  expect(await cashOf()).toBe(before - 7)
 })

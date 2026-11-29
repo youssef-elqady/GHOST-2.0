@@ -37,16 +37,27 @@ public sealed class BusinessDayReadsController : ControllerBase
 public sealed class ShiftsController : ControllerBase
 {
     private readonly OperationsReadHandler _reads;
-    public ShiftsController(OperationsReadHandler reads) => _reads = reads;
+    private readonly GHOST.Application.Abstractions.CurrentUser.ICurrentUser _currentUser;
+    public ShiftsController(OperationsReadHandler reads, GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser)
+    {
+        _reads = reads;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>Staff never see drawer money (opening balance, expected, counted, difference). Admin sees everything.</summary>
+    private ReadResult<ShiftDto> ForCaller(ReadResult<ShiftDto> r) =>
+        _currentUser.IsAdmin || r.Outcome != ReadOutcome.Ok || r.Value is null
+            ? r
+            : ReadResult<ShiftDto>.Ok(r.Value with { OpeningCash = 0m, ExpectedCash = 0m, ActualCash = null, CashDifference = null });
 
     /// <summary>The caller's own open shift, or 404 when none.</summary>
     [HttpGet("current")]
     public async Task<IActionResult> Current(CancellationToken ct) =>
-        ReadResponse.From(this, await _reads.GetCurrentShiftAsync(ct));
+        ReadResponse.From(this, ForCaller(await _reads.GetCurrentShiftAsync(ct)));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
-        ReadResponse.From(this, await _reads.GetShiftAsync(id, ct));
+        ReadResponse.From(this, ForCaller(await _reads.GetShiftAsync(id, ct)));
 
     [HttpGet]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]

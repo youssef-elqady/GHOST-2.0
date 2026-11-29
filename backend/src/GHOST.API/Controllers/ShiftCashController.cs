@@ -81,7 +81,9 @@ public sealed class ShiftCashController : ControllerBase
             : BadRequest(new { error = result.Error });
     }
 
+    /// <summary>The drawer ledger and expected cash are for the Admin only. Staff count blind.</summary>
     [HttpGet]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> GetSummary(Guid shiftId, CancellationToken cancellationToken)
     {
         // Reading a closed shift's drawer is allowed for its owner, so use the close-level check.
