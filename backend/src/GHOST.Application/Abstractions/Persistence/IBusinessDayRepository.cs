@@ -16,6 +16,10 @@ public interface IBusinessDayRepository
     Task<BusinessDay?> GetOpenAsync(
         CancellationToken cancellationToken = default);
 
+    /// <summary>The open business day with its shifts, tracked so it can be closed.</summary>
+    Task<BusinessDay?> GetOpenWithShiftsAsync(
+        CancellationToken cancellationToken = default) => GetOpenAsync(cancellationToken);
+
     Task AddAsync(
         BusinessDay businessDay,
         CancellationToken cancellationToken = default);

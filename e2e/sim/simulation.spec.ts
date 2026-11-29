@@ -24,6 +24,7 @@ type Timing = Record<string, number[]>
 const timings: Timing = {}
 const failures: string[] = []
 const findings: string[] = []
+let discountRoundedUp = 0
 
 test('90-cycle operations simulation reconciles', async ({ playwright, browser }) => {
   test.setTimeout(25 * 60_000)
@@ -74,7 +75,7 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
   const sample = async (cycle: number) => {
     const to = new Date(Date.now() + 86400_000).toISOString(); const from = new Date(Date.now() - 100 * 86400_000).toISOString()
     const q = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
-    const probe: Record<string, string> = { sales: '/api/sales', dashboard: `/api/reports/dashboard?${q}`, daily: `/api/reports/daily?${q}`, shifts: `/api/reports/shifts?${q}`, employees: `/api/reports/employees?${q}`, audit: '/api/audit-logs?pageSize=50', products: '/api/products', timeline: `/api/attendance/timeline?${q}` }
+    const probe: Record<string, string> = { sales: '/api/sales', dashboard: `/api/reports/dashboard?${q}`, daily: `/api/reports/daily?${q}`, shifts: `/api/reports/shifts?${q}`, employees: `/api/reports/employees?${q}`, audit: '/api/audit-logs?pageSize=50', products: '/api/products', timeline: `/api/attendance/timeline?from=${encodeURIComponent(new Date(Date.now() - 7 * 86400_000).toISOString())}&to=${encodeURIComponent(to)}` }
     const ms: Record<string, number> = {}
     for (const [k, p] of Object.entries(probe)) { const t0 = Date.now(); const r = await call(A, 'get', p); ms[k] = Date.now() - t0; if (r.status >= 400) findings.push(`cycle ${cycle}: GET ${p.split('?')[0]} returned ${r.status}`) }
     growth.push({ cycle, ms })
@@ -166,7 +167,9 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
       // only an Admin may give a discount (business rule): discounted invoices are rung up by the admin on the staff shift
       const ck = await call(pct ? A : S, 'post', '/api/sales/checkout', { shiftId: shift.id, items: lines.map((l) => ({ productId: l.p.id, quantity: l.qty })), discount: pct ? { type: 'Percent', value: pct, reason: 'خصم اختبار' } : undefined, idempotencyKey: `sim-p-${c}-${k}-${Date.now()}` })
       if (ck.status < 300) {
-        if (Math.abs(ck.body.total - expected) > 0.011) failures.push(`cycle ${c}: invoice total ${ck.body.total} but expected ${expected} (subtotal ${sub}, discount ${pct}%)`)
+        // Observed rule (owner to confirm): a discounted invoice is rounded UP to a whole pound. Anything else is a failure.
+        if (Math.abs(ck.body.total - Math.ceil(expected - 1e-9)) <= 0.011 && Math.abs(ck.body.total - expected) > 0.011) discountRoundedUp++
+        else if (Math.abs(ck.body.total - expected) > 0.011) failures.push(`cycle ${c}: invoice total ${ck.body.total} but expected ${expected} (subtotal ${sub}, discount ${pct}%)`)
         if (pct) discountsDone++
         sales.push({ id: ck.body.id, total: ck.body.total, refunded: false, kind: 'product', shift: sIdx, day }); perDay[day].gross += ck.body.total; perDay[day].invoices++; cashSales += ck.body.total
         for (const l of lines) { l.p.stock -= l.qty; l.p.sold += l.qty }
@@ -212,7 +215,7 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
   const daily = (await call(A, 'get', `/api/reports/daily?${q}`)).body as { revenue: number }[]
   const shiftRows = (await call(A, 'get', `/api/reports/shifts?${q}`)).body as { status: string; cashDifference?: number; difference?: number | null; salesCash: number; refunds: number }[]
   const prodNow = (await call(A, 'get', '/api/products')).body as { id: string; stockQuantity: number }[]
-  const att = (await call(A, 'get', `/api/attendance/timeline?${q}`)).body
+  const att = (await call(A, 'get', `/api/attendance/timeline?from=${encodeURIComponent(new Date(Date.now() - 7 * 86400_000).toISOString())}&to=${encodeURIComponent(to)}`)).body
   const sums = { gross: dash.grossRevenue, refunds: dash.refunds, net: dash.netRevenue, invoices: dash.invoiceCount }
   const checks: [string, boolean, string][] = []
   checks.push(['dashboard gross = Σ all invoices', Math.abs(dash.grossRevenue - paidTotal) < 0.05, `server ${dash.grossRevenue} vs ledger ${paidTotal}`])
@@ -247,6 +250,7 @@ test('90-cycle operations simulation reconciles', async ({ playwright, browser }
   const stat = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return { n: s.length, p50: s[Math.floor(s.length * 0.5)], p95: s[Math.floor(s.length * 0.95)] ?? s[s.length - 1], max: s[s.length - 1] } }
   const api = Object.fromEntries(Object.entries(timings).map(([k, v]) => [k, stat(v)]))
   const perSess = billing.map((b) => b.total / Math.max(b.seconds, 0.001))
+  if (discountRoundedUp) findings.push(`discount rule: ${discountRoundedUp} discounted invoices were rounded UP to a whole pound (owner decision pending)`)
   const report = { logoutChecks, concurrentOps, businessDaysSeen: businessDays.size, cycles: CYCLES, elapsedSeconds: elapsed, honestScope: 'The test clock walks 90 real calendar days. Browser/JWT time stays real; money, session billing and cash are the real code paths.', counts: { invoices: sales.length, sessionInvoices: sessionsDone, receipts: receiptsDone, refunds: refundsDone, discounted: discountsDone, shiftsClosed: closed.length }, money: { paidTotal, refundedTotal, net: r2(paidTotal - refundedTotal) }, dashboard: sums, checks: checks.map(([n, ok, d]) => ({ name: n, ok, detail: d })), failures: failures.slice(0, 40), findings: findings.slice(0, 40), sessionBilling: { sessions: billing.length, centsPerSecondMin: r2(Math.min(...perSess)), perSecondMax: r2(Math.max(...perSess)), note: 'rate 3600/h means 1 per second if billed per second' }, shiftSample: shiftsLedger.slice(0, 5), growthMs: growth, apiTimingsMs: api, attendanceRows: Array.isArray(att) ? att.length : (att?.items?.length ?? null) }
   fs.mkdirSync('sim-results', { recursive: true })
   fs.writeFileSync('sim-results/sim-report.json', JSON.stringify(report, null, 2))

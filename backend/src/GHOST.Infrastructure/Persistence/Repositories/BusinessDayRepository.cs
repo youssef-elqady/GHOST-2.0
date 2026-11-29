@@ -36,6 +36,16 @@ public sealed class BusinessDayRepository : IBusinessDayRepository
                 cancellationToken);
     }
 
+    public Task<BusinessDay?> GetOpenWithShiftsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.BusinessDays
+            .Include(day => day.Shifts)
+            .FirstOrDefaultAsync(
+                day => !day.IsClosed,
+                cancellationToken);
+    }
+
     public Task<BusinessDay?> GetOpenAsync(
         CancellationToken cancellationToken = default)
     {

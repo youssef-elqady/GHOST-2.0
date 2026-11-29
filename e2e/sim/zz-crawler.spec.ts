@@ -36,6 +36,8 @@ async function crawl(page: Page, screen: string, reset: () => Promise<void>, bag
     if (SKIP.test(label)) { rows.push({ screen, kind, label, result: 'skipped', detail: 'account-breaking control, not used on purpose', shot: '' }); continue }
     const before = bag.length
     let detail = 'used'
+    const disabled = await el.isDisabled().catch(() => false)
+    if (disabled) { rows.push({ screen, kind, label, result: 'skipped', detail: 'disabled by design (not clickable)', shot: '' }); continue }
     try {
       if (kind.startsWith('select')) {
         const n = await el.locator('option').count()
