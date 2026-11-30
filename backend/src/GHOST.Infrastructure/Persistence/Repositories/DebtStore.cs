@@ -23,32 +23,32 @@ public sealed class DebtStore : IDebtStore
     public async Task AddAsync(DebtPayment payment, CancellationToken cancellationToken = default)
         => await _db.DebtPayments.AddAsync(payment, cancellationToken);
 
-    private IQueryable<DebtRow> Rows()
-        => from s in _db.Sales.AsNoTracking()
-           where s.DebtAmount > 0 && s.Status != SaleStatus.Refunded
-           let paid = s.DebtPaid
-           select new DebtRow(
-               s.Id, s.InvoiceNumber, s.DebtCustomerName!, s.DebtAmount, paid, s.DebtAmount - paid,
-               s.PaidAt ?? s.CreatedAt,
-               paid >= s.DebtAmount ? "Settled" : paid > 0 ? "Partial" : "Open");
+    private IQueryable<Sale> Debts()
+        => _db.Sales.AsNoTracking().Where(s => s.DebtAmount > 0 && s.Status != SaleStatus.Refunded);
+
+    private static DebtRow ToRow(Sale s)
+        => new(s.Id, s.InvoiceNumber, s.DebtCustomerName ?? string.Empty, s.DebtAmount, s.DebtPaid, s.DebtAmount - s.DebtPaid,
+            s.PaidAt ?? s.CreatedAt, s.DebtPaid >= s.DebtAmount ? "Settled" : s.DebtPaid > 0 ? "Partial" : "Open");
 
     public async Task<DebtSummary> ListAsync(string? status, string? search, CancellationToken cancellationToken = default)
     {
-        var q = Rows();
-        if (!string.IsNullOrWhiteSpace(status)) q = q.Where(r => r.Status == status);
-        if (!string.IsNullOrWhiteSpace(search)) { var t = search.Trim(); q = q.Where(r => r.CustomerName.Contains(t) || r.InvoiceNumber.Contains(t)); }
-        var items = await q.OrderByDescending(r => r.CreatedAt).Take(500).ToListAsync(cancellationToken);
-        var outstanding = await Rows().Where(r => r.Remaining > 0).SumAsync(r => (decimal?)r.Remaining, cancellationToken) ?? 0m;
-        var open = await Rows().CountAsync(r => r.Remaining > 0, cancellationToken);
-        return new DebtSummary(items, outstanding, open);
+        var q = Debts();
+        if (status == "Settled") q = q.Where(s => s.DebtPaid >= s.DebtAmount);
+        else if (status == "Partial") q = q.Where(s => s.DebtPaid > 0 && s.DebtPaid < s.DebtAmount);
+        else if (status == "Open") q = q.Where(s => s.DebtPaid == 0);
+        if (!string.IsNullOrWhiteSpace(search)) { var t = search.Trim(); q = q.Where(s => s.DebtCustomerName!.Contains(t) || s.InvoiceNumber.Contains(t)); }
+        var sales = await q.OrderByDescending(s => s.PaidAt ?? s.CreatedAt).Take(500).ToListAsync(cancellationToken);
+        var outstanding = await Debts().Where(s => s.DebtPaid < s.DebtAmount).SumAsync(s => (decimal?)(s.DebtAmount - s.DebtPaid), cancellationToken) ?? 0m;
+        var open = await Debts().CountAsync(s => s.DebtPaid < s.DebtAmount, cancellationToken);
+        return new DebtSummary(sales.Select(ToRow).ToList(), outstanding, open);
     }
 
     public async Task<DebtDetail?> GetAsync(Guid saleId, CancellationToken cancellationToken = default)
     {
-        var debt = await Rows().FirstOrDefaultAsync(r => r.SaleId == saleId, cancellationToken);
-        if (debt is null) return null;
+        var sale = await Debts().FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
+        if (sale is null) return null;
         var payments = await _db.DebtPayments.AsNoTracking().Where(p => p.SaleId == saleId).OrderBy(p => p.CreatedAt)
             .Select(p => new DebtPaymentRow(p.Id, p.Amount, p.CreatedAt, p.Note)).ToListAsync(cancellationToken);
-        return new DebtDetail(debt, payments);
+        return new DebtDetail(ToRow(sale), payments);
     }
 }
