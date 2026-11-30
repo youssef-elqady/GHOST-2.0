@@ -123,4 +123,26 @@ public sealed class DebtsHandlerTests
         var (h, _, _, _, _, _) = Setup();
         Assert.False((await h.RecordPaymentAsync(new RecordDebtPaymentCommand(Guid.NewGuid(), 5m, Admin, null, "d"))).IsSuccess);
     }
+
+    [Fact]
+    public async Task KeyReusedForADifferentAmount_IsRefused()
+    {
+        var (h, store, _, sale, _, _) = Setup();
+        await h.RecordPaymentAsync(new RecordDebtPaymentCommand(sale.Id, 10m, Admin, null, "same"));
+        var r = await h.RecordPaymentAsync(new RecordDebtPaymentCommand(sale.Id, 20m, Admin, null, "same"));
+        Assert.False(r.IsSuccess);
+        Assert.Single(store.Payments);
+    }
+
+    [Fact]
+    public async Task APaidDebtSale_CannotBeRefunded_AndTheDomainNeverLetsPaymentsExceedTheDebt()
+    {
+        var (h, _, shift, sale, _, _) = Setup();
+        await h.RecordPaymentAsync(new RecordDebtPaymentCommand(sale.Id, 10m, Admin, null, "r1"));
+        Assert.Equal(20m, sale.DebtRemaining);
+        Assert.Throws<GHOST.Domain.Exceptions.BusinessRuleValidationException>(() => sale.ApplyDebtPayment(20.01m));
+        var ex = Assert.Throws<GHOST.Domain.Exceptions.BusinessRuleValidationException>(() =>
+            sale.RefundAll(Admin, "سبب", false, shift, new Dictionary<Guid, Product>()));
+        Assert.Contains("debt payments", ex.Message);
+    }
 }

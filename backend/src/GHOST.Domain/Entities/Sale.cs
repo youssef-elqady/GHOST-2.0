@@ -140,6 +140,24 @@ public sealed class Sale : BaseEntity
 
     /// <summary>What was left unpaid at the till (Total minus the cash received). Zero for a fully paid invoice.</summary>
     public decimal DebtAmount { get; private set; }
+
+    /// <summary>What has been paid against the debt so far. A concurrency token: two payments racing for the same remainder cannot both succeed.</summary>
+    public decimal DebtPaid { get; private set; }
+
+    public decimal DebtRemaining => DebtAmount - DebtPaid;
+
+    public void ApplyDebtPayment(decimal amount)
+    {
+        if (Status == SaleStatus.Refunded)
+            throw new BusinessRuleValidationException("This invoice was refunded, so its debt is cancelled.");
+        if (DebtAmount <= 0)
+            throw new BusinessRuleValidationException("Debt was not found.");
+        if (DebtRemaining <= 0)
+            throw new BusinessRuleValidationException("This debt is already settled.");
+        if (amount > DebtRemaining)
+            throw new BusinessRuleValidationException($"The payment is more than the remaining debt ({DebtRemaining:N2}).");
+        DebtPaid += amount;
+    }
     public int PrintCount { get; private set; }
     public string? IdempotencyKey { get; private set; }
 
@@ -304,6 +322,9 @@ public sealed record DiscountInput(
     {
         if (Status != SaleStatus.Paid)
             throw new BusinessRuleValidationException("Only a paid invoice can be refunded.");
+
+        if (DebtPaid > 0)
+            throw new BusinessRuleValidationException("This invoice has debt payments recorded against it and cannot be refunded here. Settle it with the Admin manually.");
 
         // Cash is returned from the shift open NOW, not the invoice's own shift. Check before changing anything.
         if (cashShift.Status != ShiftStatus.Open)

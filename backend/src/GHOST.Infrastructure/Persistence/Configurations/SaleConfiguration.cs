@@ -25,6 +25,7 @@ public sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(x => x.Total).HasColumnType("decimal(18,2)");
         builder.Property(x => x.PaidTotal).HasColumnType("decimal(18,2)");
         builder.Property(x => x.DebtAmount).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.DebtPaid).HasColumnType("decimal(18,2)").IsConcurrencyToken();
         builder.Property(x => x.DebtCustomerName).HasMaxLength(Sale.MaxCustomerNameLength);
         builder.Property(x => x.DiscountReason).HasMaxLength(Sale.MaxReasonLength);
         builder.Property(x => x.IdempotencyKey).HasMaxLength(100);

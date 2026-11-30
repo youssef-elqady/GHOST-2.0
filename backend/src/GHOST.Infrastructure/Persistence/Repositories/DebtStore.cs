@@ -26,7 +26,7 @@ public sealed class DebtStore : IDebtStore
     private IQueryable<DebtRow> Rows()
         => from s in _db.Sales.AsNoTracking()
            where s.DebtAmount > 0 && s.Status != SaleStatus.Refunded
-           let paid = _db.DebtPayments.Where(p => p.SaleId == s.Id).Sum(p => (decimal?)p.Amount) ?? 0m
+           let paid = s.DebtPaid
            select new DebtRow(
                s.Id, s.InvoiceNumber, s.DebtCustomerName!, s.DebtAmount, paid, s.DebtAmount - paid,
                s.PaidAt ?? s.CreatedAt,

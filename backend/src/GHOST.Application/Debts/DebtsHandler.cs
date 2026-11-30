@@ -25,7 +25,7 @@ public sealed record DebtDetail(DebtRow Debt, IReadOnlyList<DebtPaymentRow> Paym
 
 public sealed record DebtSummary(IReadOnlyList<DebtRow> Items, decimal TotalOutstanding, int OpenCount);
 
-public sealed record RecordDebtPaymentCommand(Guid SaleId, decimal Amount, Guid AdminUserId, string? Note, string? IdempotencyKey);
+public sealed record RecordDebtPaymentCommand(Guid SaleId, decimal Amount, Guid AdminUserId, string? Note, string? IdempotencyKey, Guid? ShiftId = null);
 
 public interface IDebtStore
 {
@@ -70,7 +70,9 @@ public sealed class DebtsHandler
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
         if (key is not null && await _debts.GetByKeyAsync(command.AdminUserId, key, cancellationToken) is { } already)
         {
-            // The same tap sent twice: answer with the debt as it is now, change nothing.
+            // The same tap sent twice: answer with the debt as it is now, change nothing. A key reused for something else is refused.
+            if (already.SaleId != command.SaleId || already.Amount != command.Amount)
+                return Result<DebtRow>.Failure("This idempotency key was already used for a different debt payment.");
             var detail = await _debts.GetAsync(already.SaleId, cancellationToken);
             return detail is null ? Result<DebtRow>.Failure("Debt was not found.") : Result<DebtRow>.Success(detail.Debt);
         }
@@ -78,23 +80,16 @@ public sealed class DebtsHandler
         var sale = await _debts.GetSaleAsync(command.SaleId, cancellationToken);
         if (sale is null || sale.DebtAmount <= 0)
             return Result<DebtRow>.Failure("Debt was not found.");
-        if (sale.Status == SaleStatus.Refunded)
-            return Result<DebtRow>.Failure("This invoice was refunded, so its debt is cancelled.");
-
-        var paid = await _debts.PaidAsync(sale.Id, cancellationToken);
-        var remaining = sale.DebtAmount - paid;
-        if (remaining <= 0)
-            return Result<DebtRow>.Failure("This debt is already settled.");
-        if (command.Amount > remaining)
-            return Result<DebtRow>.Failure($"The payment is more than the remaining debt ({remaining:N2}).");
-
         var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
-        if (open.Count != 1)
+        var pick = command.ShiftId is { } wanted ? open.Where(x => x.Id == wanted).ToList() : open.ToList();
+        if (pick.Count != 1)
             return Result<DebtRow>.Failure("A debt payment goes into the drawer and needs exactly one open shift. Open a shift first.");
-        var shift = open[0];
+        var shift = pick[0];
+        var remaining = sale.DebtRemaining;
 
         try
         {
+            sale.ApplyDebtPayment(command.Amount);
             var paymentId = Guid.NewGuid();
             var movement = shift.RecordCash(
                 CashTransactionType.DebtPayment,
