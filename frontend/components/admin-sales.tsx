@@ -47,9 +47,9 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     {items.length > 0 && <section className="ui-card ui-card--padded sales-result-card"><header className="sales-result-heading"><h2>الفواتير</h2><span>{formatDigits(String(total), digits)} فاتورة مطابقة · الأحدث أولًا</span></header><div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
-        <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td>{statusLabel(s.status)}{(s.refundedAmount ?? 0) > 0 && <> · <span className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</span></>}</td>
-        <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
-        <td><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
+        <td data-label="رقم الفاتورة" className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td data-label="الوقت">{when(s.createdAt, timezone)}</td><td data-label="الكاشير">{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td data-label="الحالة">{statusLabel(s.status)}{(s.refundedAmount ?? 0) > 0 && <> · <span className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</span></>}</td>
+        <td data-label="الإجمالي" className="admin-mono">{formatCurrency(s.total, digits)}</td><td data-label="المدفوع" className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
+        <td data-label=""><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div></section>}
     {total > PAGE && <nav className="admin-pager" aria-label="التنقل بين الصفحات">
