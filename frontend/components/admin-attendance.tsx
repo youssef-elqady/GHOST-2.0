@@ -150,7 +150,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
   }, [token, range, staffUserId, kind, page])
 
   const timeline = state.data?.timeline
-  const staffRows = state.data?.staff ?? []
+  const staffRows = useMemo(() => state.data?.staff ?? [], [state.data?.staff])
   const shiftRows = state.data?.shifts ?? []
   const staffOptions = useMemo(
     () => (state.data?.users ?? []).filter((user) => user.isActive),
