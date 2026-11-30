@@ -12,8 +12,9 @@ export type ControlDevice = { id: string; name: string; apiStatus: string }
 export type TransferTarget = { id: string; name: string }
 
 /** Actions on a running session. The server enforces every rule (state, shift, rates); the UI shows its Arabic error. */
-export function SessionControls({ token, device, sessionId, shiftId, targets, onClose, onDone, onBill }: {
+export function SessionControls({ token, device, sessionId, shiftId, targets, onClose, onDone, onBill, onOpenProducts }: {
   onBill?: (sessionId: string) => void;
+  onOpenProducts?: (sessionId: string) => void;
   token: string; device: ControlDevice; sessionId: string | null; shiftId: string | null
   targets: TransferTarget[]; onClose: () => void; onDone: () => void
 }) {
@@ -52,6 +53,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
     {sessionId && !ended && <>
       <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} /></div>
       <SessionItemsPanel token={token} sessionId={sessionId} deviceName={device.name} />
+      {onOpenProducts && <button type="button" className="link-button" data-testid="open-full-products" onClick={() => { onOpenProducts(sessionId); onDone() }}>فتح صفحة المنتجات الكاملة لهذه الجلسة ←</button>}
       <div className="mode-buttons">
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>

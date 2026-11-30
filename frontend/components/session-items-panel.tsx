@@ -14,6 +14,7 @@ export function SessionItemsPanel({ token, sessionId, deviceName }: { token: str
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [search, setSearch] = useState('')
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
 
   useEffect(() => { getProducts(token).then((p) => setProducts(p.filter((x) => x.status === 'Active'))).catch(() => undefined) }, [token])
@@ -40,8 +41,9 @@ export function SessionItemsPanel({ token, sessionId, deviceName }: { token: str
 
   return <section className="session-items" aria-label="منتجات الجلسة">
     <h3>إضافة منتجات لهذه الجلسة{deviceName ? ` · ${deviceName}` : ''}</h3>
+    <input className="pos-search" aria-label="بحث عن منتج" placeholder="ابحث عن منتج" value={search} onChange={(e) => setSearch(e.target.value)} />
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
-    {groupProducts(products, sectionFilter).map((g) => <div key={g.id} className="session-items-section"><h4>{g.label}</h4>
+    {groupProducts(products.filter((x) => !search.trim() || x.name.toLowerCase().includes(search.trim().toLowerCase())), sectionFilter).map((g) => <div key={g.id} className="session-items-section"><h4>{g.label}</h4>
       <div className="session-items-grid">{g.categories.flatMap((c) => c.items).map((p) => {
         const out = p.trackStock && taken(p.id) >= p.stockQuantity
         return <button key={p.id} type="button" className="session-item-btn" disabled={busy || out} title={out ? 'نفد المخزون' : undefined} onClick={() => act(() => addSessionItem(token, sessionId, p.id, 1))}>

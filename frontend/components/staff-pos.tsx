@@ -8,7 +8,7 @@ import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
-import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { addSessionItem, removeSessionItem, checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
@@ -22,7 +22,12 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [receipt, setReceipt] = useState<ApiSale | null>(null)
   // One key per cart content: a retry after a timeout reuses it, so the server can never charge twice.
   const keyRef = useRef<string>(newIdempotencyKey())
-  const [sessionId, setSessionId] = useState(initialSessionId ?? '')
+  const [sessionId, setSessionId] = useState(initialSessionId && !initialSessionId.startsWith('run:') ? initialSessionId : '')
+  // A running session cannot be invoiced yet, but products can be added to it. They join its invoice when it ends.
+  const [runningId, setRunningId] = useState(initialSessionId?.startsWith('run:') ? initialSessionId.slice(4) : '')
+  const [runningSessions, setRunningSessions] = useState<ApiSessionSummary[]>([])
+  const [itemsRevision, setItemsRevision] = useState(0)
+  const [itemBusy, setItemBusy] = useState(false)
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
   const [received, setReceived] = useState('')
   const [receivedForReceipt, setReceivedForReceipt] = useState('')
@@ -34,13 +39,19 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountReason, setDiscountReason] = useState('')
   const [printing, setPrinting] = useState(false)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
+  const itemsSessionId = runningId || sessionId
   useEffect(() => {
-    if (!sessionId) return
+    if (!itemsSessionId) return
     let cancelled = false
-    listSessionItems(token, sessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => undefined)
+    listSessionItems(token, itemsSessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [token, sessionId])
-  const sessionItemsShown = sessionId ? sessionItems : []
+  }, [token, itemsSessionId, itemsRevision])
+  useEffect(() => {
+    let cancelled = false
+    listSessions(token, { status: 'Active', pageSize: 100 }).then((page) => { if (!cancelled) setRunningSessions(page.items.filter((x) => !x.needsReview && !x.isVoided)) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [token, receipt, itemsRevision])
+  const sessionItemsShown = itemsSessionId ? sessionItems : []
   const sessionItemsTotal = sessionItemsShown.reduce((sum, i) => sum + i.lineTotal, 0)
 
   useEffect(() => {
@@ -96,6 +107,23 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     }
   }
 
+  const inCart = (id: string) => runningId ? sessionItems.filter((i) => i.productId === id).reduce((n, i) => n + i.quantity, 0) : (cart[id] ?? 0)
+  async function itemAction(action: () => Promise<unknown>) {
+    if (itemBusy) return
+    setItemBusy(true); setError('')
+    try { await action(); setItemsRevision((r) => r + 1); getProducts(token).then(setProducts).catch(() => undefined) }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') }
+    finally { setItemBusy(false) }
+  }
+  function pickProduct(id: string) { if (runningId) void itemAction(() => addSessionItem(token, runningId, id, 1)); else change(id, 1) }
+  function chooseSession(value: string) {
+    setReceipt(null); setError(''); setSessionItems([])
+    if (value.startsWith('run:')) { setRunningId(value.slice(4)); setSessionId(''); setCart({}) } else { setRunningId(''); setSessionId(value) }
+    touchCheckout()
+  }
+  const deviceOf = (s?: ApiSessionSummary) => (s?.currentDeviceId && deviceNames[s.currentDeviceId]) || 'جلسة'
+  const timeOf = (s: ApiSessionSummary) => new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
+
   function change(id: string, delta: number) {
     keyRef.current = newIdempotencyKey() // cart changed: this is a different sale
     setReceipt(null)
@@ -141,7 +169,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
-    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= (cart[pick.id] ?? 0))) { change(pick.id, 1); setSearch('') } }} />
+    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
@@ -150,9 +178,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       {g.categories.map((c) => <div key={c.name} className="pos-category">
         {g.categories.length > 1 && <h3>{c.name}</h3>}
         <div className="pos-grid">{c.items.map((p) => {
-      const out = p.trackStock && p.stockQuantity <= (cart[p.id] ?? 0)
-      const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? ((cart[p.id] ?? 0) > 0 ? 'كل المتاح في السلة' : 'نفد المخزون') : ''
-      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out} title={reason || undefined} onClick={() => change(p.id, 1)}>
+      const out = p.trackStock && p.stockQuantity <= inCart(p.id)
+      const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
+      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
         <span className="pos-name">{p.name}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
         {out && <small className="pos-reason">{reason}</small>}
@@ -163,17 +191,23 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     </div>
     <section className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
-      {lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}
+      {runningId && <div className="notice-bar" data-testid="running-session-note"><div><strong>تضيف الآن إلى جلسة جارية</strong><p>كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p></div></div>}
+      {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}
+      {runningId && sessionItems.map((i) => <div key={i.id} className="pos-line" data-testid="running-item-row"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span className="pos-line-total">{money(i.lineTotal)}</span><button aria-label="حذف" className="pos-del" disabled={itemBusy} onClick={() => itemAction(() => removeSessionItem(token, runningId, i.id))}><Trash2 size={14} /></button></div>)}
+      {!runningId && lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}
       {lines.map((l) => <div key={l.product.id} className="pos-line"><span className="pos-line-name">{l.product.name}<small>{money(l.product.salePrice)}</small></span>
         <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
-      {sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
-      <label className="pos-session">ربط بجلسة منتهية (اختياري)
-        <select value={sessionId} onChange={(e) => { setSessionId(e.target.value); touchCheckout() }}>
-          <option value="">بدون جلسة</option>
-          {doneSessions.map((s) => <option key={s.id} value={s.id}>{s.currentDeviceId && deviceNames[s.currentDeviceId] ? `${deviceNames[s.currentDeviceId]} · ` : ''}بدأت {new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</option>)}
+      {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
+      <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
+        <select value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
+          <option value="">بدون جلسة (بيع مباشر)</option>
+          {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
+          {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
         </select></label>
+      {runningId && sessionItems.length > 0 && <p className="pos-total"><span>إجمالي منتجات الجلسة</span><b>{money(sessionItemsTotal)}</b></p>}
+      {!runningId && <>
       {isAdmin && <div className="form-grid">
         <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
@@ -187,6 +221,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
+      </>}
     </section>
     </div>
   </div>
