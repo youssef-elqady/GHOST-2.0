@@ -38,3 +38,9 @@ Findings already present at baseline:
 - These changes on the venue's Windows/Electron computer or physical barcode scanner.
 - The new branch in real API + SQL + browser CI. The inherited head has a green prior-branch run, which is not proof for later changes.
 - Full Phase 2-5 completion. No final readiness claim.
+
+## Phase 2a: shared dialog foundation
+
+Reviewed and integrated the replacement accessibility patch, not the earlier scanner-timing version. Shared focus hook preserves Escape, traps Tab, contains background focus, associates the first heading, and supports an optional return-focus target. A shared Drawer/DrawerMore is available; screen migration and Drawer browser verification are still pending. Added native `summary` elements to the focusable set so the More control will be keyboard reachable.
+
+Verification after this task: tsc exit 0; eslint exit 0 with 12 warnings; 37/37 tests; next build exit 0. Production Next.js and Chrome at 1366x768, using explicit mocked API fixtures only: heading association, 16 Tab presses contained, attempted programmatic background focus redirected, scanner-like digit typing did not reach the background input, Escape closes, focus returns to the opener. Screenshot inspected: `calm-dialog-fixture.png`. This is NOT a real API/SQL, physical scanner, or Windows/Electron check. No printable-key interception or scanner timing thresholds were added.
