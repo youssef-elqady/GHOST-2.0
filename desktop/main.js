@@ -1,0 +1,617 @@
+'use strict'
+
+/**
+ * GHOST desktop shell.
+ *
+ * Wraps the local GHOST frontend (Next.js on 127.0.0.1:3000) in its own Windows
+ * window, so the venue PC opens GHOST like an application instead of a browser tab.
+ *
+ * Rules this file is built around (Youssef's Electron decision, 25 Nov 2026):
+ *  - Two independent windows on the same PC: Staff and Admin, open at the same time.
+ *  - Every window has its own cookie store, so one login never leaks into the other
+ *    window (the browser version shares one `ghost_refresh` cookie across tabs).
+ *  - Login does not survive a full close of the app: both cookie stores are in-memory
+ *    (no `persist:` prefix on the partition), so nothing is written to disk.
+ *  - The backend stays a Windows Service and the frontend keeps running on its own.
+ *    This shell never starts, stops or restarts them; it only checks they are up and
+ *    shows a clear waiting screen when they are not.
+ *  - Nothing financial happens here. The shell loads the same pages the browser does.
+ */
+
+const { app, BrowserWindow, Menu, ipcMain, session, shell, dialog, nativeTheme, screen } = require('electron')
+const path = require('node:path')
+const fs = require('node:fs')
+const http = require('node:http')
+const https = require('node:https')
+
+const pkg = require('./package.json')
+
+const APP_VERSION = pkg.version
+const APP_ID = 'com.ghost.venue'
+
+const DEFAULT_CONFIG = {
+  frontendUrl: 'http://127.0.0.1:3000',
+  apiUrl: 'http://127.0.0.1:5153',
+  healthPath: '/health/ready'
+}
+
+const ROLES = {
+  staff: {
+    key: 'staff',
+    label: 'شاشة الموظف',
+    description: 'الأجهزة، الجلسات، البيع، الشيفت',
+    route: '/',
+    partition: 'ghost-staff',
+    icon: 'icon-staff.png',
+    windowTitle: 'GHOST — شاشة الموظف'
+  },
+  admin: {
+    key: 'admin',
+    label: 'شاشة الإدارة',
+    description: 'التقارير، الشيفتات، المخزون، الإعدادات',
+    route: '/admin',
+    partition: 'ghost-admin',
+    icon: 'icon-admin.png',
+    windowTitle: 'GHOST — شاشة الإدارة'
+  }
+}
+
+/** @type {Record<string, BrowserWindow|null>} */
+const roleWindows = { staff: null, admin: null }
+/** webContents id -> role, so IPC can tell which window asked. */
+const roleByContents = new Map()
+/** @type {BrowserWindow|null} */
+let pickerWindow = null
+let servicesTimer = null
+let lastServices = null
+let quitting = false
+
+// ---------------------------------------------------------------- config ----
+
+function readArgvValue(argv, name) {
+  const prefix = `--${name}=`
+  const hit = argv.find((arg) => arg.startsWith(prefix))
+  return hit ? hit.slice(prefix.length) : null
+}
+
+function readJsonConfig() {
+  const candidates = [
+    path.join(path.dirname(app.getPath('exe')), 'desktop.config.json'),
+    path.join(app.getPath('userData'), 'desktop.config.json')
+  ]
+  for (const file of candidates) {
+    try {
+      if (fs.existsSync(file)) {
+        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+        return { config: parsed, file }
+      }
+    } catch (error) {
+      log(`desktop.config.json at ${file} could not be read: ${error.message}`)
+    }
+  }
+  return { config: {}, file: null }
+}
+
+function normalizeUrl(value, fallback) {
+  const raw = String(value || '').trim()
+  if (!raw) return fallback
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`
+  try {
+    const url = new URL(withScheme)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return fallback
+  }
+}
+
+const jsonConfig = readJsonConfig().config || {}
+
+const config = {
+  frontendUrl: normalizeUrl(
+    readArgvValue(process.argv, 'url') || process.env.GHOST_URL || jsonConfig.frontendUrl,
+    DEFAULT_CONFIG.frontendUrl
+  ),
+  apiUrl: normalizeUrl(
+    readArgvValue(process.argv, 'api') || process.env.GHOST_API_URL || jsonConfig.apiUrl,
+    DEFAULT_CONFIG.apiUrl
+  ),
+  healthPath: jsonConfig.healthPath || DEFAULT_CONFIG.healthPath
+}
+
+/** Role baked into this build (a Staff-only or Admin-only exe), else null. */
+function bakedRole() {
+  const fromArgv = readArgvValue(process.argv, 'role') || process.env.GHOST_ROLE || pkg.ghostRole
+  if (!fromArgv) return null
+  const key = String(fromArgv).trim().toLowerCase()
+  return ROLES[key] ? key : null
+}
+
+// --------------------------------------------------------------- logging ----
+
+let logFile = null
+
+function log(message) {
+  const line = `${new Date().toISOString()} ${message}\n`
+  try {
+    if (!logFile) {
+      const dir = path.join(app.getPath('userData'), 'logs')
+      fs.mkdirSync(dir, { recursive: true })
+      logFile = path.join(dir, 'desktop.log')
+      if (fs.existsSync(logFile) && fs.statSync(logFile).size > 1_000_000) {
+        fs.renameSync(logFile, `${logFile}.1`)
+      }
+    }
+    fs.appendFileSync(logFile, line)
+  } catch {
+    // Logging must never take the app down.
+  }
+}
+
+// -------------------------------------------------------------- services ----
+
+function probe(url, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    const started = Date.now()
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve({ ...result, ms: Date.now() - started })
+    }
+    let request
+    try {
+      const client = url.startsWith('https:') ? https : http
+      request = client.get(url, { timeout: timeoutMs, headers: { 'user-agent': `GHOST-Desktop/${APP_VERSION}` } }, (response) => {
+        let body = ''
+        response.setEncoding('utf8')
+        response.on('data', (chunk) => {
+          if (body.length < 4096) body += chunk
+        })
+        response.on('end', () => finish({
+          ok: response.statusCode >= 200 && response.statusCode < 400,
+          status: response.statusCode,
+          body: body.slice(0, 400)
+        }))
+        response.on('error', (error) => finish({ ok: false, error: error.code || error.message }))
+      })
+      request.on('timeout', () => {
+        request.destroy(new Error('timeout'))
+      })
+      request.on('error', (error) => finish({ ok: false, error: error.code || error.message }))
+    } catch (error) {
+      finish({ ok: false, error: error.code || error.message })
+    }
+  })
+}
+
+async function checkServices() {
+  const [api, frontend] = await Promise.all([
+    probe(config.apiUrl + config.healthPath, 2500),
+    probe(config.frontendUrl, 2500)
+  ])
+  const apiReady = api.ok && /"?ready"?/i.test(api.body || '')
+  return {
+    checkedAt: new Date().toISOString(),
+    api: {
+      ok: apiReady,
+      detail: api.ok ? (apiReady ? 'ready' : 'starting') : (api.error || `HTTP ${api.status}`)
+    },
+    frontend: {
+      ok: frontend.ok,
+      detail: frontend.ok ? 'ready' : (frontend.error || `HTTP ${frontend.status}`)
+    },
+    config
+  }
+}
+
+function broadcastServices(state) {
+  lastServices = state
+  if (pickerWindow && !pickerWindow.isDestroyed()) {
+    pickerWindow.webContents.send('ghost:services', state)
+  }
+}
+
+function startServiceWatch() {
+  if (servicesTimer) return
+  const tick = async () => {
+    try {
+      broadcastServices(await checkServices())
+    } catch (error) {
+      log(`service check failed: ${error.message}`)
+    }
+  }
+  tick()
+  servicesTimer = setInterval(tick, 4000)
+}
+
+function stopServiceWatch() {
+  if (servicesTimer) {
+    clearInterval(servicesTimer)
+    servicesTimer = null
+  }
+}
+
+// -------------------------------------------------------- window state ------
+
+const stateFile = () => path.join(app.getPath('userData'), 'window-state.json')
+
+function loadWindowState() {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile(), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+let windowState = loadWindowState()
+
+function saveWindowState(key, win) {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) return
+  const bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds()
+  windowState = { ...windowState, [key]: { ...bounds, maximized: win.isMaximized() } }
+  try {
+    fs.writeFileSync(stateFile(), JSON.stringify(windowState, null, 2))
+  } catch (error) {
+    log(`window state not saved: ${error.message}`)
+  }
+}
+
+function boundsOnScreen(key, fallback) {
+  const saved = windowState[key]
+  if (!saved || !Number.isFinite(saved.width) || !Number.isFinite(saved.height)) return fallback
+  const visible = screen.getAllDisplays().some((display) => {
+    const area = display.workArea
+    const insideX = saved.x >= area.x - 40 && saved.x < area.x + area.width - 80
+    const insideY = saved.y >= area.y - 40 && saved.y < area.y + area.height - 80
+    return insideX && insideY
+  })
+  if (!visible) return fallback
+  return { x: saved.x, y: saved.y, width: Math.max(saved.width, 900), height: Math.max(saved.height, 600) }
+}
+
+// ---------------------------------------------------------- window setup ----
+
+function hardenWebContents(contents) {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isInternalUrl(url)) {
+      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
+    }
+    if (/^https?:/i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (event, url) => {
+    if (isInternalUrl(url)) return
+    event.preventDefault()
+    if (/^https?:/i.test(url)) shell.openExternal(url)
+  })
+  contents.on('will-attach-webview', (event) => event.preventDefault())
+  contents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  contents.session.setPermissionCheckHandler(() => false)
+}
+
+function isInternalUrl(url) {
+  try {
+    const target = new URL(url)
+    const frontend = new URL(config.frontendUrl)
+    if (target.origin === frontend.origin) return true
+    if (target.protocol === 'file:') return true
+    return false
+  } catch {
+    return false
+  }
+}
+
+function roleSession(role) {
+  // No `persist:` prefix: the cookie store lives in memory only, so a full app
+  // close really does end the login, and the two roles never share a cookie.
+  return session.fromPartition(ROLES[role].partition)
+}
+
+function offlinePage(win, role) {
+  win.loadFile(path.join(__dirname, 'renderer', 'offline.html'), {
+    query: {
+      role,
+      target: config.frontendUrl + ROLES[role].route,
+      api: config.apiUrl + config.healthPath
+    }
+  })
+}
+
+async function loadRolePage(win, role) {
+  const target = config.frontendUrl + ROLES[role].route
+  const frontend = await probe(target, 2500)
+  if (win.isDestroyed()) return
+  if (frontend.ok) {
+    win.loadURL(target)
+  } else {
+    log(`frontend not reachable (${frontend.error || frontend.status}); showing waiting screen for ${role}`)
+    offlinePage(win, role)
+  }
+}
+
+function createRoleWindow(role) {
+  const meta = ROLES[role]
+  const fallback = { width: 1440, height: 900 }
+  const win = new BrowserWindow({
+    ...boundsOnScreen(role, fallback),
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    backgroundColor: '#0e0e0d',
+    title: meta.windowTitle,
+    icon: path.join(__dirname, 'build', meta.icon),
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: meta.partition,
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: !app.isPackaged || process.argv.includes('--devtools')
+    }
+  })
+
+  win.once('ready-to-show', () => {
+    win.show()
+    if (windowState[role] && windowState[role].maximized) win.maximize()
+  })
+
+  roleByContents.set(win.webContents.id, role)
+  win.on('page-title-updated', (event) => event.preventDefault())
+  win.on('close', () => saveWindowState(role, win))
+  win.on('closed', () => {
+    roleByContents.delete(win.webContents.id)
+    roleWindows[role] = null
+    log(`window closed: ${role}`)
+  })
+
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return
+    log(`load failed for ${role}: ${errorCode} ${errorDescription} ${validatedURL}`)
+    offlinePage(win, role)
+  })
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log(`renderer gone for ${role}: ${details.reason}`)
+    if (quitting || win.isDestroyed()) return
+    setTimeout(() => {
+      if (!win.isDestroyed()) loadRolePage(win, role)
+    }, 1200)
+  })
+
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
+      event.preventDefault()
+      loadRolePage(win, role)
+    } else if (input.key === 'F11') {
+      event.preventDefault()
+      win.setFullScreen(!win.isFullScreen())
+    } else if (input.control && input.shift && input.key.toLowerCase() === 'i') {
+      if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools()
+      else win.webContents.openDevTools({ mode: 'detach' })
+    }
+  })
+
+  roleSession(role)
+  hardenWebContents(win.webContents)
+  loadRolePage(win, role)
+  return win
+}
+
+function openRole(role) {
+  const key = String(role || '').toLowerCase()
+  if (!ROLES[key]) return false
+  const existing = roleWindows[key]
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore()
+    existing.show()
+    existing.focus()
+    return true
+  }
+  roleWindows[key] = createRoleWindow(key)
+  log(`window opened: ${key}`)
+  return true
+}
+
+function focusPicker() {
+  if (pickerWindow && !pickerWindow.isDestroyed()) {
+    if (pickerWindow.isMinimized()) pickerWindow.restore()
+    pickerWindow.show()
+    pickerWindow.focus()
+    return
+  }
+  createPickerWindow()
+}
+
+function createPickerWindow() {
+  pickerWindow = new BrowserWindow({
+    width: 1000,
+    height: 700,
+    minWidth: 880,
+    minHeight: 640,
+    show: false,
+    resizable: true,
+    backgroundColor: '#0e0e0d',
+    title: 'GHOST',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: !app.isPackaged || process.argv.includes('--devtools')
+    }
+  })
+
+  pickerWindow.once('ready-to-show', () => pickerWindow.show())
+  pickerWindow.on('closed', () => {
+    pickerWindow = null
+  })
+
+  pickerWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    if (input.key === '1') openRole('staff')
+    else if (input.key === '2') openRole('admin')
+    else if (input.key === 'Escape') pickerWindow.close()
+    else if (input.key === 'F11') {
+      event.preventDefault()
+      pickerWindow.setFullScreen(!pickerWindow.isFullScreen())
+    }
+  })
+
+  hardenWebContents(pickerWindow.webContents)
+  pickerWindow.loadFile(path.join(__dirname, 'renderer', 'picker.html'))
+  if (lastServices) pickerWindow.webContents.once('did-finish-load', () => broadcastServices(lastServices))
+}
+
+// ---------------------------------------------------------------- menu ------
+
+function buildMenu() {
+  const roleItems = Object.values(ROLES).map((role) => ({
+    label: role.label,
+    click: () => openRole(role.key)
+  }))
+  return Menu.buildFromTemplate([
+    {
+      label: 'الشاشات',
+      submenu: [
+        ...roleItems,
+        { type: 'separator' },
+        { label: 'اختيار الشاشة', click: () => focusPicker() },
+        { type: 'separator' },
+        { label: 'إغلاق النافذة', role: 'close' },
+        { label: 'خروج من GHOST', click: () => app.quit() }
+      ]
+    },
+    {
+      label: 'عرض',
+      submenu: [
+        { label: 'إعادة تحميل', role: 'reload' },
+        { label: 'تكبير', role: 'zoomIn' },
+        { label: 'تصغير', role: 'zoomOut' },
+        { label: 'حجم طبيعي', role: 'resetZoom' },
+        { type: 'separator' },
+        { label: 'ملء الشاشة', role: 'togglefullscreen' }
+      ]
+    },
+    {
+      label: 'مساعدة',
+      submenu: [
+        { label: `الإصدار ${APP_VERSION}`, enabled: false },
+        {
+          label: 'فتح مجلد السجلات',
+          click: () => shell.openPath(path.join(app.getPath('userData'), 'logs'))
+        },
+        {
+          label: 'معلومات التشغيل',
+          click: () => dialog.showMessageBox({
+            type: 'info',
+            title: 'GHOST',
+            message: `GHOST ${APP_VERSION}`,
+            detail: `الشاشة: ${config.frontendUrl}\nخدمة GHOST: ${config.apiUrl}\nالنوافذ: ${Object.keys(roleWindows).filter((key) => roleWindows[key]).join(', ') || 'مفيش'}`,
+            buttons: ['تمام']
+          })
+        }
+      ]
+    }
+  ])
+}
+
+// ------------------------------------------------------------- lifecycle ----
+
+const requestedRole = bakedRole()
+const gotLock = app.requestSingleInstanceLock({ role: requestedRole || '' })
+
+if (!gotLock) {
+  // A GHOST window is already running: the first instance takes over and focuses
+  // the requested role window (or the picker) instead of opening a second copy.
+  app.quit()
+} else {
+  app.setAppUserModelId(APP_ID)
+  nativeTheme.themeSource = 'dark'
+
+  app.on('second-instance', (_event, argv) => {
+    const role = readArgvValue(argv, 'role')
+    if (role && ROLES[role]) openRole(role)
+    else focusPicker()
+  })
+
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(buildMenu())
+    log(`started v${APP_VERSION}; frontend=${config.frontendUrl} api=${config.apiUrl} role=${requestedRole || 'picker'}`)
+    startServiceWatch()
+    if (requestedRole) openRole(requestedRole)
+    else createPickerWindow()
+  })
+
+  app.on('window-all-closed', () => {
+    // Windows: closing every window ends the app. The services keep running.
+    app.quit()
+  })
+
+  app.on('before-quit', () => {
+    quitting = true
+    stopServiceWatch()
+    for (const key of Object.keys(roleWindows)) {
+      const win = roleWindows[key]
+      if (win && !win.isDestroyed()) saveWindowState(key, win)
+    }
+  })
+
+  app.on('will-quit', async () => {
+    // Belt and braces: wipe both cookie stores so nothing survives the close.
+    for (const role of Object.keys(ROLES)) {
+      try {
+        await session.fromPartition(ROLES[role].partition).clearStorageData()
+      } catch (error) {
+        log(`could not clear ${role} storage: ${error.message}`)
+      }
+    }
+  })
+
+  process.on('uncaughtException', (error) => {
+    log(`uncaught: ${error.stack || error.message}`)
+    if (app.isReady()) {
+      dialog.showErrorBox('GHOST', `حصل خطأ في البرنامج واتسجل في اللوج.\n${error.message}`)
+    }
+  })
+}
+
+// ------------------------------------------------------------------ ipc -----
+
+ipcMain.handle('ghost:state', async () => ({
+  version: APP_VERSION,
+  role: requestedRole,
+  config,
+  roles: Object.values(ROLES).map(({ key, label, description }) => ({ key, label, description })),
+  services: lastServices || await checkServices(),
+  windowRoles: Object.keys(roleWindows).filter((key) => roleWindows[key] && !roleWindows[key].isDestroyed())
+}))
+
+ipcMain.handle('ghost:open-role', (_event, role) => openRole(role))
+
+ipcMain.handle('ghost:recheck', async () => {
+  const state = await checkServices()
+  broadcastServices(state)
+  return state
+})
+
+ipcMain.handle('ghost:retry', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win || win.isDestroyed()) return false
+  const role = roleByContents.get(event.sender.id) || 'staff'
+  await loadRolePage(win, role)
+  return true
+})
+
+ipcMain.handle('ghost:quit', () => app.quit())
+ipcMain.handle('ghost:close-window', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (win && !win.isDestroyed()) win.close()
+})
+ipcMain.handle('ghost:open-logs', () => shell.openPath(path.join(app.getPath('userData'), 'logs')))

@@ -1,0 +1,14 @@
+# Admin-only build: opens the Admin window directly (no role picker), own icon.
+extends: ./electron-builder.yml
+extraMetadata:
+  ghostRole: admin
+win:
+  target:
+    - target: portable
+      arch: [x64]
+  icon: build/icon-admin.ico
+  artifactName: GHOST-Admin-${version}-portable.${ext}
+  signAndEditExecutable: true
+portable:
+  artifactName: GHOST-Admin-${version}-portable.${ext}
+  requestExecutionLevel: user

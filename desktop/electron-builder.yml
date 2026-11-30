@@ -1,0 +1,44 @@
+# GHOST desktop build (Windows). Run on Windows or on a windows-latest CI runner:
+#   npm ci && npm run dist
+# Produces dist/GHOST-<version>-portable.exe (single file, no install) and
+# dist/win-unpacked/ (the same app as a folder, for the installer in Phase 3).
+appId: com.ghost.venue
+productName: GHOST
+copyright: GHOST — Youssef Elqady
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - main.js
+  - preload.js
+  - package.json
+  - renderer/**/*
+  - build/*.png
+
+asar: true
+compression: normal
+
+win:
+  target:
+    - target: portable
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: GHOST-${version}-portable.${ext}
+  # No code signing certificate yet: the venue PC opens the file from the installer
+  # media, and Windows SmartScreen will warn on an unsigned exe. Phase 3 decides
+  # whether to buy a certificate.
+  signAndEditExecutable: true
+
+portable:
+  artifactName: GHOST-${version}-portable.${ext}
+  requestExecutionLevel: user
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: GHOST
+  artifactName: GHOST-Setup-${version}.${ext}

@@ -1,0 +1,14 @@
+# Staff-only build: opens the Staff window directly (no role picker), own icon.
+extends: ./electron-builder.yml
+extraMetadata:
+  ghostRole: staff
+win:
+  target:
+    - target: portable
+      arch: [x64]
+  icon: build/icon-staff.ico
+  artifactName: GHOST-Staff-${version}-portable.${ext}
+  signAndEditExecutable: true
+portable:
+  artifactName: GHOST-Staff-${version}-portable.${ext}
+  requestExecutionLevel: user

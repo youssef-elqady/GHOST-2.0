@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'" />
+  <title>GHOST</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <div class="waiting">
+    <div class="waiting-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <span class="role-name" id="role-name">شاشة GHOST</span>
+      <h1>بنجهّز الشاشة…</h1>
+      <p>
+        خدمة GHOST على الجهاز لسه بتقوم، والشاشة هتفتح لوحدها أول ما تبقى جاهزة.
+        <br />
+        لو استمرت أكتر من دقيقة، كلّم المسؤول.
+      </p>
+
+      <div class="details" aria-label="حالة الخدمات">
+        <div><span>الشاشة</span><b id="detail-target">—</b></div>
+        <div><span>خدمة GHOST</span><b id="detail-api">—</b></div>
+      </div>
+
+      <div class="actions">
+        <button class="button button--primary" id="retry" type="button">إعادة المحاولة الآن</button>
+        <button class="button button--ghost" id="close" type="button">إغلاق النافذة</button>
+      </div>
+
+      <div class="attempt" id="attempt">بيحاول تلقائيًا كل 5 ثواني</div>
+    </div>
+  </div>
+
+  <script src="offline.js"></script>
+</body>
+</html>

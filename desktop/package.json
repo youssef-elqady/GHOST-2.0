@@ -1,0 +1,22 @@
+{
+  "name": "ghost-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GHOST desktop shell (Electron) for the single venue PC: Staff and Admin windows side by side.",
+  "author": "GHOST",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:staff": "electron . --role=staff",
+    "start:admin": "electron . --role=admin",
+    "dist": "electron-builder --win --x64 --config electron-builder.yml",
+    "dist:staff": "electron-builder --win --x64 --config electron-builder.staff.yml",
+    "dist:admin": "electron-builder --win --x64 --config electron-builder.admin.yml",
+    "dist:all": "npm run dist && npm run dist:staff && npm run dist:admin"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

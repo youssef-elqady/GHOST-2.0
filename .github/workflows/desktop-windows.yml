@@ -1,0 +1,48 @@
+name: Desktop (Windows exe)
+
+# Builds the GHOST desktop app (Electron shell) on a real Windows runner and
+# uploads the .exe files as a downloadable artifact. Nothing here touches the
+# database, the API or the frontend build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/auth03-refresh-tokens]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Build the three exe files (picker, Staff, Admin)
+        run: npm run dist:all
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Show what was built
+        run: Get-ChildItem dist | Select-Object Name, Length
+        shell: pwsh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOST-desktop-windows
+          path: |
+            desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

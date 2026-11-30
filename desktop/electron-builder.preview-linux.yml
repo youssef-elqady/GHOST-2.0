@@ -1,0 +1,18 @@
+# Preview build for a Linux machine: same Windows app, but electron-builder cannot
+# edit the .exe resources (icon + version info) without Wine, so it skips that step.
+# The result runs on Windows and is useful for checking the shell; the icon inside
+# the .exe file itself is the Electron default until a Windows build runs.
+extends: ./electron-builder.yml
+directories:
+  output: dist-preview
+  buildResources: build
+win:
+  target:
+    - target: portable
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: GHOST-${version}-portable-preview.${ext}
+  signAndEditExecutable: false
+portable:
+  artifactName: GHOST-${version}-portable-preview.${ext}
+  requestExecutionLevel: user
