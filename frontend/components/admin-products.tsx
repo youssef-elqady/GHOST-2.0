@@ -73,7 +73,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <td className="admin-mono" data-testid="product-margin" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
         <td className="admin-mono" data-testid="product-staff-price" style={p.staffPrice != null && p.avgCost > 0 && p.staffPrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.staffPrice != null ? formatCurrency(p.staffPrice, digits) : '—'}</td>
         <td>{p.trackStock ? formatDigits(String(p.stockQuantity), digits) : 'غير متتبع'}</td><td>{productStatus(p.status)}</td>
-        <td>
+        <td className="product-actions-cell">
           <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</button>{' '}
           <button type="button" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</button>{' '}
           <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.' })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
