@@ -5,7 +5,7 @@ name: Browser end-to-end (throwaway DB)
 on:
   workflow_dispatch:
   push:
-    branches: [feature/auth03-refresh-tokens]
+    branches: [feature/auth03-refresh-tokens, wip/f2-quote]
     paths: ["frontend/**", "e2e/**", "backend/**", ".github/workflows/e2e-browser.yml"]
 
 permissions:
