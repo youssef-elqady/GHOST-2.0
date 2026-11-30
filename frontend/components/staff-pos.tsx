@@ -191,7 +191,13 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     </div>
     <section className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
-      {runningId && <div className="notice-bar" data-testid="running-session-note"><div><strong>تضيف الآن إلى جلسة جارية</strong><p>كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p></div></div>}
+      <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
+        <select value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
+          <option value="">بدون جلسة (بيع مباشر)</option>
+          {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
+          {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
+        </select></label>
+      {runningId && <p className="modal-note" data-testid="running-session-note"><strong>تضيف الآن إلى جلسة جارية.</strong> كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p>}
       {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}
       {runningId && sessionItems.map((i) => <div key={i.id} className="pos-line" data-testid="running-item-row"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span className="pos-line-total">{money(i.lineTotal)}</span><button aria-label="حذف" className="pos-del" disabled={itemBusy} onClick={() => itemAction(() => removeSessionItem(token, runningId, i.id))}><Trash2 size={14} /></button></div>)}
       {!runningId && lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}
@@ -200,12 +206,6 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
       {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
-      <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
-        <select value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
-          <option value="">بدون جلسة (بيع مباشر)</option>
-          {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
-          {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
-        </select></label>
       {runningId && sessionItems.length > 0 && <p className="pos-total"><span>إجمالي منتجات الجلسة</span><b>{money(sessionItemsTotal)}</b></p>}
       {!runningId && <>
       {isAdmin && <div className="form-grid">
