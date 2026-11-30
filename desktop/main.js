@@ -29,6 +29,10 @@ const pkg = require('./package.json')
 const APP_VERSION = pkg.version
 const APP_ID = 'com.ghost.venue'
 
+// Keep the data folder name stable between a dev run and the packaged app, and set
+// it before anything reads app.getPath('userData').
+app.setName('GHOST')
+
 const DEFAULT_CONFIG = {
   frontendUrl: 'http://127.0.0.1:3000',
   apiUrl: 'http://127.0.0.1:5153',
@@ -358,11 +362,13 @@ function createRoleWindow(role) {
     if (windowState[role] && windowState[role].maximized) win.maximize()
   })
 
-  roleByContents.set(win.webContents.id, role)
+  const contentsId = win.webContents.id
+  roleByContents.set(contentsId, role)
   win.on('page-title-updated', (event) => event.preventDefault())
   win.on('close', () => saveWindowState(role, win))
   win.on('closed', () => {
-    roleByContents.delete(win.webContents.id)
+    // webContents is already gone here: only the id captured at creation is safe.
+    roleByContents.delete(contentsId)
     roleWindows[role] = null
     log(`window closed: ${role}`)
   })
