@@ -130,6 +130,122 @@ public sealed class SaleHandler
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
+    /// <summary>
+    /// F2: a price preview that follows the checkout's own rules step by step (session items merged in,
+    /// the session's gaming charge, discount caps from the Admin settings, the whole-pound rule), so the
+    /// number the cashier sees before paying is the number checkout will charge. Nothing is written:
+    /// no invoice number is taken, no stock or drawer moves, no audit row. Checkout still re-validates
+    /// price, stock and session state when the sale really happens.
+    /// </summary>
+    public async Task<Result<SaleQuoteDto>> QuoteAsync(
+        QuoteCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin)
+            return Result<SaleQuoteDto>.Failure("Only an Admin can apply a discount.");
+
+        var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
+        if (shift is null)
+            return Result<SaleQuoteDto>.Failure("Shift was not found.");
+
+        // Same merge as checkout: products added to the session while it ran join its invoice lines.
+        var saleLines = command.Lines.ToList();
+        if (command.SessionId is { } linkedSession && _sessionItems is not null)
+        {
+            foreach (var item in await _sessionItems.ListActiveAsync(linkedSession, cancellationToken))
+            {
+                var at = saleLines.FindIndex(l => l.ProductId == item.ProductId);
+                if (at >= 0) saleLines[at] = saleLines[at] with { Quantity = saleLines[at].Quantity + item.Quantity };
+                else saleLines.Add(new SaleLineInput(item.ProductId, item.Quantity));
+            }
+        }
+
+        var ids = saleLines.Select(l => l.ProductId).Distinct().ToList();
+        var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
+        if (products.Count != ids.Count)
+            return Result<SaleQuoteDto>.Failure("A product on the invoice was not found.");
+
+        if (saleLines.Count == 0 && command.SessionId is null)
+            return Result<SaleQuoteDto>.Failure("An invoice needs at least one item.");
+
+        if (saleLines.Select(l => l.ProductId).Distinct().Count() != saleLines.Count)
+            return Result<SaleQuoteDto>.Failure("Each product can appear only once per invoice.");
+
+        decimal? gamingAmount = null;
+        if (command.SessionId is { } sessionId)
+        {
+            var session = await _sessions.GetByIdAsync(sessionId, cancellationToken);
+            if (session is null)
+                return Result<SaleQuoteDto>.Failure("Session was not found.");
+
+            if (session.NeedsReview)
+                return Result<SaleQuoteDto>.Failure("This session is waiting for an Admin review after a power outage.");
+
+            if (await _sales.SessionIsInvoicedAsync(sessionId, cancellationToken))
+                return Result<SaleQuoteDto>.Failure("This session already has an invoice (a refunded invoice also counts, the session is not invoiced again).");
+
+            if (session.Status != SessionStatus.Completed)
+                return Result<SaleQuoteDto>.Failure("Only a completed session can be invoiced.");
+
+            gamingAmount = session.GetTotalAmount();
+        }
+
+        var lines = new List<QuoteLineDto>();
+        var warnings = new List<string>();
+        foreach (var line in saleLines)
+        {
+            var product = products[line.ProductId];
+            if (line.Quantity <= 0 || decimal.Round(line.Quantity, 3) != line.Quantity)
+                return Result<SaleQuoteDto>.Failure("Quantity must be greater than zero.");
+
+            if (!product.IsSellable)
+                return Result<SaleQuoteDto>.Failure(
+                    $"'{product.Name}' cannot be sold (waiting for an Admin price, or disabled).");
+
+            // Same line pricing as SaleItem.ForProduct.
+            var lineTotal = decimal.Round(line.Quantity * product.SalePrice, 2, MidpointRounding.AwayFromZero);
+            var sufficient = !product.TrackStock || product.StockQuantity >= line.Quantity;
+            if (!sufficient)
+                warnings.Add(
+                    $"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity:N3}; requested: {line.Quantity:N3}. The checkout will refuse this sale until stock is added.");
+
+            lines.Add(new QuoteLineDto(
+                product.Id, product.Name, line.Quantity, product.SalePrice, lineTotal,
+                product.TrackStock, product.StockQuantity, sufficient));
+        }
+
+        var productSubtotal = lines.Sum(l => l.LineTotal);
+        var subtotal = productSubtotal + (gamingAmount ?? 0m);
+
+        var discountAmount = 0m;
+        if (command.Discount is { Type: not DiscountType.None } d)
+        {
+            var input = new Sale.DiscountInput(
+                d.Type, d.Value, d.Reason, command.ActorUserId,
+                await ReadSettingAsync(SettingsCatalog.MaxProductDiscountPercent, cancellationToken),
+                await ReadSettingAsync(SettingsCatalog.MaxGamingDiscountPercent, cancellationToken),
+                await ReadSettingAsync(SettingsCatalog.AllowZeroTotalInvoice, cancellationToken) == 1m);
+            try
+            {
+                discountAmount = Sale.ComputeDiscountAmount(input, subtotal, productSubtotal, gamingAmount ?? 0m);
+            }
+            catch (BusinessRuleValidationException exception)
+            {
+                return Result<SaleQuoteDto>.Failure(exception.Message);
+            }
+        }
+
+        var total = subtotal - discountAmount;
+
+        // Same rule as checkout (BD-13): every invoice total is a whole number of EGP.
+        if (decimal.Floor(total) != total)
+            return Result<SaleQuoteDto>.Failure(
+                "Invoice total must be a whole number of EGP. Use whole quantities for priced items.");
+
+        return Result<SaleQuoteDto>.Success(
+            new SaleQuoteDto(lines, command.SessionId, gamingAmount, subtotal, discountAmount, total, warnings));
+    }
+
     public async Task<Result<SaleDto>> CheckoutCashAsync(
         CheckoutCommand command,
         CancellationToken cancellationToken = default)

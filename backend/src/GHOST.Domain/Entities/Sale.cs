@@ -394,11 +394,14 @@ public sealed record DiscountInput(
     public static decimal MaxAllowedDiscount(decimal productSubtotal, decimal gamingSubtotal, decimal maxProductPercent, decimal maxGamingPercent)
         => productSubtotal * maxProductPercent / 100m + gamingSubtotal * maxGamingPercent / 100m;
 
-    private void ApplyDiscount(DiscountInput? discount)
+    /// <summary>
+    /// Validates a discount against the invoice subtotals and returns its amount. This is the single
+    /// implementation of the discount rules: checkout applies it, and the price quote calls it too, so a
+    /// quoted invoice always costs exactly what the quote said.
+    /// </summary>
+    public static decimal ComputeDiscountAmount(
+        DiscountInput discount, decimal subtotal, decimal productSubtotal, decimal gamingSubtotal)
     {
-        if (discount is null || discount.Type == DiscountType.None)
-            return;
-
         if (discount.ApprovedById == Guid.Empty)
             throw new BusinessRuleValidationException("A discount needs an Admin approval.");
 
@@ -418,34 +421,43 @@ public sealed record DiscountInput(
                 if (discount.Value > 100)
                     throw new BusinessRuleValidationException("Percent discount cannot exceed 100.");
                 // Round the discount down so the invoice total stays a whole number.
-                amount = decimal.Floor(Subtotal * discount.Value / 100m);
+                amount = decimal.Floor(subtotal * discount.Value / 100m);
                 break;
             default:
                 throw new BusinessRuleValidationException("Discount type is invalid.");
         }
 
-        if (amount > Subtotal)
+        if (amount > subtotal)
             throw new BusinessRuleValidationException("Discount cannot exceed the subtotal.");
 
         if (discount.MaxProductPercent is < 0 or > 100 || discount.MaxGamingPercent is < 0 or > 100)
             throw new BusinessRuleValidationException("The maximum discount setting is invalid.");
 
         // The cap is per kind of line: products and gaming time each have their own maximum percent.
-        var productSubtotal = _items.Where(i => i.ItemType != SaleItemType.Gaming).Sum(i => i.LineTotal);
-        var gamingSubtotal = _items.Where(i => i.ItemType == SaleItemType.Gaming).Sum(i => i.LineTotal);
         var allowed = MaxAllowedDiscount(productSubtotal, gamingSubtotal, discount.MaxProductPercent, discount.MaxGamingPercent);
         if (amount > allowed)
             throw new BusinessRuleValidationException(
                 $"This discount is above the maximum allowed ({discount.MaxProductPercent:0}% of products, {discount.MaxGamingPercent:0}% of gaming time; at most {allowed:0.##} on this invoice).");
 
-        if (amount == Subtotal && !discount.AllowZeroTotal)
+        if (amount == subtotal && !discount.AllowZeroTotal)
             throw new BusinessRuleValidationException(
                 "A discount that makes the invoice total zero is not allowed. An Admin can allow zero-total invoices in Settings.");
 
+        return amount;
+    }
+
+    private void ApplyDiscount(DiscountInput? discount)
+    {
+        if (discount is null || discount.Type == DiscountType.None)
+            return;
+
+        var productSubtotal = _items.Where(i => i.ItemType != SaleItemType.Gaming).Sum(i => i.LineTotal);
+        var gamingSubtotal = _items.Where(i => i.ItemType == SaleItemType.Gaming).Sum(i => i.LineTotal);
+
+        DiscountAmount = ComputeDiscountAmount(discount, Subtotal, productSubtotal, gamingSubtotal);
         DiscountType = discount.Type;
         DiscountValue = discount.Value;
-        DiscountAmount = amount;
-        DiscountReason = discount.Reason.Trim();
+        DiscountReason = discount.Reason!.Trim();
         DiscountApprovedById = discount.ApprovedById;
     }
 }
