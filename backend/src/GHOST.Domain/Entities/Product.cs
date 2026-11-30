@@ -216,11 +216,15 @@ public sealed class Product : BaseEntity
             cost = unitCost.Value;
             var remainingValue = (StockQuantity * AvgCost) - (quantity * cost);
             var oldAvg = AvgCost;
-            AvgCost = decimal.Round(Math.Max(0m, remainingValue) / newQuantity, 4, MidpointRounding.AwayFromZero);
-
-            if (AvgCost != oldAvg)
-                _priceHistory.Add(ProductPriceHistory.Create(
-                    Id, ProductPriceType.Cost, oldAvg, AvgCost, userId, "PurchaseReversal"));
+            // Only when the result is a valid positive average. Otherwise (some of it was already sold, the numbers no longer
+            // add up) the average is left alone rather than corrupted.
+            if (remainingValue > 0)
+            {
+                AvgCost = decimal.Round(remainingValue / newQuantity, 4, MidpointRounding.AwayFromZero);
+                if (AvgCost != oldAvg)
+                    _priceHistory.Add(ProductPriceHistory.Create(
+                        Id, ProductPriceType.Cost, oldAvg, AvgCost, userId, "PurchaseReversal"));
+            }
         }
         else
         {

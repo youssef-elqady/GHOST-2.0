@@ -27,14 +27,14 @@ public sealed class RejectRestoresAverageCostTests
     }
 
     [Fact]
-    public void Reversal_AfterSomeWasSold_UsesWhatIsLeft()
+    public void Reversal_WhenTheNumbersNoLongerAddUp_LeavesTheAverageAlone()
     {
         var p = Cola();
         p.ApplyMovement(StockMovementType.Purchase, 10m, Admin, "توريد", unitCost: 30m); // 20 @ 20
         p.ApplyMovement(StockMovementType.Sale, 5m, Admin, "بيع");                       // 15 @ 20
         p.ApplyMovement(StockMovementType.PurchaseReversal, 10m, Admin, "رفض", unitCost: 30m); // 5 left
         Assert.Equal(5m, p.StockQuantity);
-        Assert.Equal(0m, p.AvgCost); // (15*20 - 10*30)/5 = 0, never negative
+        Assert.Equal(20m, p.AvgCost); // (15*20 - 10*30) is not positive: the average is left alone
     }
 
     [Fact]
