@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
+import { parseMoney } from '@/lib/money'
 import { getSupplierNames } from '@/lib/api-suppliers'
 
 const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
@@ -69,11 +70,13 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(''); setMessage('')
-    const q = Number(quantity); const c = Number(unitCost)
-    if (!shiftId) { setError('افتح وردية أولًا لتسجيل التوريد.'); return }
+    const q = parseMoney(quantity); const c = parseMoney(unitCost)
+    if (!shiftId) { setError('افتح شيفت أولًا لتسجيل التوريد.'); return }
     if (!productId) { setError('اختر المنتج.'); return }
     if (!(q > 0)) { setError('الكمية يجب أن تكون أكبر من صفر.'); return }
+    if (q > 100000) { setError('الكمية أكبر من المعقول. راجع الرقم.'); return }
     if (!(c >= 0)) { setError('التكلفة غير صحيحة.'); return }
+    if (c > 1000000) { setError('التكلفة أكبر من المعقول. راجع الرقم.'); return }
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {

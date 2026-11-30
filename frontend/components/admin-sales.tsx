@@ -11,7 +11,7 @@ import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { type ApiSaleGaming, getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
-const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s
+const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s === 'Voided' ? 'ملغاة' : s === 'Draft' ? 'مسودة' : '—'
 const PAGE = 50
 type Props = { token: string; digits: DigitMode; timezone: string }
 

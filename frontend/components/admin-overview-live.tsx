@@ -6,13 +6,12 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 import { ALERT_AR, ALERT_ROUTE, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
-const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -57,11 +56,13 @@ type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[];
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const [period, setPeriod] = useState<Period>('day')
   const state = useLiveLoad<Data>(async () => {
-    const t0 = startOfDay(new Date()); const t1 = addDays(t0, 1); const y0 = addDays(t0, -1); const m0 = new Date(t0.getFullYear(), t0.getMonth() - 11, 1)
+    const z = zonedYmd(new Date(), timezone)
+    const at = (dayOffset: number, monthOffset = 0) => zonedMidnight(z.y, z.m + monthOffset, monthOffset ? 1 : z.d + dayOffset, timezone)
+    const t0 = at(0); const t1 = at(1); const y0 = at(-1); const m0 = at(0, -11)
     const iso = (d: Date) => d.toISOString()
     const [dash, yesterday, daily, devices, shifts, openList, alerts] = await Promise.all([
       getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(t0)), getDailyReport(token, iso(m0), iso(t1)),
-      getDeviceReport(token, iso(addDays(t0, -29)), iso(t1)), getShiftReport(token, iso(addDays(t0, -29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token),
+      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token),
     ])
     const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
     return { dash, yesterday, daily, devices, shifts, open, alerts }
@@ -69,14 +70,14 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   const n = (v: number) => formatDigits(String(v), digits)
-  const buckets = useMemo(() => (d ? bucketize(d.daily, period, startOfDay(new Date())) : []), [d, period])
+  const buckets = useMemo(() => (d ? bucketize(d.daily, period, (() => { const z = zonedYmd(new Date(), timezone); return new Date(z.y, z.m - 1, z.d) })()) : []), [d, period, timezone])
   const gamingTotal = buckets.reduce((s, b) => s + b.gaming, 0)
   const productsTotal = buckets.reduce((s, b) => s + b.products, 0)
   const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
   const hasRevenue = gamingTotal + productsTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
   const pct = d && d.yesterday.grossRevenue > 0 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
-  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === ymd(new Date()))
+  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === (() => { const z = zonedYmd(new Date(), timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` })())
   const drawer = d ? d.open.reduce((s, o) => s + o.cash.expectedCash, 0) : 0
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
@@ -89,7 +90,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct !== null ? ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪` : ''}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
         <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
         <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
-        <Stat icon={<Clock size={18} />} label="ورديات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد وردية مفتوحة'} href="/admin/shifts" id="shifts" />
+        <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
       </div>
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
@@ -127,7 +128,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
           <ul><li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li><li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li></ul>
         </Panel>
-        <Panel title="فروق الخزينة عند إغلاق الوردية" icon={<Banknote size={16} />}>
+        <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
           {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="آخر النشاط" icon={<Activity size={16} />}>

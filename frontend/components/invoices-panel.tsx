@@ -32,7 +32,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   async function refund(sale: ApiSale) {
     setError(''); setMessage('')
     const reason = (reasons[sale.id] ?? '').trim()
-    if (!openShiftId) { setError('افتح وردية أولًا. الاسترداد يخرج من الوردية المفتوحة.'); return }
+    if (!openShiftId) { setError('افتح شيفت أولًا. الاسترداد يخرج من الشيفت المفتوحة.'); return }
     if (reason.length < 3) { setError('اكتب سبب الاسترداد (إجباري).'); return }
     if (!(await confirm({ title: 'استرداد فاتورة', danger: true, confirmLabel: 'استرداد', message: `استرداد الفاتورة ${sale.invoiceNumber} كاملة بمبلغ ${money(sale.total)} نقدًا من الدرج؟ الاسترداد للفاتورة بالكامل وليس جزئيًا.${toStock[sale.id] ? '\nسيتم إرجاع الأصناف للمخزون بناءً على تأكيدك أنها استُلمت وصالحة للبيع.' : '\nلن يتم إرجاع شيء للمخزون.'}` }))) return
     setBusy(sale.id)

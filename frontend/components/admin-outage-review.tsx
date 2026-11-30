@@ -51,7 +51,7 @@ export function AdminOutageReview({ token }: { token: string }) {
   }
 
   async function approve(item: ApiOutageItem) {
-    if (!shiftId) { setError('افتح وردية أولًا لاعتماد الجلسة.'); return }
+    if (!shiftId) { setError('افتح شيفت أولًا لاعتماد الجلسة.'); return }
     const value = ends[item.sessionId]
     if (!value) { setError('حدد وقت النهاية الفعلي.'); return }
     const reason = (reasons[item.sessionId] ?? '').trim()
@@ -99,7 +99,7 @@ export function AdminOutageReview({ token }: { token: string }) {
           <button type="button" className="admin-primary-button" style={{ marginTop: 10 }} disabled={busy === item.sessionId || !shiftId} onClick={() => void approve(item)}>اعتماد وإنهاء الجلسة</button>
         </div>
       ))}
-      {!shiftId && items.length > 0 && <p>لا توجد وردية مفتوحة حاليًا، ولا يمكن الاعتماد إلا أثناء وردية مفتوحة.</p>}
+      {!shiftId && items.length > 0 && <p>لا توجد شيفت مفتوحة حاليًا، ولا يمكن الاعتماد إلا أثناء شيفت مفتوحة.</p>}
     </section>
   )
 }
