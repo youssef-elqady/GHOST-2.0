@@ -1,5 +1,6 @@
 'use client'
 
+import { StaffDialog } from '@/components/staff-dialog'
 import { useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -38,7 +39,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
     try { await action(); if (!stay) onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') } finally { setBusy(false) }
   }
 
-  return <div className="modal-backdrop" onClick={onClose}><div className="session-modal" onClick={(e) => e.stopPropagation()}>
+  return <StaffDialog label={`إدارة جلسة ${device.name}`} onClose={onClose}>
     <div className="modal-header"><div><span className="eyebrow session-step">إدارة الجلسة</span><h2>{device.name}</h2><p>{paused ? 'الجلسة متوقفة مؤقتًا' : 'الجلسة قيد التشغيل'}</p></div><button className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={18} /></button></div>
     {!sessionId && <p role="alert">لم يتم العثور على جلسة نشطة لهذا الجهاز. حدّث الصفحة.</p>}
     {sessionId && ended && <div className="bill-panel">
@@ -66,5 +67,5 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
       <button className="primary-button" disabled={busy || !target} onClick={() => run(() => transferSession(token, sessionId, target, playType))}>نقل الجلسة</button>
     </>}
     {error && <p className="admin-login-error" role="alert">{error}</p>}
-  </div></div>
+  </StaffDialog>
 }

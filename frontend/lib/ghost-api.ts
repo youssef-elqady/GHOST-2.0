@@ -20,19 +20,55 @@ const portalHeader = (): Record<string, string> => (typeof window !== 'undefined
 const NO_REFRESH_PATHS = ['/api/auth/login', '/api/auth/change-password', '/api/auth/refresh', '/api/auth/logout']
 let refreshing: Promise<AuthResponse | null> | null = null
 
-/** One shared refresh for parallel calls. Returns null when the refresh cookie is missing, expired or revoked. */
+export class RefreshUnavailableError extends Error {
+  ambiguous: boolean
+  constructor(ambiguous = false) { super(ambiguous ? 'تعذر تأكيد تجديد الجلسة. سجّل الدخول مجددًا لاستعادة الاتصال بأمان.' : 'النظام غير متاح مؤقتًا. نحاول استعادة الاتصال دون إنهاء جلستك.'); this.ambiguous = ambiguous }
+}
+const uncertainPortals = new Set<string>()
+const refreshPortal = () => 'X-GHOST-Portal' in portalHeader() ? 'admin' : 'staff'
+const uncertaintyKey = () => `ghost-refresh-uncertain-${refreshPortal()}`
+function isUncertain() {
+  try { return uncertainPortals.has(refreshPortal()) || (typeof localStorage !== 'undefined' && localStorage.getItem(uncertaintyKey()) === '1') } catch { return uncertainPortals.has(refreshPortal()) }
+}
+function markUncertain() {
+  uncertainPortals.add(refreshPortal())
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(uncertaintyKey(), '1') } catch { /* memory latch remains */ }
+}
+export function clearRefreshUncertainty() {
+  uncertainPortals.delete(refreshPortal())
+  try { if (typeof localStorage !== 'undefined') localStorage.removeItem(uncertaintyKey()) } catch { /* nothing to persist */ }
+}
+
+/** Retry only a read-only readiness probe. Never replay a possibly consumed rotating token. */
 export function refreshAccessToken(): Promise<AuthResponse | null> {
-  const run = () => fetch(`${API_BASE_URL}/api/auth/refresh`, {
-    method: 'POST', credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
-  }).then(async (r) => {
-    if (!r.ok) return null
-    const body = await r.json().catch(() => null) as AuthResponse | null
-    return body?.status === 'authenticated' ? body : null
-  }).catch(() => null)
-  // Tabs of the same browser share one refresh cookie and tokens are single-use: refresh one tab at a time, so a second tab uses the new cookie instead of replaying the old one.
+  const run = async (): Promise<AuthResponse | null> => {
+    if (isUncertain()) throw new RefreshUnavailableError(true)
+    let ready = false
+    for (const delay of [0, 500, 1500]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+      try {
+        const r = await fetch(`${API_BASE_URL}/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(2500) })
+        if (r.ok) { ready = true; break }
+      } catch { /* read-only probe is safe to retry */ }
+    }
+    if (!ready) throw new RefreshUnavailableError()
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
+      })
+    } catch { markUncertain(); throw new RefreshUnavailableError(true) }
+    const body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
+    if (response.status === 401 && body?.error === 'invalid_session') { clearRefreshUncertainty(); return null }
+    if (response.ok && body?.status === 'authenticated' && body.accessToken) return body
+    // Even a 5xx may follow a committed rotation. Do not assume the old cookie is reusable.
+    markUncertain(); throw new RefreshUnavailableError(true)
+  }
   const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined
-  const portal = 'X-GHOST-Portal' in portalHeader() ? 'admin' : 'staff'
-  refreshing ??= (locks ? locks.request(`ghost-refresh-${portal}`, run) : run()).finally(() => { refreshing = null })
+  refreshing ??= (locks ? locks.request(`ghost-refresh-${refreshPortal()}`, run) : run()).catch((error: unknown) => {
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('ghost-auth-unavailable', { detail: error }))
+    throw error
+  }).finally(() => { refreshing = null })
   return refreshing
 }
 
@@ -57,6 +93,10 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
   let response = await send(path, init, token ? (currentToken ?? token) : undefined)
   if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) {
     const next = await refreshAccessToken()
+    if (!next) {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ghost-admin-session-expired'))
+      throw Object.assign(new Error('انتهت صلاحية الجلسة. سجّل الدخول مجددًا.'), { status: 401 })
+    }
     if (next) {
       currentToken = next.accessToken
       onTokenRefreshed?.(next)
@@ -64,7 +104,8 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     }
   }
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event('ghost-admin-session-expired'))
+    // Only an explicit invalid_session from refresh ends a session.
+    if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) throw new RefreshUnavailableError()
     const payload = await response.json().catch(() => null) as { error?: string; title?: string; codes?: string[] } | null
     const error = payload?.error ?? payload?.title
     const messages: Record<string, string> = {

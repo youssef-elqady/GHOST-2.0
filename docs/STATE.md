@@ -1,7 +1,9 @@
 # GHOST STATE
 
-Last updated: 2026-11-21
-Current phase: offline backend build-out on `feature/auth03-refresh-tokens` (auth, cash, inventory, sales, reports done in code; SQL Server run and frontend wiring pending)
+Last updated: 2026-11-30
+Current phase: pre-release validation on `feature/auth03-refresh-tokens`. API + Next.js UI and SQL Server CI exist; local Windows acceptance is in progress, not complete. Browser CI on e54c340 passed; SQL CI was 60/61 with SC05 deadlock 1205 still open. No production readiness claim.
+
+Latest handoff: [MORNING-HANDOFF-2026-11-30.md](./MORNING-HANDOFF-2026-11-30.md). Historical sections below retain their original dates and may describe superseded work. Current priority: review-approved resilience fixes, isolated deadlock design implementation, server quote/report precision/venue-clock validation, and an explicitly approved disposable restore/upgrade rehearsal. No database changes or financial pushes without the user's gates.
 
 > Read first: [STATUS-2026-11-21.md](./STATUS-2026-11-21.md) (done vs remaining), [NEXT-STEPS-AND-THINKING.md](./NEXT-STEPS-AND-THINKING.md), [CHANGES-INVENTORY.md](./CHANGES-INVENTORY.md), [FRONTEND-WIRING-PLAN.md](./FRONTEND-WIRING-PLAN.md).
 
