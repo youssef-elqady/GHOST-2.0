@@ -1,6 +1,6 @@
 /** Arabic display labels for codes the server stores in English. Stored data is never changed; unknown codes show as-is. */
 const AUDIT: Record<string, string> = {
-  'StaffTask.Created': 'مهمة جديدة', 'StaffTask.Done': 'إنجاز مهمة', 'StaffTask.Cancelled': 'إلغاء مهمة',
+  'Session.OutageAcknowledged': 'اطلاع على إغلاق جلسة بعد انقطاع', 'StaffTask.Created': 'مهمة جديدة', 'StaffTask.Done': 'إنجاز مهمة', 'StaffTask.Cancelled': 'إلغاء مهمة',
   'Device.Created': 'إضافة جهاز', 'Device.RatesChanged': 'تغيير أسعار جهاز', 'SupplierPayment.Recorded': 'تسجيل دفعة لمورد', 'Expense.Recorded': 'تسجيل مصروف', 'StaffConsumption.Recorded': 'تسجيل مسحوبات موظف',
   'Debt.Created': 'تسجيل دين على عميل', 'Debt.PaymentRecorded': 'تسجيل سداد دين',
   'Admin.Bootstrapped': 'تهيئة حساب المدير', 'Authentication.AccountLocked': 'إيقاف الحساب مؤقتًا', 'Authentication.LoginFailed': 'محاولة دخول فاشلة',
