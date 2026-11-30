@@ -3,5 +3,5 @@
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--admin-line); font-size: 11px; }
 .row:last-child { border-bottom: 0; }
 .name { color: var(--admin-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.value { color: var(--admin-muted); font-family: var(--font-geist-mono), monospace; white-space: nowrap; }
+.value { color: var(--admin-muted); font-family: ui-monospace, monospace; white-space: nowrap; }
 .empty { color: var(--admin-muted); font-size: 11px; padding: 10px 2px; }

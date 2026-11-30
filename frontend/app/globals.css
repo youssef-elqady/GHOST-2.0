@@ -229,7 +229,7 @@
   --admin-bg: #f5f7f6; --admin-surface: #fff; --admin-text: #202b27; --admin-muted: #6d7a75;
   --admin-line: #e3e9e6; --admin-green: #237b5b; --admin-green-soft: #e9f4ef; --admin-gold: #aa7933;
   min-height: 100vh; display: flex; background: var(--admin-bg); color: var(--admin-text); direction: rtl;
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-family: Arial, sans-serif;
 }
 :root.admin-theme-dark .admin-v2 { --admin-bg:#131a17; --admin-surface:#1b2420; --admin-text:#eef4f0; --admin-muted:#a2b0a9; --admin-line:#2d3b34; --admin-green:#76c5a0; --admin-green-soft:#20372d; --admin-gold:#d7ad69; }
 .admin-sidebar { position:fixed; z-index:40; inset:0 0 0 auto; width:252px; display:flex; flex-direction:column; padding:18px 13px 12px; background:var(--admin-surface); border-left:1px solid var(--admin-line); }
@@ -712,7 +712,7 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .admin-bell-panel li a:hover { background:rgba(127,127,127,.12); }
 .admin-bell-panel small { opacity:.65; font-size:11px; }
 
-.staff-tasks { margin:0 0 18px; padding:16px 18px; border-radius:14px; border:1px solid var(--line, rgba(127,127,127,.25)); background:var(--panel, rgba(127,127,127,.06)); }
+.staff-tasks { margin:0 0 18px; padding:16px 18px; border-radius:14px; border:1px solid var(--line, rgba(127,127,127,.25)); background:var(--admin-surface)); }
 .staff-tasks h2 { margin:0 0 10px; font-size:17px; display:flex; align-items:center; gap:8px; }
 .staff-tasks h2 b { background:#2f6fed; color:#fff; border-radius:10px; padding:1px 9px; font-size:13px; }
 .staff-tasks ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
