@@ -123,7 +123,14 @@ public sealed class StaffConsumptionHandler
         }
 
         await _ledger.AddConsumptionAsync(reversal, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
+        {
+            return Result<ConsumptionSnapshot>.Failure("This entry is already reversed.");
+        }
 
         return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
             reversal.Id, reversal.StaffUserId, reversal.ProductId, reversal.Quantity, reversal.UnitPrice, reversal.Amount, reversal.Cost, product.StockQuantity));

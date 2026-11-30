@@ -28,6 +28,6 @@ public sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<Supp
 
         builder.HasIndex(x => new { x.SupplierName, x.PaidAt });
         builder.HasIndex(x => new { x.CreatedById, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
-        builder.HasIndex(x => x.ReversalOfId);
+        builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
     }
 }

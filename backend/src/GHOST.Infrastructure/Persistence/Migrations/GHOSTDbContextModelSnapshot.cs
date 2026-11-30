@@ -382,7 +382,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PaidAt");
 
-                    b.HasIndex("ReversalOfId");
+                    b.HasIndex("ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("[ReversalOfId] IS NOT NULL");
 
                     b.HasIndex("ShiftId");
 
@@ -1226,7 +1228,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.HasIndex("ReversalOfId");
+                    b.HasIndex("ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("[ReversalOfId] IS NOT NULL");
 
                     b.HasIndex("ShiftId");
 
@@ -1636,7 +1640,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReceiptId");
 
-                    b.HasIndex("ReversalOfId");
+                    b.HasIndex("ReversalOfId")
+                        .IsUnique()
+                        .HasFilter("[ReversalOfId] IS NOT NULL");
 
                     b.HasIndex("ShiftId");
 

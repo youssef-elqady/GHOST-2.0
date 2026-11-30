@@ -30,6 +30,6 @@ public sealed class StaffConsumptionConfiguration : IEntityTypeConfiguration<Sta
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.StaffUserId, x.TakenAt });
-        builder.HasIndex(x => x.ReversalOfId);
+        builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
     }
 }

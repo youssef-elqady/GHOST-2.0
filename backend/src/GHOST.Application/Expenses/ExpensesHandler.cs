@@ -148,7 +148,14 @@ public sealed class ExpensesHandler
 
         var reversal = ExpenseEntry.Reverse(original, command.ActorUserId, command.Reason, cashId);
         await _ledger.AddExpenseAsync(reversal, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
+        {
+            return Result<ExpenseEntrySnapshot>.Failure("This entry is already reversed.");
+        }
 
         return Result<ExpenseEntrySnapshot>.Success(
             new ExpenseEntrySnapshot(reversal.Id, reversal.Category, reversal.Amount, reversal.Source.ToString(), reversal.ShiftId, cashId));

@@ -165,7 +165,14 @@ public sealed class SupplierPaymentsHandler
         }
 
         await _ledger.AddPaymentAsync(reversal, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
+        {
+            return Result<SupplierPaymentSnapshot>.Failure("This entry is already reversed.");
+        }
 
         var balance = await _ledger.SupplierBalanceAsync(reversal.SupplierName, cancellationToken);
         return Result<SupplierPaymentSnapshot>.Success(

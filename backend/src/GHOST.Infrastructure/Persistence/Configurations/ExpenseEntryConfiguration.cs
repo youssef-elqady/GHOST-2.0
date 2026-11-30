@@ -30,6 +30,6 @@ public sealed class ExpenseEntryConfiguration : IEntityTypeConfiguration<Expense
         builder.HasIndex(x => x.PaidAt);
         builder.HasIndex(x => new { x.StaffUserId, x.PaidAt });
         builder.HasIndex(x => new { x.CreatedById, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
-        builder.HasIndex(x => x.ReversalOfId);
+        builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
     }
 }
