@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -64,9 +65,9 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         <div className="admin-stat-card ui-card"><p>عدد الديون المفتوحة</p><strong className="admin-mono">{data.openCount}</strong></div>
       </div>
       {data.items.length === 0 ? <p>لا توجد ديون مسجلة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
-        <thead><tr><th scope="col">العميل</th><th scope="col">الفاتورة</th><th scope="col">التاريخ</th><th scope="col">الدين</th><th scope="col">المسدد</th><th scope="col">المتبقي</th><th scope="col">الحالة</th><th scope="col"><span className="sr-only">إجراء</span></th></tr></thead>
+        <thead><tr><th scope="col">العميل</th><th scope="col">الفاتورة</th><th scope="col">الكاشير</th><th scope="col">التاريخ</th><th scope="col">الدين</th><th scope="col">المسدد</th><th scope="col">المتبقي</th><th scope="col">الحالة</th><th scope="col"><span className="sr-only">إجراء</span></th></tr></thead>
         <tbody>{data.items.map((x) => <tr key={x.saleId} data-testid="debt-row">
-          <td><strong>{x.customerName}</strong></td><td className="admin-mono">{x.invoiceNumber}</td><td>{when(x.createdAt, timezone)}</td>
+          <td><strong>{x.customerName}</strong></td><td className="admin-mono"><Link href={`/admin/sales/${x.saleId}`}>{x.invoiceNumber}</Link></td><td>{x.cashierName ?? '—'}</td><td>{when(x.createdAt, timezone)}</td>
           <td className="admin-mono">{m(x.amount)}</td><td className="admin-mono">{m(x.paid)}</td><td className="admin-mono"><strong>{m(x.remaining)}</strong></td>
           <td>{statusLabel[x.status] ?? x.status}</td>
           <td><button type="button" className="admin-secondary-button" onClick={() => { setOpenId(openId === x.saleId ? '' : x.saleId); setOk(''); setError('') }}>{openId === x.saleId ? 'إخفاء' : 'تفاصيل وسداد'}</button></td>

@@ -26,9 +26,17 @@ public sealed class DebtStore : IDebtStore
     private IQueryable<Sale> Debts()
         => _db.Sales.AsNoTracking().Where(s => s.DebtAmount > 0 && s.Status != SaleStatus.Refunded);
 
-    private static DebtRow ToRow(Sale s)
+    private static DebtRow ToRow(Sale s, IReadOnlyDictionary<Guid, string> names)
         => new(s.Id, s.InvoiceNumber, s.DebtCustomerName ?? string.Empty, s.DebtAmount, s.DebtPaid, s.DebtAmount - s.DebtPaid,
-            s.PaidAt ?? s.CreatedAt, s.DebtPaid >= s.DebtAmount ? "Settled" : s.DebtPaid > 0 ? "Partial" : "Open");
+            s.PaidAt ?? s.CreatedAt, s.DebtPaid >= s.DebtAmount ? "Settled" : s.DebtPaid > 0 ? "Partial" : "Open",
+            s.ShiftId, names.GetValueOrDefault(s.CreatedById));
+
+    private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Sale> sales, CancellationToken ct)
+    {
+        var ids = sales.Select(s => s.CreatedById).Distinct().ToList();
+        return await _db.Set<GHOST.Infrastructure.Identity.ApplicationUser>().AsNoTracking()
+            .Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+    }
 
     public async Task<DebtSummary> ListAsync(string? status, string? search, CancellationToken cancellationToken = default)
     {
@@ -40,7 +48,8 @@ public sealed class DebtStore : IDebtStore
         var sales = await q.OrderByDescending(s => s.PaidAt ?? s.CreatedAt).Take(500).ToListAsync(cancellationToken);
         var outstanding = await Debts().Where(s => s.DebtPaid < s.DebtAmount).SumAsync(s => (decimal?)(s.DebtAmount - s.DebtPaid), cancellationToken) ?? 0m;
         var open = await Debts().CountAsync(s => s.DebtPaid < s.DebtAmount, cancellationToken);
-        return new DebtSummary(sales.Select(ToRow).ToList(), outstanding, open);
+        var names = await NamesAsync(sales, cancellationToken);
+        return new DebtSummary(sales.Select(x => ToRow(x, names)).ToList(), outstanding, open);
     }
 
     public async Task<DebtDetail?> GetAsync(Guid saleId, CancellationToken cancellationToken = default)
@@ -49,6 +58,6 @@ public sealed class DebtStore : IDebtStore
         if (sale is null) return null;
         var payments = await _db.DebtPayments.AsNoTracking().Where(p => p.SaleId == saleId).OrderBy(p => p.CreatedAt)
             .Select(p => new DebtPaymentRow(p.Id, p.Amount, p.CreatedAt, p.Note)).ToListAsync(cancellationToken);
-        return new DebtDetail(ToRow(sale), payments);
+        return new DebtDetail(ToRow(sale, await NamesAsync(new[] { sale }, cancellationToken)), payments);
     }
 }

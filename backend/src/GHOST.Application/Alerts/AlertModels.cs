@@ -14,6 +14,12 @@ public static class AlertTypes
     public const string OutageReviewPending = "OutageReviewPending";
     public const string OutageAutoClosed = "OutageAutoClosed";
 
+    /// <summary>A sale left a debt of at least the default amount (200). The staff member who made it is named.</summary>
+    public const string LargeDebt = "LargeDebt";
+
+    /// <summary>More than three debts were created in one shift (default).</summary>
+    public const string ManyDebtsInShift = "ManyDebtsInShift";
+
     /// <summary>A running session has been paused for longer than the allowed minutes and is still paused. Shown until it resumes or ends.</summary>
     public const string PausedSessionTooLong = "PausedSessionTooLong";
 

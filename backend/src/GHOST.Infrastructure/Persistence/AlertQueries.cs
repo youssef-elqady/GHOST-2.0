@@ -233,8 +233,24 @@ public sealed class AlertQueries : IAlertQueries
             AlertTypes.RefundedSessionInvoice, "Warning", r.CreatedAt, "Session", r.SessionId, r.ApprovedById,
             null, r.Amount, 0, null)));
 
+        // 10. Debts created by staff. Defaults (not settings yet): one debt of 200 or more, or more than 3 debts in one shift.
+        var debts = await _db.Sales.AsNoTracking()
+            .Where(s => s.DebtAmount > 0 && s.PaidAt != null && s.PaidAt >= rangeFrom && s.PaidAt < rangeTo)
+            .OrderByDescending(s => s.PaidAt).Take(MaxPerRule)
+            .Select(s => new { s.Id, s.InvoiceNumber, s.ShiftId, s.CreatedById, s.PaidAt, s.DebtAmount })
+            .ToListAsync(cancellationToken);
+        alerts.AddRange(debts.Where(d => d.DebtAmount >= DebtAlertAmount).Select(d => new AlertDto(
+            AlertTypes.LargeDebt, Severity(d.DebtAmount, DebtAlertAmount), d.PaidAt!.Value, "Sale", d.Id, d.CreatedById, null,
+            d.DebtAmount, DebtAlertAmount, d.InvoiceNumber)));
+        alerts.AddRange(debts.GroupBy(d => new { d.ShiftId, d.CreatedById }).Where(g => g.Count() > DebtAlertCountPerShift).Select(g => new AlertDto(
+            AlertTypes.ManyDebtsInShift, "Warning", g.Max(x => x.PaidAt)!.Value, "Shift", g.Key.ShiftId, g.Key.CreatedById, null,
+            g.Count(), DebtAlertCountPerShift, null)));
+
         return await AttachNamesAsync(alerts, cancellationToken);
     }
+
+    internal const decimal DebtAlertAmount = 200m;
+    internal const int DebtAlertCountPerShift = 3;
 
     private const string WithdrawalCategoryOther = "Other";
 

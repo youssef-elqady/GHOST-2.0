@@ -12,7 +12,7 @@ public sealed class DebtStoreTranslationTests
     [InlineData("Open", "أحمد")]
     [InlineData("Partial", null)]
     [InlineData("Settled", "GS-1")]
-    public async Task LedgerQueries_TranslateToSql(string? status, string? search)
+    public async Task LedgerQueries_Translate(string? status, string? search)
     {
         var options = new DbContextOptionsBuilder<GHOSTDbContext>()
             .UseSqlServer("Server=none.invalid;Database=x;User Id=a;Password=b;TrustServerCertificate=True;Connect Timeout=1").Options;

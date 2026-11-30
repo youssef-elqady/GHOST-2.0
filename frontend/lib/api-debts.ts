@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/ghost-api'
 
 /** The debtors ledger (admin only). Staff never reach these endpoints. */
-export type DebtRow = { saleId: string; invoiceNumber: string; customerName: string; amount: number; paid: number; remaining: number; createdAt: string; status: 'Open' | 'Partial' | 'Settled' | string }
+export type DebtRow = { saleId: string; invoiceNumber: string; customerName: string; amount: number; paid: number; remaining: number; createdAt: string; status: 'Open' | 'Partial' | 'Settled' | string; shiftId?: string; cashierName?: string | null }
 export type DebtSummary = { items: DebtRow[]; totalOutstanding: number; openCount: number }
 export type DebtPaymentRow = { id: string; amount: number; createdAt: string; note: string | null }
 export type DebtDetail = { debt: DebtRow; payments: DebtPaymentRow[] }

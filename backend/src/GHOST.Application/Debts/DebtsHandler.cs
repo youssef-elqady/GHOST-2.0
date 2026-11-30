@@ -17,7 +17,9 @@ public sealed record DebtRow(
     decimal Paid,
     decimal Remaining,
     DateTimeOffset CreatedAt,
-    string Status);
+    string Status,
+    Guid ShiftId = default,
+    string? CashierName = null);
 
 public sealed record DebtPaymentRow(Guid Id, decimal Amount, DateTimeOffset CreatedAt, string? Note);
 
