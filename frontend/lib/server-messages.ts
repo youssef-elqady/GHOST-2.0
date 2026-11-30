@@ -4,6 +4,8 @@ const RULES: [RegExp, string][] = [
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح شيفتًا أولًا.'],
   [/^A debt payment must be greater than zero/, 'مبلغ السداد يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
   [/^This payment conflicts with an existing record/, 'تعارض هذا السداد مع سجل موجود. حدّث الصفحة وأعد المحاولة.'],
+  [/^This idempotency key was already used for a different debt payment/, 'تعذر تسجيل السداد: أعد المحاولة من جديد.'],
+  [/^This invoice has debt payments recorded against it/, 'لا يمكن استرجاع هذه الفاتورة لأن عليها سدادات دين مسجلة. يُسوّى الأمر يدويًا مع المدير.'],
   [/^Debt was not found/, 'الدين غير موجود.'],
   [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
   [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],

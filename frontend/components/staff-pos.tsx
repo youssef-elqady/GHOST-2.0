@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
+import { parseMoney } from '@/lib/money'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
@@ -73,7 +74,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const discountValid = discountType === 'None' || (Number.isFinite(discountNumber) && discountNumber > 0 && (discountType === 'Fixed' || discountNumber <= 100) && discountReason.trim().length > 0)
 
   // Any change to what is being sold is a different checkout, so it gets a new key. Only a retry of the same checkout reuses it.
-  const toNumber = (t: string) => Number(t.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))
+  const toNumber = parseMoney
   const shortPay = changeFor(received, total + sessionItemsTotal).kind === 'short'
   function touchCheckout() { keyRef.current = newIdempotencyKey() }
 
@@ -110,11 +111,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   async function pay() {
     if (busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid) return
-    if (shortPay && customerName.trim().length === 0) { setError('اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
+    if (shortPay && discountType === 'None' && customerName.trim().length === 0) { setError('اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
     setBusy(true)
     setError('')
     try {
-      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(shortPay ? { customerName: customerName.trim() } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
+      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(shortPay && customerName.trim() ? { customerName: customerName.trim() } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       setReceivedForReceipt(received)
       setReceived('')
@@ -183,7 +184,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       <div className="pos-change" data-testid="pos-change">
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
         {(() => { const r = changeFor(received, total + sessionItemsTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
-        {shortPay && <label>اسم العميل (مطلوب لتسجيل الباقي دينًا)<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
+        {shortPay && <label>{discountType === 'None' ? 'اسم العميل (مطلوب لتسجيل الباقي دينًا)' : 'اسم العميل (يُطلب إن بقي جزء من الفاتورة بعد الخصم)'}<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
         {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>

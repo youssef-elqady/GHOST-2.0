@@ -6,6 +6,7 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getDebt, getDebts, recordDebtPayment, type DebtRow } from '@/lib/api-debts'
 import { newIdempotencyKey } from '@/lib/ghost-api'
+import { parseMoney } from '@/lib/money'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -31,8 +32,8 @@ export function AdminDebts({ token, digits, timezone }: Props) {
   async function pay(row: DebtRow, e: React.FormEvent) {
     e.preventDefault()
     setError(''); setOk('')
-    const value = Number(amount.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))
-    if (!Number.isFinite(value) || value <= 0) { setError('أدخل مبلغًا أكبر من صفر.'); return }
+    const value = parseMoney(amount)
+    if (!Number.isFinite(value) || value <= 0) { setError('اكتب المبلغ بالأرقام، وبقيمة أكبر من صفر.'); return }
     if (value > row.remaining) { setError(`المبلغ أكبر من المتبقي (${m(row.remaining)}).`); return }
     setBusy(true)
     try {
