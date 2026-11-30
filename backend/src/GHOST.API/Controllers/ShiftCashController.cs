@@ -51,7 +51,7 @@ public sealed class ShiftCashController : ControllerBase
         string? Note);
 
     /// <summary>
-    /// The incoming staff (route shift = their own open shift) confirms the cash received from
+    /// The Admin (route shift = the incoming open shift) confirms the cash received from
     /// the previous, closed shift. A difference needs a note and is audited.
     /// </summary>
     [HttpPost("handover/acknowledge")]

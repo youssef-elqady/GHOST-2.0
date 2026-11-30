@@ -129,7 +129,7 @@ public sealed class SaleHandler
     {
         var result = await CheckoutCoreAsync(command, cancellationToken);
         if (!result.IsSuccess)
-            await _rejections.RejectedAsync(command.ActorUserId, "Sale.CheckoutRejected", "Shift", command.ShiftId, result.Error, cancellationToken);
+            if (_rejections is not null) await _rejections.RejectedAsync(command.ActorUserId, "Sale.CheckoutRejected", "Shift", command.ShiftId, result.Error, cancellationToken);
         return result;
     }
 
@@ -282,7 +282,7 @@ public sealed class SaleHandler
     {
         var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, cancellationToken);
         if (!result.IsSuccess)
-            await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
+            if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
         return result;
     }
 
@@ -307,7 +307,7 @@ public sealed class SaleHandler
         if (openShifts.Count > 1)
         {
             // Unexpected state: never guess which shift the cash should leave from.
-            await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, "More than one open shift.", cancellationToken);
+            if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, "More than one open shift.", cancellationToken);
             return Result<SaleDto>.Failure("More than one shift is open. Close the extra shift before refunding.");
         }
         var shift = openShifts[0];

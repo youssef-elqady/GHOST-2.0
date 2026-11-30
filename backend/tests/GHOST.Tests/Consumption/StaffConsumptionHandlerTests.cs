@@ -63,4 +63,40 @@ public sealed class StaffConsumptionHandlerTests
         Assert.Contains("no price", result.Error);
         Assert.Empty(db.StaffConsumptions);
     }
+
+    [Fact]
+    public async Task Record_DropsStock()
+    {
+        var cola = Stocked(20m, 10m);
+        var (db, handler) = Build(cola);
+        await using var _ = db;
+        var r = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cola.Id, 3m, null, null));
+        Assert.True(r.IsSuccess, r.Error);
+        Assert.Equal(7m, db.Products.Single().StockQuantity);
+    }
+
+    [Fact]
+    public async Task Reverse_Twice_IsRefused_AndStockStaysPut()
+    {
+        var cola = Stocked(20m, 10m);
+        var (db, handler) = Build(cola);
+        await using var _ = db;
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cola.Id, 3m, null, null));
+        await handler.ReverseAsync(new ReverseConsumptionCommand(Admin, taken.Value!.Id, null));
+        var again = await handler.ReverseAsync(new ReverseConsumptionCommand(Admin, taken.Value!.Id, null));
+        Assert.False(again.IsSuccess);
+        Assert.Equal(10m, db.Products.Single().StockQuantity);
+    }
+
+    [Fact]
+    public async Task Record_RefusesMoreThanStock_AndWritesNoRow()
+    {
+        var cola = Stocked(20m, 10m);
+        var (db, handler) = Build(cola);
+        await using var _ = db;
+        var r = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cola.Id, 11m, null, null));
+        Assert.False(r.IsSuccess);
+        Assert.Empty(db.StaffConsumptions);
+        Assert.Equal(10m, db.Products.Single().StockQuantity);
+    }
 }
