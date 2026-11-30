@@ -144,12 +144,52 @@ internal static partial class ScratchDb
     }
 
     /// <summary>One handler graph per request, each with its own DbContext, exactly like separate HTTP requests.</summary>
-    internal static (GHOST.Application.Sales.SaleHandler Handler, GHOSTDbContext Db) NewSaleHandler()
+    internal static (GHOST.Application.Sales.SaleHandler Handler, GHOSTDbContext Db) NewSaleHandler(IWriteTransaction? transaction = null)
     {
         var db = NewContext();
         var handler = new GHOST.Application.Sales.SaleHandler(
             new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-            new UnitOfWork(db), new AuditTrail(db));
+            new UnitOfWork(db), new AuditTrail(db), writeTransaction: transaction ?? new SqlWriteTransaction(db));
         return (handler, db);
     }
+
+    /// <summary>
+    /// The production shape: the WHOLE checkout runs again on a new DbContext, new transaction and the same key when SQL Server
+    /// picks it as a deadlock victim (1205 only, max 3 attempts). <paramref name="retries"/> collects every retry that happened.
+    /// </summary>
+    internal static Task<GHOST.Application.Common.Result.Result<GHOST.Application.Sales.SaleDto>> CheckoutWithRetryAsync(
+        GHOST.Application.Sales.CheckoutCommand command,
+        System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>? retries = null,
+        Func<GHOSTDbContext, IWriteTransaction?>? transactionFor = null)
+        => DeadlockRetry.ExecuteAsync(
+            "Sale.Checkout",
+            async (attempt, ct) =>
+            {
+                var db = NewContext();
+                await using var _ = db;
+                var handler = new GHOST.Application.Sales.SaleHandler(
+                    new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
+                    new UnitOfWork(db), new AuditTrail(db),
+                    writeTransaction: transactionFor?.Invoke(db) ?? new SqlWriteTransaction(db));
+                return await handler.CheckoutCashAsync(command, ct);
+            },
+            evt => { retries?.Add(evt); return Task.CompletedTask; },
+            CancellationToken.None);
+
+    internal static Task<GHOST.Application.Common.Result.Result<GHOST.Application.Inventory.ReceiptDto>> ReceiptWithRetryAsync(
+        GHOST.Application.Inventory.CreateReceiptCommand command,
+        System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>? retries = null)
+        => DeadlockRetry.ExecuteAsync(
+            "StockReceipt.Create",
+            async (attempt, ct) =>
+            {
+                var db = NewContext();
+                await using var _ = db;
+                var handler = new GHOST.Application.Inventory.StockReceiptHandler(
+                    new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
+                    new SqlWriteTransaction(db));
+                return await handler.CreateAsync(command, ct);
+            },
+            evt => { retries?.Add(evt); return Task.CompletedTask; },
+            CancellationToken.None);
 }

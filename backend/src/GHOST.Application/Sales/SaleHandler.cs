@@ -62,6 +62,7 @@ public sealed class SaleHandler
     private readonly IRejectionAudit? _rejections;
     private readonly ISettingsRepository? _settings;
     private readonly ISessionItemRepository? _sessionItems;
+    private readonly IWriteTransaction _tx;
 
     public SaleHandler(
         ISaleRepository sales,
@@ -72,8 +73,10 @@ public sealed class SaleHandler
         IAuditTrail audit,
         IRejectionAudit? rejections = null,
         ISettingsRepository? settings = null,
-        ISessionItemRepository? sessionItems = null)
+        ISessionItemRepository? sessionItems = null,
+        IWriteTransaction? writeTransaction = null)
     {
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _sessionItems = sessionItems;
         _settings = settings;
         _rejections = rejections;
@@ -144,10 +147,32 @@ public sealed class SaleHandler
         CheckoutCommand command,
         CancellationToken cancellationToken)
     {
-        // Same key again returns the original invoice instead of charging twice (FR-54).
-        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        // One explicit transaction for the whole checkout. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
+        // It is rolled back on every exit that did not commit. A deadlock (1205) is retried by the caller around this WHOLE method.
+        await _tx.BeginAsync(cancellationToken);
+        try
         {
-            var existing = await _sales.GetByIdempotencyKeyAsync(command.IdempotencyKey.Trim(), cancellationToken);
+            return await CheckoutLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<SaleDto>> CheckoutLockedAsync(
+        CheckoutCommand command,
+        CancellationToken cancellationToken)
+    {
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is not null)
+        {
+            if (await _tx.AcquireKeyLockAsync(IdempotencyLockNames.Sale(key), cancellationToken) == KeyLockResult.TimedOut)
+                return Result<SaleDto>.Failure("Another request with the same idempotency key is still running. Wait a moment and send the same request again with the same idempotency key.");
+
+            // Same key again returns the original invoice instead of charging twice (FR-54). Checked AFTER the key lock, so a request
+            // that waited for the first one sees its committed invoice and writes nothing.
+            var existing = await _sales.GetByIdempotencyKeyAsync(key, cancellationToken);
             if (existing is not null)
             {
                 return SameCheckout(existing, command)
@@ -159,6 +184,7 @@ public sealed class SaleHandler
         if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin)
             return Result<SaleDto>.Failure("Only an Admin can apply a discount.");
 
+        await _tx.LockShiftAsync(command.ShiftId, cancellationToken);
         var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
         if (shift is null)
             return Result<SaleDto>.Failure("Shift was not found.");
@@ -176,6 +202,7 @@ public sealed class SaleHandler
         }
 
         var ids = saleLines.Select(l => l.ProductId).Distinct().ToList();
+        await _tx.LockProductsAsync(ids, cancellationToken);
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<SaleDto>.Failure("A product on the invoice was not found.");
@@ -245,15 +272,18 @@ public sealed class SaleHandler
                     JsonSerializer.Serialize(new { sale.InvoiceNumber, customer = sale.DebtCustomerName, debt = sale.DebtAmount, received = sale.PaidTotal, sale.Total }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<SaleDto>.Success(ToDto(sale));
         }
         catch (BusinessRuleValidationException exception)
         {
+            await _tx.RollbackAsync();
             await RecordUnusedNumberAsync(command, invoiceNumber, exception.Message, cancellationToken);
             return Result<SaleDto>.Failure(exception.Message);
         }
         catch (PersistenceConflictException)
         {
+            // Not expected under the key lock (only when two keys are equal for the unique index but not for the lock).
             // Two identical requests at the same instant (double tap, retry after timeout): the other one
             // won the unique index on the idempotency key. Return its invoice instead of an error.
             if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
@@ -271,6 +301,15 @@ public sealed class SaleHandler
                 "The save conflicted (stock or drawer changed).", cancellationToken);
             return Result<SaleDto>.Failure(
                 "The stock or the drawer changed while you were selling. Please try again.");
+        }
+        catch (Exception) when (invoiceNumber is not null)
+        {
+            // Any other failure after a number was taken (for example a deadlock victim, which the caller retries as a whole):
+            // the attempt is rolled back, so the number is a gap. Record why, outside the rolled-back transaction, then let it propagate.
+            await _tx.RollbackAsync();
+            await RecordUnusedNumberAsync(command, invoiceNumber,
+                "The attempt failed after the number was taken and was rolled back (for example a deadlock, retried as a whole).", CancellationToken.None);
+            throw;
         }
     }
 

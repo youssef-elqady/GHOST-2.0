@@ -17,12 +17,14 @@ namespace GHOST.API.Controllers;
 public sealed class SalesController : ControllerBase
 {
     private readonly SaleHandler _handler;
+    private readonly GHOST.Application.Abstractions.Persistence.IDeadlockRetryRunner _retry;
     private readonly ShiftAccess _shiftAccess;
     private readonly ICurrentUser _currentUser;
     private readonly GHOST.Application.Reads.ISaleGamingQueries _gaming;
 
-    public SalesController(SaleHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser, GHOST.Application.Reads.ISaleGamingQueries gaming)
+    public SalesController(SaleHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser, GHOST.Application.Reads.ISaleGamingQueries gaming, GHOST.Application.Abstractions.Persistence.IDeadlockRetryRunner retry)
     {
+        _retry = retry;
         _gaming = gaming;
         _handler = handler;
         _shiftAccess = shiftAccess;
@@ -54,20 +56,30 @@ public sealed class SalesController : ControllerBase
         if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
             return Forbid();
 
-        var result = await _handler.CheckoutCashAsync(
-            new CheckoutCommand(
-                request.ShiftId,
-                actorId,
-                _currentUser.IsAdmin,
-                (request.Items ?? new()).Select(i => new SaleLineInput(i.ProductId, i.Quantity)).ToList(),
-                request.SessionId,
-                request.Discount is null
-                    ? null
-                    : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
-                request.IdempotencyKey,
-                request.AmountReceived,
-                request.CustomerName),
-            cancellationToken);
+        var command = new CheckoutCommand(
+            request.ShiftId,
+            actorId,
+            _currentUser.IsAdmin,
+            (request.Items ?? new()).Select(i => new SaleLineInput(i.ProductId, i.Quantity)).ToList(),
+            request.SessionId,
+            request.Discount is null
+                ? null
+                : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
+            request.IdempotencyKey,
+            request.AmountReceived,
+            request.CustomerName);
+
+        // The whole checkout runs again (new scope, new DbContext, new transaction, same key) only if SQL Server picks it as a deadlock victim.
+        GHOST.Application.Common.Result.Result<SaleDto> result;
+        try
+        {
+            result = await _retry.RunAsync<SaleHandler, GHOST.Application.Common.Result.Result<SaleDto>>(
+                "Sale.Checkout", request.IdempotencyKey, (handler, ct) => handler.CheckoutCashAsync(command, ct), cancellationToken);
+        }
+        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)
