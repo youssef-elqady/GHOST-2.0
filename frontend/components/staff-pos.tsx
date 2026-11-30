@@ -235,7 +235,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
-      {quote ? <p className="pos-total" data-testid="pos-server-total"><span>الإجمالي (من السيرفر)</span><b>{money(quote.total)}</b></p>
+      {quote ? <p className="pos-total" data-testid="pos-server-total"><span>الإجمالي المستحق</span><b>{money(quote.total)}</b></p>
         : <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>}
       {quote && (quote.gamingAmount ?? 0) > 0 && <p className="ov-empty">يشمل وقت اللعب {money(quote.gamingAmount ?? 0)}.</p>}
       {quote && quote.discountAmount > 0 && <p className="ov-empty">بعد خصم {money(quote.discountAmount)}.</p>}
