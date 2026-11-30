@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
+import { posShortcut } from '@/lib/pos-shortcuts'
 import { parseMoney, formatMoney as money } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
 import { findPriceDrift } from '@/lib/price-check'
@@ -38,6 +39,19 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [itemBusy, setItemBusy] = useState(false)
   const [itemsError, setItemsError] = useState(false)
   const cartRef = useRef<HTMLElement | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
+  const confirmRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = posShortcut(e, document.querySelector('[aria-modal="true"], dialog[open]') !== null)
+      if (!action) return
+      if (action === 'search') { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select() }
+      else if (action === 'confirm') { e.preventDefault(); if (confirmRef.current && !confirmRef.current.disabled) { confirmRef.current.scrollIntoView({ block: 'nearest' }); confirmRef.current.focus() } }
+      else if (document.activeElement === searchRef.current) { setSearch(''); searchRef.current?.blur() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [cartInView, setCartInView] = useState(false)
   useEffect(() => {
     const el = cartRef.current
@@ -216,7 +230,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
-    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
+    <p className="pos-hints" data-testid="pos-hints"><span><kbd>F2</kbd> بحث</span><span><kbd>F9</kbd> الانتقال لزر التأكيد</span><span><kbd>Esc</kbd> مسح البحث</span></p>
+    <input ref={searchRef} className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && !error && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
@@ -264,7 +279,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {shortPay && <label>{discountType === 'None' ? 'اسم العميل (مطلوب لتسجيل الباقي دينًا)' : 'اسم العميل (يُطلب إن بقي جزء من الفاتورة بعد الخصم)'}<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
         {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
-      <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
+      <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
       </>}
     </section>
     </div>

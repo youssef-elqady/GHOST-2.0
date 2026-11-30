@@ -116,3 +116,13 @@ Final all-four checks: tsc 0 errors; eslint same 12 warnings; 54/54 tests; build
 Receipt rows show supplier, status and total with Details. Drawer shows time and existing approve/reject controls; invoice reference, rejection reason and loaded item lines are under More. Reject keeps ReverseCash default, reason requirement, current-shift lookup and both confirmations unchanged. Feedback is shown in the Drawer. Shared field CSS no longer stretches radios/checkboxes (found in pixel inspection, fixed, rechecked; it also covers the Admin invoice refund checkbox).
 
 All four checks: tsc 0; eslint 12 warnings/0 errors; 54/54 tests; build OK. Mocked Chrome at both desktop sizes and dark: Drawer/More, approve confirm/cancel, reject confirm/cancel with default cash return, 15 Tabs, Escape/focus return, zero mutations. Real approve/reject, cash movement and SQL NOT VERIFIED.
+
+## Phase 5: POS function-key shortcuts and hints (staff-pos)
+
+F2 focuses and selects the product search, F9 moves focus to the sale confirm button when it is enabled (it does NOT sell; the sale still needs Enter/click), Escape clears and blurs the search only while the search is focused. Function keys only, so barcode typing and Enter-to-add are untouched. Any open `aria-modal` dialog or `dialog[open]` disables all three, and modified or repeated keys are ignored (`lib/pos-shortcuts.ts`, 4 new unit tests). A one-line hint under the page title lists the keys. No payment, price or total logic changed.
+
+Checks: tsc 0; eslint 0 warnings (after the lint cleanup 7d20f52, previously 12); 58/58 tests (4 new); build OK. Mocked Chrome at 1366x768: F2/F9/Escape, barcode Enter still adds, F9 ignored while confirm is disabled, zero checkout requests. NOT VERIFIED: 1920x1080 and dark for the hint line, the modal guard in a browser (unit-tested only), real keyboards/scanners, Electron, a real sale. Open decision for the user: F9 only focuses confirm instead of selling, to avoid an accidental money action.
+
+## Lint cleanup
+
+Commit 7d20f52 removed ten unused lucide imports (staff-dashboard), an unused type import (ui/card) and stabilized admin-attendance `staffRows` with useMemo. Verified in a clean worktree: all four checks, plus mocked Chrome: changing the day and staff filter issues new attendance requests and refreshes rows and totals, zero mutations.

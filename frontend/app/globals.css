@@ -827,3 +827,5 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .calm-danger{color:var(--red);font-weight:600}.calm-block{display:block}
 
 .calm-device-fields input[type=radio],.calm-device-fields input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--green);flex:none}.calm-device-fields fieldset label{display:flex;align-items:flex-start;gap:10px;line-height:1.8;margin:12px 0}.calm-device-fields fieldset{border:1px solid var(--line);padding:12px;border-radius:8px}
+
+.pos-hints{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 10px;color:var(--muted);font-size:13px}.pos-hints kbd{font:inherit;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--card);margin-inline-end:4px}
