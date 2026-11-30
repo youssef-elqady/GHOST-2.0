@@ -187,6 +187,17 @@ public sealed class SaleTests
     }
 
     [Fact]
+    public void PercentDiscount_IsFlooredToAWholeAmount()
+    {
+        var item = Stocked("Item", 54m, 20, 10m);
+        var sale = Sale.CheckoutCash(OpenShift(), Staff, "GS-F", new[] { Line(item, 1) }, null,
+            new Sale.DiscountInput(DiscountType.Percent, 10m, "promo", Admin), null);
+        // 54 * 10% = 5.4, floored to 5, total 49.
+        Assert.Equal(5m, sale.DiscountAmount);
+        Assert.Equal(49m, sale.Total);
+    }
+
+    [Fact]
     public void Discount_ToZeroTotal_IsRefusedByDefault_AndAllowedOnlyWhenThePolicySaysSo()
     {
         var cola = Stocked("Cola", 25m, 20, 10m);
