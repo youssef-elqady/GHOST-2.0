@@ -127,11 +127,12 @@ public sealed class SaleHandlerIdempotencyTests
     {
         public List<string> Calls = new();
         public KeyLockResult KeyResult = KeyLockResult.Acquired;
+        public Exception? CommitError;
         public Task BeginAsync(CancellationToken ct = default) { Calls.Add("begin"); return Task.CompletedTask; }
         public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken ct = default) { Calls.Add("key"); return Task.FromResult(KeyResult); }
         public Task LockShiftAsync(Guid shiftId, CancellationToken ct = default) { Calls.Add("shift"); return Task.CompletedTask; }
         public Task LockProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) { Calls.Add("products"); return Task.CompletedTask; }
-        public Task CommitAsync(CancellationToken ct = default) { Calls.Add("commit"); return Task.CompletedTask; }
+        public Task CommitAsync(CancellationToken ct = default) { Calls.Add("commit"); return CommitError is null ? Task.CompletedTask : Task.FromException(CommitError); }
         public Task RollbackAsync() { Calls.Add("rollback"); return Task.CompletedTask; }
     }
 
@@ -204,6 +205,25 @@ public sealed class SaleHandlerIdempotencyTests
         Assert.Equal(0, w.Uow.Saves);
         Assert.DoesNotContain("commit", w.Tx.Calls);
         Assert.Equal(7m + 3m, w.Cola.StockQuantity);
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_number_was_taken_notes_the_gap_and_propagates()
+    {
+        var w = new World();
+        w.Uow.OnSave = () => throw new InvalidOperationException("save failed");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => w.Handler.CheckoutCashAsync(w.Command("lock-5")));
+        Assert.Contains(w.Rejections.Records, r => r.EntityId == "GS-2026-00001");
+        Assert.DoesNotContain("commit", w.Tx.Calls);
+    }
+
+    [Fact]
+    public async Task A_lost_commit_answer_never_marks_the_number_unused()
+    {
+        var w = new World();
+        w.Tx.CommitError = new InvalidOperationException("connection lost during commit");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => w.Handler.CheckoutCashAsync(w.Command("lock-6")));
+        Assert.DoesNotContain(w.Rejections.Records, r => r.Action.Contains("Unused", StringComparison.OrdinalIgnoreCase) || r.EntityId == "GS-2026-00001");
     }
 
     [Fact]
