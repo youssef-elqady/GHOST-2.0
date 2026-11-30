@@ -5,6 +5,7 @@ import { getDebt, type DebtDetail } from '@/lib/api-debts'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
@@ -34,23 +35,23 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
   const total = state.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
   return <div className="admin-page-content">
-    <PageHeader title="المبيعات والفواتير" description="كل الفواتير." />
-    <form className="admin-table-tools" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(typed.trim()) }}>
+    <PageHeader title="المبيعات والفواتير" description="ابحث عن فاتورة، راجع المدفوع والمرتجع، وافتح التفاصيل للطباعة." />
+    <section className="ui-card ui-card--padded sales-filter-card" aria-label="البحث في الفواتير"><form className="admin-table-tools" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(typed.trim()) }}>
       <label>رقم الفاتورة <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="ابحث برقم الفاتورة" aria-label="بحث برقم الفاتورة" /></label>
       <button type="submit">بحث</button>
       <label>الفترة <select value={period} onChange={(e) => { setPage(1); setPeriod(e.target.value) }} aria-label="تصفية حسب الفترة"><option value="">كل الفترات</option><option value="today">اليوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوما</option></select></label>
-    </form>
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
+    </form></section>
     <Status loading={state.loading} error={state.error} />
-    {!state.loading && !state.error && items.length === 0 && <p>لا توجد فواتير مطابقة.</p>}
-    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
+    {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد فواتير مطابقة" description="جرّب رقم فاتورة آخر أو غيّر الفترة والحالة. الفواتير الجديدة تظهر هنا بعد إتمام البيع." />}
+    {items.length > 0 && <section className="ui-card ui-card--padded sales-result-card"><header className="sales-result-heading"><h2>الفواتير</h2><span>{formatDigits(String(total), digits)} فاتورة مطابقة · الأحدث أولًا</span></header><div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td>{statusLabel(s.status)}{(s.refundedAmount ?? 0) > 0 && <> · <span className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</span></>}</td>
         <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
         <td><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
-    </table></div>}
+    </table></div></section>}
     {total > PAGE && <nav className="admin-pager" aria-label="التنقل بين الصفحات">
       <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
       <span>صفحة {formatDigits(String(page), digits)} من {formatDigits(String(pages), digits)} · {formatDigits(String(total), digits)} فاتورة</span>

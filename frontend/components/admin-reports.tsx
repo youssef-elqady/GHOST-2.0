@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
@@ -118,6 +119,8 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
     return { daily, devices }
   }, [token, r.rangeFrom, r.rangeTo])
   const d = state.data
+  const hasRevenue = !!d?.daily.some((row) => row.gamingRevenue !== 0 || row.productRevenue !== 0)
+  const usedDevices = d?.devices.filter((row) => row.hours > 0) ?? []
   const money = (v: number) => formatCurrency(v, digits)
   const duration = (hours: number) => hours === 0 ? 'بدون استخدام' : hours < 1 / 60 ? 'أقل من دقيقة' : `${formatDigits(String(Math.round(hours * 60)), digits)} دقيقة`
   const date = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString(digits === 'arabic' ? 'ar-EG' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -128,19 +131,19 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
     {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
       <section className="ui-card ui-card--padded" aria-label="الإيراد اليومي">
         <h2>الإيراد اليومي</h2>
-        {d.daily.length === 0 && <p>لا توجد مبيعات في الفترة.</p>}
-        <p>قيمة الإيراد بالجنيه المصري. كل عمود يجمع إيراد الألعاب والمنتجات في اليوم نفسه.</p>
-        <div style={{ display: 'flex', gap: 24, marginBlock: 16 }}>
+        {!hasRevenue && <Empty title="لا توجد إيرادات في الفترة" description="ستظهر المقارنة بين الألعاب والمنتجات بعد تسجيل أول فاتورة. جرّب فترة أخرى لعرض نشاط سابق." />}
+        {hasRevenue && <p>قيمة الإيراد بالجنيه المصري. كل عمود يجمع إيراد الألعاب والمنتجات في اليوم نفسه.</p>}
+        {hasRevenue && <div className="chart-legend">
           <span><i style={{ display: 'inline-block', width: 12, height: 12, background: 'var(--brand-green)', marginInlineEnd: 8 }} />الألعاب</span>
           <span><i style={{ display: 'inline-block', width: 12, height: 12, background: 'var(--brand-gold)', marginInlineEnd: 8 }} />المنتجات</span>
-        </div>
-        <div dir="ltr" style={{ height: 300 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily} margin={{ top: 16, right: 16, left: 8, bottom: 16 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => date(String(v))} tickMargin={12} /><YAxis tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} width={60} /><Tooltip {...tooltipStyle} labelFormatter={(v) => date(String(v))} formatter={(v) => money(Number(v))} /><Bar isAnimationActive={false} dataKey="gamingRevenue" name="الألعاب" stackId="a" fill="var(--brand-green)" maxBarSize={64} /><Bar isAnimationActive={false} dataKey="productRevenue" name="المنتجات" stackId="a" fill="var(--brand-gold)" maxBarSize={64} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
+        </div>}
+        {hasRevenue && <div dir="ltr" style={{ height: 300 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily} margin={{ top: 16, right: 16, left: 8, bottom: 16 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => date(String(v))} tickMargin={12} /><YAxis tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} width={60} /><Tooltip {...tooltipStyle} labelFormatter={(v) => date(String(v))} formatter={(v) => money(Number(v))} /><Bar isAnimationActive={false} dataKey="gamingRevenue" name="الألعاب" stackId="a" fill="var(--brand-green)" maxBarSize={64} /><Bar isAnimationActive={false} dataKey="productRevenue" name="المنتجات" stackId="a" fill="var(--brand-gold)" maxBarSize={64} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>}
       </section>
       <section className="ui-card ui-card--padded" aria-label="استخدام الأجهزة">
         <h2>وقت استخدام الأجهزة</h2>
-        {d.devices.length === 0 && <p>لا توجد أجهزة مسجلة.</p>}
-        <p>المدة بالدقائق، دون الإيقاف المؤقت. مرّر على العمود لرؤية الوقت.</p>
-        <div dir="ltr" style={{ height: Math.max(240, d.devices.length * 48 + 48) }}><ResponsiveContainer width="100%" height="100%"><BarChart layout="vertical" data={d.devices.map((v) => ({ ...v, minutes: v.hours * 60 }))} margin={{ top: 8, right: 24, left: 8, bottom: 8 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" horizontal={false} /><XAxis type="number" tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} /><YAxis type="category" dataKey="name" tick={axisTick} width={100} /><Tooltip {...tooltipStyle} formatter={(v) => duration(Number(v) / 60)} /><Bar isAnimationActive={false} dataKey="minutes" name="مدة التشغيل" fill="var(--brand-gold)" maxBarSize={24} radius={[0, 4, 4, 0]} /></BarChart></ResponsiveContainer></div>
+        {usedDevices.length === 0 && <Empty title="لا يوجد وقت تشغيل مسجّل في الفترة" description="الأجهزة المحفوظة موجودة في الجدول أدناه. وقت التشغيل يظهر بعد بدء جلسة." />}
+        {usedDevices.length > 0 && <p>المدة بالدقائق، دون الإيقاف المؤقت. مرّر على العمود لرؤية الوقت.</p>}
+        {usedDevices.length > 0 && <div dir="ltr" style={{ height: Math.max(240, usedDevices.length * 48 + 48) }}><ResponsiveContainer width="100%" height="100%"><BarChart layout="vertical" data={usedDevices.map((v) => ({ ...v, minutes: v.hours * 60 }))} margin={{ top: 8, right: 24, left: 8, bottom: 8 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" horizontal={false} /><XAxis type="number" tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} /><YAxis type="category" dataKey="name" tick={axisTick} width={100} /><Tooltip {...tooltipStyle} formatter={(v) => duration(Number(v) / 60)} /><Bar isAnimationActive={false} dataKey="minutes" name="مدة التشغيل" fill="var(--brand-gold)" maxBarSize={24} radius={[0, 4, 4, 0]} /></BarChart></ResponsiveContainer></div>}
         <div className="admin-table-scroll"><table className="admin-data-table"><caption>تفاصيل استخدام الأجهزة</caption><thead><tr><th scope="col">الجهاز</th><th scope="col">عدد الجلسات</th><th scope="col">وقت الاستخدام</th></tr></thead><tbody>{d.devices.map((v) => <tr key={v.deviceId}><td>{v.name}</td><td>{formatDigits(String(v.sessions), digits)}</td><td>{duration(v.hours)}</td></tr>)}</tbody></table></div>
       </section>
     </div>)}

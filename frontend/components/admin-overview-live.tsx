@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp } from 'lucide-react'
@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
-import { ALERT_AR, alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
+import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -36,18 +36,30 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
   return keys.map((k) => map.get(k.key)!)
 }
 
-/** Loads once, then quietly refreshes every 30 seconds while the tab is visible. A failed refresh keeps the last numbers. */
+/** Background reads keep the last result, but never pretend a failed refresh is current. */
 function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true })
+  const loader = useRef(load)
+  useEffect(() => { loader.current = load }, [load])
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean; updatedAt?: string; refreshing?: boolean }>({ loading: true })
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
-    const run = () => load().then((data) => { if (live) setState({ data, loading: false }) }, (e) => { if (live) setState((prev) => prev.data ? prev : { loading: false, error: e instanceof Error ? e.message : 'تعذر التحميل.' }) })
+    let running = false
+    const run = async () => {
+      if (running) return
+      running = true
+      setState((prev) => ({ ...prev, refreshing: true }))
+      try { const data = await loader.current(); if (live) setState({ data, loading: false, refreshing: false, updatedAt: new Date().toISOString() }) }
+      catch (e) { if (live) setState((prev) => ({ ...prev, loading: false, refreshing: false, error: e instanceof Error ? e.message : 'تعذر التحميل.' })) }
+      finally { running = false }
+    }
     void run()
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void run() }, everyMs)
-    return () => { live = false; clearInterval(timer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  return state
+    const visible = () => { if (document.visibilityState === 'visible') void run() }
+    const timer = setInterval(visible, everyMs)
+    window.addEventListener('focus', visible)
+    return () => { live = false; clearInterval(timer); window.removeEventListener('focus', visible) }
+  }, [everyMs, tick])
+  return { ...state, refresh: () => setTick((k) => k + 1) }
 }
 
 
@@ -84,7 +96,9 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
 
   return <div className="admin-page-content ov">
     <PageHeader title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
+    <div className="page-freshness" role="status"><span className={state.error ? 'is-stale' : ''}>{state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span><button type="button" className="admin-secondary-button" disabled={state.refreshing} onClick={state.refresh}>تحديث الآن</button></div>
     <Status loading={state.loading} error={state.error} />
+    {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
     {d && <>
       <div className="ov-stats">
         <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />

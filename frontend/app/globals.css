@@ -746,3 +746,10 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .admin-page-content .report-summary > div { padding: 12px; border: 1px solid var(--admin-line); border-radius: 12px; min-width: 0; }
 .admin-page-content .report-summary dt { color: var(--admin-muted); font-size: 13px; }
 .admin-page-content .report-summary dd { margin: 8px 0 0; font-weight: 700; font-size: 20px; }
+
+.chart-legend{display:flex;gap:24px;flex-wrap:wrap;margin-block:16px;color:var(--admin-text)}
+.sales-filter-card{margin-bottom:18px}.sales-filter-card .admin-table-tools{margin:0;align-items:flex-end}
+.sales-result-card{min-width:0}.sales-result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sales-result-heading h2{margin:0}.sales-result-heading span,.page-freshness{color:var(--admin-muted);font-size:12px}
+.page-freshness{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.page-freshness .is-stale,.page-stale-note{color:var(--admin-gold)}
