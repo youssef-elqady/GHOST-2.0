@@ -124,8 +124,8 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
             <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} tick={{ fill: "var(--muted)" }} />
             <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8 }} itemStyle={{ color: "var(--foreground)" }} labelStyle={{ color: "var(--foreground)" }} cursor={{ fill: "var(--line)", opacity: 0.35 }} formatter={(v) => m(Number(v))} />
             <Legend />
-            <Bar dataKey="gaming" name="الألعاب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
+            <Bar isAnimationActive={false} dataKey="gaming" name="الألعاب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
+            <Bar isAnimationActive={false} dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
           </BarChart></ResponsiveContainer></div> : <p className="ov-empty">لا توجد إيرادات في هذه الفترة بعد.</p>}
       </section>
 
@@ -145,8 +145,8 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
           {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
-        <Panel title="آخر النشاط" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
+        <Panel title="آخر التنبيهات" icon={<Activity size={16} />}>
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات حالية.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
         </Panel>
       </div>
     </>}
