@@ -723,3 +723,15 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .staff-tasks button { display:inline-flex; align-items:center; gap:6px; border:0; border-radius:9px; padding:8px 16px; background:#1f9d62; color:#fff; font-weight:600; cursor:pointer; }
 .staff-tasks button:disabled { opacity:.6; cursor:default; }
 .staff-tasks-error { color:#c0392b; margin:0 0 8px; }
+
+/* Login follows the theme: in dark mode the form side is dark too, not a light panel beside a dark one */
+.dark .admin-login-page{background:#0c151d;color:#eaf1f5}
+.dark .admin-login-form-side{background:linear-gradient(160deg,#0c151d,#101c27)}
+.dark .admin-login-card{background:#142230;border:1px solid #233545;color:#eaf1f5;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.dark .admin-login-card h1,.dark .admin-login-card h2,.dark .admin-login-card label{color:#eaf1f5}
+.dark .admin-login-card p{color:#93a3b0}
+.dark .admin-login-card input{background:#0c151d;border-color:#2c4153;color:#eaf1f5}
+.dark .admin-login-card input::placeholder{color:#6f8394}
+.dark .admin-login-card button:not([type=submit]){color:#93a3b0}
+.dark .admin-login-credit{color:#93a3b0}
+.dark .admin-login-page .ghost-backdrop{opacity:.55}
