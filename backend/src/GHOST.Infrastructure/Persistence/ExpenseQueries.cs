@@ -146,6 +146,15 @@ public sealed class ExpenseQueries : IExpenseQueries
             .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.ReversalOfId == null ? c.Amount : -c.Amount) })
             .ToListAsync(cancellationToken);
 
+        // S2: advances handed out of a shift drawer (cash Withdrawal, category Advance, beneficiary = the staff member).
+        // An expense entry paid from the drawer writes an Expense row, never a Withdrawal, so nothing is counted twice.
+        var drawerAdvances = await _db.CashTransactions.AsNoTracking()
+            .Where(c => c.Type == CashTransactionType.Withdrawal && c.Category == "Advance" && c.BeneficiaryUserId != null
+                        && c.CreatedAt >= fromAt && c.CreatedAt < toAt)
+            .GroupBy(c => c.BeneficiaryUserId!.Value)
+            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.Amount) })
+            .ToListAsync(cancellationToken);
+
         var entries = await _db.ExpenseEntries.AsNoTracking()
             .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
             .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
@@ -158,7 +167,8 @@ public sealed class ExpenseQueries : IExpenseQueries
             var mine = entries.Where(e => e.StaffUserId == s.Id).ToList();
             var paid = mine.Where(e => e.Category == "مرتبات").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
             var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount)
-                + (consumed.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m);
+                + (consumed.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m)
+                + (drawerAdvances.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m);
             return new SalaryRow(
                 s.Id,
                 s.FullName ?? s.UserName ?? string.Empty,
