@@ -132,6 +132,14 @@ public sealed class Sale : BaseEntity
     public Guid? DiscountApprovedById { get; private set; }
     public decimal Total { get; private set; }
     public decimal PaidTotal { get; private set; }
+
+    public const int MaxCustomerNameLength = 100;
+
+    /// <summary>The customer who owes the unpaid remainder of this invoice, when it was only partly paid.</summary>
+    public string? DebtCustomerName { get; private set; }
+
+    /// <summary>What was left unpaid at the till (Total minus the cash received). Zero for a fully paid invoice.</summary>
+    public decimal DebtAmount { get; private set; }
     public int PrintCount { get; private set; }
     public string? IdempotencyKey { get; private set; }
 
@@ -172,7 +180,9 @@ public sealed record DiscountInput(
         IReadOnlyList<ProductLine> products,
         GamingLine? gaming,
         DiscountInput? discount,
-        string? idempotencyKey)
+        string? idempotencyKey,
+        decimal? amountReceived = null,
+        string? debtCustomerName = null)
     {
         if (string.IsNullOrWhiteSpace(invoiceNumber))
             throw new BusinessRuleValidationException("Invoice number is required.");
@@ -240,12 +250,31 @@ public sealed record DiscountInput(
             }
         }
 
-        if (sale.Total > 0)
+        // Partly paid: only the cash really received goes into the drawer. The rest is a debt of a named customer.
+        // An empty received amount, or one at least equal to the total, is a normal full payment.
+        var received = sale.Total;
+        if (amountReceived is { } given && given < sale.Total)
+        {
+            if (given < 0)
+                throw new BusinessRuleValidationException("The received amount cannot be negative.");
+            if (decimal.Round(given, 2) != given)
+                throw new BusinessRuleValidationException("The received amount can have at most two decimal places.");
+            var customer = debtCustomerName?.Trim();
+            if (string.IsNullOrWhiteSpace(customer))
+                throw new BusinessRuleValidationException("A customer name is required when the received amount is less than the total.");
+            if (customer.Length > MaxCustomerNameLength)
+                throw new BusinessRuleValidationException($"The customer name cannot exceed {MaxCustomerNameLength} characters.");
+            received = given;
+            sale.DebtCustomerName = customer;
+            sale.DebtAmount = sale.Total - given;
+        }
+
+        if (received > 0)
         {
             shift.RecordCash(
                 CashTransactionType.SaleCash,
                 CashDirection.In,
-                sale.Total,
+                received,
                 staffId,
                 reason: $"Sale {invoiceNumber}",
                 category: "Sale",
@@ -253,10 +282,10 @@ public sealed record DiscountInput(
                 sourceId: sale.Id,
                 idempotencyKey: $"sale:{sale.Id}");
 
-            sale._payments.Add(new Payment(sale.Id, shift.Id, PaymentMethod.Cash, sale.Total, staffId));
+            sale._payments.Add(new Payment(sale.Id, shift.Id, PaymentMethod.Cash, received, staffId));
         }
 
-        sale.PaidTotal = sale.Total;
+        sale.PaidTotal = received;
         sale.Status = SaleStatus.Paid;
         sale.PaidAt = GhostClock.UtcNow;
         return sale;
