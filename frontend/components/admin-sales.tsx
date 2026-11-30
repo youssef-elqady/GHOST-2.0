@@ -46,7 +46,9 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
 
 export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { saleId: string }) {
   const state = useLoad<ApiSale>(() => getSale(token, saleId), [token, saleId])
-  const debt = useLoad<DebtDetail | null>(() => getDebt(token, saleId).catch(() => null), [token, saleId])
+  // Only a sale that carries a debt has a debt record; asking for the others is a guaranteed 404.
+  const hasDebt = (state.data?.debtAmount ?? 0) > 0
+  const debt = useLoad<DebtDetail | null>(() => (hasDebt ? getDebt(token, saleId).catch(() => null) : Promise.resolve(null)), [token, saleId, hasDebt])
   const [printMsg, setPrintMsg] = useState('')
   const [copy, setCopy] = useState(false)
   const [gaming, setGaming] = useState<ApiSaleGaming | null>(null)
