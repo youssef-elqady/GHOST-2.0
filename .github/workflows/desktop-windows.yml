@@ -33,7 +33,8 @@ jobs:
       - name: Build the three exe files (picker, Staff, Admin)
         run: npm run dist:all
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Build only. No token means electron-builder never tries to publish a release.
+          EP_GH_IGNORE_TIME: 'true'
 
       - name: Show what was built
         run: Get-ChildItem dist | Select-Object Name, Length
