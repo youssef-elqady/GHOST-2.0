@@ -759,3 +759,5 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 @media(max-width:980px){.pos-cart-fab{display:flex;position:fixed;inset-inline:16px;bottom:16px;z-index:30;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border:0;border-radius:14px;background:var(--brand-green,#1f7a57);color:#fff;font:inherit;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)}}
 
 .pos-card{min-width:0}.pos-name{overflow-wrap:anywhere}
+
+.admin-page-content .admin-data-table caption{text-align:start;font-weight:700;padding:0 14px 8px;position:sticky;inset-inline-start:0;white-space:normal;width:max-content;max-width:100%}
