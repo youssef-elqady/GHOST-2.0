@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - feature/auth03-refresh-tokens
+      - wip/d1-deadlock-1205
     paths:
       - ".github/workflows/sqlserver-deadlock-diagnostic.yml"
 
