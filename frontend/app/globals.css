@@ -761,3 +761,5 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .pos-card{min-width:0}.pos-name{overflow-wrap:anywhere}
 
 .admin-page-content .admin-data-table caption{text-align:start;font-weight:700;padding:0 14px 8px;position:sticky;inset-inline-start:0;white-space:normal;width:max-content;max-width:100%}
+
+[data-testid="intake-report"] .admin-table-tools{margin:4px 0 16px;padding:12px 14px;border:1px solid var(--admin-line);border-radius:10px;align-items:center}[data-testid="intake-report"] .admin-filter{display:inline-flex;align-items:center;gap:8px}[data-testid="intake-report"] .subheading{padding:22px 0;text-align:center}
