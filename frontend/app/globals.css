@@ -799,3 +799,7 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .pos-icon{width:34px;height:34px;border-radius:10px}
 .pos-card .pos-name{font-size:13px;min-height:2.8em}
 .pos-card .pos-foot{gap:4px}.pos-card .pos-foot strong{font-size:15px}.pos-card .pos-stock{font-size:11px;padding:1px 7px}
+
+[data-testid="running-session-note"]{display:block !important}
+.notice-bar--error{background:#fdecec;border-color:#e3a3a3;color:#7a1f1f}.notice-bar--error .notice-icon{color:#b42f2f}
+html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9c9}html.dark .notice-bar--error .notice-icon{color:#f08a8a}
