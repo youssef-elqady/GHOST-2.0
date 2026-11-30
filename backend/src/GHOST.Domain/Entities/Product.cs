@@ -210,6 +210,18 @@ public sealed class Product : BaseEntity
                 _priceHistory.Add(ProductPriceHistory.Create(
                     Id, ProductPriceType.Cost, oldAvg, AvgCost, userId, "Purchase"));
         }
+        else if (type == StockMovementType.PurchaseReversal && unitCost is >= 0 && newQuantity > 0)
+        {
+            // Undo the purchase's effect on the average cost: the goods and their cost leave together.
+            cost = unitCost.Value;
+            var remainingValue = (StockQuantity * AvgCost) - (quantity * cost);
+            var oldAvg = AvgCost;
+            AvgCost = decimal.Round(Math.Max(0m, remainingValue) / newQuantity, 4, MidpointRounding.AwayFromZero);
+
+            if (AvgCost != oldAvg)
+                _priceHistory.Add(ProductPriceHistory.Create(
+                    Id, ProductPriceType.Cost, oldAvg, AvgCost, userId, "PurchaseReversal"));
+        }
         else
         {
             cost = unitCost ?? AvgCost;
