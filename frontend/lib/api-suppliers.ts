@@ -1,3 +1,4 @@
+import { withAttemptKey } from './attempt-key'
 import { apiRequest } from '@/lib/ghost-api'
 
 /** Supplier views over stock receipts (GET /api/suppliers*). Read-only: no writes, no migrations. */
@@ -161,11 +162,11 @@ export function recordSupplierPayment(
   token: string,
   input: { supplierName: string; amount: number; paidAt: string; source: 'Drawer' | 'Outside'; note?: string | null },
 ) {
-  return apiRequest<{ paymentId: string; supplierName: string; amount: number; supplierBalanceAfter: number }>(
+  return withAttemptKey('supplier-payment', input, (key) => apiRequest<{ paymentId: string; supplierName: string; amount: number; supplierBalanceAfter: number }>(
     '/api/supplier-payments',
-    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: crypto.randomUUID() }) },
+    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: key }) },
     token,
-  )
+  ))
 }
 
 export function reverseSupplierPayment(token: string, id: string, reason: string) {

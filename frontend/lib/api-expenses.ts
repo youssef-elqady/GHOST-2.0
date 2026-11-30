@@ -1,3 +1,4 @@
+import { withAttemptKey } from './attempt-key'
 import { apiRequest } from '@/lib/ghost-api'
 
 /** Expenses under a named heading and staff salaries (GET/POST /api/expenses, /api/salaries). Admin only. */
@@ -58,11 +59,11 @@ export function recordExpense(
   token: string,
   input: { category: string; amount: number; paidAt: string; source: MoneySource; staffUserId?: string | null; note?: string | null },
 ) {
-  return apiRequest<{ expenseId: string; category: string; amount: number; source: string; shiftId: string | null; cashTransactionId: string | null }>(
+  return withAttemptKey('expense', input, (key) => apiRequest<{ expenseId: string; category: string; amount: number; source: string; shiftId: string | null; cashTransactionId: string | null }>(
     '/api/expenses',
-    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: crypto.randomUUID() }) },
+    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: key }) },
     token,
-  )
+  ))
 }
 
 export function reverseExpense(token: string, id: string, reason: string) {
