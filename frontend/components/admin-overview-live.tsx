@@ -76,7 +76,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
   const hasRevenue = gamingTotal + productsTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
-  const pct = d && d.yesterday.grossRevenue > 0 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
+  const pct = d && d.yesterday.grossRevenue >= 50 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
   const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === (() => { const z = zonedYmd(new Date(), timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` })())
   const drawer = d ? d.open.reduce((s, o) => s + o.cash.expectedCash, 0) : 0
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
@@ -87,7 +87,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     <Status loading={state.loading} error={state.error} />
     {d && <>
       <div className="ov-stats">
-        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct !== null ? ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪` : ''}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
+        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
         <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
         <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
         <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
@@ -95,13 +95,13 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
         <div className="ov-chart-head">
-          <div><h2>الإيراد</h2><p>ساعات اللعب مقابل المنتجات</p></div>
+          <div><h2>الإيراد</h2><p>إيراد الألعاب مقابل المنتجات</p></div>
           <div className="ov-seg" role="tablist" aria-label="الفترة">
             {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
           </div>
         </div>
         <p className="ov-chart-total" data-testid="chart-total" data-gaming={gamingTotal.toFixed(2)} data-products={productsTotal.toFixed(2)} data-total={(gamingTotal + productsTotal).toFixed(2)}>
-          إجمالي الفترة: <strong>{m(gamingTotal + productsTotal)}</strong> · ساعات اللعب {m(gamingTotal)} · المنتجات {m(productsTotal)}
+          إجمالي الفترة: <strong>{m(gamingTotal + productsTotal)}</strong> · الألعاب {m(gamingTotal)} · المنتجات {m(productsTotal)}
         </p>
         {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -110,7 +110,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
             <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
             <Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} formatter={(v) => m(Number(v))} />
             <Legend />
-            <Bar dataKey="gaming" name="ساعات اللعب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="gaming" name="الألعاب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
             <Bar dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
           </BarChart></ResponsiveContainer></div> : <p className="ov-empty">لا توجد إيرادات في هذه الفترة بعد.</p>}
       </section>
@@ -119,7 +119,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         <Panel title="الأكثر مبيعًا" icon={<TrendingUp size={16} />}>
           {d.dash.topProducts.length === 0 ? <p className="ov-empty">لا توجد مبيعات اليوم.</p> : <ul>{d.dash.topProducts.slice(0, 5).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.quantity)} · {m(p.revenue)}</b></li>)}</ul>}
         </Panel>
-        <Panel title="الأجهزة الأكثر نشاطًا (٣٠ يومًا)" icon={<Gamepad2 size={16} />}>
+        <Panel title={`الأجهزة الأكثر نشاطًا (${n(30)} يومًا)`} icon={<Gamepad2 size={16} />}>
           {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
         </Panel>
         <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
@@ -129,7 +129,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           <ul><li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li><li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li></ul>
         </Panel>
         <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
-          {diffs.length === 0 ? <p className="ov-empty">لا توجد فروق في آخر ٣٠ يومًا.</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
+          {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="آخر النشاط" icon={<Activity size={16} />}>
           {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}

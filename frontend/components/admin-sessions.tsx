@@ -32,9 +32,9 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">البداية</th><th scope="col">النهاية</th><th scope="col">المدة الكلية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col">الفاتورة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
-        <td>{when(s.startedAt, timezone)}</td><td>{s.endedAt ? when(s.endedAt, timezone) : '—'}</td><td>{s.endedAt ? durationLabel(minutesBetween(s.startedAt, s.endedAt), digits) : '—'}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
+        <td>{when(s.startedAt, timezone)}</td><td>{s.endedAt ? when(s.endedAt, timezone) : '—'}</td><td>{s.endedAt ? durationLabel(minutesBetween(s.startedAt, s.endedAt), digits) : '—'}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? 'جهاز محذوف' : '—'}</td>
         <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}{s.needsReview ? ' · بانتظار اعتماد المدير' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
-        <td>{s.invoiceId ? <Link prefetch={false} href={`/admin/sales/${s.invoiceId}`}>{formatDigits(s.invoiceNumber ?? '', digits)}{s.invoiceTotal != null ? ` · ${formatCurrency(s.invoiceTotal, digits)}` : ''}</Link> : '—'}</td>
+        <td>{s.invoiceId ? <Link prefetch={false} href={`/admin/sales/${s.invoiceId}`}><bdi>{formatDigits(s.invoiceNumber ?? '', digits)}</bdi>{s.invoiceTotal != null && <> · <bdi>{formatCurrency(s.invoiceTotal, digits)}</bdi></>}</Link> : '—'}</td>
         <td><Link prefetch={false} href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
@@ -62,7 +62,7 @@ export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props
       </dl>
       <h2>المقاطع</h2>
       {s.segments.map((g, i) => <div key={g.id}>
-        <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : g.playType} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
+        <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز محذوف'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : '—'} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
         {g.pauses.length > 0 && <ul>{g.pauses.map((p, j) => <li key={j}>إيقاف مؤقت: {when(p.startedAt, timezone)} → {when(p.endedAt, timezone)}{p.reason ? ` · ${p.reason}` : ''}</li>)}</ul>}
       </div>)}
     </>}

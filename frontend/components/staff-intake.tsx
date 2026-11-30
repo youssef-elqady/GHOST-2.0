@@ -9,6 +9,7 @@ import { parseMoney } from '@/lib/money'
 import { getSupplierNames } from '@/lib/api-suppliers'
 
 const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
+const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
 /**
@@ -140,13 +141,13 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <h3 className="intake-title">تسجيل توريد</h3>
         <label className="intake-wide">المنتج<select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="المنتج">
           <option value="">اختر المنتج</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name} · الحالي {p.stockQuantity}{p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
+          {products.map((p) => <option key={p.id} value={p.id}>{p.name} · الحالي {qty(p.stockQuantity)}{p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
         </select></label>
         <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
         <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
-        <label>اسم المورد (اختياري)<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'مثال: مصطفى حسنين'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
+        <label>اسم المورد (اختياري)<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
           <datalist id="intake-supplier-names">{supplierNames.map((name) => <option key={name} value={name} />)}</datalist>
-          <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ — اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>
+          <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ، اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>
         </label>
         <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
         <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
@@ -160,7 +161,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <h3>توريدات المنتج المختار (للتصحيح)</h3>
           {movements.map((m) => (
             <div key={m.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0' }}>
-              <span>{when(m.createdAt)}</span><span>الكمية {m.qtyDelta}</span>
+              <span>{when(m.createdAt)}</span><span>الكمية {qty(m.qtyDelta)}</span>
               <input inputMode="decimal" placeholder="كمية الخصم" value={corrQty[m.id] ?? ''} onChange={(e) => setCorrQty((p) => ({ ...p, [m.id]: e.target.value }))} aria-label="كمية التصحيح" />
               <input placeholder="السبب (إجباري)" value={corrReason[m.id] ?? ''} onChange={(e) => setCorrReason((p) => ({ ...p, [m.id]: e.target.value }))} maxLength={300} aria-label="سبب التصحيح" />
               <button type="button" disabled={busy} onClick={() => void correct(m)}>تصحيح</button>
