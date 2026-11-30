@@ -1,7 +1,12 @@
 'use client'
 
+import { itemDescriptionLabel } from '@/lib/labels'
 import { formatMoney as money } from '@/lib/money'
 import { useEffect, useState } from 'react'
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
 import { Alert } from '@/components/ui/alert'
 import { getCurrentShift, listSales, printInvoice, refundSale, type ApiSale, type ApiSaleGaming } from '@/lib/ghost-api'
 import { InvoiceSheet } from '@/components/invoice-sheet'
@@ -14,6 +19,7 @@ const statusAr: Record<string, string> = { Paid: 'مدفوعة', Refunded: 'مس
 export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: boolean }) {
   const confirm = useConfirm()
   const [sales, setSales] = useState<ApiSale[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [openShiftId, setOpenShiftId] = useState<string | null>(null)
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [toStock, setToStock] = useState<Record<string, boolean>>({})
@@ -64,25 +70,33 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
     finally { setPrintingId(null) }
   }
 
+  const selected = sales.find((sale) => sale.id === selectedId)
   return (
     <section className="panel" aria-label="الفواتير">
       <div className="panel-heading"><div><h2>الفواتير</h2><p>{isAdmin ? 'كل الفواتير' : 'فواتيرك'}</p></div></div>
-      {error && <Alert variant="warning">{error}</Alert>}
-      {message && <Alert variant="success">{message}</Alert>}
-      {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <p className="subheading">لا توجد فواتير.</p>) : sales.map((s) => (
-        <div key={s.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #ddd)' }}>
-          <strong>{s.invoiceNumber}</strong><span>{statusAr[s.status] ?? s.status}</span>{isAdmin && <span>{money(s.total)}</span>}<span>{when(s.createdAt)}</span>
-          {s.status === 'Paid' && <button type="button" disabled={printingId === s.id} onClick={() => void reprint(s)}>طباعة نسخة</button>}
-          {isAdmin && s.status === 'Paid' && (
-            <>
-              <input placeholder="سبب الاسترداد (إجباري)" value={reasons[s.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [s.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" />
-              <label><input type="checkbox" checked={toStock[s.id] === true} onChange={(e) => setToStock((p) => ({ ...p, [s.id]: e.target.checked }))} /> تم استلام البضاعة فعليًا وهي صالحة للبيع، أرجعها للمخزون</label>
-              <span className="subheading">الاسترداد للفاتورة كاملة وليس جزئيًا لكل منتج. الافتراضي: لا يرجع شيء للمخزون.</span>
-              <button type="button" disabled={busy === s.id} onClick={() => void refund(s)}>استرداد</button>
-            </>
-          )}
+      {!selected && error && <Alert variant="warning">{error}</Alert>}
+      {!selected && message && <Alert variant="success">{message}</Alert>}
+      {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <Empty title="لا توجد فواتير" description="تظهر الفواتير هنا بعد إتمام البيع." />) : sales.map((s) => (
+        <div key={s.id} className="calm-device-row">
+          <strong><bdi>{s.invoiceNumber}</bdi></strong><Badge tone={s.status === 'Paid' ? 'success' : ['Refunded', 'Voided'].includes(s.status) ? 'danger' : 'warning'}>{statusAr[s.status] ?? 'حالة غير معروفة'}</Badge>
+          {isAdmin ? <span className="calm-device-rate">{money(s.total)}</span> : <time className="calm-device-rate" dateTime={s.createdAt}>{when(s.createdAt)}</time>}
+          <Button variant="secondary" size="sm" onClick={() => setSelectedId(s.id)}>تفاصيل</Button>
         </div>
       ))}
+      {selected && <Drawer title={`فاتورة ${selected.invoiceNumber}`} onClose={() => setSelectedId(null)}>
+        {error && <Alert variant="warning">{error}</Alert>}{message && <Alert variant="success">{message}</Alert>}
+        <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}</dl>
+        {selected.status === 'Paid' && <Button variant="secondary" disabled={printingId === selected.id} onClick={() => void reprint(selected)}>طباعة نسخة</Button>}
+        <DrawerMore>
+          <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>الكمية: {item.quantity}</p></li>)}</ul>
+          {isAdmin && selected.status === 'Paid' && <div className="calm-device-fields">
+            <label>سبب الاسترداد (إجباري)<input value={reasons[selected.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [selected.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" /></label>
+            <label><input type="checkbox" checked={toStock[selected.id] === true} onChange={(e) => setToStock((p) => ({ ...p, [selected.id]: e.target.checked }))} /> تم استلام البضاعة فعليًا وهي صالحة للبيع، أرجعها للمخزون</label>
+            <p className="subheading">الاسترداد للفاتورة كاملة وليس جزئيًا لكل منتج. الافتراضي: لا يرجع شيء للمخزون.</p>
+            <Button variant="danger" disabled={busy === selected.id} onClick={() => void refund(selected)}>استرداد</Button>
+          </div>}
+        </DrawerMore>
+      </Drawer>}
       {printed && <InvoiceSheet sale={printed.sale} isCopy={printed.isCopy} gaming={printed.gaming} />}
     </section>
   )
