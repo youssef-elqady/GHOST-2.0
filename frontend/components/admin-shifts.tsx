@@ -58,7 +58,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   return <div className="admin-page-content">
     <PageHeader title={title} description={description} />
     <p className="subheading">{mode === 'cash' ? <>تفاصيل الشيفت وحركاته في <Link href="/admin/shifts">صفحة الشيفتات</Link>.</> : <>الأشخاص وساعات العمل وأيامه في <Link href="/admin/attendance">الحضور وساعات العمل</Link>، وملخص المبيعات في <Link href="/admin/reports">التقارير</Link>.</>}</p>
-    {mode === 'shifts' && <AdminBusinessDay token={token} timezone={timezone} />}
+    {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
     {mode === 'shifts' && <div className="admin-table-tools">
       <label>من <input type="date" value={fromDay} onChange={(e) => { setPage(1); setFromDay(e.target.value) }} aria-label="من تاريخ" /></label>

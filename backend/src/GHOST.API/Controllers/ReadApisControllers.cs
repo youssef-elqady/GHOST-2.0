@@ -29,6 +29,14 @@ public sealed class BusinessDayReadsController : ControllerBase
     [HttpGet("current")]
     public async Task<IActionResult> Current(CancellationToken ct) =>
         ReadResponse.From(this, await _reads.GetCurrentBusinessDayAsync(ct));
+
+    /// <summary>
+    /// The venue's calendar date on the one Cairo clock, so no client computes the business date from its
+    /// own machine clock or its display time-zone preference.
+    /// </summary>
+    [HttpGet("venue-today")]
+    public IActionResult VenueToday()
+        => Ok(new { date = GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
 }
 
 [ApiController]

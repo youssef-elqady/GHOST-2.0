@@ -183,7 +183,7 @@ public sealed class ExpensesHandler
             term = StaffSalaryTerm.Set(
                 command.StaffUserId,
                 command.MonthlyAmount,
-                command.EffectiveFrom == default ? DateOnly.FromDateTime(DateTime.UtcNow) : command.EffectiveFrom,
+                command.EffectiveFrom == default ? Common.VenueClock.Today(Domain.Common.GhostClock.UtcNow) : command.EffectiveFrom,
                 command.ActorUserId);
         }
         catch (BusinessRuleValidationException ex)
