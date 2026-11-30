@@ -33,11 +33,10 @@ test('phone width: staff and admin screens', async ({ browser }) => {
   await measure(page, 'staff-home')
   const navNames: [string, RegExp][] = [['devices', /الأجهزة والجلسات/], ['pos', /الطلبات والمنتجات/], ['invoices', /الفواتير والمدفوعات/], ['shift', /شيفتي/]]
   for (const [key, re] of navNames) {
-    const btn = page.getByRole('button', { name: re }).first()
-    if (!(await btn.isVisible().catch(() => false))) {
-      await page.locator('button[aria-label*="قائمة"], button[aria-label*="القائمة"]').first().click({ timeout: 3000 }).catch(() => undefined)
-    }
-    await btn.click({ timeout: 5000 }).catch(() => undefined)
+    await page.getByRole('button', { name: 'فتح القائمة' }).click()
+    await page.waitForTimeout(400)
+    await page.getByRole('button', { name: re }).first().click({ timeout: 8000 })
+    await page.waitForTimeout(400)
     await measure(page, `staff-${key}`)
   }
   await ctx.close()
