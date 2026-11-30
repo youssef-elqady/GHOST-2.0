@@ -70,7 +70,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const shown = products.filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.barcode === search.trim())
   const groups = groupProducts(shown, sectionFilter)
 
-  const discountNumber = Number(discountValue)
+  const discountNumber = parseMoney(discountValue)
   const discountValid = discountType === 'None' || (Number.isFinite(discountNumber) && discountNumber > 0 && (discountType === 'Fixed' || discountNumber <= 100) && discountReason.trim().length > 0)
 
   // Any change to what is being sold is a different checkout, so it gets a new key. Only a retry of the same checkout reuses it.

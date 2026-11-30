@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { parseMoney } from '@/lib/money'
 import { listMyWithdrawals, recordAdvance, recordVenuePurchase, type ApiDrawerWithdrawal } from '@/lib/ghost-api'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -21,7 +22,7 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
   const [message, setMessage] = useState('')
   const [entries, setEntries] = useState<ApiDrawerWithdrawal[]>([])
   const keyRef = useRef(crypto.randomUUID())
-  const value = Number(amount)
+  const value = parseMoney(amount)
   const valid = amount.trim() !== '' && Number.isFinite(value) && value > 0
   const needsNote = kind === 'purchase'
 
@@ -50,6 +51,7 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
     <form onSubmit={submit}>
       <label>النوع<select value={kind} onChange={(e) => { setKind(e.target.value as 'advance' | 'purchase'); setError('') }} aria-label="نوع السحب"><option value="purchase">مشتريات للمكان</option><option value="advance">سلفة لي</option></select></label>
       <label>المبلغ (ج.م)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" aria-label="مبلغ السحب" /></label>
+      {amount.trim() !== '' && !valid && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       <label>{needsNote ? 'ما الذي تم شراؤه؟' : 'ملاحظة (اختياري)'}<input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السحب" /></label>
       <button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
     </form>

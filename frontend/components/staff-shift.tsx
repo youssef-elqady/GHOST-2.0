@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { parseMoney } from '@/lib/money'
 import { ChevronLeft, ClipboardCheck } from 'lucide-react'
 import { StaffDrawerWithdrawals } from '@/components/staff-drawer-withdrawals'
 import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
@@ -31,7 +32,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     return () => { cancelled = true }
   }, [token, reloadKey])
 
-  const amount = Number(cash)
+  const amount = parseMoney(cash)
   const validAmount = cash.trim() !== '' && Number.isFinite(amount) && amount >= 0
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -73,6 +74,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     {!loading && <form className="panel" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>
+      {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
       <button type="submit" disabled={busy || !validAmount}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}
