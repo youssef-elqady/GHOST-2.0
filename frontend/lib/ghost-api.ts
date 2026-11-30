@@ -139,6 +139,10 @@ export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: 
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string }
 export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null }
+export type ApiSaleQuoteLine = { productId: string; name: string; quantity: number; unitPrice: number; lineTotal: number; trackStock: boolean; stockAvailable: number; stockSufficient: boolean }
+/** Server-computed price preview (POST /api/sales/quote). The number the cashier sees before paying is the number checkout will charge. */
+export type ApiSaleQuote = { lines: ApiSaleQuoteLine[]; sessionId: string | null; gamingAmount: number | null; subtotal: number; discountAmount: number; total: number; warnings: string[] }
+export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string } }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token) }
 export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; createdById?: string; sessionId?: string | null; paidAt?: string | null; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; debtAmount?: number; refundedAmount?: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */
