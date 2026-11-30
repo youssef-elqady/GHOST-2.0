@@ -1,0 +1,40 @@
+# Frontend calm UI changes
+
+## Phase 0: baseline (2026-12-01)
+
+Branch: `feature/frontend-calm-ui`, created from `39f0cb2` on `feature/auth03-refresh-tokens`. No existing commits were rewritten.
+
+Actual commands run in `frontend/` before changes:
+
+| Command | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Exit 0, no errors |
+| `npx eslint .` | Exit 0, 0 errors, 12 warnings |
+| `node --experimental-strip-types --test tests/*.test.mts` | Exit 0, 34 passed, 0 failed |
+| `npx next build` | Exit 0 |
+
+The supplied baseline of 13 warnings and 33 tests describes a different revision. The current warning locations are admin-attendance (one unstable memo dependency), staff-dashboard (ten unused icons), and ui/card (one unused type import).
+
+Read current API types, existing refresh and server-message tests, shared StaffDialog, shared admin load/status helpers, and current STATE documentation. STATE contains historical sections; its older findings are not treated as current defects without reading the current code.
+
+## Phase 1: patch reconciliation
+
+`ghost-frontend-resilience.patch` was not attached to the request and is not in this checkout. The requested five transient-refresh tests are also absent. Auth edits are blocked on the actual patch, not recreated from a description.
+
+Findings already present at baseline:
+- `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`, and `app/loading.tsx` already exist. Their exact equivalence to the missing patch is not verified.
+- `refreshAccessToken` already distinguishes unavailable refresh from an explicit invalid-session response, uses a read-only readiness probe, and avoids replaying an ambiguous rotating refresh token. This is code inspection, not a claim that the requested patch is applied.
+- `StaffDialog` already has dialog semantics, Escape, a focus trap, background focus containment, and return-to-opener behavior. Heading association and a shared Drawer remain under review. No scanner timing heuristics are accepted.
+
+## Work ownership
+
+- Integration: baseline, patch reconciliation, error presentation, screen-by-screen calm UI, integration review, final verification.
+- Money work: POS price recheck and piaster totals, CSV totals, Cairo timezone, reconciliation comment. Returned as small frontend-only patches for review.
+- Accessibility work: shared dialog/drawer behavior, without printable-key or timing guards. Returned as a patch for review before screen migration.
+
+## NOT VERIFIED
+
+- Missing resilience patch and its five tests.
+- These changes on the venue's Windows/Electron computer or physical barcode scanner.
+- The new branch in real API + SQL + browser CI. The inherited head has a green prior-branch run, which is not proof for later changes.
+- Full Phase 2-5 completion. No final readiness claim.
