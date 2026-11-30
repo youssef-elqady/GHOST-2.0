@@ -6,6 +6,7 @@ import { ArrowRight, Download, Printer, Search, Truck, X } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
+import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
 import { getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
@@ -81,12 +82,12 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
   const n = (v: number) => formatDigits(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v), digits)
 
   const picked = useMemo(() => Object.values(selected), [selected])
-  const pickedTotals = useMemo(() => picked.reduce((acc, x) => ({
-    receipts: acc.receipts + x.receiptCount,
-    units: acc.units + x.unitCount,
-    cost: acc.cost + x.totalCost,
-    pending: acc.pending + x.pendingCost,
-  }), { receipts: 0, units: 0, cost: 0, pending: 0 }), [picked])
+  const pickedTotals = useMemo(() => ({
+    receipts: picked.reduce((acc, x) => acc + x.receiptCount, 0),
+    units: picked.reduce((acc, x) => acc + x.unitCount, 0),
+    cost: sumMoney(picked.map((x) => x.totalCost)),
+    pending: sumMoney(picked.map((x) => x.pendingCost)),
+  }), [picked])
 
   const toggle = (row: SupplierRow) => setSelected((s) => { const next = { ...s }; if (next[row.key]) delete next[row.key]; else next[row.key] = row; return next })
   const allOnPage = rows.length > 0 && rows.every((x) => selected[x.key])
@@ -107,8 +108,8 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
         totalUnits = chunk.totalUnitCount
         if (collected.length >= chunk.totalCount || chunk.items.length === 0) break
       }
-      const body = collected.map((x) => [x.name, x.receiptCount, x.unitCount, x.totalCost, x.approvedCost, x.pendingCost, x.rejectedCost, x.lastReceivedAt ? when(x.lastReceivedAt, timezone) : '—'])
-      body.push(['الإجمالي', collected.reduce((s, x) => s + x.receiptCount, 0), totalUnits, totalCost, '', '', '', ''])
+      const body = collected.map((x) => [x.name, x.receiptCount, x.unitCount, toMoney2(x.totalCost), toMoney2(x.approvedCost), toMoney2(x.pendingCost), toMoney2(x.rejectedCost), x.lastReceivedAt ? when(x.lastReceivedAt, timezone) : '—'])
+      body.push(['الإجمالي', collected.reduce((s, x) => s + x.receiptCount, 0), totalUnits, toMoney2(totalCost), '', '', '', ''])
       downloadCsv(`ghost-suppliers-${r.label}`, toCsv(['المورد', 'عدد التوريدات', 'الكمية المستلمة', 'الإجمالي', 'معتمد', 'معلق', 'مرفوض', 'آخر توريد'], body))
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.') }
     finally { setBusy(false) }
@@ -198,7 +199,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
   const n = (v: number) => formatDigits(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v), digits)
   const receipts = useMemo(() => d?.receipts ?? [], [d])
   const picked = useMemo(() => Object.values(selected), [selected])
-  const pickedTotal = picked.reduce((s, x) => s + x.totalCost, 0)
+  const pickedTotal = sumMoney(picked.map((x) => x.totalCost))
   const allOnPage = receipts.length > 0 && receipts.every((x) => selected[x.id])
   const toggle = (row: SupplierReceiptRow) => setSelected((s) => { const next = { ...s }; if (next[row.id]) delete next[row.id]; else next[row.id] = row; return next })
 
@@ -215,9 +216,9 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
       }
       const body: (string | number | null)[][] = all.map((x) => [
         when(x.receivedAt, timezone), x.invoiceReference ?? '', statusAr(x.status), x.receivedByName ?? '',
-        x.lines.map((l) => `${l.productName} · ${l.quantity} × ${l.unitCost}`).join(' | '), x.totalCost,
+        x.lines.map((l) => `${l.productName} · ${l.quantity} × ${l.unitCost}`).join(' | '), toMoney2(x.totalCost),
       ])
-      body.push(['الإجمالي', '', '', '', `${all.length} توريد`, all.reduce((s, x) => s + x.totalCost, 0)])
+      body.push(['الإجمالي', '', '', '', `${all.length} توريد`, toMoney2(sumMoney(all.map((x) => x.totalCost)))])
       downloadCsv(`ghost-supplier-${d.name}-${r.label}`, toCsv(['التاريخ', 'رقم الفاتورة', 'الحالة', 'الموظف', 'الأصناف', 'الإجمالي'], body))
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.') }
     finally { setBusy(false) }

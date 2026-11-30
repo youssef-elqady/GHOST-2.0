@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { formatDuration, shiftMs, twelveHourShifts, workedDays } from '@/lib/work-hours'
+import { sumMoney } from '@/lib/money-sum'
 import { listUsers, type ApiPaged, type ApiUser } from '@/lib/ghost-api'
 import {
   getAttendanceShifts,
@@ -161,7 +162,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
     people: staffRows.length,
     logins: staffRows.reduce((sum, row) => sum + row.logins, 0),
     shifts: staffRows.reduce((sum, row) => sum + row.shiftsOpened, 0),
-    sales: staffRows.reduce((sum, row) => sum + row.salesTotal, 0),
+    sales: sumMoney(staffRows.map((row) => row.salesTotal)),
   }), [staffRows])
 
   const [now] = useState(() => Date.now())
