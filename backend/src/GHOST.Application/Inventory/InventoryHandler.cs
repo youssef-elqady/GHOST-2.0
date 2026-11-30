@@ -52,7 +52,8 @@ public sealed record StockMovementDto(
     Guid? ShiftId,
     Guid UserId,
     string Reason,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    decimal CorrectedQuantity = 0m)
 {
     /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
     public StockMovementDto ForCaller(bool isAdmin) => isAdmin ? this : this with { UnitCost = 0m };
@@ -320,7 +321,12 @@ public sealed class InventoryHandler
         Guid productId,
         int take,
         CancellationToken cancellationToken = default)
-        => (await _products.GetMovementsAsync(productId, take, cancellationToken)).Select(ToDto).ToList();
+    {
+        var movements = await _products.GetMovementsAsync(productId, take, cancellationToken);
+        var ids = movements.Where(m => m.Type == StockMovementType.Purchase).Select(m => m.Id).ToArray();
+        var corrected = await _products.GetCorrectedQuantitiesAsync(ids, cancellationToken);
+        return movements.Select(m => ToDto(m) with { CorrectedQuantity = corrected.GetValueOrDefault(m.Id) }).ToList();
+    }
 
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Name, p.Barcode, p.Sku, p.Category, p.Unit, p.SalePrice, p.AvgCost,

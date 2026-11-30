@@ -1,5 +1,6 @@
 'use client'
 
+import { stockMovementLabel } from '@/lib/labels'
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionIcon } from '@/components/product-thumb'
@@ -91,7 +92,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     </table></div>}
     {moves && <div><h2>حركات المخزون</h2>{moves.rows.length === 0 ? <p>لا توجد حركات.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">التغير</th><th scope="col">الرصيد بعد</th><th scope="col">السبب</th></tr></thead>
-      <tbody>{moves.rows.map((m) => <tr key={m.id}><td>{when(m.createdAt, timezone)}</td><td>{m.type}</td><td>{formatDigits(String(m.qtyDelta), digits)}</td><td>{formatDigits(String(m.balanceAfter), digits)}</td><td>{m.reason}</td></tr>)}</tbody>
+      <tbody>{moves.rows.map((m) => <tr key={m.id}><td>{when(m.createdAt, timezone)}</td><td>{stockMovementLabel(m.type)}{(m.correctedQuantity ?? 0) > 0 && <small className="subheading" style={{ display: 'block' }}>تم التصحيح · خُصم {formatDigits(String(m.correctedQuantity), digits)} من الكمية الأصلية</small>}</td><td>{formatDigits(String(m.qtyDelta), digits)}</td><td>{formatDigits(String(m.balanceAfter), digits)}</td><td>{m.reason}</td></tr>)}</tbody>
     </table></div>}</div>}
   </div>
 }

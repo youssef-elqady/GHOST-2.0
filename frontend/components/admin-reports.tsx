@@ -59,8 +59,8 @@ export function AdminReports({ token, digits, timezone }: Props) {
           ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, x.revenue] as (string | number)[]),
         ]))
       }} />
-      <h2>الملخص</h2>
-      <dl>
+      <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الفترة</h2>
+      <dl className="report-summary">
         <div><dt>عدد الفواتير</dt><dd>{formatDigits(String(d.dash.invoiceCount), digits)}</dd></div>
         <div><dt>إجمالي الإيراد</dt><dd className="admin-mono">{m(d.dash.grossRevenue)}</dd></div>
         <div><dt>إيراد الألعاب</dt><dd className="admin-mono">{m(d.dash.gamingRevenue)}</dd></div>
@@ -73,21 +73,21 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div><dt>المسحوبات</dt><dd className="admin-mono">{m(d.dash.withdrawals)}</dd></div>
         <div><dt>مشتريات المخزون</dt><dd className="admin-mono">{m(d.dash.stockPurchases)}</dd></div>
         <div><dt>ساعات اللعب</dt><dd>{formatDigits(String(d.dash.gamingHours), digits)}</dd></div>
-      </dl>
-      <h2>الإيراد اليومي</h2>
+      </dl></section>
+      <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الإيراد اليومي</h2>
       {d.daily.length === 0 ? <p>لا توجد مبيعات في الفترة.</p> : <>
-        <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => dayLabel(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip {...tooltipStyle} /><Bar dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
+        <p className="subheading">قيمة الإيراد بالجنيه المصري. الأعمدة الخضراء تعرض إجمالي كل يوم.</p><div dir="ltr" style={{ height: 260 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => dayLabel(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip {...tooltipStyle} formatter={(v) => m(Number(v))} labelFormatter={(v) => dayLabel(String(v), digits)} /><Bar maxBarSize={64} isAnimationActive={false} dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
           <tbody>{d.daily.map((x) => <tr key={x.date}><td>{dayLabel(x.date, digits)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
-      <h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
+      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">مدفوعات الموردين</th><th scope="col">سداد الديون</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.supplierPayments ?? 0)}</td><td className="admin-mono">{m(x.debtPayments ?? 0)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
-      <h2>الأجهزة</h2>
+      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأجهزة</h2><p className="subheading">وقت التشغيل دون الإيقاف المؤقت. إيراد الأجهزة تقديري حسب الوقت وسعر الساعة قبل تقريب الفاتورة.</p>
       {d.devices.length === 0 ? <p>لا توجد بيانات أجهزة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الجلسات</th><th scope="col">الساعات</th><th scope="col">الإيراد</th></tr></thead>
         <tbody>{d.devices.map((x) => <tr key={x.deviceId}><td>{x.name}</td><td>{formatDigits(String(x.sessions), digits)}</td><td>{formatDigits(String(x.hours), digits)}</td><td className="admin-mono">{m(x.revenue)}</td></tr>)}</tbody></table></div>}
-      <h2>الأكثر مبيعًا</h2>
+      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأكثر مبيعًا</h2>
       {d.dash.topProducts.length === 0 ? <p>لا توجد مبيعات منتجات.</p> : <ul>{d.dash.topProducts.map((p) => <li key={p.productId}>{p.name} × {formatDigits(String(p.quantity), digits)} · {m(p.revenue)}</li>)}</ul>}
-    </>}
+    </section></>}
   </div>
 }
 
@@ -128,6 +128,7 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
     {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
       <section className="ui-card ui-card--padded" aria-label="الإيراد اليومي">
         <h2>الإيراد اليومي</h2>
+        {d.daily.length === 0 && <p>لا توجد مبيعات في الفترة.</p>}
         <p>قيمة الإيراد بالجنيه المصري. كل عمود يجمع إيراد الألعاب والمنتجات في اليوم نفسه.</p>
         <div style={{ display: 'flex', gap: 24, marginBlock: 16 }}>
           <span><i style={{ display: 'inline-block', width: 12, height: 12, background: 'var(--brand-green)', marginInlineEnd: 8 }} />الألعاب</span>
@@ -137,6 +138,7 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
       </section>
       <section className="ui-card ui-card--padded" aria-label="استخدام الأجهزة">
         <h2>وقت استخدام الأجهزة</h2>
+        {d.devices.length === 0 && <p>لا توجد أجهزة مسجلة.</p>}
         <p>المدة بالدقائق، دون الإيقاف المؤقت. مرّر على العمود لرؤية الوقت.</p>
         <div dir="ltr" style={{ height: Math.max(240, d.devices.length * 48 + 48) }}><ResponsiveContainer width="100%" height="100%"><BarChart layout="vertical" data={d.devices.map((v) => ({ ...v, minutes: v.hours * 60 }))} margin={{ top: 8, right: 24, left: 8, bottom: 8 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" horizontal={false} /><XAxis type="number" tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} /><YAxis type="category" dataKey="name" tick={axisTick} width={100} /><Tooltip {...tooltipStyle} formatter={(v) => duration(Number(v) / 60)} /><Bar isAnimationActive={false} dataKey="minutes" name="مدة التشغيل" fill="var(--brand-gold)" maxBarSize={24} radius={[0, 4, 4, 0]} /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><caption>تفاصيل استخدام الأجهزة</caption><thead><tr><th scope="col">الجهاز</th><th scope="col">عدد الجلسات</th><th scope="col">وقت الاستخدام</th></tr></thead><tbody>{d.devices.map((v) => <tr key={v.deviceId}><td>{v.name}</td><td>{formatDigits(String(v.sessions), digits)}</td><td>{duration(v.hours)}</td></tr>)}</tbody></table></div>

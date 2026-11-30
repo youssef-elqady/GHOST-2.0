@@ -56,6 +56,8 @@ public sealed class SaleHandlerIdempotencyTests
         public Task<IReadOnlyList<StockMovement>> GetMovementsAsync(Guid productId, int take, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<StockMovement>>(new List<StockMovement>());
 
+        public Task<IReadOnlyDictionary<Guid, decimal>> GetCorrectedQuantitiesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
         public Task AddAsync(Product product, CancellationToken ct = default) => Task.CompletedTask;
     }
 

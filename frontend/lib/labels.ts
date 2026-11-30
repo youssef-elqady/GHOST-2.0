@@ -48,3 +48,10 @@ const ITEM: Record<string, string> = { 'Gaming session': 'وقت اللعب', 'G
 /** Invoice line text: the server names the gaming line in English. Products keep the name the owner typed. */
 export const itemDescriptionLabel = (d: string) => ITEM[d] ?? d
 export const actorLabel = (actorType: string) => (actorType === 'System' ? 'النظام' : actorType)
+
+const MOVEMENT_AR: Record<string, string> = {
+  Purchase: 'توريد', Sale: 'بيع', SaleReturn: 'مرتجع بيع', Waste: 'هالك', Expired: 'منتهي الصلاحية',
+  RecipeConsumption: 'استهلاك مكونات', StocktakeAdjustment: 'تسوية جرد', ManualAdjustment: 'تسوية يدوية',
+  PurchaseReversal: 'عكس توريد', IntakeCorrection: 'تصحيح توريد', StaffConsumption: 'استهلاك موظف', StaffConsumptionReversal: 'عكس استهلاك موظف',
+}
+export const stockMovementLabel = (type: string) => MOVEMENT_AR[type] ?? 'حركة مخزون'

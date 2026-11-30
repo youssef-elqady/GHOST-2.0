@@ -55,6 +55,18 @@ public sealed class ProductRepository : IProductRepository
     public async Task<IReadOnlyList<Product>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
         => await _db.Products.Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetCorrectedQuantitiesAsync(
+        IReadOnlyCollection<Guid> movementIds, CancellationToken cancellationToken = default)
+    {
+        if (movementIds.Count == 0) return new Dictionary<Guid, decimal>();
+        var corrections = await _db.StockMovements.AsNoTracking()
+            .Where(m => m.Type == StockMovementType.IntakeCorrection && m.SourceType == "StockMovement"
+                && m.SourceId != null && movementIds.Contains(m.SourceId.Value))
+            .Select(m => new { OriginalId = m.SourceId!.Value, m.QtyDelta })
+            .ToListAsync(cancellationToken);
+        return corrections.GroupBy(m => m.OriginalId).ToDictionary(g => g.Key, g => -g.Sum(m => m.QtyDelta));
+    }
+
     public async Task AddAsync(Product product, CancellationToken cancellationToken = default)
         => await _db.Products.AddAsync(product, cancellationToken);
 }

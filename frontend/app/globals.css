@@ -741,3 +741,8 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .recovery-screen button,.recovery-screen a{display:inline-block;margin:12px 0 0 12px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--foreground);text-decoration:none}
 .auth-reconnect{position:relative;z-index:50;background:#fff3cd;color:#473a13;border:1px solid #caa84c;padding:12px 24px;text-align:center;direction:rtl}
 .auth-reconnect p{margin:0 0 8px}.auth-reconnect button{background:#fff;color:#473a13;border:1px solid #947620;border-radius:6px;padding:6px 12px}
+/* Report cards use the same layout in screen, dark mode and print. */
+.admin-page-content .report-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+.admin-page-content .report-summary > div { padding: 12px; border: 1px solid var(--admin-line); border-radius: 12px; min-width: 0; }
+.admin-page-content .report-summary dt { color: var(--admin-muted); font-size: 13px; }
+.admin-page-content .report-summary dd { margin: 8px 0 0; font-weight: 700; font-size: 20px; }

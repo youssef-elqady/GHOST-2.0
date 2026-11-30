@@ -23,5 +23,8 @@ public interface IProductRepository
 
     Task<IReadOnlyList<Product>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyDictionary<Guid, decimal>> GetCorrectedQuantitiesAsync(
+        IReadOnlyCollection<Guid> movementIds, CancellationToken cancellationToken = default);
+
     Task AddAsync(Product product, CancellationToken cancellationToken = default);
 }

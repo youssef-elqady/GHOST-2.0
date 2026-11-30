@@ -108,7 +108,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     setError(''); setMessage('')
     const q = Number(corrQty[m.id]); const reason = (corrReason[m.id] ?? '').trim()
     if (!(q > 0)) { setError('اكتب الكمية المراد خصمها.'); return }
-    if (q > m.qtyDelta) { setError(`لا يمكن خصم أكثر من الكمية الموردة (${qty(m.qtyDelta)}).`); return }
+    if (q > m.qtyDelta - (m.correctedQuantity ?? 0)) { setError(`لا يمكن خصم أكثر من الكمية الموردة (${qty(m.qtyDelta - (m.correctedQuantity ?? 0))}).`); return }
     if (reason.length < 3) { setError('اكتب سبب التصحيح (إجباري).'); return }
     setBusy(true)
     try {
@@ -162,10 +162,11 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <h3>توريدات المنتج المختار (للتصحيح)</h3>
           {movements.map((m) => (
             <div key={m.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0' }}>
-              <span>{when(m.createdAt)}</span><span>الكمية {qty(m.qtyDelta)}</span>
-              <input inputMode="decimal" placeholder={`كمية الخصم (حتى ${qty(m.qtyDelta)})`} value={corrQty[m.id] ?? ''} onChange={(e) => setCorrQty((p) => ({ ...p, [m.id]: e.target.value }))} aria-label="كمية التصحيح" />
+              <span>{when(m.createdAt)}</span><span>الكمية الأصلية {qty(m.qtyDelta)}</span>
+              {(m.correctedQuantity ?? 0) > 0 && <span className="admin-status-badge" data-testid="intake-corrected">تم التصحيح · خُصم {qty(m.correctedQuantity ?? 0)} · المتبقي {qty(m.qtyDelta - (m.correctedQuantity ?? 0))}</span>}
+              <input inputMode="decimal" disabled={m.qtyDelta <= (m.correctedQuantity ?? 0)} placeholder={`كمية الخصم (حتى ${qty(m.qtyDelta - (m.correctedQuantity ?? 0))})`} value={corrQty[m.id] ?? ''} onChange={(e) => setCorrQty((p) => ({ ...p, [m.id]: e.target.value }))} aria-label="كمية التصحيح" />
               <input placeholder="السبب (إجباري)" value={corrReason[m.id] ?? ''} onChange={(e) => setCorrReason((p) => ({ ...p, [m.id]: e.target.value }))} maxLength={300} aria-label="سبب التصحيح" />
-              <button type="button" disabled={busy} onClick={() => void correct(m)}>تصحيح</button>
+              <button type="button" disabled={busy || m.qtyDelta <= (m.correctedQuantity ?? 0)} onClick={() => void correct(m)}>تصحيح</button>
             </div>
           ))}
         </div>
