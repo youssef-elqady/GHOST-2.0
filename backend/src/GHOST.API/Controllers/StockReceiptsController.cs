@@ -14,11 +14,13 @@ namespace GHOST.API.Controllers;
 public sealed class StockReceiptsController : ControllerBase
 {
     private readonly StockReceiptHandler _handler;
+    private readonly GHOST.Application.Abstractions.Persistence.IDeadlockRetryRunner _retry;
     private readonly ShiftAccess _shiftAccess;
     private readonly ICurrentUser _currentUser;
 
-    public StockReceiptsController(StockReceiptHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser)
+    public StockReceiptsController(StockReceiptHandler handler, ShiftAccess shiftAccess, ICurrentUser currentUser, GHOST.Application.Abstractions.Persistence.IDeadlockRetryRunner retry)
     {
+        _retry = retry;
         _handler = handler;
         _shiftAccess = shiftAccess;
         _currentUser = currentUser;
@@ -43,8 +45,7 @@ public sealed class StockReceiptsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
             return BadRequest(new { error = "An idempotency key is required for a stock receipt." });
 
-        var result = await _handler.CreateAsync(
-            new CreateReceiptCommand(
+        var command = new CreateReceiptCommand(
                 request.ShiftId,
                 actorId,
                 // A payable needs a supplier name to appear on a supplier's account.
@@ -55,8 +56,18 @@ public sealed class StockReceiptsController : ControllerBase
                 request.IdempotencyKey,
                 // Staff record what arrived. It never takes cash from the drawer or blocks on an empty one: it is owed on
                 // the supplier's account and the Admin settles it later. Admin entries keep the choice they make.
-                _currentUser.IsAdmin ? request.OnCredit : true),
-            cancellationToken);
+                _currentUser.IsAdmin ? request.OnCredit : true);
+
+        GHOST.Application.Common.Result.Result<ReceiptDto> result;
+        try
+        {
+            result = await _retry.RunAsync<StockReceiptHandler, GHOST.Application.Common.Result.Result<ReceiptDto>>(
+                "StockReceipt.Create", request.IdempotencyKey, (handler, ct) => handler.CreateAsync(command, ct), cancellationToken);
+        }
+        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)

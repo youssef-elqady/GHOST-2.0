@@ -15,6 +15,12 @@ namespace GHOST.SqlServer.Tests;
 /// </summary>
 public sealed class ScratchSuiteTests : IAsyncLifetime
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public ScratchSuiteTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+
+    private void Report(string name, System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent> retries, params (string Label, object Value)[] counts)
+        => _output.WriteLine($"{name}: deadlock retries={retries.Count}; " + string.Join("; ", counts.Select(c => $"{c.Label}={c.Value}")));
+
     // One scenario at a time: the database allows only one open shift. LeaveAsync closes what the scenario opened.
     public Task InitializeAsync() => ScratchDb.EnterAsync();
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
@@ -64,9 +70,7 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
 
         async Task<bool> Sell(string key)
         {
-            var (handler, db) = ScratchDb.NewSaleHandler();
-            await using var _ = db;
-            var result = await handler.CheckoutCashAsync(new CheckoutCommand(
+            var result = await ScratchDb.CheckoutWithRetryAsync(new CheckoutCommand(
                 shiftId, staff, false, new[] { new SaleLineInput(productId, 1) }, null, null, key));
             return result.IsSuccess;
         }
@@ -86,12 +90,11 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
         var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 5);
 
+        var retries = new System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>();
         var tasks = Enumerable.Range(0, 20).Select(async i =>
         {
-            var (handler, db) = ScratchDb.NewSaleHandler();
-            await using var _ = db;
-            var r = await handler.CheckoutCashAsync(new CheckoutCommand(
-                shiftId, staff, false, new[] { new SaleLineInput(productId, 1) }, null, null, "sc04-" + i + "-" + Guid.NewGuid()));
+            var r = await ScratchDb.CheckoutWithRetryAsync(new CheckoutCommand(
+                shiftId, staff, false, new[] { new SaleLineInput(productId, 1) }, null, null, "sc04-" + i + "-" + Guid.NewGuid()), retries);
             return r.IsSuccess;
         }).ToArray();
         var ok = (await Task.WhenAll(tasks)).Count(x => x);
@@ -102,6 +105,12 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         Assert.Equal(5 - ok, stock);
         Assert.True(stock >= 0);
         Assert.Equal(ok, await check.Sales.CountAsync(s => s.ShiftId == shiftId));
+        // Row counts: one cash movement and one stock movement per invoice that won, nothing extra.
+        var cashRows = await check.CashTransactions.CountAsync(c => c.ShiftId == shiftId && c.Type == CashTransactionType.SaleCash);
+        var stockRows = await check.StockMovements.CountAsync(m => m.ProductId == productId && m.Type == StockMovementType.Sale);
+        Assert.Equal(ok, cashRows);
+        Assert.Equal(ok, stockRows);
+        Report("SC04", retries, ("requests", 20), ("succeeded", ok), ("sales", ok), ("cashRows", cashRows), ("stockRows", stockRows), ("stockLeft", stock));
     }
 
     // SC-05 The same checkout sent 8 times at once (double tap / retry after timeout): one invoice, one stock deduction.
@@ -112,19 +121,22 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         var productId = await ScratchDb.SeedProductAsync(admin, 20m, stock: 10);
         var key = "sc05-" + Guid.NewGuid();
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
-        {
-            var (handler, db) = ScratchDb.NewSaleHandler();
-            await using var __ = db;
-            return await handler.CheckoutCashAsync(new CheckoutCommand(
-                shiftId, staff, false, new[] { new SaleLineInput(productId, 2) }, null, null, key));
-        }));
+        var retries = new System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>();
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            ScratchDb.CheckoutWithRetryAsync(new CheckoutCommand(
+                shiftId, staff, false, new[] { new SaleLineInput(productId, 2) }, null, null, key), retries)));
 
         Assert.All(results, r => Assert.True(r.IsSuccess, r.Error));
         Assert.Single(results.Select(r => r.Value!.Id).Distinct());
         await using var check = ScratchDb.NewContext();
         Assert.Equal(8m, await check.Products.Where(p => p.Id == productId).Select(p => p.StockQuantity).SingleAsync());
         Assert.Equal(1, await check.Sales.CountAsync(s => s.ShiftId == shiftId));
+        var cashRows = await check.CashTransactions.CountAsync(c => c.ShiftId == shiftId && c.Type == CashTransactionType.SaleCash);
+        var stockRows = await check.StockMovements.CountAsync(m => m.ProductId == productId && m.Type == StockMovementType.Sale);
+        Assert.Equal(1, cashRows);
+        Assert.Equal(1, stockRows);
+        Assert.Equal(140m, await check.Shifts.Where(s => s.Id == shiftId).Select(s => s.ExpectedCash).SingleAsync()); // 100 opening + one 2 x 20
+        Report("SC05", retries, ("requests", 8), ("sales", 1), ("cashRows", cashRows), ("stockRows", stockRows), ("stockLeft", 8));
     }
 
     // SC-06 Two separate purchases with identical cart content and different keys are both created.
@@ -273,14 +285,10 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         var productId = await ScratchDb.SeedProductAsync(admin, 20m, stock: 0);
         var key = "sc10-" + Guid.NewGuid();
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
-        {
-            await using var db = ScratchDb.NewContext();
-            var handler = new GHOST.Application.Inventory.StockReceiptHandler(
-                new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db));
-            return await handler.CreateAsync(new GHOST.Application.Inventory.CreateReceiptCommand(
-                shiftId, staff, "Supplier", new[] { new GHOST.Application.Inventory.ReceiptLineInput(productId, 10, 5m, null) }, "INV-SC10", null, key));
-        }));
+        var retries = new System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>();
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
+            ScratchDb.ReceiptWithRetryAsync(new GHOST.Application.Inventory.CreateReceiptCommand(
+                shiftId, staff, "Supplier", new[] { new GHOST.Application.Inventory.ReceiptLineInput(productId, 10, 5m, null) }, "INV-SC10", null, key), retries)));
 
         // Winner and losers that lost on the unique index all report the one receipt. A loser that hit a RowVersion
         // conflict instead (stock/drawer changed) may report a retryable error, but must never create a second receipt.
@@ -290,5 +298,8 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         Assert.Equal(1, await check.StockReceipts.CountAsync(r => r.ShiftId == shiftId));
         Assert.Equal(10m, await check.Products.Where(p => p.Id == productId).Select(p => p.StockQuantity).SingleAsync());
         Assert.Equal(50m, 100m - await check.Shifts.Where(s => s.Id == shiftId).Select(s => s.ExpectedCash).SingleAsync());
+        // With the key lock every duplicate gets the ORIGINAL receipt: all six succeed.
+        Assert.All(results, r => Assert.True(r.IsSuccess, r.Error));
+        Report("SC10", retries, ("requests", 6), ("receipts", 1), ("stockQty", 10));
     }
 }

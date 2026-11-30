@@ -89,6 +89,8 @@ builder.Services.AddScoped<IAuthenticationAuditWriter, AuthenticationAuditWriter
 builder.Services.AddScoped<IBusinessDayRepository, BusinessDayRepository>();
 builder.Services.AddScoped<IDeviceRepository, DeviceRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IWriteTransaction, GHOST.Infrastructure.Persistence.SqlWriteTransaction>();
+builder.Services.AddSingleton<IDeadlockRetryRunner, GHOST.Infrastructure.Persistence.DeadlockRetryRunner>();
 builder.Services.AddScoped<OpenBusinessDayHandler>();
 builder.Services.AddScoped<GHOST.Application.BusinessDays.EnsureOpen.EnsureOpenBusinessDayHandler>();
 builder.Services.AddScoped<CreateDeviceHandler>();

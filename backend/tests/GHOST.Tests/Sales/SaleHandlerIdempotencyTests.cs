@@ -123,8 +123,21 @@ public sealed class SaleHandlerIdempotencyTests
         }
     }
 
+    private sealed class RecordingTx : IWriteTransaction
+    {
+        public List<string> Calls = new();
+        public KeyLockResult KeyResult = KeyLockResult.Acquired;
+        public Task BeginAsync(CancellationToken ct = default) { Calls.Add("begin"); return Task.CompletedTask; }
+        public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken ct = default) { Calls.Add("key"); return Task.FromResult(KeyResult); }
+        public Task LockShiftAsync(Guid shiftId, CancellationToken ct = default) { Calls.Add("shift"); return Task.CompletedTask; }
+        public Task LockProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) { Calls.Add("products"); return Task.CompletedTask; }
+        public Task CommitAsync(CancellationToken ct = default) { Calls.Add("commit"); return Task.CompletedTask; }
+        public Task RollbackAsync() { Calls.Add("rollback"); return Task.CompletedTask; }
+    }
+
     private sealed class World
     {
+        public RecordingTx Tx = new();
         public Sales Sales = new();
         public Products Products = new();
         public Shifts Shifts = new();
@@ -141,12 +154,66 @@ public sealed class SaleHandlerIdempotencyTests
             Cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, new NoSessions(), Uow, Audit, Rejections);
+            Handler = new SaleHandler(Sales, Products, Shifts, new NoSessions(), Uow, Audit, Rejections, writeTransaction: Tx);
         }
 
         public CheckoutCommand Command(string? key, DiscountRequest? discount = null, bool admin = false) => new(
             Shifts.Shift.Id, admin ? Admin : Staff, admin,
             new[] { new SaleLineInput(Cola.Id, 3) }, null, discount, key);
+    }
+
+    [Fact]
+    public async Task Checkout_takes_locks_in_the_fixed_order_and_commits_only_after_saving()
+    {
+        var w = new World();
+        var result = await w.Handler.CheckoutCashAsync(w.Command("lock-1"));
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new[] { "begin", "key", "shift", "products", "commit", "rollback" }, w.Tx.Calls);
+    }
+
+    [Fact]
+    public async Task Checkout_without_a_key_takes_no_key_lock_but_still_locks_shift_then_products()
+    {
+        var w = new World();
+        Assert.True((await w.Handler.CheckoutCashAsync(w.Command(null))).IsSuccess);
+        Assert.Equal(new[] { "begin", "shift", "products", "commit", "rollback" }, w.Tx.Calls);
+    }
+
+    [Fact]
+    public async Task A_request_that_waited_for_the_key_gets_the_original_invoice_and_writes_nothing()
+    {
+        var w = new World();
+        await w.Handler.CheckoutCashAsync(w.Command("lock-2"));
+        w.Tx.Calls.Clear();
+        var second = await w.Handler.CheckoutCashAsync(w.Command("lock-2"));
+        Assert.True(second.IsSuccess);
+        Assert.Equal(new[] { "begin", "key", "rollback" }, w.Tx.Calls); // no shift or product lock, no commit
+        Assert.Single(w.Sales.Rows);
+        Assert.Equal(1, w.Uow.Saves);
+    }
+
+    [Fact]
+    public async Task Key_lock_timeout_writes_nothing_and_asks_for_the_same_key_again()
+    {
+        var w = new World();
+        w.Tx.KeyResult = KeyLockResult.TimedOut;
+        var result = await w.Handler.CheckoutCashAsync(w.Command("lock-3"));
+        Assert.False(result.IsSuccess);
+        Assert.Contains("same idempotency key", result.Error);
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(0, w.Uow.Saves);
+        Assert.DoesNotContain("commit", w.Tx.Calls);
+        Assert.Equal(7m + 3m, w.Cola.StockQuantity);
+    }
+
+    [Fact]
+    public async Task A_refused_checkout_is_rolled_back_never_committed()
+    {
+        var w = new World();
+        var result = await w.Handler.CheckoutCashAsync(w.Command("lock-4", new DiscountRequest(DiscountType.Fixed, 1m, "x"), admin: false));
+        Assert.False(result.IsSuccess);
+        Assert.DoesNotContain("commit", w.Tx.Calls);
+        Assert.Equal("rollback", w.Tx.Calls[^1]);
     }
 
     [Fact]

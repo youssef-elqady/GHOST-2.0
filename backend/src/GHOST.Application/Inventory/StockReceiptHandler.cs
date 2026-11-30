@@ -53,14 +53,17 @@ public sealed class StockReceiptHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IWriteTransaction _tx;
 
     public StockReceiptHandler(
         IStockReceiptRepository receipts,
         IProductRepository products,
         IShiftRepository shifts,
         IUnitOfWork unitOfWork,
-        IAuditTrail audit)
+        IAuditTrail audit,
+        IWriteTransaction? writeTransaction = null)
     {
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _receipts = receipts;
         _products = products;
         _shifts = shifts;
@@ -92,11 +95,32 @@ public sealed class StockReceiptHandler
         CreateReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
+        // One explicit transaction. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
+        // A deadlock (1205) is retried by the caller around this WHOLE method.
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            return await CreateLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ReceiptDto>> CreateLockedAsync(
+        CreateReceiptCommand command,
+        CancellationToken cancellationToken)
+    {
         var key = CleanKey(command.IdempotencyKey);
 
-        // Same key again (retry after a timeout, double tap) returns the original receipt: no second stock increase, no second cash movement.
         if (key is not null)
         {
+            if (await _tx.AcquireKeyLockAsync(IdempotencyLockNames.StockReceipt(command.ActorUserId, key), cancellationToken) == KeyLockResult.TimedOut)
+                return Result<ReceiptDto>.Failure("Another request with the same idempotency key is still running. Wait a moment and send the same request again with the same idempotency key.");
+
+            // Same key again (retry after a timeout, double tap) returns the original receipt: no second stock increase, no second cash movement.
+            // Checked AFTER the key lock, so a request that waited sees the committed receipt and writes nothing.
             var existing = await _receipts.GetByIdempotencyKeyAsync(command.ActorUserId, key, cancellationToken);
             if (existing is not null)
             {
@@ -106,11 +130,13 @@ public sealed class StockReceiptHandler
             }
         }
 
+        await _tx.LockShiftAsync(command.ShiftId, cancellationToken);
         var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
         if (shift is null)
             return Result<ReceiptDto>.Failure("Shift was not found.");
 
         var ids = command.Lines.Select(l => l.ProductId).Distinct().ToList();
+        await _tx.LockProductsAsync(ids, cancellationToken);
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<ReceiptDto>.Failure("A product on the receipt was not found.");
@@ -134,6 +160,7 @@ public sealed class StockReceiptHandler
                 JsonSerializer.Serialize(new { receipt.TotalCost, items = receipt.Items.Count }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<ReceiptDto>.Success(ToDto(receipt));
         }
         catch (BusinessRuleValidationException exception)
