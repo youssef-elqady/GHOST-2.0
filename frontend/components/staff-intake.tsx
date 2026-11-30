@@ -151,6 +151,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         </label>
         <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
         <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
+        {(() => { const q = parseMoney(quantity); const c = parseMoney(unitCost); return q > 0 && c >= 0 ? <p className="subheading intake-wide" data-testid="intake-total">إجمالي التوريد: {qty(q)} × {money(c)} = <strong>{money(Math.round(q * c * 100) / 100)}</strong></p> : null })()}
         <p className="subheading intake-wide">تكلفة التوريد لا تُخصم من الدرج. يراجعها الأدمن ويعتمدها.</p>
         <button type="submit" className="primary-button intake-wide" disabled={busy || !shiftId}>تسجيل التوريد</button>
         {!shiftId && <p className="subheading intake-wide" data-testid="intake-blocked">الزر غير متاح لأنه لا يوجد شيفت مفتوح.</p>}
