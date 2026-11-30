@@ -53,11 +53,11 @@ function readAdminPreferences(): AdminPreferences {
   try {
     const theme = window.localStorage.getItem('ghost-admin-theme')
     const digits = window.localStorage.getItem('ghost-admin-digits')
-    const timezone = window.localStorage.getItem('ghost-admin-timezone')
+    // The display timezone is fixed to Cairo; any value stored by an older version is ignored.
     return {
       dark: theme === 'dark' || (theme === null && window.matchMedia('(prefers-color-scheme: dark)').matches),
       digits: digits === 'arabic' || digits === 'western' ? digits : defaults.digits,
-      timezone: timezone === 'UTC' || timezone === 'Africa/Cairo' ? timezone : defaults.timezone,
+      timezone: defaults.timezone,
     }
   } catch {
     return defaults

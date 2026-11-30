@@ -44,3 +44,11 @@ Findings already present at baseline:
 Reviewed and integrated the replacement accessibility patch, not the earlier scanner-timing version. Shared focus hook preserves Escape, traps Tab, contains background focus, associates the first heading, and supports an optional return-focus target. A shared Drawer/DrawerMore is available; screen migration and Drawer browser verification are still pending. Added native `summary` elements to the focusable set so the More control will be keyboard reachable.
 
 Verification after this task: tsc exit 0; eslint exit 0 with 12 warnings; 37/37 tests; next build exit 0. Production Next.js and Chrome at 1366x768, using explicit mocked API fixtures only: heading association, 16 Tab presses contained, attempted programmatic background focus redirected, scanner-like digit typing did not reach the background input, Escape closes, focus returns to the opener. Screenshot inspected: `calm-dialog-fixture.png`. This is NOT a real API/SQL, physical scanner, or Windows/Electron check. No printable-key interception or scanner timing thresholds were added.
+
+## Phase 2d/f: Cairo preference and reconciliation decision
+
+- Reconciliation behavior was already correct. Added the owner's explicitly requested decision comment only; no condition changed.
+- Admin display preferences now ignore old timezone values and always use Africa/Cairo. UTC selection removed; saving removes the obsolete stored timezone. Intl day-boundary code unchanged.
+- All four commands rerun after each task: tsc clean, eslint 12 warnings, 37/37 tests, production build OK.
+- Chrome at 1366x768 with mocked API fixtures: seeded an old UTC local preference, confirmed UTC is no longer offered and Cairo is displayed, saved preferences and confirmed the old storage value is cleared. Compared against exact prior-branch head 39f0cb2 at the same viewport, fixture data, and light theme. The before version shows the UTC selector; after version shows fixed Cairo text. Screenshots are fixture-only, not real SQL data.
+- Dialog side-by-side comparison against 39f0cb2 confirms no intended visual change. Existing Tab/Escape/return-to-opener behavior also passes on the before version; the change is shared implementation, heading association and optional return-focus support, not a newly invented keyboard fix.

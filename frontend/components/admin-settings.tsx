@@ -39,7 +39,6 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [nextDigits, setNextDigits] = useState<DigitMode>(digits)
-  const [nextTimezone, setNextTimezone] = useState(timezone)
   const [saved, setSaved] = useState(false)
 
   async function run(action: () => Promise<unknown>, done: string) {
@@ -50,8 +49,9 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
   }
   function savePreferences() {
     window.localStorage.setItem('ghost-admin-digits', nextDigits)
-    window.localStorage.setItem('ghost-admin-timezone', nextTimezone)
-    onPreferencesSaved({ digits: nextDigits, timezone: nextTimezone })
+    // One venue, one clock: the display timezone is always Cairo and nothing is stored for it.
+    window.localStorage.removeItem('ghost-admin-timezone')
+    onPreferencesSaved({ digits: nextDigits, timezone: 'Africa/Cairo' })
     setSaved(true)
   }
   const d = state.data
@@ -78,7 +78,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
     <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
     <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
-    <label>المنطقة الزمنية <select value={nextTimezone} onChange={(e) => { setNextTimezone(e.target.value); setSaved(false) }}><option value="Africa/Cairo">القاهرة (توقيت مصر)</option><option value="UTC">التوقيت العالمي</option></select></label>{' '}
+    <span>المنطقة الزمنية: القاهرة (توقيت مصر)</span>{' '}
     <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
     <p className="admin-login-credit">تطوير: يوسف القاضي</p>
   </div>
