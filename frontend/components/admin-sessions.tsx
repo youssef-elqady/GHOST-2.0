@@ -3,6 +3,10 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
@@ -16,6 +20,7 @@ type Props = { token: string; digits: DigitMode; timezone: string }
 
 export function AdminSessionList({ token, digits, timezone }: Props) {
   const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState<ApiSessionSummary | null>(null)
   const [status, setStatus] = useState('')
   const state = useLoad<{ list: ApiPaged<ApiSessionSummary>; devices: ApiDevice[] }>(async () => {
     const [list, devices] = await Promise.all([listSessions(token, status === 'Review' ? { needsReview: true, page, pageSize: PAGE_SIZE } : { status: status || undefined, page, pageSize: PAGE_SIZE }), getDevices(token)])
@@ -28,16 +33,25 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     <PageHeader title="الجلسات" description="كل الجلسات." />
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Review">بانتظار اعتماد المدير</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
-    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">البداية</th><th scope="col">النهاية</th><th scope="col">المدة الكلية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col">الفاتورة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
-      <tbody>{items.map((s) => <tr key={s.id}>
-        <td>{when(s.startedAt, timezone)}</td><td>{s.endedAt ? when(s.endedAt, timezone) : '—'}</td><td>{s.endedAt ? durationLabel(minutesBetween(s.startedAt, s.endedAt), digits) : '—'}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? 'جهاز محذوف' : '—'}</td>
-        <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}{s.needsReview ? ' · بانتظار اعتماد المدير' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
-        <td>{s.invoiceId ? <Link prefetch={false} href={`/admin/sales/${s.invoiceId}`}><bdi>{formatDigits(s.invoiceNumber ?? '', digits)}</bdi>{s.invoiceTotal != null && <> · <bdi>{formatCurrency(s.invoiceTotal, digits)}</bdi></>}</Link> : '—'}</td>
-        <td><Link prefetch={false} href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
-      </tr>)}</tbody>
-    </table></div>}
+    {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد جلسات مطابقة" description="غيّر الحالة لعرض جلسات أخرى." />}
+    {items.length > 0 && <div className="calm-session-list">{items.map((session) => <article className="calm-device-row" key={session.id}>
+      <strong>{session.currentDeviceId ? names.get(session.currentDeviceId) ?? 'جهاز محذوف' : `جلسة ${when(session.startedAt, timezone)}`}</strong>
+      <Badge tone={session.isVoided || session.status === 'Cancelled' ? 'danger' : session.needsReview || !['Active', 'Completed'].includes(session.status) ? 'warning' : 'success'}>{session.isVoided ? 'ملغاة إداريًا' : session.needsReview ? 'بانتظار اعتماد المدير' : statusLabel(session.status)}</Badge>
+      <span className="calm-device-rate">{session.invoiceTotal != null ? formatCurrency(session.invoiceTotal, digits) : session.endedAt ? durationLabel(minutesBetween(session.startedAt, session.endedAt), digits) : session.status === 'Active' ? 'جارية' : '—'}</span>
+      <Button variant="secondary" size="sm" onClick={() => setSelected(session)}>تفاصيل</Button>
+    </article>)}</div>}
+    {selected && <Drawer title="تفاصيل الجلسة" onClose={() => setSelected(null)}>
+      <dl className="calm-detail-list">
+        <div><dt>الحالة</dt><dd>{statusLabel(selected.status)}{selected.isVoided ? ' · ملغاة إداريًا' : ''}{selected.needsReview ? ' · بانتظار اعتماد المدير' : ''}</dd></div>
+        <div><dt>البداية</dt><dd>{when(selected.startedAt, timezone)}</dd></div>
+        {selected.endedAt && <div><dt>المدة الكلية</dt><dd>{durationLabel(minutesBetween(selected.startedAt, selected.endedAt), digits)}</dd></div>}
+        <div><dt>النهاية</dt><dd>{when(selected.endedAt ?? null, timezone)}</dd></div>
+        <div><dt>الجهاز</dt><dd>{selected.currentDeviceId ? names.get(selected.currentDeviceId) ?? 'جهاز محذوف' : '—'}</dd></div>
+        {(selected.invoiceId || selected.invoiceNumber) && <div><dt>الفاتورة</dt><dd><bdi>{formatDigits(selected.invoiceNumber ?? '—', digits)}</bdi>{selected.invoiceTotal != null && <> · {formatCurrency(selected.invoiceTotal, digits)}</>}</dd></div>}
+        {selected.invoiceId && <div><dt>سجل الفاتورة</dt><dd><Link prefetch={false} href={`/admin/sales/${selected.invoiceId}`}>فتح الفاتورة</Link></dd></div>}
+      </dl>
+      <DrawerMore><p>عدد المقاطع: {formatDigits(selected.segmentCount, digits)}</p>{selected.cancelledAt && <p>وقت الإلغاء: {when(selected.cancelledAt, timezone)}</p>}<p>{selected.isVoided ? 'أُلغيت الجلسة إداريًا.' : selected.isInvoiced ? 'صدرت فاتورة لهذه الجلسة.' : 'تفاصيل الفاتورة غير معروضة هنا.'}</p><Link prefetch={false} href={`/admin/sessions/${selected.id}`}>المقاطع والإيقافات المؤقتة</Link></DrawerMore>
+    </Drawer>}
     {state.data && <nav aria-label="الصفحات"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
   </div>
 }
