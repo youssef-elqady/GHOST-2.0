@@ -49,7 +49,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="التقارير" description="أرقام الفترة المختارة، مع تصدير Excel وطباعة." />
     {r.picker}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
       <Actions onCsv={() => {
         downloadCsv(`ghost-report-${r.label}`, toCsv(['القسم', 'البند', 'القيمة'], [
@@ -101,7 +101,7 @@ export function AdminEmployees({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="الموظفون" description="أداء كل موظف في الفترة. لإضافة موظف أو تغيير كلمة مروره افتح صفحة المستخدمين." />
     {r.picker}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {state.data && rows.length === 0 && <p>لا توجد بيانات موظفين في الفترة.</p>}
     {rows.length > 0 && <>
       <Actions onCsv={() => downloadCsv(`ghost-employees-${r.label}`, toCsv(['الموظف', 'الشيفتات', 'الفواتير', 'الإيراد', 'المصروفات', 'المسحوبات', 'فروق الخزينة'], rows.map((x) => [x.staffName, x.shifts, x.invoices, x.revenue, x.expenses, x.withdrawals, x.cashDifferences])))} />
@@ -127,7 +127,7 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="التحليلات" description="تابع مصادر الإيراد ووقت تشغيل كل جهاز خلال الفترة المختارة." />
     {r.picker}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
       <section className="ui-card ui-card--padded" aria-label="الإيراد اليومي">
         <h2>الإيراد اليومي</h2>

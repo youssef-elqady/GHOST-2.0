@@ -61,7 +61,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد منتجات.</p>}
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
@@ -136,7 +136,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     <PageHeader title="المخزون" description="مراجعة استلامات البضاعة. الموافقة والرفض عمليات مسجلة في التدقيق." />
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && receipts.length === 0 && <p>لا توجد استلامات.</p>}
     {receipts.map((r) => <section key={r.id} aria-label={`استلام ${r.invoiceReference ?? r.id}`}>
       <h2>{r.supplierName ?? 'مورد غير مسجل'}{r.invoiceReference ? ` · ${r.invoiceReference}` : ''}</h2>

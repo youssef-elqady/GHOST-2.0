@@ -56,7 +56,7 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         <option value="">كل الحالات</option><option value="Open">غير مسدد</option><option value="Partial">مسدد جزئيًا</option><option value="Settled">مسدد بالكامل</option>
       </select>
     </div>
-    <Status loading={list.loading} error={list.error} />
+    <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     {ok && <p role="status" data-testid="debt-ok">{ok}</p>}
     {data && <>

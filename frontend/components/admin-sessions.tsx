@@ -27,7 +27,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="الجلسات" description="كل الجلسات." />
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Review">بانتظار اعتماد المدير</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">البداية</th><th scope="col">النهاية</th><th scope="col">المدة الكلية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col">الفاتورة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
@@ -52,7 +52,7 @@ export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props
   return <div className="admin-page-content">
     <PageHeader title="تفاصيل الجلسة" description="المقاطع والإيقافات المؤقتة. السعر المعروض هو سعر الساعة وقت التشغيل." />
     <Link href="/admin/sessions" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الجلسات</Link>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {s && <>
       <dl>
         <div><dt>الحالة</dt><dd>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</dd></div>

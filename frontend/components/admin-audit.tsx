@@ -25,7 +25,7 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
     <label>الفترة <select value={days} onChange={(e) => { setPage(1); setDays(e.target.value) }} aria-label="تصفية حسب الفترة"><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option><option value="90">آخر 90 يومًا</option><option value="">كل الفترات</option></select></label>
     <label>الإجراء <select value={action} onChange={(e) => { setPage(1); setAction(e.target.value) }} aria-label="تصفية حسب الإجراء"><option value="">كل الإجراءات</option>{AUDIT_ACTIONS.map((x) => <option key={x} value={x}>{auditActionLabel(x)}</option>)}</select></label>{' '}
     <label>الكيان <select value={entityType} onChange={(e) => { setPage(1); setEntityType(e.target.value) }} aria-label="تصفية حسب الكيان"><option value="">كل الكيانات</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{entityTypeLabel(x)}</option>)}</select></label>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد سجلات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">المستخدم</th><th scope="col">الإجراء</th><th scope="col">الكيان</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>

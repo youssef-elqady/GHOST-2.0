@@ -1,3 +1,4 @@
+import { ServerMessageError } from './error-details.ts'
 import { translateServerMessage } from './server-messages.ts'
 export type ApiDeviceRate = { id: string; playType: 'Single' | 'Multi' | string; hourlyRate: number }
 export type ApiDevice = { id: string; name: string; category: string; status: string; isActive: boolean; rates: ApiDeviceRate[] }
@@ -116,6 +117,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     const passwordCodes = payload?.codes?.map((code) => ({ PasswordTooShort: 'كلمة المرور أقصر من الحد المطلوب.', PasswordRequiresDigit: 'أضف رقمًا واحدًا على الأقل.', PasswordRequiresLower: 'أضف حرفًا صغيرًا واحدًا على الأقل.', PasswordRequiresUpper: 'أضف حرفًا كبيرًا واحدًا على الأقل.', PasswordRequiresNonAlphanumeric: 'أضف رمزًا خاصًا واحدًا على الأقل.', PasswordMismatch: 'كلمة المرور الحالية غير صحيحة.' }[code])).filter(Boolean)
     const known = (error && messages[error]) || passwordCodes?.join(' ') || translateServerMessage(error)
     const fallback = response.status === 404 ? 'غير موجود.' : response.status === 403 ? 'غير مسموح لك بهذا الإجراء.' : response.status >= 500 ? 'حدث خطأ في النظام. حاول مرة أخرى، وإن تكرر أبلغ المدير.' : 'تعذر إكمال الطلب.'
+    if (!known && error) throw new ServerMessageError(fallback, error, response.status)
     throw Object.assign(new Error(known || fallback), { status: response.status })
   }
   onHeaders?.(response.headers)

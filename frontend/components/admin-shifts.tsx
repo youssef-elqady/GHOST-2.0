@@ -71,7 +71,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
       <thead><tr><th scope="col">الموظف</th><th scope="col">عدد الشيفتات</th><th scope="col">إجمالي ساعات العمل</th></tr></thead>
       <tbody>{staffHours.map((h) => <tr key={h.staffUserId}><td>{h.staffName}</td><td className="admin-mono">{formatDigits(String(h.shifts), digits)}</td><td className="admin-mono" data-testid="staff-hours-total">{<bdi dir="rtl">{formatDigits(formatDuration(h.ms), digits)}</bdi>}{h.hasOpenShift && <small> (تشمل شيفتًا جاريًا حتى الآن)</small>}</td></tr>)}</tbody>
     </table></div>}
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th>{mode === 'shifts' && <th scope="col">مدة العمل</th>}<th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
@@ -100,7 +100,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
   return <div className="admin-page-content">
     <PageHeader title="تفاصيل الشيفت" description="بيانات الشيفت وحركات الخزينة." />
     <Link href="/admin/shifts" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الشيفتات</Link>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {shift && cash && <>
       <dl>
         <div><dt>الموظف</dt><dd>{shift.staffName ?? '—'}</dd></div>

@@ -98,7 +98,7 @@ export function AdminProfit({ token, digits }: Props) {
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(29))); setTo(localDay(new Date())) }}>آخر 30 يوم</button>
       {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
     </div>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
 
     {s && d && <>
       <div className="admin-stat-grid">

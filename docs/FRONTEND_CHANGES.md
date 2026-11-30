@@ -52,3 +52,11 @@ Verification after this task: tsc exit 0; eslint exit 0 with 12 warnings; 37/37 
 - All four commands rerun after each task: tsc clean, eslint 12 warnings, 37/37 tests, production build OK.
 - Chrome at 1366x768 with mocked API fixtures: seeded an old UTC local preference, confirmed UTC is no longer offered and Cairo is displayed, saved preferences and confirmed the old storage value is cleared. Compared against exact prior-branch head 39f0cb2 at the same viewport, fixture data, and light theme. The before version shows the UTC selector; after version shows fixed Cairo text. Screenshots are fixture-only, not real SQL data.
 - Dialog side-by-side comparison against 39f0cb2 confirms no intended visual change. Existing Tab/Escape/return-to-opener behavior also passes on the before version; the change is shared implementation, heading association and optional return-focus support, not a newly invented keyboard fix.
+
+## Phase 2e: unknown server-error details, first integration
+
+Current baseline already translated known rules and used generic Arabic fallback for unknown messages. It did NOT show raw English alone. Added a typed diagnostic error retaining raw text separately, with the same Arabic main message and an opt-in native تفاصيل disclosure. React renders diagnostic text literally, not as HTML. Auth flow branches and translations are unchanged.
+
+Connected shared useLoad/Status and its unreserved admin consumers (sessions, sales, products, reports, settings, shifts, users, audit, debts, supplier payments, profit). Remaining custom/mutation error-state consumers and reserved suppliers/attendance/POS still need migration after money integration. This is not universal completion.
+
+Verification: tsc clean, eslint 12 warnings, 39/39 tests, production build OK. Chrome fixture test: unknown 500 gives calm Arabic main text, raw text hidden initially, details opens on click, script-looking message displayed literally. Before/after captured at 1366x768 against 39f0cb2 with identical failure fixture. Real backend failures, all custom mutation errors, and Electron remain NOT VERIFIED.

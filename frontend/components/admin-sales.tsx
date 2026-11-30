@@ -42,7 +42,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
       <label>الفترة <select value={period} onChange={(e) => { setPage(1); setPeriod(e.target.value) }} aria-label="تصفية حسب الفترة"><option value="">كل الفترات</option><option value="today">اليوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوما</option></select></label>
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Paid">مدفوعة</option><option value="Refunded">مستردة</option></select></label>
     </form></section>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد فواتير مطابقة" description="جرّب رقم فاتورة آخر أو غيّر الفترة والحالة. الفواتير الجديدة تظهر هنا بعد إتمام البيع." />}
     {items.length > 0 && <section className="ui-card ui-card--padded sales-result-card"><header className="sales-result-heading"><h2>الفواتير</h2><span>{formatDigits(String(total), digits)} فاتورة مطابقة · الأحدث أولًا</span></header><div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
@@ -87,7 +87,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
   return <div className="admin-page-content">
     <PageHeader title="تفاصيل الفاتورة" description="بنود الفاتورة والإجماليات." />
     <Link href="/admin/sales" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الفواتير</Link>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {s && <>
       <dl>
         <div><dt>رقم الفاتورة</dt><dd className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</dd></div>

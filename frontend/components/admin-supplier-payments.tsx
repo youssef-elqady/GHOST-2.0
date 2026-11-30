@@ -89,7 +89,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
       {balances.data && <strong className="admin-mono" data-testid="supplier-total-balance">إجمالي المستحق: {m(balances.data.totalBalance)}</strong>}
     </div>
 
-    <Status loading={balances.loading} error={balances.error} />
+    <Status loading={balances.loading} error={balances.error} errorDetails={balances.errorDetails} />
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     {ok && <p role="status" className="admin-mono">{ok}</p>}
 
