@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - feature/auth03-refresh-tokens
+      - wip/f2f3f5-money
     paths:
       - "backend/**"
       - "scripts/ci/**"
