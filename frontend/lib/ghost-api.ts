@@ -154,6 +154,8 @@ async function orNull<T>(call: Promise<T>): Promise<T | null> { try { return awa
 export function openBusinessDay(token: string, businessDate: string) { return request<{ businessDayId: string; businessDate: string }>('/api/business-days', { method: 'POST', body: JSON.stringify({ businessDate }) }, token) }
 export function ensureBusinessDay(token: string) { return request<{ businessDayId: string }>('/api/business-days/ensure-open', { method: 'POST' }, token) }
 export function getCurrentBusinessDay(token: string) { return orNull(request<ApiBusinessDay>('/api/business-days/current', undefined, token)) }
+/** The venue's date on the one Cairo clock. Clients never compute the business date from their own clock or display time zone. */
+export function getVenueToday(token: string) { return request<{ date: string }>('/api/business-days/venue-today', undefined, token) }
 export function getCurrentShift(token: string) { return orNull(request<ApiShift>('/api/shifts/current', undefined, token)) }
 export function openShift(token: string, businessDayId: string, staffUserId: string, openingCash: number) { return request<{ shiftId: string }>(`/api/business-days/${enc(businessDayId)}/shifts`, { method: 'POST', body: JSON.stringify({ staffUserId, openingCash }) }, token) }
 export function closeShift(token: string, businessDayId: string, shiftId: string, actualCash: number, closingReason?: string) { return request<unknown>(`/api/business-days/${enc(businessDayId)}/shifts/${enc(shiftId)}/close`, { method: 'POST', body: JSON.stringify({ actualCash, closingReason }) }, token) }

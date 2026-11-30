@@ -29,7 +29,7 @@ public sealed class SalariesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? month, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow);
         var wanted = today;
         if (!string.IsNullOrWhiteSpace(month))
         {
@@ -48,7 +48,7 @@ public sealed class SalariesController : ControllerBase
             return Unauthorized();
 
         var result = await _handler.SetSalaryAsync(
-            new SetSalaryCommand(actorId, staffUserId, request.MonthlyAmount, request.EffectiveFrom ?? DateOnly.FromDateTime(DateTime.UtcNow)),
+            new SetSalaryCommand(actorId, staffUserId, request.MonthlyAmount, request.EffectiveFrom ?? GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow)),
             cancellationToken);
 
         return result.IsSuccess ? Ok(new { id = result.Value }) : BadRequest(new { error = result.Error });

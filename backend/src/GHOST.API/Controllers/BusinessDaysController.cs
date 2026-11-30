@@ -124,7 +124,8 @@ public sealed class BusinessDaysController : ControllerBase
     [HttpPost("ensure-open")]
     public async Task<IActionResult> EnsureOpenBusinessDay(CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+        // The venue's day follows the Cairo clock, never the machine's own time-zone setting.
+        var today = GHOST.Application.Common.VenueClock.Today(_time.GetUtcNow());
         var result = await _ensureOpenHandler.HandleAsync(today, cancellationToken);
         if (!result.IsSuccess)
         {

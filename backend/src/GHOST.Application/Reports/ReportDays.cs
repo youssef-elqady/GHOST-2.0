@@ -6,13 +6,6 @@ public static class ReportDays
     public static DateOnly LocalDay(DateTimeOffset paidAt, TimeZoneInfo zone)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(paidAt, zone).DateTime);
 
-    /// <summary>The Africa/Cairo zone. If the machine has no time zone data, falls back to a fixed UTC+2 so reports still run.</summary>
-    public static TimeZoneInfo Cairo()
-    {
-        try { return TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"); }
-        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return TimeZoneInfo.CreateCustomTimeZone("Cairo-fixed", TimeSpan.FromHours(2), "Cairo", "Cairo");
-        }
-    }
+    /// <summary>The Africa/Cairo zone, from the one venue clock. Kept under its old name for existing callers.</summary>
+    public static TimeZoneInfo Cairo() => Common.VenueClock.Zone;
 }
