@@ -111,6 +111,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
 export function AdminInventory({ token, digits, timezone }: Props) {
   const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const state = useLoad<{ receipts: ApiReceipt[]; products: ApiProduct[] }>(async () => {
     const [receipts, products] = await Promise.all([listStockReceipts(token), listAllProducts(token)])
     return { receipts, products }
@@ -142,28 +143,36 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم رفض الاستلام.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
   }
   const receipts = state.data?.receipts ?? []
+  const selected = receipts.find((r) => r.id === selectedId)
   return <div className="admin-page-content">
     <PageHeader title="المخزون" description="مراجعة استلامات البضاعة. الموافقة والرفض عمليات مسجلة في التدقيق." />
-    {message && <p role="status">{message}</p>}
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {!selected && message && <p role="status">{message}</p>}
+    {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {!state.loading && !state.error && receipts.length === 0 && <p>لا توجد استلامات.</p>}
-    {receipts.map((r) => <section key={r.id} aria-label={`استلام ${r.invoiceReference ?? r.id}`}>
-      <h2>{r.supplierName ?? 'مورد غير مسجل'}{r.invoiceReference ? ` · ${r.invoiceReference}` : ''}</h2>
-      <p>{receiptStatus(r.status)} · {when(r.createdAt, timezone)} · الإجمالي {formatCurrency(r.totalCost, digits)}{r.rejectionReason ? ` · سبب الرفض: ${r.rejectionReason}` : ''}</p>
-      <ul>{r.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul>
+    {!state.loading && !state.error && receipts.length === 0 && <Empty title="لا توجد استلامات" description="تظهر استلامات البضاعة هنا للمراجعة بعد تسجيلها." />}
+    {receipts.map((r) => <article key={r.id} className="calm-device-row">
+      <strong>{r.supplierName ?? 'مورد غير مسجل'}</strong><Badge tone={r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}>{receiptStatus(r.status)}</Badge><span className="calm-device-rate">{formatCurrency(r.totalCost, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(r.id); setRejectFor(null); setReason(''); setOutcome('ReverseCash') }}>تفاصيل</Button>
+    </article>)}
+    {selected && <Drawer title="تفاصيل الاستلام" onClose={() => { setSelectedId(null); setRejectFor(null) }}>
+      {message && <p role="status">{message}</p>}{error && <p role="alert" className="calm-danger">{error}</p>}
+      <dl className="calm-detail-list"><div><dt>المورد</dt><dd>{selected.supplierName ?? 'مورد غير مسجل'}</dd></div><div><dt>الحالة</dt><dd>{receiptStatus(selected.status)}</dd></div><div><dt>الإجمالي</dt><dd>{formatCurrency(selected.totalCost, digits)}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div></dl>
+      <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب الرفض: {selected.rejectionReason}</p>}<ul className="calm-invoice-lines">{selected.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul></DrawerMore>
+      {[selected].map((r) => <div key={r.id} className="calm-device-fields">
       {r.status === 'Pending' && <>
-        <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'اعتماد الاستلام', message: 'اعتماد هذا الاستلام؟', confirmLabel: 'اعتماد' })) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</button>{' '}
-        <button type="button" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>رفض</button>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'اعتماد الاستلام', message: 'اعتماد هذا الاستلام؟', confirmLabel: 'اعتماد' })) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</Button>{' '}
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>رفض</Button>
         {rejectFor === r.id && <div>
           <label>سبب الرفض <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الرفض" /></label>
           <fieldset><legend>مصير المبلغ (الافتراضي: تعود للدرج)</legend>
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ReverseCash'} onChange={() => setOutcome('ReverseCash')} /> تعود النقدية إلى الخزينة المفتوحة حاليًا</label>{' '}
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ChargeToStaff'} onChange={() => setOutcome('ChargeToStaff')} /> لا تعود نقدية ويُسجَّل العجز باسم الموظف في سجل المراجعة (لا يُخصم من مرتبه تلقائيًا)</label>
           </fieldset>
-          <button type="button" disabled={busy || !outcome || !reason.trim()} onClick={() => void reject(r)}>تأكيد الرفض</button>
+          <Button variant="secondary" size="sm" disabled={busy || !outcome || !reason.trim()} onClick={() => void reject(r)}>تأكيد الرفض</Button>
         </div>}
       </>}
-    </section>)}
+
+      </div>)}
+    </Drawer>}
+
   </div>
 }
