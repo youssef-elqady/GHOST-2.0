@@ -181,7 +181,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="pos-products">
     <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
-    {!loading && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
+    {!loading && !error && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
     {groups.map((g) => <section key={g.id} className="pos-section" aria-label={g.label}>
       <h2 className="pos-section-title"><SectionIcon id={g.id} size={17} />{g.label}</h2>
