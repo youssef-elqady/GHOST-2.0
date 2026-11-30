@@ -69,7 +69,9 @@ public sealed class OutageRepository : IOutageRepository
     public async Task ReleaseDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
     {
         var device = await _db.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
-        device?.MarkAsAvailable();
+        // Only a device that is actually in use is freed; one in maintenance or already free stays as it is.
+        if (device is { IsActive: true } && device.Status is DeviceStatus.Running or DeviceStatus.Paused or DeviceStatus.Reserved)
+            device.MarkAsAvailable();
     }
 
     public async Task<IReadOnlyList<Session>> ListUnacknowledgedAsync(CancellationToken cancellationToken = default)

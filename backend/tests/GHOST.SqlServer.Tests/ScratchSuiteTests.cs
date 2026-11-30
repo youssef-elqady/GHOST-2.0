@@ -244,23 +244,25 @@ public sealed class ScratchSuiteTests : IAsyncLifetime
         await using (var db = ScratchDb.NewContext())
         {
             var s = await db.Sessions.Include(x => x.Segments).ThenInclude(x => x.Pauses).SingleAsync(x => x.Id == sessionId);
-            Assert.True(s.NeedsReview);
-            Assert.Single(s.GetActiveSegment()!.Pauses);
+            // New flow (Youssef, 3:45 AM): the session closes by itself at the last saved moment. Nothing waits for an Admin.
+            Assert.False(s.NeedsReview);
+            Assert.Equal(SessionStatus.Completed, s.Status);
+            Assert.Null(s.ReviewedAt);
+            Assert.Equal(lastBeat.ToUnixTimeSeconds(), s.Segments.Single().EndedAt!.Value.ToUnixTimeSeconds());
             Assert.True(await db.AuditLogs.AnyAsync(a => a.EntityId == sessionId.ToString() && a.Action == "Session.PowerOutageDetected"));
         }
 
-        var end = DateTimeOffset.UtcNow.AddMinutes(-1);
+        // The admin notice is acknowledged once.
         await using (var db = ScratchDb.NewContext())
         {
-            var ok = await Handler(db).ApproveAsync(new ApproveOutageCommand(sessionId, shiftId, end, admin, "test"), DateTimeOffset.UtcNow);
+            var ok = await Handler(db).AcknowledgeAsync(sessionId, admin, DateTimeOffset.UtcNow);
             Assert.True(ok.IsSuccess, ok.Error);
         }
         await using (var db = ScratchDb.NewContext())
         {
-            var again = await Handler(db).ApproveAsync(new ApproveOutageCommand(sessionId, shiftId, end, admin, "dup"), DateTimeOffset.UtcNow);
+            var again = await Handler(db).AcknowledgeAsync(sessionId, admin, DateTimeOffset.UtcNow);
             Assert.False(again.IsSuccess);
-            Assert.Equal(SessionStatus.Completed, await db.Sessions.Where(x => x.Id == sessionId).Select(x => x.Status).SingleAsync());
-            Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.EntityId == sessionId.ToString() && a.Action == "Session.OutageApproved"));
+            Assert.Equal(1, await db.AuditLogs.CountAsync(a => a.EntityId == sessionId.ToString() && a.Action == "Session.OutageAcknowledged"));
         }
     }
     // SC-10 The same stock receipt sent 6 times at once (double tap / retry): one receipt, stock up once, cash out once.
