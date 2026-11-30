@@ -20,12 +20,13 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [key, setKey] = useState(0)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     Promise.all([listSales(token), getCurrentShift(token)])
-      .then(([list, shift]) => { if (!cancelled) { setSales(list); setOpenShiftId(shift && shift.status === 'Open' ? shift.id : null) } })
-      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل الفواتير.') })
+      .then(([list, shift]) => { if (!cancelled) { setSales(list); setOpenShiftId(shift && shift.status === 'Open' ? shift.id : null); setLoaded(true) } })
+      .catch((e: unknown) => { if (!cancelled) { setError(e instanceof Error ? e.message : 'تعذر تحميل الفواتير.'); setLoaded(true) } })
     return () => { cancelled = true }
   }, [token, key])
 
@@ -49,7 +50,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       <div className="panel-heading"><div><h2>الفواتير</h2><p>{isAdmin ? 'كل الفواتير' : 'فواتيرك'}</p></div></div>
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
-      {sales.length === 0 ? <p className="subheading">لا توجد فواتير.</p> : sales.map((s) => (
+      {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <p className="subheading">لا توجد فواتير.</p>) : sales.map((s) => (
         <div key={s.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #ddd)' }}>
           <strong>{s.invoiceNumber}</strong><span>{statusAr[s.status] ?? s.status}</span>{isAdmin && <span>{money(s.total)}</span>}<span>{when(s.createdAt)}</span>
           {isAdmin && s.status === 'Paid' && (

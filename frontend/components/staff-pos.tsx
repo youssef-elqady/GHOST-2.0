@@ -47,7 +47,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   useEffect(() => {
     if (!shiftId) return
     let cancelled = false
-    listSessions(token, { status: 'Completed', shiftId, pageSize: 50 })
+    listSessions(token, { status: 'Completed', shiftId, pageSize: 100 })
       .then((page) => { if (!cancelled) setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)) })
       .catch(() => undefined)
     getDevices(token).then((d) => { if (!cancelled) setDeviceNames(Object.fromEntries(d.map((x) => [x.id, x.name]))) }).catch(() => undefined)

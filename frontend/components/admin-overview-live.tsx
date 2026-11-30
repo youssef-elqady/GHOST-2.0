@@ -37,7 +37,7 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
 }
 
 /** Loads once, then quietly refreshes every 30 seconds while the tab is visible. A failed refresh keeps the last numbers. */
-function useLiveLoad<T>(load: () => Promise<T>, everyMs = 30_000) {
+function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true })
   useEffect(() => {
     let live = true
