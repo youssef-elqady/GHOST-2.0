@@ -8,3 +8,10 @@ export function parseMoney(text: string): number {
   if (t === '' || !/^\d*\.?\d+$|^\d+\.$/.test(t)) return Number.NaN
   return Number(t)
 }
+
+const egpFormat = new Intl.NumberFormat('ar-EG-u-nu-latn')
+
+/** One display format for amounts on staff screens: Western digits, Egyptian grouping, ج.م suffix. */
+export function formatMoney(value: number): string {
+  return `${egpFormat.format(value)} ج.م`
+}

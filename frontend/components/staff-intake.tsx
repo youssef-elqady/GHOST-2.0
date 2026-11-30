@@ -5,10 +5,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
-import { parseMoney } from '@/lib/money'
+import { parseMoney, formatMoney as money } from '@/lib/money'
 import { getSupplierNames } from '@/lib/api-suppliers'
 
-const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 

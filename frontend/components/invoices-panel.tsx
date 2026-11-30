@@ -1,11 +1,11 @@
 'use client'
 
+import { formatMoney as money } from '@/lib/money'
 import { useEffect, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { getCurrentShift, listSales, refundSale, type ApiSale } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
-const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 const statusAr: Record<string, string> = { Paid: 'مدفوعة', Refunded: 'مستردة', Voided: 'ملغاة', Draft: 'مسودة', Pending: 'معلقة' }
 

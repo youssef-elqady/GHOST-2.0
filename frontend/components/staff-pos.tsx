@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
-import { parseMoney } from '@/lib/money'
+import { parseMoney, formatMoney as money } from '@/lib/money'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
-const money = (value: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(value)} ج.م`
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
 export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, cashierName }: { cashierName?: string; initialSessionId?: string | null; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
