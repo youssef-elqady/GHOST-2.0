@@ -53,8 +53,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   useEffect(() => {
     if (!itemsSessionId) return
     let cancelled = false
-    setItemsError(false)
-    listSessionItems(token, itemsSessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => { if (!cancelled) setItemsError(true) })
+    listSessionItems(token, itemsSessionId).then((x) => { if (!cancelled) { setSessionItems(x); setItemsError(false) } }).catch(() => { if (!cancelled) setItemsError(true) })
     return () => { cancelled = true }
   }, [token, itemsSessionId, itemsRevision])
   useEffect(() => {
