@@ -406,11 +406,12 @@ public sealed class SaleHandler
         => (await _sales.ListAsync(shiftId, status, createdById, cancellationToken)).Select(ToDto).ToList();
 
     public async Task<(IReadOnlyList<SaleDto> Items, int Total)> ListPageAsync(
-        Guid? shiftId, SaleStatus? status, Guid? createdById, int page, int pageSize, CancellationToken cancellationToken = default)
+        Guid? shiftId, SaleStatus? status, Guid? createdById, int page, int pageSize,
+        string? search = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default)
     {
         pageSize = Math.Clamp(pageSize, 1, 200);
         page = Math.Max(1, page);
-        var (items, total) = await _sales.ListPageAsync(shiftId, status, createdById, (page - 1) * pageSize, pageSize, cancellationToken);
+        var (items, total) = await _sales.ListPageAsync(shiftId, status, createdById, (page - 1) * pageSize, pageSize, search, from, to, cancellationToken);
         return (items.Select(ToDto).ToList(), total);
     }
 

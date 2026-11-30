@@ -152,8 +152,9 @@ export function listSales(token: string, query: { shiftId?: string; status?: str
   return request<ApiSale[]>(`/api/sales${p.size ? `?${p}` : ''}`, undefined, token)
 }
 /** One page of invoices plus the total count (admin list). */
-export async function listSalesPage(token: string, query: { status?: string; page: number; pageSize: number }): Promise<{ items: ApiSale[]; total: number }> {
+export async function listSalesPage(token: string, query: { status?: string; search?: string; from?: string; to?: string; page: number; pageSize: number }): Promise<{ items: ApiSale[]; total: number }> {
   const p = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) }); if (query.status) p.set('status', query.status)
+  if (query.search) p.set('search', query.search); if (query.from) p.set('from', query.from); if (query.to) p.set('to', query.to)
   let total = 0
   const items = await request<ApiSale[]>(`/api/sales?${p}`, undefined, token, (h) => { total = Number(h.get('X-Total-Count') ?? 0) })
   return { items, total: total || items.length }

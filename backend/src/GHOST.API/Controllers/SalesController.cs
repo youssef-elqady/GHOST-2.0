@@ -80,7 +80,10 @@ public sealed class SalesController : ControllerBase
         [FromQuery] SaleStatus? status,
         CancellationToken cancellationToken,
         [FromQuery] int? page = null,
-        [FromQuery] int? pageSize = null)
+        [FromQuery] int? pageSize = null,
+        [FromQuery] string? search = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null)
     {
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
@@ -88,7 +91,7 @@ public sealed class SalesController : ControllerBase
         // Optional paging for the admin list: same rows, same order, plus the total in a header.
         if (page is not null || pageSize is not null)
         {
-            var paged = await _handler.ListPageAsync(shiftId, status, _currentUser.IsAdmin ? null : actorId, page ?? 1, pageSize ?? 50, cancellationToken);
+            var paged = await _handler.ListPageAsync(shiftId, status, _currentUser.IsAdmin ? null : actorId, page ?? 1, pageSize ?? 50, search, from, to, cancellationToken);
             Response.Headers["X-Total-Count"] = paged.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return Ok(paged.Items);
         }
