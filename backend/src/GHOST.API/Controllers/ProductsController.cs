@@ -55,13 +55,13 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] ProductStatus? status,
         [FromQuery] string? search,
         CancellationToken cancellationToken)
-        => Ok(await _handler.ListAsync(status, search, cancellationToken));
+        => Ok((await _handler.ListAsync(status, search, cancellationToken)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
 
     [HttpGet("by-barcode/{barcode}")]
     public async Task<IActionResult> GetByBarcode(string barcode, CancellationToken cancellationToken)
     {
         var result = await _handler.GetByBarcodeAsync(barcode, cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
+        return result.IsSuccess ? Ok(result.Value!.ForCaller(_currentUser.IsAdmin)) : NotFound(new { error = result.Error });
     }
 
     [HttpPost]
@@ -133,7 +133,7 @@ public sealed class ProductsController : ControllerBase
         Guid id,
         [FromQuery] int take = 50,
         CancellationToken cancellationToken = default)
-        => Ok(await _handler.GetMovementsAsync(id, take, cancellationToken));
+        => Ok((await _handler.GetMovementsAsync(id, take, cancellationToken)).Select(m => m.ForCaller(_currentUser.IsAdmin)).ToList());
 
     [HttpPost("{id:guid}/movements")]
     public async Task<IActionResult> AdjustStock(
@@ -151,7 +151,7 @@ public sealed class ProductsController : ControllerBase
             cancellationToken);
 
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
+            ? StatusCode(StatusCodes.Status201Created, result.Value!.ForCaller(_currentUser.IsAdmin))
             : BadRequest(new { error = result.Error });
     }
 

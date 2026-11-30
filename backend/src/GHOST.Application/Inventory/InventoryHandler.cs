@@ -37,7 +37,11 @@ public sealed record ProductDto(
     string Status,
     string StockLevel,
     bool TrackStock,
-    decimal? StaffPrice = null);
+    decimal? StaffPrice = null)
+{
+    /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
+    public ProductDto ForCaller(bool isAdmin) => isAdmin ? this : this with { AvgCost = 0m };
+}
 
 public sealed record StockMovementDto(
     Guid Id,
@@ -48,7 +52,11 @@ public sealed record StockMovementDto(
     Guid? ShiftId,
     Guid UserId,
     string Reason,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
+    public StockMovementDto ForCaller(bool isAdmin) => isAdmin ? this : this with { UnitCost = 0m };
+}
 
 public sealed record AdjustStockCommand(
     Guid ProductId,
