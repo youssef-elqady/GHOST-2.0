@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
 import { parseMoney, formatMoney as money } from '@/lib/money'
+import { sumMoney } from '@/lib/money-sum'
+import { findPriceDrift } from '@/lib/price-check'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
@@ -20,6 +22,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<ApiSale | null>(null)
+  // Set when a sale's server numbers differ from the preview; full = invoice total compared (plain cash sale), otherwise product portion only.
+  const [mismatch, setMismatch] = useState<{ id: string; full: boolean } | null>(null)
+  // Last-known product names, kept so a line whose product became unavailable can still be shown by name.
+  const [knownNames, setKnownNames] = useState<Record<string, string>>({})
   // One key per cart content: a retry after a timeout reuses it, so the server can never charge twice.
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId && !initialSessionId.startsWith('run:') ? initialSessionId : '')
@@ -62,7 +68,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     return () => { cancelled = true }
   }, [token, receipt, itemsRevision])
   const sessionItemsShown = itemsSessionId ? sessionItems : []
-  const sessionItemsTotal = sessionItemsShown.reduce((sum, i) => sum + i.lineTotal, 0)
+  const sessionItemsTotal = sumMoney(sessionItemsShown.map((i) => i.lineTotal))
 
   useEffect(() => {
     if (!shiftId) return
@@ -77,7 +83,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   useEffect(() => {
     let cancelled = false
     getProducts(token)
-      .then((items) => { if (!cancelled) setProducts(items) })
+      .then((items) => { if (!cancelled) { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) } })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'تعذر تحميل المنتجات.') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -85,7 +91,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const lines = Object.entries(cart).map(([id, quantity]) => ({ product: byId.get(id)!, quantity })).filter((l) => l.product)
-  const total = lines.reduce((sum, l) => sum + l.product.salePrice * l.quantity, 0)
+  // Cart ids whose product is no longer in the active list: shown explicitly and must be removed before selling.
+  const missingIds = Object.keys(cart).filter((id) => !byId.has(id))
+  const total = sumMoney(lines.map((l) => l.product.salePrice * l.quantity))
+  // What the customer is asked to pay, summed in integer piasters: cart lines plus session items.
+  const dueTotal = sumMoney([total, sessionItemsTotal])
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
   const shown = products.filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.barcode === search.trim())
   const groups = groupProducts(shown, sectionFilter)
@@ -95,7 +105,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   // Any change to what is being sold is a different checkout, so it gets a new key. Only a retry of the same checkout reuses it.
   const toNumber = parseMoney
-  const shortPay = changeFor(received, total + sessionItemsTotal).kind === 'short'
+  const shortPay = changeFor(received, dueTotal).kind === 'short'
   function touchCheckout() { keyRef.current = newIdempotencyKey() }
 
   async function doPrint(saleId: string) {
@@ -121,12 +131,13 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   async function itemAction(action: () => Promise<unknown>) {
     if (itemBusy) return
     setItemBusy(true); setError('')
-    try { await action(); setItemsRevision((r) => r + 1); getProducts(token).then(setProducts).catch(() => undefined) }
+    try { await action(); setItemsRevision((r) => r + 1); getProducts(token).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') }
     finally { setItemBusy(false) }
   }
-  function pickProduct(id: string) { if (runningId) void itemAction(() => addSessionItem(token, runningId, id, 1)); else change(id, 1) }
+  function pickProduct(id: string) { if (busy) return; if (runningId) void itemAction(() => addSessionItem(token, runningId, id, 1)); else change(id, 1) }
   function chooseSession(value: string) {
+    if (busy) return
     setReceipt(null); setError(''); setSessionItems([])
     if (value.startsWith('run:')) { setRunningId(value.slice(4)); setSessionId(''); setCart({}) } else { setRunningId(''); setSessionId(value) }
     touchCheckout()
@@ -135,6 +146,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const timeOf = (s: ApiSessionSummary) => new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
 
   function change(id: string, delta: number) {
+    if (busy) return
     keyRef.current = newIdempotencyKey() // cart changed: this is a different sale
     setReceipt(null)
     setError('')
@@ -148,12 +160,32 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   async function pay() {
     if (busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid) return
+    if (missingIds.length > 0) { setError(`لم يعد متاحًا للبيع: ${missingIds.map((id) => knownNames[id] ?? 'منتج').join('، ')}. احذفه من السلة قبل تأكيد البيع.`); return }
     if (shortPay && discountType === 'None' && customerName.trim().length === 0) { setError('اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
     setBusy(true)
     setError('')
     try {
+      // Money check before committing: reload the price list and refuse to bill stale prices silently.
+      const previewProducts = dueTotal
+      const plainSale = !sessionId && discountType === 'None'
+      let fresh: ApiProduct[]
+      try { fresh = await getProducts(token) } catch { setError('تعذر التأكد من الأسعار الحالية قبل البيع. حاول مرة أخرى.'); return }
+      setKnownNames((current) => ({ ...current, ...Object.fromEntries(fresh.map((p) => [p.id, p.name])) }))
+      const drift = findPriceDrift(lines.map((l) => ({ id: l.product.id, name: l.product.name, salePrice: l.product.salePrice })), fresh)
+      if (drift.missing.length > 0 || drift.changed.length > 0) {
+        setProducts(fresh)
+        setError(drift.missing.length > 0
+          ? `لم يعد متاحًا للبيع: ${drift.missing.join('، ')}. احذفه من السلة ثم أعد المحاولة.`
+          : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
+        return
+      }
       const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(shortPay && customerName.trim() ? { customerName: customerName.trim() } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
+      // Flag any difference between the preview and the server: full invoice total for a plain cash
+      // sale; product portion (gaming time and discount excluded from both sides) otherwise.
+      const serverProducts = sumMoney(sale.items.filter((i) => i.itemType !== 'Gaming').map((i) => i.lineTotal))
+      const differs = plainSale ? sale.total !== previewProducts : serverProducts !== previewProducts
+      setMismatch(differs ? { id: sale.id, full: plainSale } : null)
       setReceivedForReceipt(received)
       setReceived('')
       setCustomerName('')
@@ -163,7 +195,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setDiscountType('None'); setDiscountValue(''); setDiscountReason('')
       keyRef.current = newIdempotencyKey()
       onSold?.()
-      getProducts(token).then(setProducts).catch(() => undefined)
+      getProducts(token).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر إتمام البيع. يمكنك المحاولة مرة أخرى دون خطر تكرار الفاتورة.')
     } finally {
@@ -175,7 +207,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar notice-bar--error" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
-    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p>{(receipt.debtAmount ?? 0) > 0 && <p data-testid="receipt-debt" role="status">المدفوع {money(receipt.paidTotal)} · المتبقي على العميل: <b>{money(receipt.debtAmount ?? 0)}</b></p>}{(() => { const r = changeFor(receivedForReceipt, receipt.total); return r.kind === 'change' ? <p data-testid="receipt-change">المستلم {money(Number(receivedForReceipt.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))))} · الباقي للعميل: <b>{money(r.amount)}</b></p> : null })()}<button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
+    {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p>{mismatch?.id === receipt.id && <p data-testid="receipt-total-mismatch" role="status">{mismatch.full ? 'تنبيه: إجمالي الفاتورة من النظام يختلف عن الإجمالي المعروض قبل الدفع. المبلغ المعتمد هو إجمالي الفاتورة أعلاه.' : 'تنبيه: تغيّر إجمالي المنتجات عن المعروض قبل الدفع. المقارنة على المنتجات فقط، ولا تشمل وقت اللعب أو الخصم. المبلغ المعتمد هو إجمالي الفاتورة أعلاه.'}</p>}{(receipt.debtAmount ?? 0) > 0 && <p data-testid="receipt-debt" role="status">المدفوع {money(receipt.paidTotal)} · المتبقي على العميل: <b>{money(receipt.debtAmount ?? 0)}</b></p>}{(() => { const r = changeFor(receivedForReceipt, receipt.total); return r.kind === 'change' ? <p data-testid="receipt-change">المستلم {money(Number(receivedForReceipt.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))))} · الباقي للعميل: <b>{money(r.amount)}</b></p> : null })()}<button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
@@ -186,7 +218,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="pos-grid">{groups.flatMap((g) => g.categories.flatMap((c) => c.items.map((p) => ({ p, g })))).map(({ p, g }) => {
       const out = p.trackStock && p.stockQuantity <= inCart(p.id)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
-      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
+      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={busy || !shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
         <span className="pos-icon" aria-hidden="true"><SectionIcon id={g.id} size={20} /></span>
         <span className="pos-name">{p.name}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
@@ -195,9 +227,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     })}</div>
     </div>
     <section ref={cartRef} className="panel pos-cart" aria-label="سلة البيع">
-      <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
+      <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" disabled={busy} onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
-        <select value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
+        <select disabled={busy} value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
           <option value="">بدون جلسة (بيع مباشر)</option>
           {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
           {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
@@ -207,6 +239,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}
       {runningId && sessionItems.map((i) => <div key={i.id} className="pos-line" data-testid="running-item-row"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span className="pos-line-total">{money(i.lineTotal)}</span><button aria-label="حذف" className="pos-del" disabled={itemBusy} onClick={() => itemAction(() => removeSessionItem(token, runningId, i.id))}><Trash2 size={14} /></button></div>)}
       {!runningId && lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}
+      {missingIds.map((id) => <div key={id} className="pos-line" data-testid="missing-line"><span className="pos-line-name">{knownNames[id] ?? 'منتج'}<small>لم يعد متاحًا - احذفه لإتمام البيع</small></span><span className="pos-qty"><b>{cart[id]}</b></span><span className="pos-line-total">—</span><button aria-label="حذف" className="pos-del" onClick={() => change(id, -(cart[id] ?? 0))}><Trash2 size={14} /></button></div>)}
       {lines.map((l) => <div key={l.product.id} className="pos-line"><span className="pos-line-name">{l.product.name}<small>{money(l.product.salePrice)}</small></span>
         <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
@@ -219,10 +252,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
-      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>
+      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(dueTotal)}</b></p>
       <div className="pos-change" data-testid="pos-change">
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
-        {(() => { const r = changeFor(received, total + sessionItemsTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
+        {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
         {shortPay && <label>{discountType === 'None' ? 'اسم العميل (مطلوب لتسجيل الباقي دينًا)' : 'اسم العميل (يُطلب إن بقي جزء من الفاتورة بعد الخصم)'}<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
         {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
@@ -230,6 +263,6 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       </>}
     </section>
     </div>
-    {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : total + sessionItemsTotal)}</b></button>}
+    {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : dueTotal)}</b></button>}
   </div>
 }
