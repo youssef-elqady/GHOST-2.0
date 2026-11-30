@@ -22,6 +22,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [productId, setProductId] = useState('')
   const [quantity, setQuantity] = useState('')
   const [unitCost, setUnitCost] = useState('')
+  const costWarned = useRef<string | null>(null)
   const [supplier, setSupplier] = useState('')
   const [supplierNames, setSupplierNames] = useState<string[]>([])
   const [invoiceRef, setInvoiceRef] = useState('')
@@ -77,6 +78,13 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     if (q > 100000) { setError('الكمية أكبر من المعقول. راجع الرقم.'); return }
     if (!(c >= 0)) { setError('التكلفة غير صحيحة.'); return }
     if (c > 1000000) { setError('التكلفة أكبر من المعقول. راجع الرقم.'); return }
+    const picked = products.find((x) => x.id === productId)
+    const costSignature = `${productId}|${c}`
+    if (picked && picked.salePrice > 0 && c >= picked.salePrice && costWarned.current !== costSignature) {
+      costWarned.current = costSignature
+      setError(`تكلفة الوحدة (${money(c)}) أعلى من أو تساوي سعر البيع (${money(picked.salePrice)}). راجع الرقم، وإن كان صحيحًا اضغط تسجيل مرة ثانية.`)
+      return
+    }
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {
