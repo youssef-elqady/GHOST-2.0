@@ -8,7 +8,7 @@ import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
-import { checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { checkout, quoteSale, listSessionItems, type ApiSaleQuote, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
@@ -65,16 +65,38 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const lines = Object.entries(cart).map(([id, quantity]) => ({ product: byId.get(id)!, quantity })).filter((l) => l.product)
   const total = lines.reduce((sum, l) => sum + l.product.salePrice * l.quantity, 0)
+  const discountNumber = parseMoney(discountValue)
+
+  // F2: the real total comes from the server's quote (gaming charge and discount included).
+  // The client-side figure above is only a fallback while the quote is loading or unavailable.
+  const [quote, setQuote] = useState<ApiSaleQuote | null>(null)
+  const [quoteError, setQuoteError] = useState('')
+  const cartSignature = `${shiftId ?? ''}|${sessionId}|${lines.map((l) => `${l.product.id}:${l.quantity}`).join(',')}|${discountType}|${discountValue}|${discountReason}`
+  useEffect(() => {
+    let cancelled = false
+    const timer = setTimeout(() => {
+      if (!shiftId || (lines.length === 0 && !sessionId)) { if (!cancelled) { setQuote(null); setQuoteError('') } ; return }
+      const discount = isAdmin && discountType !== 'None' && Number.isFinite(discountNumber) && discountNumber > 0 && discountReason.trim().length > 0
+        ? { type: discountType, value: discountNumber, reason: discountReason.trim() }
+        : undefined
+      quoteSale(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), ...(sessionId ? { sessionId } : {}), ...(discount ? { discount } : {}) })
+        .then((q) => { if (!cancelled) { setQuote(q); setQuoteError('') } })
+        .catch((reason: unknown) => { if (!cancelled) { setQuote(null); setQuoteError(reason instanceof Error ? reason.message : '') } })
+    }, 400)
+    return () => { cancelled = true; clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, cartSignature])
+  // What the customer owes right now: the server's number when we have it.
+  const dueTotal = quote?.total ?? total + sessionItemsTotal
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
   const shown = products.filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.barcode === search.trim())
   const groups = groupProducts(shown, sectionFilter)
 
-  const discountNumber = parseMoney(discountValue)
   const discountValid = discountType === 'None' || (Number.isFinite(discountNumber) && discountNumber > 0 && (discountType === 'Fixed' || discountNumber <= 100) && discountReason.trim().length > 0)
 
   // Any change to what is being sold is a different checkout, so it gets a new key. Only a retry of the same checkout reuses it.
   const toNumber = parseMoney
-  const shortPay = changeFor(received, total + sessionItemsTotal).kind === 'short'
+  const shortPay = changeFor(received, dueTotal).kind === 'short'
   function touchCheckout() { keyRef.current = newIdempotencyKey() }
 
   async function doPrint(saleId: string) {
@@ -179,12 +201,17 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
       </div>}
-      <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>
+      {quote ? <p className="pos-total" data-testid="pos-server-total"><span>الإجمالي (من السيرفر)</span><b>{money(quote.total)}</b></p>
+        : <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(total + sessionItemsTotal)}</b></p>}
+      {quote && (quote.gamingAmount ?? 0) > 0 && <p className="ov-empty">يشمل وقت اللعب {money(quote.gamingAmount ?? 0)}.</p>}
+      {quote && quote.discountAmount > 0 && <p className="ov-empty">بعد خصم {money(quote.discountAmount)}.</p>}
+      {quoteError && <p role="alert" className="admin-login-error">{quoteError}</p>}
+      {quote && quote.warnings.length > 0 && <p role="alert" className="admin-login-error">{quote.warnings.join(' ')}</p>}
       <div className="pos-change" data-testid="pos-change">
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
-        {(() => { const r = changeFor(received, total + sessionItemsTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
+        {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
         {shortPay && <label>{discountType === 'None' ? 'اسم العميل (مطلوب لتسجيل الباقي دينًا)' : 'اسم العميل (يُطلب إن بقي جزء من الفاتورة بعد الخصم)'}<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
-        {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
+        {sessionId && !quote && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
       <button className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
     </section>
