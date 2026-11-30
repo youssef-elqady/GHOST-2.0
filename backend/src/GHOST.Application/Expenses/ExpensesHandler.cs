@@ -51,6 +51,13 @@ public sealed class ExpensesHandler
         RecordExpenseEntryCommand command,
         CancellationToken cancellationToken = default)
     {
+        var category = (command.Category ?? string.Empty).Trim();
+        var staffCategory = category is "مرتبات" or "سلف";
+        if (staffCategory && command.StaffUserId is null)
+            return Result<ExpenseEntrySnapshot>.Failure("A salary or an advance needs a staff member.");
+        if (!staffCategory && command.StaffUserId is not null)
+            return Result<ExpenseEntrySnapshot>.Failure("Only a salary or an advance can be tied to a staff member.");
+
         Shift? shift = null;
         if (command.Source == MoneySource.Drawer)
         {

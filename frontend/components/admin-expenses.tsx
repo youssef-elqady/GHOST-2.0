@@ -100,13 +100,15 @@ export function AdminExpenses({ token, digits }: Props) {
   async function submitExpense() {
     const amount = Number(form.amount)
     if (!form.category.trim()) { setMessage({ tone: 'bad', text: 'اختر بند المصروف.' }); return }
+    const forStaff = form.category.trim() === 'مرتبات' || form.category.trim() === 'سلف'
+    if (forStaff && !form.staffUserId) { setMessage({ tone: 'bad', text: 'اختر الموظف لهذا البند.' }); return }
     if (!Number.isFinite(amount) || amount <= 0) { setMessage({ tone: 'bad', text: 'اكتب مبلغاً أكبر من صفر.' }); return }
     const done = await run(() => recordExpense(token, {
       category: form.category.trim(),
       amount,
       paidAt: dayStart(form.paidAt),
       source: form.source,
-      staffUserId: form.staffUserId || null,
+      staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,
     }), 'تم تسجيل المصروف.')
     if (done) setForm({ ...form, amount: '', note: '' })

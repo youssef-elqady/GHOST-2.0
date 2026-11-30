@@ -6,6 +6,8 @@ const RULES: [RegExp, string][] = [
   [/^This payment conflicts with an existing record/, 'تعارض هذا السداد مع سجل موجود. حدّث الصفحة وأعد المحاولة.'],
   [/^This idempotency key was already used for a different debt payment/, 'تعذر تسجيل السداد: أعد المحاولة من جديد.'],
   [/^This invoice has debt payments recorded against it/, 'لا يمكن استرجاع هذه الفاتورة لأن عليها سدادات دين مسجلة. يُسوّى الأمر يدويًا مع المدير.'],
+  [/^A salary or an advance needs a staff member/, 'المرتب أو السلفة يحتاج اختيار الموظف.'],
+  [/^Only a salary or an advance can be tied to a staff member/, 'اختيار الموظف خاص بالمرتبات والسلف فقط.'],
   [/^Debt was not found/, 'الدين غير موجود.'],
   [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
   [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],

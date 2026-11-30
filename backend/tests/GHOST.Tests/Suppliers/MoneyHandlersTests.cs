@@ -87,6 +87,17 @@ public sealed class MoneyHandlersTests
         Assert.Equal(100m, shift.ExpectedCash);
     }
 
+    [Theory]
+    [InlineData("مرتبات", false)]   // a salary needs a staff member
+    [InlineData("سلف", false)]      // an advance needs a staff member
+    [InlineData("إيجار", true)]     // rent cannot be tied to a staff member
+    public async Task StaffMember_IsRequiredForSalaryAndAdvance_AndRefusedForOtherCategories(string category, bool withStaff)
+    {
+        var handler = new ExpensesHandler(new Ledger(), new Shifts(OpenShift(100m)), new Uow());
+        var result = await handler.RecordAsync(new RecordExpenseEntryCommand(Admin, category, 10m, DateTimeOffset.UtcNow, MoneySource.Outside, withStaff ? Guid.NewGuid() : null, null, "kc" + category));
+        Assert.False(result.IsSuccess);
+    }
+
     [Fact]
     public async Task DrawerExpense_WithNoOpenShift_IsRefused()
     {
