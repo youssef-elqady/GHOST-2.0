@@ -224,6 +224,7 @@ public sealed class SaleHandler
         }
 
         string? invoiceNumber = null;
+        var commitStarted = false;
         try
         {
             invoiceNumber = await _sales.NextInvoiceNumberAsync(GhostClock.UtcNow, cancellationToken);
@@ -272,6 +273,9 @@ public sealed class SaleHandler
                     JsonSerializer.Serialize(new { sale.InvoiceNumber, customer = sale.DebtCustomerName, debt = sale.DebtAmount, received = sale.PaidTotal, sale.Total }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // From here the result may be unknown (commit done, answer lost). Never write an "unused number" note after this point:
+            // the number may well be used. The same key finds the invoice on the next request.
+            commitStarted = true;
             await _tx.CommitAsync(cancellationToken);
             return Result<SaleDto>.Success(ToDto(sale));
         }
@@ -302,7 +306,7 @@ public sealed class SaleHandler
             return Result<SaleDto>.Failure(
                 "The stock or the drawer changed while you were selling. Please try again.");
         }
-        catch (Exception) when (invoiceNumber is not null)
+        catch (Exception) when (invoiceNumber is not null && !commitStarted)
         {
             // Any other failure after a number was taken (for example a deadlock victim, which the caller retries as a whole):
             // the attempt is rolled back, so the number is a gap. Record why, outside the rolled-back transaction, then let it propagate.

@@ -108,4 +108,69 @@ public sealed class DeadlockProtocolSqlServerTests : IAsyncLifetime
         Assert.False(DeadlockRetry.IsDeadlock(new InvalidOperationException("other")));
         _output.WriteLine("real SQL Server deadlock produced and recognised: error 1205");
     }
+
+    /// <summary>
+    /// End to end with a REAL deadlock: an outside transaction holds a Product row and then asks for the Shift row, while the checkout
+    /// holds the Shift row and waits for that Product. The outside transaction has higher deadlock priority, so the checkout is the
+    /// victim (1205), is rolled back by SQL Server, and the retry runs the whole checkout again and succeeds once the outsider commits.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_real_deadlock_victim_checkout_is_retried_and_creates_exactly_one_invoice()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var productId = await ScratchDb.SeedProductAsync(admin, 20m, stock: 10);
+        var key = "dl-real-" + Guid.NewGuid();
+        var retries = new System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>();
+
+        await using var outsider = new SqlConnection(ScratchDb.ConnectionString);
+        await outsider.OpenAsync();
+        await using var tx = (SqlTransaction)await outsider.BeginTransactionAsync();
+        async Task Exec(string sql, int timeoutSeconds = 60)
+        {
+            await using var cmd = outsider.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandTimeout = timeoutSeconds;
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await Exec("SET DEADLOCK_PRIORITY HIGH");
+        await Exec($"SELECT [Id] FROM [dbo].[Products] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = '{productId}'");
+        int outsiderSpid;
+        await using (var spidCmd = outsider.CreateCommand())
+        {
+            spidCmd.Transaction = tx;
+            spidCmd.CommandText = "SELECT @@SPID";
+            outsiderSpid = Convert.ToInt32(await spidCmd.ExecuteScalarAsync());
+        }
+
+        var checkout = Task.Run(() => ScratchDb.CheckoutWithRetryAsync(
+            new CheckoutCommand(shiftId, staff, false, new[] { new SaleLineInput(productId, 2) }, null, null, key), retries));
+
+        // Wait until the checkout is really blocked behind the outsider (it then holds the Shift lock and waits for the Product).
+        var blocked = false;
+        for (var i = 0; i < 100 && !blocked; i++)
+        {
+            await using var probe = new SqlConnection(ScratchDb.ConnectionString);
+            await probe.OpenAsync();
+            await using var cmd = probe.CreateCommand();
+            cmd.CommandText = $"SELECT COUNT(*) FROM sys.dm_exec_requests WHERE blocking_session_id = {outsiderSpid}";
+            blocked = Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
+            if (!blocked) await Task.Delay(100);
+        }
+        Assert.True(blocked, "The checkout never reached the Product lock.");
+
+        // The outsider now asks for the Shift row: a real cycle. SQL Server kills the lower priority side (the checkout).
+        await Exec($"SELECT [Id] FROM [dbo].[Shifts] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = '{shiftId}'");
+        await tx.CommitAsync();
+
+        var result = await checkout;
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.True(retries.Count >= 1, "Expected SQL Server to pick the checkout as the deadlock victim at least once.");
+        await using var check = ScratchDb.NewContext();
+        Assert.Equal(1, await check.Sales.CountAsync(s => s.ShiftId == shiftId));
+        Assert.Equal(1, await check.CashTransactions.CountAsync(c => c.ShiftId == shiftId && c.Type == CashTransactionType.SaleCash));
+        Assert.Equal(1, await check.StockMovements.CountAsync(m => m.ProductId == productId && m.Type == StockMovementType.Sale));
+        Assert.Equal(8m, await check.Products.Where(p => p.Id == productId).Select(p => p.StockQuantity).SingleAsync());
+        _output.WriteLine($"real-deadlock-victim: retries={retries.Count}; sales=1; cashRows=1; stockRows=1; stockLeft=8");
+    }
 }
