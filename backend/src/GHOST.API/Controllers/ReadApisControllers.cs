@@ -112,9 +112,9 @@ public sealed class SessionReadsController : ControllerBase
     public async Task<IActionResult> List(
         [FromQuery] Guid? shiftId, [FromQuery] SessionStatus? status, [FromQuery] Guid? deviceId,
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
-        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct) =>
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct, [FromQuery] bool? needsReview = null) =>
         ReadResponse.From(this, await _reads.ListSessionsAsync(
-            new SessionFilter(shiftId, status, deviceId, from, to), page, pageSize, ct));
+            new SessionFilter(shiftId, status, deviceId, from, to, needsReview), page, pageSize, ct));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>

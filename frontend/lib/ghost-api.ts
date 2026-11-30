@@ -115,7 +115,7 @@ export function listMyWithdrawals(token: string, shiftId: string) { return reque
 export function recordAdvance(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/withdrawals`, { method: 'POST', body: JSON.stringify({ amount, category: 1, reason, idempotencyKey }) }, token) }
 /** Purchase for the venue paid from the drawer, with a note of what was bought. */
 export function recordVenuePurchase(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/expenses`, { method: 'POST', body: JSON.stringify({ amount, category: 'مشتريات للمكان', reason, idempotencyKey }) }, token) }
-export function listSessions(token: string, query: { status?: string; shiftId?: string; deviceId?: string; page?: number; pageSize?: number } = {}) {
+export function listSessions(token: string, query: { status?: string; shiftId?: string; deviceId?: string; needsReview?: boolean; page?: number; pageSize?: number } = {}) {
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiSessionSummary>>(`/api/sessions${qs ? `?${qs}` : ''}`, undefined, token)
 }

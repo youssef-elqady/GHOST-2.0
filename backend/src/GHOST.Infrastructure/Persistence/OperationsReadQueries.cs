@@ -66,6 +66,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
         if (f.DeviceId is { } device) q = q.Where(s => s.Segments.Any(g => g.DeviceId == device));
         if (f.From is { } from) q = q.Where(s => s.CreatedAt >= from);
         if (f.To is { } to) q = q.Where(s => s.CreatedAt < to);
+        if (f.NeedsReview == true) q = q.Where(s => s.NeedsReview && s.Status == SessionStatus.Active);
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(s => s.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(s => new SessionSummaryDto(

@@ -36,7 +36,7 @@ public sealed record UserDto(
 
 public sealed record ShiftFilter(DateTimeOffset? From, DateTimeOffset? To, Guid? StaffUserId, ShiftStatus? Status);
 
-public sealed record SessionFilter(Guid? ShiftId, SessionStatus? Status, Guid? DeviceId, DateTimeOffset? From, DateTimeOffset? To);
+public sealed record SessionFilter(Guid? ShiftId, SessionStatus? Status, Guid? DeviceId, DateTimeOffset? From, DateTimeOffset? To, bool? NeedsReview = null);
 
 public sealed record AuditLogFilter(
     DateTimeOffset? From, DateTimeOffset? To, Guid? UserId, string? EntityType, string? EntityId, string? Action);

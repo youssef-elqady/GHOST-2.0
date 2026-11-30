@@ -18,7 +18,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
   const state = useLoad<{ list: ApiPaged<ApiSessionSummary>; devices: ApiDevice[] }>(async () => {
-    const [list, devices] = await Promise.all([listSessions(token, { status: status || undefined, page, pageSize: PAGE_SIZE }), getDevices(token)])
+    const [list, devices] = await Promise.all([listSessions(token, status === 'Review' ? { needsReview: true, page, pageSize: PAGE_SIZE } : { status: status || undefined, page, pageSize: PAGE_SIZE }), getDevices(token)])
     return { list, devices }
   }, [token, page, status])
   const items = state.data?.list.items ?? []
@@ -26,7 +26,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
   const pages = state.data ? Math.max(1, Math.ceil(state.data.list.totalCount / state.data.list.pageSize)) : 1
   return <div className="admin-page-content">
     <PageHeader title="الجلسات" description="كل الجلسات." />
-    <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
+    <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Review">بانتظار اعتماد المدير</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
