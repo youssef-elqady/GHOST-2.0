@@ -37,12 +37,14 @@ public sealed class ExpensesHandler
     private readonly IMoneyLedgerRepository _ledger;
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
 
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork)
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
     {
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
+        _audit = audit;
     }
 
     public async Task<Result<ExpenseEntrySnapshot>> RecordAsync(
@@ -99,6 +101,8 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure(ex.Message);
         }
 
+        _audit?.Record(command.ActorUserId, "Expense.Recorded", "ExpenseEntry", entry.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new { entry.Category, entry.Amount, source = entry.Source.ToString(), entry.ShiftId, entry.StaffUserId }));
         await _ledger.AddExpenseAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

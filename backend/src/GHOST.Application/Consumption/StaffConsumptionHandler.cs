@@ -36,13 +36,15 @@ public sealed class StaffConsumptionHandler
     private readonly IMoneyLedgerRepository _ledger;
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
 
-    public StaffConsumptionHandler(IProductRepository products, IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork)
+    public StaffConsumptionHandler(IProductRepository products, IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
     {
         _products = products;
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
+        _audit = audit;
     }
 
     public async Task<Result<ConsumptionSnapshot>> RecordAsync(RecordConsumptionCommand command, CancellationToken cancellationToken = default)
@@ -89,6 +91,8 @@ public sealed class StaffConsumptionHandler
             return Result<ConsumptionSnapshot>.Failure(ex.Message);
         }
 
+        _audit?.Record(command.ActorUserId, "StaffConsumption.Recorded", "StaffConsumption", entry.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new { entry.StaffUserId, entry.ProductId, entry.Quantity, entry.Amount }));
         await _ledger.AddConsumptionAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

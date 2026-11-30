@@ -39,12 +39,14 @@ public sealed class SupplierPaymentsHandler
     private readonly IMoneyLedgerRepository _ledger;
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
 
-    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork)
+    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
     {
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
+        _audit = audit;
     }
 
     public async Task<Result<SupplierPaymentSnapshot>> RecordAsync(
@@ -113,6 +115,8 @@ public sealed class SupplierPaymentsHandler
             }
         }
 
+        _audit?.Record(command.ActorUserId, "SupplierPayment.Recorded", "SupplierPayment", payment.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new { payment.SupplierName, payment.Amount, source = payment.Source.ToString(), payment.ShiftId, payment.ReceiptId }));
         await _ledger.AddPaymentAsync(payment, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

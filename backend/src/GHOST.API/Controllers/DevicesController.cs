@@ -1,4 +1,6 @@
 using GHOST.API.Security;
+using GHOST.Application.Abstractions.Auditing;
+using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Abstractions.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using GHOST.Application.Devices.CreateDevice;
@@ -17,12 +19,18 @@ public sealed class DevicesController : ControllerBase
     private readonly IDeviceRepository _deviceRepository;
     private readonly CreateDeviceHandler _createDeviceHandler;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditTrail _audit;
+    private readonly ICurrentUser _currentUser;
 
     public DevicesController(
         IDeviceRepository deviceRepository,
         CreateDeviceHandler createDeviceHandler,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAuditTrail audit,
+        ICurrentUser currentUser)
     {
+        _audit = audit;
+        _currentUser = currentUser;
         _deviceRepository = deviceRepository;
         _createDeviceHandler = createDeviceHandler;
         _unitOfWork = unitOfWork;
@@ -62,6 +70,13 @@ public sealed class DevicesController : ControllerBase
 
         if (!result.IsSuccess)
             return BadRequest(new { error = result.Error });
+
+        if (_currentUser.UserId is { } actor)
+        {
+            _audit.Record(actor, "Device.Created", "Device", result.Value.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new { request.Name, request.Category, rates = rates.Select(r => new { playType = r.PlayType.ToString(), hourlyRate = r.HourlyRate }) }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
         return StatusCode(StatusCodes.Status201Created, new { deviceId = result.Value });
     }
@@ -132,8 +147,17 @@ public sealed class DevicesController : ControllerBase
 
         try
         {
+            var oldRates = device.Rates.ToDictionary(r => r.PlayType, r => r.HourlyRate);
             foreach (var rate in request.Rates)
                 device.SetRate(rate.PlayType, rate.HourlyRate);
+
+            if (_currentUser.UserId is { } actor)
+                _audit.Record(actor, "Device.RatesChanged", "Device", device.Id.ToString(),
+                    System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        device.Name,
+                        changes = request.Rates.Select(r => new { playType = r.PlayType.ToString(), from = oldRates.TryGetValue(r.PlayType, out var o) ? o : (decimal?)null, to = r.HourlyRate })
+                    }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(ToResponse(device));
