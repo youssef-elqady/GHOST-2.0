@@ -43,7 +43,9 @@ public sealed record ShiftReportRow(
     decimal Refunds,
     decimal ExpectedCash,
     decimal? ActualCash,
-    decimal? Difference);
+    decimal? Difference,
+    decimal SupplierPayments = 0m,
+    decimal DebtPayments = 0m);
 
 public sealed record EmployeeReportRow(
     Guid StaffUserId,

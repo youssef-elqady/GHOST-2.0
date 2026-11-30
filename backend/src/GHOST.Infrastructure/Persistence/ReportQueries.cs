@@ -276,7 +276,9 @@ public sealed class ReportQueries : IReportQueries
             Sum(s.CashTransactions, CashTransactionType.Refund),
             s.ExpectedCash,
             s.ActualCash,
-            s.CashDifference)).ToList();
+            s.CashDifference,
+            Sum(s.CashTransactions, CashTransactionType.SupplierPayment),
+            Sum(s.CashTransactions, CashTransactionType.DebtPayment))).ToList();
     }
 
     public async Task<IReadOnlyList<EmployeeReportRow>> GetEmployeeReportAsync(
