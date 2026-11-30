@@ -19,6 +19,8 @@ async function measure(page: Page, name: string) {
   })
   results.push({ page: name, viewport: r.vw, scrollWidth: r.sw, offenders: r.bad })
   await page.screenshot({ path: `test-results/mobile-${name}.png`, fullPage: true })
+  await page.locator(".sales-result-card, .admin-data-table").first().scrollIntoViewIfNeeded().catch(() => undefined)
+  await page.screenshot({ path: `test-results/mobile-${name}-view.png`, fullPage: false })
 }
 
 test('phone width: staff and admin screens', async ({ browser }) => {
