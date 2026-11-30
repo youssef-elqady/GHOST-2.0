@@ -38,7 +38,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         await using (var db = ScratchDb.NewContext())
         {
             var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
-            shift!.RecordCash(CashTransactionType.Withdrawal, CashDirection.Out, 200m, admin, "سلفة", WithdrawalCategory.Advance.ToString(), staff,
+            shift!.RecordCash(CashTransactionType.Withdrawal, CashDirection.Out, 60m, admin, "سلفة", WithdrawalCategory.Advance.ToString(), staff,
                 idempotencyKey: "ci-adv-" + Guid.NewGuid());
             await db.SaveChangesAsync();
         }
@@ -56,9 +56,9 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
 
         Assert.Equal(3000m, row.MonthlyAmount);
         Assert.Equal(1000m, row.Paid);
-        // S2: 200 advance from the drawer + 50 taken (2 x 25) must both be deducted.
-        Assert.Equal(250m, row.Advances);
-        Assert.Equal(1750m, row.Remaining);
+        // S2: 60 advance from the drawer + 50 taken (2 x 25) must both be deducted. (The scratch drawer holds only 100.)
+        Assert.Equal(110m, row.Advances);
+        Assert.Equal(1890m, row.Remaining);
     }
 
     [ScratchFact]
@@ -76,6 +76,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
                 shift!, staff, supplier,
                 new[] { new StockReceipt.Line(product, 10m, 5m, null) },
                 invoiceReference: "ci-inv", paymentTerms: StockReceiptPaymentTerms.OnCredit);
+            receipt.Approve(admin); // only approved credit receipts count toward what is owed to the supplier
             db.StockReceipts.Add(receipt);
             await db.SaveChangesAsync();
         }
