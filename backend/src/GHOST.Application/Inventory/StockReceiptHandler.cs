@@ -228,7 +228,11 @@ public sealed class StockReceiptHandler
         }
         catch (BusinessRuleValidationException exception)
         {
-            return Result<ReceiptDto>.Failure(exception.Message);
+            // Part of the goods was already sold, so the stock cannot be taken back out. Say that plainly.
+            return Result<ReceiptDto>.Failure(
+                exception.Message.StartsWith("Insufficient stock", StringComparison.Ordinal)
+                    ? "Part of this receipt was already sold, so it cannot be rejected."
+                    : exception.Message);
         }
         catch (PersistenceConflictException exception)
         {

@@ -61,6 +61,7 @@ const RULES: [RegExp, string][] = [
   [/^Cash amount/, 'راجع المبلغ المدخل.'],
   [/^The stock or the drawer changed|^Stock changed while approving/, 'تغير المخزون أو الخزينة أثناء العملية. حاول مرة أخرى.'],
   [/^A backup is already running/, 'هناك نسخة احتياطية قيد التنفيذ.'],
+  [/^Part of this receipt was already sold/, 'جزء من هذا التوريد اتباع بالفعل، فلا يمكن رفضه.'],
   [/^Insufficient stock/, 'المخزون لا يكفي لهذه الكمية.'],
   [/^The adjustment would take stock below zero|^'.*': the adjustment would take stock below zero/, 'التعديل يجعل المخزون أقل من صفر.'],
   [/^The cancellation window has passed/, 'انتهت مهلة الإلغاء. أنهِ الجلسة واحسب الوقت الذي لُعب، أو اطلب من المدير إلغاءها.'],

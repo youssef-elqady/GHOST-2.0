@@ -148,7 +148,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
           <label>سبب الرفض <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الرفض" /></label>
           <fieldset><legend>مصير المبلغ (الافتراضي: تعود للدرج)</legend>
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ReverseCash'} onChange={() => setOutcome('ReverseCash')} /> تعود النقدية إلى الخزينة المفتوحة حاليًا</label>{' '}
-            <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ChargeToStaff'} onChange={() => setOutcome('ChargeToStaff')} /> لا تعود نقدية ويُحمَّل العجز على الموظف</label>
+            <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ChargeToStaff'} onChange={() => setOutcome('ChargeToStaff')} /> لا تعود نقدية ويُسجَّل العجز باسم الموظف في سجل المراجعة (لا يُخصم من مرتبه تلقائيًا)</label>
           </fieldset>
           <button type="button" disabled={busy || !outcome || !reason.trim()} onClick={() => void reject(r)}>تأكيد الرفض</button>
         </div>}
