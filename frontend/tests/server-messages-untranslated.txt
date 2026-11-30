@@ -1,0 +1,129 @@
+'X' cannot be sold (waiting for an Admin price, or disabled).
+A consumption needs a product.
+A consumption needs a staff member.
+A correction cannot exceed the original quantity. Original X, already corrected X.
+A counted product was not found.
+A disabled product cannot be priced.
+A monthly salary cannot be negative.
+A note is required when received cash differs from handed cash (difference: X).
+A pause cannot end before it starts.
+A play type is invalid.
+A product on the receipt was not found.
+A receipt product was not found.
+A reversal cannot itself be reversed.
+A salary needs a staff member.
+A staff price cannot be negative.
+A task needs a staff member.
+A task needs a title.
+Allowed origin 'X' is not a loopback address. GHOST is local-only.
+Allowed origin 'X' is not an exact origin such as http://localhost:3000.
+An advance requires the staff member who receives it.
+Applied hourly rate must be greater than zero.
+At least one hourly rate must be provided.
+Authentication:RefreshToken:AllowedOrigins must list at least one local frontend origin.
+Backup failed: 
+Backup:Directory is not configured.
+Barcode is required.
+Bootstrap application lock failed with SQL return code X.
+Business date is required.
+BusinessDay ID cannot be empty.
+BusinessDayId and ShiftId are required.
+BusinessDayId and StaffUserId are required.
+Cancellation reason is invalid.
+Cannot pause an ended segment.
+Cannot perform this action because session is X.
+Cannot resume an ended segment.
+Cash transaction type or direction is invalid.
+Category cannot exceed X characters.
+Consumption not found.
+Counted quantity must be zero or more with at most three decimal places.
+CreatedById cannot be empty.
+Device ID cannot be empty.
+EndShiftId cannot be empty when cancelling a session.
+EndShiftId cannot be empty when completing a session.
+FamilyId cannot be empty.
+FromShiftId, ToShiftId and the acting user are required.
+Grace period cannot be negative.
+Hourly rate must be greater than zero.
+Idempotency key cannot exceed X characters.
+Invoice number is required.
+Invoice reference cannot exceed X characters.
+Invoice total must be a whole number of EGP. Use whole quantities for priced items.
+Invoice was not found.
+Item was not found on this session.
+No active segment to end.
+No active segment to pause.
+No active segment to resume.
+No active segment to transfer from.
+No rate is configured for play type 'X'.
+No receipt carries this supplier's name. Pick the supplier from the list.
+Note cannot exceed X characters.
+Notes cannot exceed X characters.
+Only a paid invoice can be printed.
+Only an active refresh token can be consumed.
+Only an available device can be reserved.
+PlayType is invalid.
+Please try printing again.
+Price and cost cannot be negative.
+Product not found.
+ProductId cannot be empty.
+Reason cannot exceed X characters.
+Receipt was not found.
+Received cash must be zero or more with at most two decimals.
+Recovery time must be after the last saved time.
+Refresh-token family has already expired.
+Refresh-token lifetime must be positive.
+Rejection outcome is invalid.
+Reviewer and end shift are required.
+Revocation reason is required.
+Segment is already ended.
+Segment is already paused.
+Segment is not currently paused.
+Send at least one count.
+Sequence X returned no value.
+Session ID cannot be empty.
+Session has no active segment.
+Session, product and user are required.
+SessionId and EndShiftId are required.
+SessionId and NewDeviceId are required.
+SessionId is required.
+SessionId, EndShiftId and the acting user are required.
+SessionSegment ID cannot be empty.
+ShiftId and DeviceId are required.
+ShiftId cannot be empty.
+ShiftId is required.
+Staff member not found.
+StaffUser ID cannot be empty.
+StartShiftId cannot be empty.
+Supplier name cannot exceed X characters.
+The acknowledging user is required.
+The acting user is required.
+The database name in the connection string is not usable for backup.
+The end time cannot be before the session segment started.
+The end time cannot be in the future.
+The listen address 'X' is not a loopback address. GHOST is local-only.
+The listen address 'X' is not valid.
+The note cannot be longer than X characters.
+The original intake was not found.
+The range cannot exceed X days.
+The reviewer is required.
+The task details cannot be longer than X characters.
+The task title cannot be longer than X characters.
+This consumption is already reversed.
+This expense already has a drawer movement.
+This idempotency key was already used for a different cash movement.
+This idempotency key was already used for a different invoice.
+This idempotency key was already used for a different receipt.
+This movement type is created by its own workflow, not manually.
+This pause has already been resumed/ended.
+This product already has a barcode.
+This task is already closed.
+Token hash must be a 64-character SHA-256 hex string.
+Unknown setting.
+UserId cannot be empty.
+Withdrawal category is invalid.
+X cannot be recorded as cash X.
+X cannot exceed X characters.
+X is required.
+X product(s) have not been counted yet.
+from must be before to.
