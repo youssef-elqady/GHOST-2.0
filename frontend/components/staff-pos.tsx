@@ -28,6 +28,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [runningSessions, setRunningSessions] = useState<ApiSessionSummary[]>([])
   const [itemsRevision, setItemsRevision] = useState(0)
   const [itemBusy, setItemBusy] = useState(false)
+  const [itemsError, setItemsError] = useState(false)
   const cartRef = useRef<HTMLElement | null>(null)
   const [cartInView, setCartInView] = useState(false)
   useEffect(() => {
@@ -52,7 +53,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   useEffect(() => {
     if (!itemsSessionId) return
     let cancelled = false
-    listSessionItems(token, itemsSessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => undefined)
+    setItemsError(false)
+    listSessionItems(token, itemsSessionId).then((x) => { if (!cancelled) setSessionItems(x) }).catch(() => { if (!cancelled) setItemsError(true) })
     return () => { cancelled = true }
   }, [token, itemsSessionId, itemsRevision])
   useEffect(() => {
@@ -207,6 +209,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
         </select></label>
       {runningId && <p className="modal-note" data-testid="running-session-note"><strong>تضيف الآن إلى جلسة جارية.</strong> كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p>}
+      {itemsSessionId && itemsError && <p className="admin-login-error" role="alert" data-testid="session-items-error">تعذر تحميل منتجات هذه الجلسة. القائمة قد تكون ناقصة، أعد اختيار الجلسة قبل المتابعة.</p>}
       {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}
       {runningId && sessionItems.map((i) => <div key={i.id} className="pos-line" data-testid="running-item-row"><span className="pos-line-name">{i.productName}<small>{money(i.unitPrice)} × {i.quantity}</small></span><span className="pos-line-total">{money(i.lineTotal)}</span><button aria-label="حذف" className="pos-del" disabled={itemBusy} onClick={() => itemAction(() => removeSessionItem(token, runningId, i.id))}><Trash2 size={14} /></button></div>)}
       {!runningId && lines.length === 0 && <p className="ov-empty">السلة فارغة. اضغط على منتج لإضافته.</p>}

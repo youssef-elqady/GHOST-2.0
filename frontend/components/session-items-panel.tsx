@@ -17,10 +17,10 @@ export function SessionItemsPanel({ token, sessionId, deviceName }: { token: str
   const [search, setSearch] = useState('')
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
 
-  useEffect(() => { getProducts(token).then((p) => setProducts(p.filter((x) => x.status === 'Active'))).catch(() => undefined) }, [token])
+  useEffect(() => { getProducts(token).then((p) => setProducts(p.filter((x) => x.status === 'Active'))).catch(() => setError('تعذر تحميل المنتجات.')) }, [token])
   useEffect(() => {
     let cancelled = false
-    listSessionItems(token, sessionId).then((x) => { if (!cancelled) setItems(x) }).catch(() => undefined)
+    listSessionItems(token, sessionId).then((x) => { if (!cancelled) setItems(x) }).catch(() => { if (!cancelled) setError('تعذر تحميل منتجات الجلسة. القائمة قد تكون ناقصة.') })
     return () => { cancelled = true }
   }, [token, sessionId, revision])
 
