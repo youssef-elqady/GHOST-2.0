@@ -165,7 +165,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
 }
 
 function Stat({ icon, label, value, note, extra, href, id }: { icon: React.ReactNode; label: string; value: string; note: string; extra?: string; href?: string; id: string }) {
-  const body = <><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div>{extra && <div className="ov-stat-note">{extra}</div>}</>
+  const body = <><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div>{extra && <div className="ov-stat-note">{extra}</div>}{href && <span className="ov-stat-details">التفاصيل ←</span>}</>
   return href ? <Link href={href} className="ui-card ui-card--padded ov-stat ov-stat-link" data-testid={`stat-${id}`}>{body}</Link> : <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}>{body}</div>
 }
 function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {

@@ -831,3 +831,4 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .pos-hints{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 10px;color:var(--muted);font-size:13px}.pos-hints kbd{font:inherit;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--card);margin-inline-end:4px}
 .ov-grid--calm{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start}
 .ov-more{margin-top:16px}.ov-more>summary{cursor:pointer;padding:10px 4px;color:var(--muted);font-weight:600;border-radius:8px}.ov-more>summary:focus-visible{outline:2px solid var(--brand-green,#1f7a5a);outline-offset:2px}.ov-more[open]>summary{margin-bottom:8px}
+.ov-stat-details{display:block;margin-top:10px;font-size:13px;font-weight:600;color:var(--brand-green,#1f7a5a)}

@@ -126,3 +126,9 @@ Checks: tsc 0; eslint 0 warnings (after the lint cleanup 7d20f52, previously 12)
 ## Lint cleanup
 
 Commit 7d20f52 removed ten unused lucide imports (staff-dashboard), an unused type import (ui/card) and stabilized admin-attendance `staffRows` with useMemo. Verified in a clean worktree: all four checks, plus mocked Chrome: changing the day and staff filter issues new attendance requests and refreshes rows and totals, zero mutations.
+
+## Phase 4: admin Overview
+
+Kept the four KPI cards (today revenue, invoices, active sessions, open shifts), the revenue chart and every calculation. Added a visible "التفاصيل ←" label inside each KPI's existing link (no nested control; destinations unchanged: sales, sales, sessions, shifts). Attention panel shows pending receipts, pending pricing, and low-stock / cash-difference counts, plus the latest 4 alerts. Top sellers, active devices, low-stock list and cash differences moved under a collapsed native details "المزيد من التفاصيل". No extra loads or mutations. Overview was built by a separate worker from checkpoint 634a309 and integrated here.
+
+Checks at combined HEAD: tsc 0; eslint 0 warnings; 58/58 tests; build OK. Mocked Chrome at 1366x768 and 1920x1080: four details links, navigation to sessions, collapsed More, zero mutations. NOT VERIFIED: dark mode, real API data, alert rows with real alerts, Electron.
