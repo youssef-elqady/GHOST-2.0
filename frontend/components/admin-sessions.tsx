@@ -31,7 +31,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
       <thead><tr><th scope="col">البداية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{when(s.startedAt, timezone)}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
-        <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
+        <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}{s.needsReview ? ' · بانتظار اعتماد المدير' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
         <td><Link prefetch={false} href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}

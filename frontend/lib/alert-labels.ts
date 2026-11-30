@@ -4,11 +4,12 @@ export const ALERT_AR: Record<string, string> = {
   BackupFailed: 'فشل النسخ الاحتياطي', ExternalBackupFailed: 'فشل النسخ الخارجي', OutageReviewPending: 'انقطاع بانتظار المراجعة', CompletedSessionNotInvoiced: 'جلسة منتهية بلا فاتورة', PausedSessionTooLong: 'جلسة موقوفة مؤقتًا لفترة طويلة', RefundedSessionInvoice: 'استرداد فاتورة جلسة',
 }
 export const SEVERITY_AR: Record<string, string> = { Info: 'معلومة', Warning: 'تنبيه', Critical: 'حرج' }
-export const ALERT_ROUTE: Record<string, string> = { CashShortage: '/admin/cash-reconciliation', CashSurplus: '/admin/cash-reconciliation', CompletedSessionNotInvoiced: '/admin/sessions', RefundedSessionInvoice: '/admin/sales', StocktakeLoss: '/admin/inventory', LargeDiscount: '/admin/sales', LargeWithdrawal: '/admin/shifts', PausedSessionTooLong: '/admin/sessions' }
+export const ALERT_ROUTE: Record<string, string> = { CashShortage: '/admin/cash-reconciliation', CashSurplus: '/admin/cash-reconciliation', CompletedSessionNotInvoiced: '/admin/sessions', RefundedSessionInvoice: '/admin/sales', StocktakeLoss: '/admin/inventory', LargeDiscount: '/admin/sales', LargeWithdrawal: '/admin/shifts', PausedSessionTooLong: '/admin/sessions', OutageReviewPending: '/admin/sessions' }
 
 /** One readable line for an alert, with no codes. `money` formats amounts. */
 export function alertText(a: { type: string; staffName: string | null; amount: number; detail: string | null }, money: (v: number) => string): string {
   if (a.type === 'CashSurplus') return `شيفت ${a.staffName ?? ''} أغلق بزيادة ${money(a.amount)}`
+  if (a.type === 'OutageReviewPending') return `جلسة ${a.detail ?? ''} بانتظار اعتماد المدير بعد انقطاع الكهرباء`.replace('جلسة  ', 'جلسة ')
   if (a.type === 'PausedSessionTooLong') return `جلسة ${a.detail ?? ''} موقوفة منذ ${Math.round(a.amount)} دقيقة`.replace('جلسة  ', 'جلسة ')
   return `${ALERT_AR[a.type] ?? 'تنبيه'}${a.staffName ? ` · ${a.staffName}` : ''}`
 }

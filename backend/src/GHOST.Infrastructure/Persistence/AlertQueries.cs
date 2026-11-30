@@ -138,10 +138,18 @@ public sealed class AlertQueries : IAlertQueries
         var pending = await _db.Sessions.AsNoTracking()
             .Where(s => s.NeedsReview && s.Status == SessionStatus.Active)
             .OrderBy(s => s.OutageStartedAt).Take(MaxPerRule)
-            .Select(s => new { s.Id, s.OutageEndedAt })
+            .Select(s => new
+            {
+                s.Id,
+                s.OutageEndedAt,
+                DeviceId = s.Segments.Where(g => g.EndedAt == null).Select(g => (Guid?)g.DeviceId).FirstOrDefault()
+            })
             .ToListAsync(cancellationToken);
+        var pendingIds = pending.Where(s => s.DeviceId != null).Select(s => s.DeviceId!.Value).Distinct().ToList();
+        var pendingNames = await _db.Devices.AsNoTracking().Where(d => pendingIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
         alerts.AddRange(pending.Select(s => new AlertDto(
-            AlertTypes.OutageReviewPending, "Critical", s.OutageEndedAt ?? rangeTo, "Session", s.Id, null, null, 0, 0, null)));
+            AlertTypes.OutageReviewPending, "Critical", s.OutageEndedAt ?? rangeTo, "Session", s.Id, null, null, 0, 0,
+            s.DeviceId is { } id && pendingNames.TryGetValue(id, out var name) ? name : null)));
 
         // 7b. A running session that has been paused for longer than the allowed minutes and is still paused. Always shown
         // (it is a live condition), derived from the open pause, so it disappears by itself when the session resumes or ends.

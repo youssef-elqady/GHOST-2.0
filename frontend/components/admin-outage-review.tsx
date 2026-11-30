@@ -58,25 +58,30 @@ export function AdminOutageReview({ token }: { token: string }) {
     } finally { setBusy(null) }
   }
 
+  const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })
   return (
-    <section aria-label="مراجعة انقطاع الكهرباء" style={{ margin: '0 0 16px' }}>
+    <section aria-label="مراجعة انقطاع الكهرباء" style={{ margin: '0 0 16px' }} data-testid="outage-review">
       <Alert variant="warning">
-        جلسات كانت تعمل أثناء انقطاع الكهرباء. وقت الانقطاع غير محسوب. آخر نقطة مؤكدة هي آخر نبضة للنظام، وليس وقت الانقطاع الدقيق. حدد وقت النهاية الفعلي ثم اعتمد.
+        <strong>جلسات بانتظار اعتمادك بعد انقطاع الكهرباء.</strong> وقت الانقطاع غير محسوب على العميل. لا يمكن إنهاء الجلسة ولا إصدار فاتورة لها قبل أن تحدد وقت نهايتها وتكتب السبب. الوقت المقترح هو آخر لحظة سجّلها النظام قبل الانقطاع، ويمكنك تغييره.
       </Alert>
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
       {items.map((item) => (
-        <div key={item.sessionId} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 0' }}>
-          <strong>{item.deviceName ?? 'جهاز'}</strong>
-          <span>بدأت {new Date(item.startedAt).toLocaleString('ar-EG-u-nu-latn')}</span>
-          <span>آخر نقطة مؤكدة {new Date(item.outageStartedAt).toLocaleString('ar-EG-u-nu-latn')}</span>
-          <span>عودة النظام {new Date(item.outageEndedAt).toLocaleString('ar-EG-u-nu-latn')}</span>
-          <input type="datetime-local" value={ends[item.sessionId] ?? ''} onChange={(e) => setEnds((p) => ({ ...p, [item.sessionId]: e.target.value }))} aria-label="وقت النهاية الفعلي" />
-          <input type="text" value={reasons[item.sessionId] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [item.sessionId]: e.target.value }))} placeholder="السبب (إجباري)" aria-label="سبب تحديد وقت النهاية" maxLength={300} />
-          <button type="button" disabled={busy === item.sessionId || !shiftId} onClick={() => void approve(item)}>اعتماد</button>
+        <div key={item.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }}>
+          <h3>{item.deviceName ?? 'جهاز'}</h3>
+          <p style={{ margin: '0 0 10px', opacity: 0.8 }}>بدأت {when(item.startedAt)} · آخر لحظة مسجّلة {when(item.outageStartedAt)} · عودة النظام {when(item.outageEndedAt)}</p>
+          <div className="admin-form-grid">
+            <label>وقت النهاية الفعلي
+              <input type="datetime-local" value={ends[item.sessionId] ?? ''} onChange={(e) => setEnds((p) => ({ ...p, [item.sessionId]: e.target.value }))} />
+            </label>
+            <label>السبب (إجباري)
+              <input type="text" value={reasons[item.sessionId] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [item.sessionId]: e.target.value }))} maxLength={300} placeholder="مثال: انقطاع الكهرباء وقت الذروة" />
+            </label>
+          </div>
+          <button type="button" className="admin-primary-button" style={{ marginTop: 10 }} disabled={busy === item.sessionId || !shiftId} onClick={() => void approve(item)}>اعتماد وإنهاء الجلسة</button>
         </div>
       ))}
-      {!shiftId && items.length > 0 && <p>لا توجد وردية مفتوحة. افتح وردية لتتمكن من الاعتماد.</p>}
+      {!shiftId && items.length > 0 && <p>لا توجد وردية مفتوحة حاليًا، ولا يمكن الاعتماد إلا أثناء وردية مفتوحة.</p>}
     </section>
   )
 }

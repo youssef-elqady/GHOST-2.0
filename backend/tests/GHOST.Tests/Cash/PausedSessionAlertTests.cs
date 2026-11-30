@@ -65,4 +65,22 @@ public sealed class PausedSessionAlertTests
 
         Assert.Empty(await PausedAlertsAsync(db, pausedAt.AddMinutes(60), 5));
     }
+
+    [Fact]
+    public async Task SessionWaitingAfterPowerCut_AlertNamesTheDevice_AndIsListedAsNeedingReview()
+    {
+        var device = new Device("PS5", "PlayStation");
+        var session = new Session(Guid.NewGuid(), device.Id, PlayType.Single, 60m);
+        var recovered = DateTimeOffset.UtcNow;
+        session.MarkPowerOutage(recovered.AddMinutes(-30), recovered);
+        await using var db = NewDb();
+        db.Devices.Add(device);
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+
+        var alerts = await new AlertQueries(db, new FixedTime(recovered)).GetAlertsAsync(recovered.AddDays(-1), recovered.AddDays(1), new AlertThresholds(500, 50, 20, 3, 200, 5));
+        var alert = Assert.Single(alerts, a => a.Type == AlertTypes.OutageReviewPending);
+        Assert.Equal(session.Id, alert.EntityId);
+        Assert.Equal("PS5", alert.Detail);
+    }
 }
