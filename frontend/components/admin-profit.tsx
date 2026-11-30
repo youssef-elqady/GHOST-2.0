@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
+import { sumMoney } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getMargins, getProfit, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
@@ -47,13 +48,16 @@ export function AdminProfit({ token, digits }: Props) {
   const rows = useMemo(() => d?.margins ?? [], [d])
 
   const byCategory = useMemo(() => {
-    const map = new Map<string, { category: string; units: number; revenue: number; cost: number; profit: number }>()
+    const map = new Map<string, { category: string; units: number; revenues: number[]; costs: number[]; profits: number[] }>()
     for (const r of rows) {
-      const c = map.get(r.category) ?? { category: r.category || 'غير مصنف', units: 0, revenue: 0, cost: 0, profit: 0 }
-      c.units += r.units; c.revenue += r.revenue; c.cost += r.cost; c.profit += r.profit
+      const c = map.get(r.category) ?? { category: r.category || 'غير مصنف', units: 0, revenues: [], costs: [], profits: [] }
+      c.units += r.units; c.revenues.push(r.revenue); c.costs.push(r.cost); c.profits.push(r.profit)
       map.set(r.category, c)
     }
-    return [...map.values()].map((c) => ({ ...c, margin: c.revenue === 0 ? 0 : Math.round((c.profit / c.revenue) * 10000) / 100 })).sort((a, b) => b.profit - a.profit)
+    return [...map.values()].map((c) => {
+      const revenue = sumMoney(c.revenues); const profit = sumMoney(c.profits)
+      return { category: c.category, units: c.units, revenue, cost: sumMoney(c.costs), profit, margin: revenue === 0 ? 0 : Math.round((profit / revenue) * 10000) / 100 }
+    }).sort((a, b) => b.profit - a.profit)
   }, [rows])
 
   // Anything selling under a 10% margin is flagged: the owner sees it without hunting through the table.

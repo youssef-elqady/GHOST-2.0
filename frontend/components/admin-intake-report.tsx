@@ -4,6 +4,7 @@ import { formatMoney as money } from '@/lib/money'
 import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { getIntakeReport, type IntakeReportRow } from '@/lib/ghost-api'
+import { sumMoney } from '@/lib/money-sum'
 
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
@@ -25,12 +26,12 @@ export function AdminIntakeReport({ token }: { token: string }) {
     finally { setBusy(false) }
   }
 
-  const totalCost = (rows ?? []).reduce((s, r) => s + r.cost, 0)
-  const byUser = new Map<string, { name: string; ops: number; qty: number; cost: number }>()
+  const totalCost = sumMoney((rows ?? []).map((r) => r.cost))
+  const byUser = new Map<string, { name: string; ops: number; qty: number; costs: number[] }>()
   for (const r of rows ?? []) {
-    const u = byUser.get(r.userId) ?? { name: r.userName ?? 'غير معروف', ops: 0, qty: 0, cost: 0 }
+    const u = byUser.get(r.userId) ?? { name: r.userName ?? 'غير معروف', ops: 0, qty: 0, costs: [] }
     if (r.userName) u.name = r.userName
-    u.ops += r.operations; u.qty += r.quantity; u.cost += r.cost
+    u.ops += r.operations; u.qty += r.quantity; u.costs.push(r.cost)
     byUser.set(r.userId, u)
   }
   const num = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)
@@ -51,7 +52,7 @@ export function AdminIntakeReport({ token }: { token: string }) {
             <h3 className="admin-subtitle">حسب الموظف</h3>
             <div className="admin-table-scroll"><table className="admin-data-table">
               <thead><tr><th>الموظف</th><th>عدد العمليات</th><th>الكمية</th><th>التكلفة</th></tr></thead>
-              <tbody>{[...byUser.entries()].map(([id, u]) => <tr key={id}><td><strong>{u.name}</strong></td><td className="admin-mono">{num(u.ops)}</td><td className="admin-mono">{num(u.qty)}</td><td className="admin-mono">{money(u.cost)}</td></tr>)}</tbody>
+              <tbody>{[...byUser.entries()].map(([id, u]) => <tr key={id}><td><strong>{u.name}</strong></td><td className="admin-mono">{num(u.ops)}</td><td className="admin-mono">{num(u.qty)}</td><td className="admin-mono">{money(sumMoney(u.costs))}</td></tr>)}</tbody>
             </table></div>
             <h3 className="admin-subtitle">حسب المنتج</h3>
             <div className="admin-table-scroll"><table className="admin-data-table">
