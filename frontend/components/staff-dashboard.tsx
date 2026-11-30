@@ -1,5 +1,9 @@
 'use client'
 
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
 import { StaffDialog } from '@/components/staff-dialog'
 import { StaffTasks } from '@/components/staff-tasks'
 import { GhostMark } from '@/components/ghost-mark'
@@ -214,13 +218,14 @@ function DevicesView({ devices, onBack, onSelect, token, sessionOf }: { devices:
 }
 
 
-type HistoryRow = { at: string; kind: 'sale' | 'session'; title: string; detail: string; badge: string; tone: 'ok' | 'warn' | 'muted'; amount?: number }
+type HistoryRow = { at: string; kind: 'sale' | 'session'; title: string; detail: string; badge: string; tone: 'success' | 'warning' | 'danger'; amount?: number }
 const dayLabel = (iso: string) => {
   const d = new Date(iso); const t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1)
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
   return same(d, t) ? 'اليوم' : same(d, y) ? 'أمس' : d.toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full' })
 }
 function HistoryView({ token }: { token: string }) {
+  const [selected, setSelected] = useState<HistoryRow | null>(null)
   const [rows, setRows] = useState<HistoryRow[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -231,8 +236,8 @@ function HistoryView({ token }: { token: string }) {
         const deviceName = new Map(devices.map((d) => [d.id, d.name]))
         const num = new Intl.NumberFormat('ar-EG-u-nu-latn')
         const items: HistoryRow[] = [
-          ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${itemDescriptionLabel(i.description)} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: x.status === 'Refunded' ? 'مستردة' : 'مدفوعة', tone: x.status === 'Refunded' ? 'warn' : 'ok', amount: x.total })),
-          ...sessions.items.map((x): HistoryRow => ({ at: x.startedAt, kind: 'session', title: `جلسة لعب${x.currentDeviceId && deviceName.get(x.currentDeviceId) ? ` · ${deviceName.get(x.currentDeviceId)}` : ''}`, detail: x.status === 'Active' ? 'قيد التشغيل الآن' : x.status === 'Completed' ? 'انتهت وبانتظار الفاتورة أو تمت فوترتها' : 'ملغاة', badge: x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة', tone: x.status === 'Active' ? 'ok' : x.status === 'Completed' ? 'muted' : 'warn' })),
+          ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${itemDescriptionLabel(i.description)} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: ({ Paid: 'مدفوعة', Refunded: 'مستردة', Voided: 'ملغاة', Draft: 'مسودة' } as Record<string, string>)[x.status] ?? 'حالة غير معروفة', tone: x.status === 'Paid' ? 'success' : ['Refunded', 'Voided'].includes(x.status) ? 'danger' : 'warning', amount: x.total })),
+          ...sessions.items.map((x): HistoryRow => ({ at: x.startedAt, kind: 'session', title: `جلسة لعب${x.currentDeviceId && deviceName.get(x.currentDeviceId) ? ` · ${deviceName.get(x.currentDeviceId)}` : ''}`, detail: x.status === 'Active' ? 'قيد التشغيل الآن' : x.status === 'Completed' ? 'انتهت وبانتظار الفاتورة أو تمت فوترتها' : 'ملغاة', badge: x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة', tone: x.status === 'Active' || x.status === 'Completed' ? 'success' : 'danger' })),
         ].sort((p, q) => q.at.localeCompare(p.at)).slice(0, HISTORY_LIMIT)
         setRows(items)
       })
@@ -245,15 +250,18 @@ function HistoryView({ token }: { token: string }) {
     <div className="page-heading compact"><div><p className="eyebrow">سجل النشاط</p><h1>سجل نشاطي</h1><p className="subheading">آخر {HISTORY_LIMIT} عملية من فواتيرك وجلساتك، مرتبة من الأحدث.</p></div></div>
     {error && <p role="alert">{error}</p>}
     {rows === null && !error && <p>جارٍ التحميل…</p>}
-    {rows && rows.length === 0 && <p className="ov-empty">لا توجد عمليات بعد.</p>}
+    {rows && rows.length === 0 && <Empty title="لا توجد عمليات بعد" description="تظهر هنا أحدث الفواتير والجلسات بعد تسجيلها." />}
     {groups.map((g) => <section key={g.label} className="tl-group" aria-label={g.label}>
       <h3 className="tl-day">{g.label}</h3>
-      <ol className="tl">{g.rows.map((r, i) => <li key={i} className={`tl-item tl-${r.kind}`}>
-        <span className="tl-dot" aria-hidden="true" />
-        <div className="tl-body"><div className="tl-top"><strong>{r.title}</strong><span className={`tl-badge tl-badge--${r.tone}`}>{r.badge}</span></div>
-          <p>{r.detail}</p>
-          <div className="tl-meta"><time>{new Date(r.at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</time></div></div>
+      <ol className="calm-history-list">{g.rows.map((r, i) => <li key={i} className="calm-device-row">
+        <strong>{r.title}</strong><Badge tone={r.tone}>{r.badge}</Badge>
+        <time className="calm-device-rate" dateTime={r.at}>{new Date(r.at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</time>
+        <Button variant="secondary" size="sm" onClick={() => setSelected(r)}>تفاصيل</Button>
       </li>)}</ol>
     </section>)}
+    {selected && <Drawer title={selected.title} onClose={() => setSelected(null)}>
+      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{selected.badge}</dd></div><div><dt>الوقت</dt><dd>{new Date(selected.at).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}</dd></div></dl>
+      <DrawerMore><p>{selected.detail}</p></DrawerMore>
+    </Drawer>}
   </div>
 }
