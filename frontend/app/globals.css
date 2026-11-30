@@ -818,3 +818,4 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 @media (prefers-reduced-motion:reduce){.drawer{animation:none}}
 @media print{.drawer-backdrop{display:none !important}}
 .error-details{margin-top:10px;color:var(--muted)}.error-details summary{cursor:pointer;font-weight:600;color:inherit}.error-details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:180px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:8px}
+.pos-price-notice{background:var(--amber-soft,var(--gold-soft));border:1px solid var(--amber,var(--gold));color:var(--foreground);margin-bottom:20px;padding:14px 18px;border-radius:10px}.pos-price-notice p{margin:6px 0 0;line-height:1.7}

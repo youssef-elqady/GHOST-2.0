@@ -6,6 +6,7 @@ import { changeFor } from '@/lib/change'
 import { parseMoney, formatMoney as money } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
 import { findPriceDrift } from '@/lib/price-check'
+import { Alert } from '@/components/ui/alert'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
@@ -21,6 +22,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [cart, setCart] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [priceNotice, setPriceNotice] = useState('')
   const [receipt, setReceipt] = useState<ApiSale | null>(null)
   // Set when a sale's server numbers differ from the preview; full = invoice total compared (plain cash sale), otherwise product portion only.
   const [mismatch, setMismatch] = useState<{ id: string; full: boolean } | null>(null)
@@ -150,6 +152,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     keyRef.current = newIdempotencyKey() // cart changed: this is a different sale
     setReceipt(null)
     setError('')
+    setPriceNotice('')
     setCart((current) => {
       const next = Math.max((current[id] ?? 0) + delta, 0)
       const copy = { ...current }
@@ -164,6 +167,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     if (shortPay && discountType === 'None' && customerName.trim().length === 0) { setError('اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
     setBusy(true)
     setError('')
+    setPriceNotice('')
     try {
       // Money check before committing: reload the price list and refuse to bill stale prices silently.
       const previewProducts = dueTotal
@@ -174,7 +178,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       const drift = findPriceDrift(lines.map((l) => ({ id: l.product.id, name: l.product.name, salePrice: l.product.salePrice })), fresh)
       if (drift.missing.length > 0 || drift.changed.length > 0) {
         setProducts(fresh)
-        setError(drift.missing.length > 0
+        setPriceNotice(drift.missing.length > 0
           ? `لم يعد متاحًا للبيع: ${drift.missing.join('، ')}. احذفه من السلة ثم أعد المحاولة.`
           : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
         return
@@ -207,6 +211,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar notice-bar--error" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
+    {priceNotice && <Alert variant="warning" className="pos-price-notice"><div><strong>راجع تغييرات السلة</strong><p>{priceNotice}</p></div></Alert>}
     {receipt && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>تم البيع · فاتورة {receipt.invoiceNumber}</strong><p>الإجمالي {money(receipt.total)}{receipt.discountAmount > 0 ? ` · خصم ${money(receipt.discountAmount)}` : ''}</p>{mismatch?.id === receipt.id && <p data-testid="receipt-total-mismatch" role="status">{mismatch.full ? 'تنبيه: إجمالي الفاتورة من النظام يختلف عن الإجمالي المعروض قبل الدفع. المبلغ المعتمد هو إجمالي الفاتورة أعلاه.' : 'تنبيه: تغيّر إجمالي المنتجات عن المعروض قبل الدفع. المقارنة على المنتجات فقط، ولا تشمل وقت اللعب أو الخصم. المبلغ المعتمد هو إجمالي الفاتورة أعلاه.'}</p>}{(receipt.debtAmount ?? 0) > 0 && <p data-testid="receipt-debt" role="status">المدفوع {money(receipt.paidTotal)} · المتبقي على العميل: <b>{money(receipt.debtAmount ?? 0)}</b></p>}{(() => { const r = changeFor(receivedForReceipt, receipt.total); return r.kind === 'change' ? <p data-testid="receipt-change">المستلم {money(Number(receivedForReceipt.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))))} · الباقي للعميل: <b>{money(r.amount)}</b></p> : null })()}<button disabled={printing} onClick={() => void doPrint(receipt.id)}>{printing ? 'جارٍ الطباعة…' : 'طباعة الفاتورة'}</button></div></div>}
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
