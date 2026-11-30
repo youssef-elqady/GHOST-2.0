@@ -5,6 +5,9 @@ import { getDebt, type DebtDetail } from '@/lib/api-debts'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -18,6 +21,7 @@ type Props = { token: string; digits: DigitMode; timezone: string }
 
 /** Invoices list. The API returns every invoice for Admin; the page filters by status only. */
 export function AdminSaleList({ token, digits, timezone }: Props) {
+  const [selected, setSelected] = useState<ApiSale | null>(null)
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [period, setPeriod] = useState('')
@@ -44,14 +48,28 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     </form></section>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد فواتير مطابقة" description="جرّب رقم فاتورة آخر أو غيّر الفترة والحالة. الفواتير الجديدة تظهر هنا بعد إتمام البيع." />}
-    {items.length > 0 && <section className="ui-card ui-card--padded sales-result-card"><header className="sales-result-heading"><h2>الفواتير</h2><span>{formatDigits(String(total), digits)} فاتورة مطابقة · الأحدث أولًا</span></header><div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
-      <tbody>{items.map((s) => <tr key={s.id}>
-        <td data-label="رقم الفاتورة" className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td data-label="الوقت">{when(s.createdAt, timezone)}</td><td data-label="الكاشير">{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td data-label="الحالة">{statusLabel(s.status)}{(s.refundedAmount ?? 0) > 0 && <> · <span className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</span></>}</td>
-        <td data-label="الإجمالي" className="admin-mono">{formatCurrency(s.total, digits)}</td><td data-label="المدفوع" className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
-        <td data-label=""><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
-      </tr>)}</tbody>
-    </table></div></section>}
+    {items.length > 0 && <section aria-label="الفواتير">{items.map((sale) => <article className="calm-device-row" key={sale.id}>
+      <strong><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
+      <Badge tone={sale.status === 'Paid' ? 'success' : sale.status === 'Refunded' || sale.status === 'Voided' ? 'danger' : 'warning'}>{statusLabel(sale.status)}</Badge>
+      <span className="calm-device-rate">{formatCurrency(sale.total, digits)}</span>
+      <Button variant="secondary" size="sm" onClick={() => setSelected(sale)}>تفاصيل</Button>
+    </article>)}</section>}
+    {selected && <Drawer title={`فاتورة ${formatDigits(selected.invoiceNumber, digits)}`} onClose={() => setSelected(null)}>
+      <dl className="calm-detail-list">
+        <div><dt>الحالة</dt><dd>{statusLabel(selected.status)}</dd></div>
+        <div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div>
+        <div><dt>الكاشير</dt><dd>{(selected.createdById && staff.data?.[selected.createdById]) || '—'}</dd></div>
+        <div><dt>الإجمالي</dt><dd>{formatCurrency(selected.total, digits)}</dd></div>
+        <div><dt>المدفوع</dt><dd>{formatCurrency(selected.paidTotal, digits)}</dd></div>
+        {(selected.refundedAmount ?? 0) > 0 && <div><dt>المبلغ المسترد</dt><dd>{formatCurrency(selected.refundedAmount ?? 0, digits)}</dd></div>}
+      </dl>
+      <DrawerMore>
+        <dl className="calm-detail-list"><div><dt>المجموع قبل الخصم</dt><dd>{formatCurrency(selected.subtotal, digits)}</dd></div><div><dt>الخصم</dt><dd>{formatCurrency(selected.discountAmount, digits)}</dd></div></dl>
+        <h3>البنود</h3>
+        <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>{formatDigits(item.quantity, digits)} × {formatCurrency(item.unitPrice, digits)} · {formatCurrency(item.lineTotal, digits)}</p></li>)}</ul>
+        <Link prefetch={false} href={`/admin/sales/${selected.id}`}>سجل الفاتورة والطباعة</Link>
+      </DrawerMore>
+    </Drawer>}
     {total > PAGE && <nav className="admin-pager" aria-label="التنقل بين الصفحات">
       <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
       <span>صفحة {formatDigits(String(page), digits)} من {formatDigits(String(pages), digits)} · {formatDigits(String(total), digits)} فاتورة</span>
