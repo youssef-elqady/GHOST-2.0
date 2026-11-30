@@ -771,3 +771,6 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 @media(max-width:640px){.sales-result-card .admin-data-table td,.sales-result-card .admin-data-table td.admin-mono{direction:rtl;unicode-bidi:isolate}}
 
 @media(max-width:640px){.sales-result-card .admin-data-table{min-width:0 !important;max-width:100%}.sales-result-card .admin-table-scroll{border:0;background:transparent;box-shadow:none;margin:10px 0 0}}
+
+.report-bar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;margin-inline-end:18px;vertical-align:middle}.report-bar label{display:inline-flex;align-items:center;gap:7px}
+@media(min-width:900px){.sales-filter-card .admin-table-tools{flex-wrap:nowrap}.sales-filter-card .admin-table-tools label{flex:1;min-width:0}.sales-filter-card .admin-table-tools input,.sales-filter-card .admin-table-tools select{width:100%}}

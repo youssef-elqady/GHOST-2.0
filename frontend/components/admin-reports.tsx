@@ -24,7 +24,7 @@ function useRange(timezone: string) {
   const [from, setFrom] = useState(() => venueDay(new Date(Date.now() - 6 * 86_400_000), timezone))
   const [to, setTo] = useState(() => venueDay(new Date(), timezone))
   const valid = !!from && !!to && to >= from
-  const picker = <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} className="no-print">
+  const picker = <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} className="no-print report-bar">
     <label>من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
     <label>إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
@@ -33,7 +33,7 @@ function useRange(timezone: string) {
 }
 
 function Actions({ onCsv }: { onCsv: () => void }) {
-  return <div className="no-print"><button type="button" onClick={onCsv}>تصدير Excel (CSV)</button>{' '}<button type="button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
+  return <div className="no-print report-bar"><button type="button" onClick={onCsv}>تصدير Excel (CSV)</button>{' '}<button type="button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
 }
 
 /** Reports: dashboard totals, daily revenue, shifts, employees, devices. All from GET /api/reports/*. */
