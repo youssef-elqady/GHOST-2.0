@@ -23,7 +23,7 @@ const AUDIT: Record<string, string> = {
 const ENTITY: Record<string, string> = {
   Authentication: 'تسجيل الدخول', User: 'مستخدم', Sale: 'فاتورة', Session: 'جلسة', Shift: 'شيفت', Product: 'منتج', StockReceipt: 'توريد', Stocktake: 'جرد', Device: 'جهاز',
   Setting: 'إعداد', Backup: 'نسخة احتياطية', BusinessDay: 'يوم عمل', System: 'النظام', Supplier: 'مورد', CashTransaction: 'حركة نقدية', Stock: 'مخزون',
-  StaffTask: 'مهمة', SystemSetting: 'إعداد', BackupRecord: 'نسخة احتياطية', SupplierPayment: 'دفعة مورد', Expense: 'مصروف', StaffConsumption: 'مسحوبات موظف', CustomerDebt: 'دين عميل',
+  StaffTask: 'مهمة', SystemSetting: 'إعداد', BackupRecord: 'نسخة احتياطية', SupplierPayment: 'دفعة مورد', Expense: 'مصروف', ExpenseEntry: 'مصروف', StaffConsumption: 'مسحوبات موظف', CustomerDebt: 'دين عميل',
 }
 const ROLE: Record<string, string> = { Admin: 'مدير', Staff: 'موظف', admin: 'مدير', staff: 'موظف' }
 const CATEGORY: Record<string, string> = { PS: 'بلايستيشن', PS4: 'بلايستيشن 4', PS5: 'بلايستيشن 5', VIP: 'كبار الزوار', Room: 'غرفة', LOUNGE: 'صالة', Lounge: 'صالة', PC: 'كمبيوتر', Gaming: 'ألعاب', Xbox: 'إكس بوكس' }

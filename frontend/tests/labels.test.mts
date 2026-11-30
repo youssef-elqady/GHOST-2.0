@@ -25,6 +25,6 @@ test('every audit action written by the backend has an Arabic label', () => {
 })
 
 test('staff task, setting and backup entity types are in Arabic', () => {
-  for (const t of ['StaffTask', 'SystemSetting', 'BackupRecord']) assert.notEqual(entityTypeLabel(t), t)
+  for (const t of ['StaffTask', 'SystemSetting', 'BackupRecord', 'ExpenseEntry', 'SupplierPayment', 'StaffConsumption', 'CustomerDebt', 'Device', 'Sale']) assert.notEqual(entityTypeLabel(t), t)
   assert.ok(ALL_AUDIT_KEYS.includes('StaffTask.Done'))
 })

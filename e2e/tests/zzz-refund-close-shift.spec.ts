@@ -11,7 +11,7 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
 
   const sales = await (await request.get(`${API}/api/sales`, { headers: A })).json()
   const list = Array.isArray(sales) ? sales : sales.items
-  const paid = list.find((s: { status: string }) => s.status === 'Paid')
+  const paid = list.find((s: { status: string; debtAmount?: number }) => s.status === 'Paid' && !(s.debtAmount && s.debtAmount > 0)) // a debt sale with payments cannot be refunded (by design)
   expect(paid, 'a paid invoice from the earlier flow').toBeTruthy()
 
   const rf = await request.post(`${API}/api/sales/${paid.id}/refund`, { headers: A, data: { reason: 'اختبار استرداد', returnToStock: false } })
