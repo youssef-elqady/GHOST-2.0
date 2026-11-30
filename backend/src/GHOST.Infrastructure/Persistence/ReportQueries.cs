@@ -44,8 +44,12 @@ public sealed class ReportQueries : IReportQueries
             .SumAsync(r => (decimal?)r.Amount, cancellationToken) ?? 0m;
 
         var cash = _db.CashTransactions.AsNoTracking().Where(c => c.CreatedAt >= from && c.CreatedAt < to);
-        var expenses = await cash.Where(c => c.Type == CashTransactionType.Expense)
+        // P1: a reversed drawer expense comes back as an Adjustment-In row linked to the expense; it cancels the expense here.
+        var expensesGross = await cash.Where(c => c.Type == CashTransactionType.Expense)
             .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
+        var expenseGivenBack = await cash.Where(c => c.Type == CashTransactionType.Adjustment && c.Direction == CashDirection.In && c.SourceType == "ExpenseEntry")
+            .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
+        var expenses = expensesGross - expenseGivenBack;
         var withdrawals = await cash.Where(c => c.Type == CashTransactionType.Withdrawal)
             .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
         var purchases = await cash.Where(c => c.Type == CashTransactionType.StockPurchase)
@@ -109,9 +113,16 @@ public sealed class ReportQueries : IReportQueries
         var dashboard = await GetDashboardAsync(from, to, cancellationToken);
 
         var expenses = await _db.CashTransactions.AsNoTracking()
-            .Where(c => c.CreatedAt >= from && c.CreatedAt < to && c.Type == CashTransactionType.Expense)
+            .Where(c => c.CreatedAt >= from && c.CreatedAt < to
+                        && (c.Type == CashTransactionType.Expense
+                            || (c.Type == CashTransactionType.Adjustment && c.Direction == CashDirection.In && c.SourceType == "ExpenseEntry")))
             .GroupBy(c => c.Category == null || c.Category == "" ? "غير مصنف" : c.Category)
-            .Select(g => new { Category = g.Key, Count = g.Count(), Amount = g.Sum(c => c.Amount) })
+            .Select(g => new
+            {
+                Category = g.Key,
+                Count = g.Count(c => c.Type == CashTransactionType.Expense),
+                Amount = g.Sum(c => c.Type == CashTransactionType.Expense ? c.Amount : -c.Amount)
+            })
             .ToListAsync(cancellationToken);
 
         // Money paid from outside the drawer (rent, salaries, repairs) is an expense of the month even though no shift saw
