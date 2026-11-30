@@ -268,7 +268,8 @@ public sealed class Product : BaseEntity
 
     public static bool IsInbound(StockMovementType type) => type is
         StockMovementType.Purchase or
-        StockMovementType.SaleReturn;
+        StockMovementType.SaleReturn or
+        StockMovementType.StaffConsumptionReversal;
 
     private static Product Build(
         string name,

@@ -62,6 +62,8 @@ public sealed class StaffConsumptionHandler
         try
         {
             var price = product.StaffPrice ?? product.SalePrice;
+            if (price <= 0)
+                return Result<ConsumptionSnapshot>.Failure("This product has no price, so it cannot be charged to a staff member. Ask the Admin to set its price.");
             entry = StaffConsumption.Record(
                 command.StaffUserId,
                 product.Id,
@@ -112,7 +114,7 @@ public sealed class StaffConsumptionHandler
         if (product.TrackStock)
         {
             product.ApplyMovement(
-                StockMovementType.ManualAdjustment,
+                StockMovementType.StaffConsumptionReversal,
                 original.Quantity,
                 command.ActorUserId,
                 reversal.Note ?? "عكس استهلاك ستاف",

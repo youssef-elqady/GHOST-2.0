@@ -17,5 +17,8 @@ public enum StockMovementType
     IntakeCorrection = 10,
 
     /// <summary>A staff member took a product: stock drops and the amount is charged to them at the staff price.</summary>
-    StaffConsumption = 11
+    StaffConsumption = 11,
+
+    /// <summary>An Admin reversed a staff consumption: the goods go back into stock.</summary>
+    StaffConsumptionReversal = 12
 }
