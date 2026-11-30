@@ -87,7 +87,7 @@ public sealed record MarginRow(
 public interface IReportQueries
 {
     Task<IReadOnlyList<DailyRow>> GetDailySeriesAsync(
-        DateTimeOffset from, DateTimeOffset to, TimeSpan utcOffset, CancellationToken cancellationToken = default);
+        DateTimeOffset from, DateTimeOffset to, TimeSpan utcOffset, CancellationToken cancellationToken = default, TimeZoneInfo? zone = null);
 
     Task<IReadOnlyList<ShiftReportRow>> GetShiftReportAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);

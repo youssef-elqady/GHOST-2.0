@@ -91,6 +91,7 @@ public sealed class ExpensesHandler
                     sourceId: entry.Id,
                     idempotencyKey: $"expense-entry:{entry.Id}");
                 cashId = movement.Id;
+                entry.AttachCashTransaction(movement.Id);
             }
         }
         catch (BusinessRuleValidationException ex)

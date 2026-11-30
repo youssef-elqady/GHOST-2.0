@@ -210,7 +210,8 @@ public sealed class ReportQueries : IReportQueries
         DateTimeOffset from,
         DateTimeOffset to,
         TimeSpan utcOffset,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? zone = null)
     {
         var rows = await _db.Sales.AsNoTracking()
             .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to
@@ -226,7 +227,7 @@ public sealed class ReportQueries : IReportQueries
 
         // Group in memory by the local calendar day so the series matches the shop's clock.
         return rows
-            .GroupBy(r => DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
+            .GroupBy(r => zone is not null ? GHOST.Application.Reports.ReportDays.LocalDay(r.PaidAt, zone) : DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
             .OrderBy(g => g.Key)
             .Select(g => new DailyRow(g.Key, g.Count(), g.Sum(r => r.Total), g.Sum(r => r.Gaming), g.Sum(r => r.Products)))
             .ToList();

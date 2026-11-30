@@ -57,6 +57,23 @@ internal static partial class ScratchDb
         return user.Id;
     }
 
+    /// <summary>A new user holding the Staff role (the role row is created once when missing). Test-only helper.</summary>
+    internal static async Task<Guid> SeedStaffRoleUserAsync(string prefix)
+    {
+        var userId = await SeedUserAsync(prefix);
+        await using var db = NewContext();
+        var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == "Staff");
+        if (role is null)
+        {
+            role = new Microsoft.AspNetCore.Identity.IdentityRole<Guid> { Id = Guid.NewGuid(), Name = "Staff", NormalizedName = "STAFF" };
+            db.Roles.Add(role);
+            await db.SaveChangesAsync();
+        }
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = userId, RoleId = role.Id });
+        await db.SaveChangesAsync();
+        return userId;
+    }
+
     // The schema allows ONE open shift and ONE open business day in the whole database (IX_Shifts_Status, IsClosed filtered index).
     // So the scenarios run one at a time (Gate) and every shift/day a scenario opens is closed again when it ends.
     private static readonly SemaphoreSlim Gate = new(1, 1);

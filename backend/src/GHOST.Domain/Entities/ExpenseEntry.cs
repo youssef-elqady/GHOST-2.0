@@ -92,6 +92,14 @@ public sealed class ExpenseEntry : BaseEntity
         };
     }
 
+    /// <summary>Links the drawer movement this expense produced, so a later reversal knows the cash left the drawer.</summary>
+    public void AttachCashTransaction(Guid cashTransactionId)
+    {
+        if (CashTransactionId is not null)
+            throw new BusinessRuleValidationException("This expense already has a drawer movement.");
+        CashTransactionId = cashTransactionId;
+    }
+
     public static ExpenseEntry Reverse(ExpenseEntry original, Guid createdById, string? reason = null, Guid? cashTransactionId = null)
     {
         if (original.IsReversal)

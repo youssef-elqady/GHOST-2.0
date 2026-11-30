@@ -54,6 +54,12 @@ public sealed class SupplierPaymentsHandler
         if (!await _ledger.SupplierHasReceiptsAsync(command.SupplierName, cancellationToken))
             return Result<SupplierPaymentSnapshot>.Failure("No receipt carries this supplier's name. Pick the supplier from the list.");
 
+        // E4: never pay a supplier more than is owed to them (a payment over the balance would hide a mistake).
+        var owed = await _ledger.SupplierBalanceAsync(command.SupplierName, cancellationToken);
+        if (command.Amount > owed)
+            return Result<SupplierPaymentSnapshot>.Failure(
+                $"The payment is more than the balance owed to this supplier ({owed:N2}).");
+
         Shift? shift = null;
         if (command.Source == MoneySource.Drawer)
         {

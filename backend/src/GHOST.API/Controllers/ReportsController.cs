@@ -36,22 +36,24 @@ public sealed class ReportsController : ControllerBase
         return Ok(await _queries.GetDashboardAsync(start, end, cancellationToken));
     }
 
-    /// <summary>Revenue per local calendar day. utcOffsetMinutes defaults to Cairo (+120).</summary>
+    /// <summary>Revenue per local calendar day. Without utcOffsetMinutes the day follows the real Cairo clock (UTC+2 winter, UTC+3 summer).</summary>
     [HttpGet("daily")]
     public async Task<IActionResult> Daily(
         [FromQuery] DateTimeOffset? from,
         [FromQuery] DateTimeOffset? to,
-        [FromQuery] int utcOffsetMinutes = 120,
+        [FromQuery] int? utcOffsetMinutes = null,
         [FromQuery] string? format = null,
         CancellationToken cancellationToken = default)
     {
         if (!TryRange(from, to, out var start, out var end, out var error))
             return BadRequest(new { error });
 
-        if (utcOffsetMinutes is < -720 or > 840)
+        if (utcOffsetMinutes is { } o && (o < -720 || o > 840))
             return BadRequest(new { error = "utcOffsetMinutes is out of range." });
 
-        var rows = await _queries.GetDailySeriesAsync(start, end, TimeSpan.FromMinutes(utcOffsetMinutes), cancellationToken);
+        var rows = await _queries.GetDailySeriesAsync(
+            start, end, TimeSpan.FromMinutes(utcOffsetMinutes ?? 120), cancellationToken,
+            utcOffsetMinutes is null ? GHOST.Application.Reports.ReportDays.Cairo() : null);
         return IsCsv(format)
             ? Csv("daily", new[] { "Date", "Invoices", "Revenue", "GamingRevenue", "ProductRevenue" },
                 rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.Date, r.Invoices, r.Revenue, r.GamingRevenue, r.ProductRevenue }))
