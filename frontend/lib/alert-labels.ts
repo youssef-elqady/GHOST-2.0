@@ -14,3 +14,11 @@ export function alertText(a: { type: string; staffName: string | null; amount: n
   if (a.type === 'PausedSessionTooLong') return `جلسة ${a.detail ?? ''} موقوفة منذ ${Math.round(a.amount)} دقيقة`.replace('جلسة  ', 'جلسة ')
   return `${ALERT_AR[a.type] ?? 'تنبيه'}${a.staffName ? ` · ${a.staffName}` : ''}`
 }
+
+/** Outage notices stay unread until acknowledged explicitly on the sessions page. */
+export const isPersistentAlert = (a: { type: string }) => a.type === 'OutageAutoClosed' || a.type === 'OutageReviewPending'
+export function alertHref(a: { type: string; entityId: string }): string {
+  if (a.type === 'OutageAutoClosed') return `/admin/sessions#outage-${encodeURIComponent(a.entityId)}`
+  if (a.type === 'OutageReviewPending') return '/admin/sessions#outage-notices'
+  return ALERT_ROUTE[a.type] ?? '/admin/audit-logs'
+}

@@ -1,14 +1,17 @@
 'use client'
 
+import { zonedYmd } from '@/lib/admin-format'
 import { useState } from 'react'
 import { CalendarCheck, CalendarX } from 'lucide-react'
 import { useLoad } from '@/components/admin-common'
 import { getCurrentBusinessDay, openBusinessDay } from '@/lib/ghost-api'
 
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-
-/** Shows whether a business day is open. Only the admin can open one; staff cannot open a shift without it. */
-export function AdminBusinessDay({ token }: { token: string }) {
+/** A business day may span midnight while its last shift is still open. */
+export function AdminBusinessDay({ token, timezone }: { token: string; timezone: string }) {
+  const today = () => {
+    const z = zonedYmd(new Date(), timezone)
+    return `${z.y}-${String(z.m).padStart(2, '0')}-${String(z.d).padStart(2, '0')}`
+  }
   const [tick, setTick] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -21,11 +24,12 @@ export function AdminBusinessDay({ token }: { token: string }) {
   }
   if (state.loading) return null
   const day = state.data
+  const previousDay = !!day && day.businessDate.slice(0, 10) < today()
   return <section className={`ui-card ui-card--padded bd-card ${day ? 'is-open' : 'is-closed'}`} aria-label="يوم العمل" data-testid="business-day">
     <div className="bd-icon">{day ? <CalendarCheck size={22} /> : <CalendarX size={22} />}</div>
     <div className="bd-text">
-      <strong>{day ? 'يوم العمل مفتوح' : 'لا يوجد يوم عمل مفتوح'}</strong>
-      <p>{day ? `تاريخ يوم العمل ${new Date(day.businessDate).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full' })}. يمكن للموظفين فتح الشيفتات.` : 'لا يستطيع الموظفون فتح شيفت قبل فتح يوم العمل.'}</p>
+      <strong>{day ? (previousDay ? 'يوم عمل سابق ما زال مفتوحًا' : 'يوم العمل مفتوح') : 'لا يوجد يوم عمل مفتوح'}</strong>
+      <p>{day ? `تاريخ يوم العمل ${new Date(day.businessDate).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full', timeZone: 'UTC' })}. ${previousDay ? 'يبدأ يوم جديد عند فتح أول شيفت اليوم، بعد إغلاق أي شيفت قديمة. تغيير التاريخ وحده لا يغلق الشيفت.' : 'يمكن للموظفين فتح الشيفتات.'}` : 'يُفتح يوم العمل تلقائيًا مع أول شيفت، أو يمكنك فتحه الآن.'}</p>
       {error && <p role="alert" className="admin-login-error">{error}</p>}
     </div>
     {!day && <button type="button" className="primary-button" disabled={busy} onClick={() => void open()}>{busy ? 'جارٍ الفتح…' : 'فتح يوم عمل اليوم'}</button>}

@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
-import { ALERT_AR, ALERT_ROUTE, SEVERITY_AR, alertText } from '@/lib/alert-labels'
+import { ALERT_AR, alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -132,7 +132,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
         </Panel>
         <Panel title="آخر النشاط" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
         </Panel>
       </div>
     </>}

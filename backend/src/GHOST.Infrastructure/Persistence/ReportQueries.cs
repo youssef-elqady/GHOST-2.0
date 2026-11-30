@@ -332,7 +332,8 @@ public sealed class ReportQueries : IReportQueries
                 if (!perDevice.TryGetValue(segment.DeviceId, out var entry))
                 {
                     entry = new DeviceAccumulator();
-                    }
+                    perDevice[segment.DeviceId] = entry;
+                }
 
                 var duration = segment.GetBillableDuration(now);
                 entry.Sessions.Add(session.Id);

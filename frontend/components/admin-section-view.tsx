@@ -47,11 +47,11 @@ export function AdminSectionView(props: SectionProps) {
   const { section, token, recordId, digits, timezone } = props
   const common = { token, digits, timezone }
   switch (section) {
-    case 'overview': return <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminBusinessDay token={token} /></div><div className="admin-page-content" style={{ paddingBottom: 0, paddingTop: 0 }}><AdminOutageReview token={token} /></div><AdminOverviewLive {...common} /><AdminIntakeReport token={token} /></>
+    case 'overview': return <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminBusinessDay token={token} timezone={timezone} /></div><div className="admin-page-content" style={{ paddingBottom: 0, paddingTop: 0 }}><AdminOutageReview token={token} timezone={timezone} /></div><AdminOverviewLive {...common} /><AdminIntakeReport token={token} /></>
     case 'devices': return <div className="admin-page-content"><PageHeader title="الأجهزة" description="الأجهزة وأسعارها." /><AdminDeviceManager token={token} deviceId={props.deviceId} /></div>
     case 'shifts': return recordId ? <AdminShiftDetail {...common} shiftId={recordId} /> : <AdminShiftList {...common} mode="shifts" />
     case 'cash-reconciliation': return <AdminShiftList {...common} mode="cash" />
-    case 'sessions': return recordId ? <AdminSessionDetail {...common} sessionId={recordId} /> : <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminOutageReview token={token} /></div><AdminSessionList {...common} /></>
+    case 'sessions': return recordId ? <AdminSessionDetail {...common} sessionId={recordId} /> : <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminOutageReview token={token} timezone={timezone} /></div><AdminSessionList {...common} /></>
     case 'sales': return recordId ? <AdminSaleDetail {...common} saleId={recordId} /> : <AdminSaleList {...common} />
     case 'debts': return <AdminDebts {...common} />
     case 'products': return <AdminProducts {...common} />

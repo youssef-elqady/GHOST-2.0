@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Bell } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listAlerts, type ApiAlert } from '@/lib/ghost-api'
-import { ALERT_ROUTE, SEVERITY_AR, alertText } from '@/lib/alert-labels'
+import { alertHref, isPersistentAlert, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 
 const SEEN_KEY = 'ghost-admin-alerts-seen'
@@ -37,8 +37,8 @@ export function AdminBell({ token, digits }: { token: string; digits: DigitMode 
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const latest = [...alerts].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, 8)
-  const unread = alerts.filter((a) => new Date(a.occurredAt).getTime() > seenAt).length
+  const latest = [...alerts].sort((a, b) => Number(isPersistentAlert(b)) - Number(isPersistentAlert(a)) || b.occurredAt.localeCompare(a.occurredAt)).slice(0, 8)
+  const unread = alerts.filter((a) => isPersistentAlert(a) || new Date(a.occurredAt).getTime() > seenAt).length
   const toggle = () => {
     if (!open) { const now = Date.now(); window.localStorage.setItem(SEEN_KEY, String(now)); setSeenAt(now) }
     setOpen(!open)
@@ -52,7 +52,7 @@ export function AdminBell({ token, digits }: { token: string; digits: DigitMode 
         <div className="admin-bell-panel" role="dialog" aria-label="التنبيهات">
           <strong>التنبيهات</strong>
           {latest.length === 0 ? <p>لا توجد تنبيهات.</p> : <ul>{latest.map((a, i) => (
-            <li key={i}><Link href={ALERT_ROUTE[a.type] ?? '/admin/audit-logs'} onClick={() => setOpen(false)}><span>{alertText(a, money)}</span><small>{SEVERITY_AR[a.severity] ?? a.severity} · {new Date(a.occurredAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })}</small></Link></li>
+            <li key={i}><Link href={alertHref(a)} onClick={() => setOpen(false)}><span>{alertText(a, money)}</span><small>{SEVERITY_AR[a.severity] ?? a.severity} · {new Date(a.occurredAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })}</small></Link></li>
           ))}</ul>}
         </div>
       )}

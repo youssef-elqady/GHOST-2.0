@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { formatCurrency } from '@/lib/admin-format'
 import { Alert } from '@/components/ui/alert'
@@ -12,7 +13,7 @@ function toLocalInput(iso: string) {
 }
 
 /** Admin review of sessions that were running during a power cut. Renders nothing when there is nothing to review. */
-export function AdminOutageReview({ token }: { token: string }) {
+export function AdminOutageReview({ token, timezone }: { token: string; timezone: string }) {
   const [items, setItems] = useState<ApiOutageItem[]>([])
   const [notices, setNotices] = useState<ApiOutageNotice[]>([])
   const [shiftId, setShiftId] = useState<string | null>(null)
@@ -66,19 +67,20 @@ export function AdminOutageReview({ token }: { token: string }) {
     } finally { setBusy(null) }
   }
 
-  const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })
+  const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short', timeZone: timezone })
   return (
-    <section aria-label="مراجعة انقطاع الكهرباء" style={{ margin: '0 0 16px' }} data-testid="outage-review">
-      <Alert variant="warning">
+    <section id="outage-notices" aria-label="مراجعة انقطاع الكهرباء" style={{ margin: '0 0 16px' }} data-testid="outage-review">
+      {items.length > 0 && <Alert variant="warning">
         <strong>جلسات بانتظار اعتمادك بعد انقطاع الكهرباء.</strong> وقت الانقطاع غير محسوب على العميل. لا يمكن إنهاء الجلسة ولا إصدار فاتورة لها قبل أن تحدد وقت نهايتها وتكتب السبب. الوقت المقترح هو آخر لحظة سجّلها النظام قبل الانقطاع، ويمكنك تغييره.
-      </Alert>
+      </Alert>}
       {items.length === 0 && notices.length > 0 && (
-        <Alert variant="info"><strong>انقطاع كهرباء.</strong> أُغلقت الجلسات التالية تلقائيًا عند آخر لحظة سجّلها النظام، ووقت الانقطاع غير محسوب على العميل. لا يلزم أي إجراء، وهذا للاطلاع فقط.</Alert>
+        <Alert variant="info"><strong>توقف النظام أثناء جلسة.</strong> أُغلقت الجلسات التالية تلقائيًا عند آخر لحظة سجّلها النظام، ووقت الانقطاع غير محسوب على العميل. لا يلزم أي إجراء، وهذا للاطلاع فقط. يظل الإشعار ظاهرًا حتى تضغط «تم الاطلاع».</Alert>
       )}
       {notices.map((n) => (
-        <div key={n.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }} data-testid="outage-notice">
+        <div id={`outage-${n.sessionId}`} key={n.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }} data-testid="outage-notice">
           <h3>{n.deviceName ?? 'جهاز'}</h3>
           <p style={{ margin: '0 0 10px', opacity: 0.8 }}>بدأت {when(n.startedAt)} · أُغلقت تلقائيًا {when(n.outageStartedAt)} · عودة النظام {when(n.outageEndedAt)} · المبلغ {formatCurrency(n.totalAmount)}</p>
+          <Link href={`/admin/sessions/${n.sessionId}`} className="admin-secondary-button" style={{ marginInlineEnd: 10 }}>تفاصيل الجلسة</Link>
           <button type="button" className="admin-secondary-button" disabled={busy === n.sessionId} onClick={() => void seen(n.sessionId)}>تم الاطلاع</button>
         </div>
       ))}

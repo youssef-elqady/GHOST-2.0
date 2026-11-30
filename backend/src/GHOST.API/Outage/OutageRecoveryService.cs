@@ -55,7 +55,7 @@ public sealed class OutageRecoveryService : BackgroundService
                     recovered = true;
                     if (result.OutageDetected)
                         _logger.LogWarning(
-                            "Power outage detected: system was down for {Gap}. {Count} session(s) need Admin review.",
+                            "System interruption detected: heartbeat gap {Gap}. {Count} session(s) automatically closed at the last saved moment; Admin notices are available.",
                             result.Gap, result.SessionsFlagged);
                 }
                 else
