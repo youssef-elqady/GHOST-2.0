@@ -45,7 +45,8 @@ public sealed record SaleDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt,
     IReadOnlyList<SaleItemDto> Items,
-    decimal DebtAmount = 0m);
+    decimal DebtAmount = 0m,
+    decimal RefundedAmount = 0m);
 
 public sealed record InvoicePrintDto(SaleDto Sale, bool IsCopy, string Label, GHOST.Application.Reads.SaleGamingDetailDto? Gaming = null);
 
@@ -419,5 +420,6 @@ public sealed class SaleHandler
         s.Id, s.InvoiceNumber, s.ShiftId, s.CreatedById, s.SessionId, s.Status.ToString(), s.Subtotal,
         s.DiscountType.ToString(), s.DiscountAmount, s.Total, s.PaidTotal, s.PrintCount, s.CreatedAt, s.PaidAt,
         s.Items.Select(i => new SaleItemDto(i.ItemType.ToString(), i.DescriptionSnapshot, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
-        s.Status == SaleStatus.Refunded ? 0m : s.DebtAmount);
+        s.Status == SaleStatus.Refunded ? 0m : s.DebtAmount,
+        s.Refunds.Sum(r => r.Amount));
 }

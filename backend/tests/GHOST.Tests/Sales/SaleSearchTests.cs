@@ -53,4 +53,18 @@ public sealed class SaleSearchTests
         var miss = await repo.ListPageAsync(null, null, null, 0, 50, search: "ZZZ");
         Assert.Equal(0, miss.Total);
     }
+
+    [Fact]
+    public void ToDto_ReportsTheRefundedAmount_OnlyForRefundedInvoices()
+    {
+        var staff = Guid.NewGuid();
+        var shift = new BusinessDay(new DateOnly(2026, 11, 29)).OpenShift(staff, 500m);
+        var paid = Make(shift, staff, "GS-2026-00031");
+        var refunded = Make(shift, staff, "GS-2026-00032");
+        refunded.RefundAll(Admin, "طلب العميل", false, shift, new Dictionary<Guid, Product>());
+
+        Assert.Equal(0m, GHOST.Application.Sales.SaleHandler.ToDto(paid).RefundedAmount);
+        Assert.Equal(refunded.PaidTotal, GHOST.Application.Sales.SaleHandler.ToDto(refunded).RefundedAmount);
+        Assert.True(refunded.PaidTotal > 0);
+    }
 }

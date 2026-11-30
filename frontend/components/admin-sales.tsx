@@ -46,7 +46,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">رقم الفاتورة</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">الحالة</th><th scope="col">الإجمالي</th><th scope="col">المدفوع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
-        <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td>{statusLabel(s.status)}</td>
+        <td className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</td><td>{when(s.createdAt, timezone)}</td><td>{(s.createdById && staff.data?.[s.createdById]) || '—'}</td><td>{statusLabel(s.status)}{(s.refundedAmount ?? 0) > 0 && <> · <span className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</span></>}</td>
         <td className="admin-mono">{formatCurrency(s.total, digits)}</td><td className="admin-mono">{formatCurrency(s.paidTotal, digits)}</td>
         <td><Link prefetch={false} href={`/admin/sales/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
@@ -99,6 +99,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         <div><dt>الخصم</dt><dd className="admin-mono">{formatCurrency(s.discountAmount, digits)}</dd></div>
         <div><dt>الإجمالي</dt><dd className="admin-mono">{formatCurrency(s.total, digits)}</dd></div>
         <div><dt>المدفوع</dt><dd className="admin-mono">{formatCurrency(s.paidTotal, digits)}</dd></div>
+        {(s.refundedAmount ?? 0) > 0 && <div><dt>المبلغ المسترد</dt><dd className="admin-mono">{formatCurrency(s.refundedAmount ?? 0, digits)}</dd></div>}
       </dl>
       <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
