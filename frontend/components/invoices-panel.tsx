@@ -3,7 +3,8 @@
 import { formatMoney as money } from '@/lib/money'
 import { useEffect, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
-import { getCurrentShift, listSales, refundSale, type ApiSale } from '@/lib/ghost-api'
+import { getCurrentShift, listSales, printInvoice, refundSale, type ApiSale, type ApiSaleGaming } from '@/lib/ghost-api'
+import { InvoiceSheet } from '@/components/invoice-sheet'
 import { useConfirm } from '@/components/confirm-dialog'
 
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -21,6 +22,8 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   const [message, setMessage] = useState('')
   const [key, setKey] = useState(0)
   const [loaded, setLoaded] = useState(false)
+  const [printed, setPrinted] = useState<{ sale: ApiSale; isCopy: boolean; gaming: ApiSaleGaming | null } | null>(null)
+  const [printingId, setPrintingId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -45,6 +48,22 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
     finally { setBusy(null) }
   }
 
+  /** Prints the invoice again. The server decides original or copy and records every print. */
+  async function reprint(sale: ApiSale) {
+    if (printingId) return
+    setError(''); setMessage(''); setPrintingId(sale.id)
+    try {
+      const r = await printInvoice(token, sale.id)
+      setPrinted({ sale: r.sale, isCopy: r.isCopy, gaming: r.gaming ?? null })
+      setTimeout(() => {
+        document.body.classList.add('receipt-printing')
+        window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
+        window.print()
+      }, 50)
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.') }
+    finally { setPrintingId(null) }
+  }
+
   return (
     <section className="panel" aria-label="الفواتير">
       <div className="panel-heading"><div><h2>الفواتير</h2><p>{isAdmin ? 'كل الفواتير' : 'فواتيرك'}</p></div></div>
@@ -53,6 +72,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <p className="subheading">لا توجد فواتير.</p>) : sales.map((s) => (
         <div key={s.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #ddd)' }}>
           <strong>{s.invoiceNumber}</strong><span>{statusAr[s.status] ?? s.status}</span>{isAdmin && <span>{money(s.total)}</span>}<span>{when(s.createdAt)}</span>
+          {s.status === 'Paid' && <button type="button" disabled={printingId === s.id} onClick={() => void reprint(s)}>طباعة نسخة</button>}
           {isAdmin && s.status === 'Paid' && (
             <>
               <input placeholder="سبب الاسترداد (إجباري)" value={reasons[s.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [s.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" />
@@ -63,6 +83,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
           )}
         </div>
       ))}
+      {printed && <InvoiceSheet sale={printed.sale} isCopy={printed.isCopy} gaming={printed.gaming} />}
     </section>
   )
 }

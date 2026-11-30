@@ -61,6 +61,8 @@ function mapApiDevice(device: ApiDevice): Device {
   }
 }
 
+/** The staff history shows only the latest operations (sales and sessions mixed). There is no full history page. */
+const HISTORY_LIMIT = 20
 const devicesCount = (n: number) => n === 1 ? 'جهاز واحد' : n === 2 ? 'جهازان' : n <= 10 ? `${n} أجهزة` : `${n} جهازًا`
 
 export function StaffDashboard({ token, userId, userName, isAdmin = false, onLogout }: { token: string; userId: string; userName: string; isAdmin?: boolean; onLogout: () => void }) {
@@ -222,7 +224,7 @@ function HistoryView({ token }: { token: string }) {
         const items: HistoryRow[] = [
           ...sales.map((x): HistoryRow => ({ at: x.createdAt, kind: 'sale', title: `فاتورة ${x.invoiceNumber}`, detail: x.items.map((i) => `${itemDescriptionLabel(i.description)} × ${num.format(i.quantity)}`).join('، ') || 'بيع', badge: x.status === 'Refunded' ? 'مستردة' : 'مدفوعة', tone: x.status === 'Refunded' ? 'warn' : 'ok', amount: x.total })),
           ...sessions.items.map((x): HistoryRow => ({ at: x.startedAt, kind: 'session', title: `جلسة لعب${x.currentDeviceId && deviceName.get(x.currentDeviceId) ? ` · ${deviceName.get(x.currentDeviceId)}` : ''}`, detail: x.status === 'Active' ? 'قيد التشغيل الآن' : x.status === 'Completed' ? 'انتهت وبانتظار الفاتورة أو تمت فوترتها' : 'ملغاة', badge: x.status === 'Active' ? 'نشطة' : x.status === 'Completed' ? 'مكتملة' : 'ملغاة', tone: x.status === 'Active' ? 'ok' : x.status === 'Completed' ? 'muted' : 'warn' })),
-        ].sort((p, q) => q.at.localeCompare(p.at))
+        ].sort((p, q) => q.at.localeCompare(p.at)).slice(0, HISTORY_LIMIT)
         setRows(items)
       })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل السجل.') })
@@ -231,7 +233,7 @@ function HistoryView({ token }: { token: string }) {
   const groups: { label: string; rows: HistoryRow[] }[] = []
   for (const r of rows ?? []) { const l = dayLabel(r.at); const g = groups[groups.length - 1]; if (g && g.label === l) g.rows.push(r); else groups.push({ label: l, rows: [r] }) }
   return <div className="inner-page">
-    <div className="page-heading compact"><div><p className="eyebrow">سجل النشاط</p><h1>سجل نشاطي</h1><p className="subheading">فواتيرك وجلساتك مرتبة من الأحدث.</p></div></div>
+    <div className="page-heading compact"><div><p className="eyebrow">سجل النشاط</p><h1>سجل نشاطي</h1><p className="subheading">آخر {HISTORY_LIMIT} عملية من فواتيرك وجلساتك، مرتبة من الأحدث.</p></div></div>
     {error && <p role="alert">{error}</p>}
     {rows === null && !error && <p>جارٍ التحميل…</p>}
     {rows && rows.length === 0 && <p className="ov-empty">لا توجد عمليات بعد.</p>}
