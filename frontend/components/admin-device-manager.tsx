@@ -13,6 +13,8 @@ import { Empty } from '@/components/ui/empty'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
 import { createDevice, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Button } from '@/components/ui/button'
 
 const validOptionalRate = z.string().trim().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) > 0), 'أدخل سعرًا موجبًا صالحًا.')
 const deviceSchema = z.object({
@@ -41,10 +43,10 @@ function deviceStatusLabel(status: string, isActive: boolean) {
 }
 
 function deviceStatusTone(status: string, isActive: boolean) {
-  if (!isActive || status === 'Offline') return 'neutral' as const
-  if (status === 'Running') return 'info' as const
+  if (!isActive || status === 'Offline') return 'danger' as const
+  if (status === 'Running') return 'success' as const
   if (status === 'Paused' || status === 'Reserved' || status === 'Maintenance') return 'warning' as const
-  return status === 'Available' ? 'success' as const : 'neutral' as const
+  return status === 'Available' ? 'success' as const : 'warning' as const
 }
 
 function DeviceManagerLoading() {
@@ -62,6 +64,9 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   const confirm = useConfirm()
   const result = use(getDeviceQuery(token, revision))
   const devices = result.status === 'ready' ? result.devices : []
+  const [selectedId, setSelectedId] = useState<string | null>(deviceId ?? null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const selected = devices.find((device) => device.id === selectedId)
   const [search, setSearch] = useState('')
   const query = search.trim().toLocaleLowerCase('ar')
   const visibleDevices = devices.filter((device) => {
@@ -134,7 +139,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     
     {(error || requestError) && <Alert variant="warning"><span><strong>تعذر إكمال العملية</strong><small>{error || requestError}</small></span><button className="admin-inline-action" onClick={onRefresh}>إعادة المحاولة</button></Alert>}
     {message && <Alert variant="success"><Check aria-hidden="true" /><span>{message}</span></Alert>}
-    {!deviceId && <section className="admin-device-create"><div><h2>إضافة جهاز</h2><p>أدخل سعرًا واحدًا على الأقل.</p></div>
+    {!deviceId && <><Button onClick={() => setCreateOpen((open) => !open)} aria-expanded={createOpen} leadingIcon={<Plus aria-hidden="true" />}>{createOpen ? 'إخفاء نموذج الإضافة' : 'إضافة جهاز'}</Button>{createOpen && <section className="admin-device-create"><div><h2>إضافة جهاز</h2><p>أدخل سعرًا واحدًا على الأقل.</p></div>
       <form className="admin-device-form" onSubmit={form.handleSubmit(create)}>
         <label>اسم الجهاز<input {...form.register('name')} aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? 'device-name-error' : undefined} placeholder="مثال: PS5 — 1" maxLength={100} />{form.formState.errors.name && <small id="device-name-error" role="alert">{form.formState.errors.name.message}</small>}</label>
         <label>الفئة<input {...form.register('category')} aria-invalid={Boolean(form.formState.errors.category)} aria-describedby={form.formState.errors.category ? 'device-category-error' : undefined} placeholder="Room" maxLength={100} />{form.formState.errors.category && <small id="device-category-error" role="alert">{form.formState.errors.category.message}</small>}</label>
@@ -142,19 +147,34 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         <label>سعر الساعة المتعددة (ج.م)<input {...form.register('Multi')} inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Multi)} aria-describedby={form.formState.errors.Multi ? 'device-multi-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Multi && <small id="device-multi-error" role="alert">{form.formState.errors.Multi.message}</small>}</label>
         <button className="admin-primary-button" type="submit" disabled={saving !== null || Boolean(requestError)}><Plus aria-hidden="true" />{saving === 'create' ? 'جارٍ الإنشاء…' : 'إنشاء الجهاز'}</button>
       </form>
-    </section>}
+    </section>}</>}
     {deviceId && <Link className="admin-back-link" href="/admin/devices"><ArrowUpLeft aria-hidden="true" />العودة إلى الأجهزة</Link>}
     <div className="admin-devices-heading"><div><h2>{deviceId ? 'تفاصيل الجهاز' : 'الأجهزة المحفوظة'}</h2><p>{!deviceId && `${devices.length} جهاز`}</p></div><button className="admin-secondary-button" onClick={onRefresh}><RefreshCw aria-hidden="true" />تحديث</button></div>
     {!deviceId && <label className="admin-device-search"><Search aria-hidden="true" /><span className="sr-only">البحث في الأجهزة</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الفئة أو الحالة" /></label>}
     {requestError ? null : visibleDevices.length === 0 ? <Empty icon={<Gamepad2 aria-hidden="true" />} title={deviceId ? 'لم يتم العثور على الجهاز' : 'لا توجد أجهزة محفوظة'} description={deviceId ? 'تحقق من المعرف أو ارجع إلى قائمة الأجهزة.' : 'أضف جهازًا من النموذج أعلاه.'} /> : groups.map((category) => <section className="admin-device-group" key={category}><header><div><Gamepad2 aria-hidden="true" /><h2>{categoryLabel(category) || 'بلا فئة'}</h2></div><span>{visibleDevices.filter((device) => device.category === category).length} جهاز</span></header><div className="admin-device-list">{visibleDevices.filter((device) => device.category === category).map((device) => {
+      const hourlyRate = device.rates.find((rate) => rate.playType.toLowerCase() === 'single')?.hourlyRate ?? device.rates[0]?.hourlyRate
+      return <article className="calm-device-row" key={device.id}>
+        <strong>{device.name}</strong>
+        <Badge tone={deviceStatusTone(device.status, device.isActive)} dot>{deviceStatusLabel(device.status, device.isActive)}</Badge>
+        <span className="calm-device-rate">{hourlyRate === undefined ? 'بدون تسعيرة' : `${new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }).format(hourlyRate)} ج.م / ساعة`}</span>
+        <Button variant="secondary" size="sm" onClick={() => setSelectedId(device.id)}>تفاصيل</Button>
+      </article>
+    })}</div></section>)}
+    {selected && (() => {
+      const device = selected
       const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
-      return <article className="admin-device-row" key={device.id}><div className="admin-device-name"><strong>{device.name}</strong><Badge tone={deviceStatusTone(device.status, device.isActive)}>{deviceStatusLabel(device.status, device.isActive)}</Badge>{!deviceId && <Link href={`/admin/devices/${encodeURIComponent(device.id)}`} className="admin-row-link">تفاصيل الجهاز</Link>}</div>
+      return <Drawer title={device.name} onClose={() => setSelectedId(null)}>
+        <Badge tone={deviceStatusTone(device.status, device.isActive)} dot>{deviceStatusLabel(device.status, device.isActive)}</Badge>
+        <div className="calm-device-fields">
         <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'single') ? undefined : 'غير محدد'} /></label>
         <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'multi') ? undefined : 'غير محدد'} /></label>
         <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
-        <button className="admin-secondary-button" onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)}><Save aria-hidden="true" />{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</button>
-      </article>
-    })}</div></section>)}
+        <Button onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Save aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>
+        </div>
+        <DrawerMore><p>الفئة: {categoryLabel(device.category)}</p><p>أسعار الساعة محفوظة لكل نوع جلسة، ولا تتغير إلا بعد تأكيد الحفظ.</p></DrawerMore>
+      </Drawer>
+    })()}
+
   </section>
 }
 
