@@ -1,5 +1,8 @@
 /** Arabic display labels for codes the server stores in English. Stored data is never changed; unknown codes show as-is. */
 const AUDIT: Record<string, string> = {
+  'StaffTask.Created': 'مهمة جديدة', 'StaffTask.Done': 'إنجاز مهمة', 'StaffTask.Cancelled': 'إلغاء مهمة',
+  'Device.Created': 'إضافة جهاز', 'Device.RatesChanged': 'تغيير أسعار جهاز', 'SupplierPayment.Recorded': 'تسجيل دفعة لمورد', 'Expense.Recorded': 'تسجيل مصروف', 'StaffConsumption.Recorded': 'تسجيل مسحوبات موظف',
+  'Debt.Created': 'تسجيل دين على عميل', 'Debt.PaymentRecorded': 'تسجيل سداد دين',
   'Admin.Bootstrapped': 'تهيئة حساب المدير', 'Authentication.AccountLocked': 'إيقاف الحساب مؤقتًا', 'Authentication.LoginFailed': 'محاولة دخول فاشلة',
   'Authentication.LoginSucceeded': 'تسجيل دخول', 'Authentication.Logout': 'تسجيل خروج', 'Authentication.PasswordChangeDenied': 'رفض تغيير كلمة المرور',
   'Authentication.PasswordChangeFailed': 'فشل تغيير كلمة المرور', 'Authentication.PasswordChangeTokenIssued': 'طلب تغيير كلمة المرور', 'Authentication.PasswordChanged': 'تغيير كلمة المرور',
@@ -20,6 +23,7 @@ const AUDIT: Record<string, string> = {
 const ENTITY: Record<string, string> = {
   Authentication: 'تسجيل الدخول', User: 'مستخدم', Sale: 'فاتورة', Session: 'جلسة', Shift: 'شيفت', Product: 'منتج', StockReceipt: 'توريد', Stocktake: 'جرد', Device: 'جهاز',
   Setting: 'إعداد', Backup: 'نسخة احتياطية', BusinessDay: 'يوم عمل', System: 'النظام', Supplier: 'مورد', CashTransaction: 'حركة نقدية', Stock: 'مخزون',
+  StaffTask: 'مهمة', SystemSetting: 'إعداد', BackupRecord: 'نسخة احتياطية', SupplierPayment: 'دفعة مورد', Expense: 'مصروف', StaffConsumption: 'مسحوبات موظف', CustomerDebt: 'دين عميل',
 }
 const ROLE: Record<string, string> = { Admin: 'مدير', Staff: 'موظف', admin: 'مدير', staff: 'موظف' }
 const CATEGORY: Record<string, string> = { PS: 'بلايستيشن', PS4: 'بلايستيشن 4', PS5: 'بلايستيشن 5', VIP: 'كبار الزوار', Room: 'غرفة', LOUNGE: 'صالة', Lounge: 'صالة', PC: 'كمبيوتر', Gaming: 'ألعاب', Xbox: 'إكس بوكس' }
@@ -31,6 +35,13 @@ export const roleLabelAr = (role: string) => ROLE[role] ?? role
 export const timezoneLabel = (zone: string) => TIMEZONE[zone] ?? zone
 /** Replaces known Latin words inside a category like "PS5 VIP Room"; names the owner typed in Arabic pass through untouched. */
 export const categoryLabel = (category: string) => category.split(/\s+/).map((w) => CATEGORY[w] ?? w).join(' ')
+export const ALL_AUDIT_KEYS = Object.keys(AUDIT)
+const CASH_TYPE: Record<string, string> = { OpeningBalance: 'رصيد افتتاحي', SaleCash: 'بيع نقدي', Expense: 'مصروف', Withdrawal: 'سحب من الدرج', StockPurchase: 'شراء مخزون', StockPurchaseReversal: 'عكس شراء مخزون', HandoverOut: 'تسليم شيفت', HandoverIn: 'استلام شيفت', Refund: 'استرداد', Adjustment: 'تسوية', SupplierPayment: 'دفعة مورد', DebtPayment: 'سداد دين' }
+const CASH_DIRECTION: Record<string, string> = { In: 'داخل', Out: 'خارج' }
+const CASH_CATEGORY: Record<string, string> = { Advance: 'سلفة', Other: 'أخرى' }
+export const cashTypeLabel = (t: string) => CASH_TYPE[t] ?? t
+export const cashDirectionLabel = (d: string) => CASH_DIRECTION[d] ?? d
+export const cashCategoryLabel = (c: string | null | undefined) => (c ? (CASH_CATEGORY[c] ?? c) : '—')
 export const AUDIT_ACTIONS = Object.keys(AUDIT).filter((k) => k.split('.').length === 2)
 export const ENTITY_TYPES = Object.keys(ENTITY)
 const ITEM: Record<string, string> = { 'Gaming session': 'وقت اللعب', 'Gaming': 'وقت اللعب' }

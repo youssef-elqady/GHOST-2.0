@@ -110,7 +110,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
       <h2>حركات الخزينة</h2>
       {cash.entries.length === 0 ? <p>لا توجد حركات على الخزينة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الاتجاه</th><th scope="col">المبلغ</th><th scope="col">التصنيف</th><th scope="col">السبب</th></tr></thead>
-        <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{e.type}</td><td>{e.direction}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{e.category ?? '—'}</td><td>{e.reason ?? '—'}</td></tr>)}</tbody>
+        <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{cashTypeLabel(e.type)}</td><td>{cashDirectionLabel(e.direction)}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{cashCategoryLabel(e.category)}</td><td>{e.reason ?? '—'}</td></tr>)}</tbody>
       </table></div>}
     </>}
   </div>

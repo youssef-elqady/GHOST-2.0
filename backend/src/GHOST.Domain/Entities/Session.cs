@@ -261,6 +261,36 @@ public sealed class Session : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>
+    /// Automatic close after a power cut: the session ends at the last saved moment, so the outage is never billed and nothing
+    /// waits for an Admin. The Admin still gets an after-the-fact notice (ReviewedAt stays empty until acknowledged).
+    /// </summary>
+    public void CloseAfterOutage(Guid? endShiftId)
+    {
+        if (Status != SessionStatus.Active || OutageStartedAt is not { } end)
+            throw new BusinessRuleValidationException("This session was not interrupted by a power outage.");
+
+        var segment = GetActiveSegment() ?? throw new BusinessRuleValidationException("No active segment to end.");
+        segment.EndAt(end < segment.StartedAt ? segment.StartedAt : end);
+
+        Status = SessionStatus.Completed;
+        EndShiftId = endShiftId;
+        NeedsReview = false;
+        MarkAsUpdated();
+    }
+
+    /// <summary>The Admin saw the outage notice. Never blocks anything.</summary>
+    public void AcknowledgeOutage(Guid adminUserId, DateTimeOffset now)
+    {
+        if (OutageStartedAt is null || Status != SessionStatus.Completed || ReviewedAt is not null)
+            throw new BusinessRuleValidationException("This session has no outage notice waiting.");
+        if (adminUserId == Guid.Empty)
+            throw new BusinessRuleValidationException("The reviewer is required.");
+        ReviewedById = adminUserId;
+        ReviewedAt = now;
+        MarkAsUpdated();
+    }
+
     private void EnsureSessionIsActive()
     {
         if (NeedsReview)

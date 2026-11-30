@@ -217,7 +217,11 @@ public sealed class PowerOutageTests
 
         Assert.True(r.OutageDetected);
         Assert.Equal(1, r.SessionsFlagged);
-        Assert.True(s.NeedsReview);
+        // New flow (Youssef, 3:45 AM): the session closes by itself at the last saved moment, nothing waits for an Admin.
+        Assert.False(s.NeedsReview);
+        Assert.Equal(SessionStatus.Completed, s.Status);
+        Assert.Null(s.ReviewedAt);
+        Assert.Equal(5m, s.GetTotalAmount(s.StartedAt.AddDays(1)));
         Assert.Equal(1, u.Saves);
         Assert.Contains("Session.PowerOutageDetected", a.Actions);
         Assert.Contains("System.PowerOutageDetected", a.Actions);
@@ -260,6 +264,33 @@ public sealed class PowerOutageTests
         await h.RecoverAsync(beat.AddHours(1), TimeSpan.FromMinutes(2));
         await h.RecoverAsync(beat.AddHours(1).AddSeconds(30), TimeSpan.FromMinutes(2));
 
-        Assert.Single(s.GetActiveSegment()!.Pauses);
+        Assert.Equal(SessionStatus.Completed, s.Status);
+        Assert.Single(s.Segments.Single().Pauses);
+        Assert.Equal(5m, s.GetTotalAmount(s.StartedAt.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task After_an_outage_staff_can_invoice_and_the_admin_only_gets_a_notice()
+    {
+        var s = NewSession();
+        var beat = s.StartedAt.AddMinutes(30);
+        var o = new Outages(beat, s);
+        var a = new Audit();
+        var h = Handler(o, new Uow(), a);
+
+        await h.RecoverAsync(beat.AddHours(3), TimeSpan.FromMinutes(2));
+
+        // Closed, not blocked: no review flag, the 3 hours of darkness are not billed (30 minutes at 60/h = 30).
+        Assert.False(s.NeedsReview);
+        Assert.Equal(SessionStatus.Completed, s.Status);
+        Assert.Equal(30m, s.GetTotalAmount(s.StartedAt.AddDays(1)));
+        Assert.Equal(beat, s.Segments.Single().EndedAt);
+
+        // The notice is acknowledged later by an Admin, once, and changes no money.
+        var admin = Guid.NewGuid();
+        s.AcknowledgeOutage(admin, beat.AddHours(4));
+        Assert.Equal(admin, s.ReviewedById);
+        Assert.Equal(30m, s.GetTotalAmount(s.StartedAt.AddDays(1)));
+        Assert.Throws<BusinessRuleValidationException>(() => s.AcknowledgeOutage(admin, beat.AddHours(5)));
     }
 }

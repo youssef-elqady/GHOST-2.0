@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { formatCurrency } from '@/lib/admin-format'
 import { Alert } from '@/components/ui/alert'
-import { approveOutage, getCurrentShift, getOutageReview, type ApiOutageItem } from '@/lib/ghost-api'
+import { acknowledgeOutage, approveOutage, getCurrentShift, getOutageNotices, getOutageReview, type ApiOutageItem, type ApiOutageNotice } from '@/lib/ghost-api'
 
 function toLocalInput(iso: string) {
   const d = new Date(iso)
@@ -13,6 +14,7 @@ function toLocalInput(iso: string) {
 /** Admin review of sessions that were running during a power cut. Renders nothing when there is nothing to review. */
 export function AdminOutageReview({ token }: { token: string }) {
   const [items, setItems] = useState<ApiOutageItem[]>([])
+  const [notices, setNotices] = useState<ApiOutageNotice[]>([])
   const [shiftId, setShiftId] = useState<string | null>(null)
   const [ends, setEnds] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
@@ -22,8 +24,9 @@ export function AdminOutageReview({ token }: { token: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [list, shift] = await Promise.all([getOutageReview(token), getCurrentShift(token)])
+      const [list, shift, noticeList] = await Promise.all([getOutageReview(token), getCurrentShift(token), getOutageNotices(token)])
       setItems(list)
+      setNotices(noticeList)
       setShiftId(shift && shift.status === 'Open' ? shift.id : null)
       setEnds((prev) => {
         const next = { ...prev }
@@ -40,7 +43,12 @@ export function AdminOutageReview({ token }: { token: string }) {
     return () => clearTimeout(timer)
   }, [load])
 
-  if (items.length === 0 && !error && !message) return null
+  if (items.length === 0 && notices.length === 0 && !error && !message) return null
+
+  async function seen(sessionId: string) {
+    setBusy(sessionId); setError(null)
+    try { await acknowledgeOutage(token, sessionId); await load() } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الاطلاع.') } finally { setBusy(null) }
+  }
 
   async function approve(item: ApiOutageItem) {
     if (!shiftId) { setError('افتح وردية أولًا لاعتماد الجلسة.'); return }
@@ -51,7 +59,7 @@ export function AdminOutageReview({ token }: { token: string }) {
     setBusy(item.sessionId); setError(null); setMessage(null)
     try {
       const result = await approveOutage(token, item.sessionId, shiftId, new Date(value).toISOString(), reason)
-      setMessage(`تم اعتماد الجلسة. الإجمالي ${result.totalAmount} ج.م`)
+      setMessage(`تم اعتماد الجلسة. الإجمالي ${formatCurrency(result.totalAmount)}`)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر الاعتماد.')
@@ -64,6 +72,16 @@ export function AdminOutageReview({ token }: { token: string }) {
       <Alert variant="warning">
         <strong>جلسات بانتظار اعتمادك بعد انقطاع الكهرباء.</strong> وقت الانقطاع غير محسوب على العميل. لا يمكن إنهاء الجلسة ولا إصدار فاتورة لها قبل أن تحدد وقت نهايتها وتكتب السبب. الوقت المقترح هو آخر لحظة سجّلها النظام قبل الانقطاع، ويمكنك تغييره.
       </Alert>
+      {items.length === 0 && notices.length > 0 && (
+        <Alert variant="info"><strong>انقطاع كهرباء.</strong> أُغلقت الجلسات التالية تلقائيًا عند آخر لحظة سجّلها النظام، ووقت الانقطاع غير محسوب على العميل. لا يلزم أي إجراء، وهذا للاطلاع فقط.</Alert>
+      )}
+      {notices.map((n) => (
+        <div key={n.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }} data-testid="outage-notice">
+          <h3>{n.deviceName ?? 'جهاز'}</h3>
+          <p style={{ margin: '0 0 10px', opacity: 0.8 }}>بدأت {when(n.startedAt)} · أُغلقت تلقائيًا {when(n.outageStartedAt)} · عودة النظام {when(n.outageEndedAt)} · المبلغ {formatCurrency(n.totalAmount)}</p>
+          <button type="button" className="admin-secondary-button" disabled={busy === n.sessionId} onClick={() => void seen(n.sessionId)}>تم الاطلاع</button>
+        </div>
+      ))}
       {error && <Alert variant="warning">{error}</Alert>}
       {message && <Alert variant="success">{message}</Alert>}
       {items.map((item) => (

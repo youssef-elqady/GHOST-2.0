@@ -134,6 +134,9 @@ export type ApiSaleGaming = { sessionId: string; startedAt: string; endedAt: str
 export function newIdempotencyKey() { return globalThis.crypto.randomUUID() }
 export function getProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products?status=Active${search ? `&search=${enc(search)}` : ''}`, undefined, token) }
 export type ApiOutageItem = { sessionId: string; deviceId: string | null; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; amountIfEndedAtOutageStart: number; billableSecondsSoFar: number }
+export type ApiOutageNotice = { sessionId: string; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; totalAmount: number; billableSeconds: number }
+export function getOutageNotices(token: string) { return request<ApiOutageNotice[]>('/api/sessions/outage-review/notices', undefined, token) }
+export function acknowledgeOutage(token: string, sessionId: string) { return request<void>(`/api/sessions/outage-review/${sessionId}/acknowledge`, { method: 'POST' }, token) }
 export function getOutageReview(token: string) { return request<ApiOutageItem[]>('/api/sessions/outage-review', undefined, token) }
 export function approveOutage(token: string, sessionId: string, endShiftId: string, actualEndAt: string, note?: string) { return request<{ sessionId: string; totalAmount: number; billableSeconds: number }>(`/api/sessions/outage-review/${enc(sessionId)}/approve`, { method: 'POST', body: JSON.stringify({ endShiftId, actualEndAt, note }) }, token) }
 export type ApiStockMovement = { id: string; type: string; qtyDelta: number; unitCost: number; balanceAfter: number; shiftId: string | null; userId: string; reason: string; createdAt: string }

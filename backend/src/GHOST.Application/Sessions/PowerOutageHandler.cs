@@ -18,6 +18,15 @@ public sealed record OutageReviewItem(
     decimal AmountIfEndedAtOutageStart,
     long BillableSecondsSoFar);
 
+public sealed record OutageNoticeItem(
+    Guid SessionId,
+    string? DeviceName,
+    DateTimeOffset StartedAt,
+    DateTimeOffset OutageStartedAt,
+    DateTimeOffset OutageEndedAt,
+    decimal TotalAmount,
+    long BillableSeconds);
+
 public sealed record ApproveOutageCommand(
     Guid SessionId,
     Guid EndShiftId,
@@ -32,7 +41,8 @@ public sealed record OutageRecoveryResult(bool OutageDetected, TimeSpan Gap, int
 /// <summary>
 /// Power cut / crash handling. While running, the host writes a heartbeat. On start-up, a gap longer than the
 /// threshold means the PC was off: every active session keeps its last saved state, the outage is NOT billed
-/// (stored as a closed pause), and the session waits for an Admin to set the real end time. All steps are audited.
+/// (stored as a closed pause), and the session closes automatically at the last saved moment (staff can invoice and close their shift, nothing waits
+/// for an Admin) and the Admin gets a notice afterwards. All steps are audited.
 /// </summary>
 public sealed class PowerOutageHandler
 {
@@ -73,12 +83,18 @@ public sealed class PowerOutageHandler
         var gap = now - lastBeat.Value;
         var active = await _outages.ListActiveSessionsAsync(cancellationToken);
         var flagged = 0;
+        var openShiftId = await _outages.GetOpenShiftIdAsync(cancellationToken);
         foreach (var session in active)
         {
             if (session.GetActiveSegment() is null)
                 continue;
 
+            var deviceId = session.GetActiveSegment()!.DeviceId;
             session.MarkPowerOutage(lastBeat.Value, now);
+            // Nothing waits for an Admin: the session closes at the last saved moment, the outage is not billed,
+            // staff can invoice it and close their shift. The Admin gets a notice afterwards.
+            session.CloseAfterOutage(openShiftId ?? session.StartShiftId);
+            await _outages.ReleaseDeviceAsync(deviceId, cancellationToken);
             _systemAudit.Record(
                 "Session.PowerOutageDetected",
                 "Session",
@@ -109,6 +125,39 @@ public sealed class PowerOutageHandler
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await _outages.SaveHeartbeatAsync(now, cancellationToken);
         return new OutageRecoveryResult(true, gap, flagged);
+    }
+
+    public async Task<IReadOnlyList<OutageNoticeItem>> ListNoticesAsync(CancellationToken cancellationToken = default)
+    {
+        var sessions = await _outages.ListUnacknowledgedAsync(cancellationToken);
+        var deviceIds = sessions.SelectMany(s => s.Segments.Select(g => g.DeviceId)).Distinct().ToList();
+        var names = await _outages.GetDeviceNamesAsync(deviceIds, cancellationToken);
+        return sessions.Select(s =>
+        {
+            var last = s.Segments.OrderByDescending(g => g.StartedAt).First();
+            return new OutageNoticeItem(
+                s.Id, names.TryGetValue(last.DeviceId, out var n) ? n : null, s.StartedAt,
+                s.OutageStartedAt!.Value, s.OutageEndedAt ?? s.OutageStartedAt.Value,
+                s.GetTotalAmount(), (long)s.GetTotalBillableDuration().TotalSeconds);
+        }).ToList();
+    }
+
+    public async Task<Result<bool>> AcknowledgeAsync(Guid sessionId, Guid adminUserId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var session = await _outages.GetSessionAsync(sessionId, cancellationToken);
+        if (session is null)
+            return Result<bool>.Failure("Session was not found.");
+        try
+        {
+            session.AcknowledgeOutage(adminUserId, now);
+            _audit.Record(adminUserId, "Session.OutageAcknowledged", "Session", session.Id.ToString(), null);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<bool>.Success(true);
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<bool>.Failure(exception.Message);
+        }
     }
 
     public Task BeatAsync(DateTimeOffset now, CancellationToken cancellationToken = default)

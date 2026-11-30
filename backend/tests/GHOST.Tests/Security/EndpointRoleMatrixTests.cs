@@ -56,7 +56,7 @@ public sealed class EndpointRoleMatrixTests
         ["StocktakesController.Approve"] = A, ["StocktakesController.Reject"] = A,
         ["BusinessDayReadsController.Current"] = S, ["ShiftsController.Current"] = S, ["ShiftsController.Get"] = S, ["ShiftsController.List"] = A,
         ["StockIntakeController.Correct"] = S, ["StockIntakeController.Report"] = A,
-        ["OutageReviewController.List"] = A, ["OutageReviewController.Approve"] = A,
+        ["OutageReviewController.List"] = A, ["OutageReviewController.Approve"] = A, ["OutageReviewController.Notices"] = A, ["OutageReviewController.Acknowledge"] = A,
         ["SessionReadsController.List"] = S, ["SessionReadsController.Get"] = S,
         ["AuditLogsController.List"] = A, ["UsersController.List"] = A,
         ["AttendanceController.Timeline"] = A, ["AttendanceController.Staff"] = A, ["AttendanceController.Shifts"] = A,

@@ -151,6 +151,23 @@ public sealed class AlertQueries : IAlertQueries
             AlertTypes.OutageReviewPending, "Critical", s.OutageEndedAt ?? rangeTo, "Session", s.Id, null, null, 0, 0,
             s.DeviceId is { } id && pendingNames.TryGetValue(id, out var name) ? name : null)));
 
+        // 7a. Sessions closed automatically after a power cut. Info only: nothing waits for the Admin. Disappears once acknowledged.
+        var closedByOutage = await _db.Sessions.AsNoTracking()
+            .Where(s => s.OutageStartedAt != null && s.Status == SessionStatus.Completed && s.ReviewedAt == null)
+            .OrderByDescending(s => s.OutageEndedAt).Take(MaxPerRule)
+            .Select(s => new
+            {
+                s.Id,
+                s.OutageEndedAt,
+                DeviceId = s.Segments.OrderByDescending(g => g.StartedAt).Select(g => (Guid?)g.DeviceId).FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+        var closedIds = closedByOutage.Where(s => s.DeviceId != null).Select(s => s.DeviceId!.Value).Distinct().ToList();
+        var closedNames = await _db.Devices.AsNoTracking().Where(d => closedIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
+        alerts.AddRange(closedByOutage.Select(s => new AlertDto(
+            AlertTypes.OutageAutoClosed, "Warning", s.OutageEndedAt ?? rangeTo, "Session", s.Id, null, null, 0, 0,
+            s.DeviceId is { } id && closedNames.TryGetValue(id, out var name) ? name : null)));
+
         // 7b. A running session that has been paused for longer than the allowed minutes and is still paused. Always shown
         // (it is a live condition), derived from the open pause, so it disappears by itself when the session resumes or ends.
         var pausedCutoff = _time.GetUtcNow().AddMinutes(-Math.Max(1, t.PausedSessionMinutes));

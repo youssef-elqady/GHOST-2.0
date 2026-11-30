@@ -12,6 +12,7 @@ public static class AlertTypes
     public const string BackupFailed = "BackupFailed";
     public const string ExternalBackupFailed = "ExternalBackupFailed";
     public const string OutageReviewPending = "OutageReviewPending";
+    public const string OutageAutoClosed = "OutageAutoClosed";
 
     /// <summary>A running session has been paused for longer than the allowed minutes and is still paused. Shown until it resumes or ends.</summary>
     public const string PausedSessionTooLong = "PausedSessionTooLong";

@@ -61,4 +61,26 @@ public sealed class OutageRepository : IOutageRepository
         => await _db.Devices.AsNoTracking()
             .Where(d => deviceIds.Contains(d.Id))
             .ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
+
+    public async Task<Guid?> GetOpenShiftIdAsync(CancellationToken cancellationToken = default)
+        => await _db.Shifts.AsNoTracking().Where(x => x.Status == ShiftStatus.Open)
+            .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task ReleaseDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var device = await _db.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
+        device?.MarkAsAvailable();
+    }
+
+    public async Task<IReadOnlyList<Session>> ListUnacknowledgedAsync(CancellationToken cancellationToken = default)
+        => await _db.Sessions.AsNoTracking()
+            .Where(s => s.OutageStartedAt != null && s.Status == SessionStatus.Completed && s.ReviewedAt == null)
+            .Include(s => s.Segments)
+            .AsSplitQuery()
+            .OrderBy(s => s.OutageStartedAt)
+            .ToListAsync(cancellationToken);
+
+    public Task<Session?> GetSessionAsync(Guid sessionId, CancellationToken cancellationToken = default)
+        => _db.Sessions.Include(s => s.Segments).ThenInclude(g => g.Pauses).AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
 }
