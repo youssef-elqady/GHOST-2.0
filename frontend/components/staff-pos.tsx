@@ -183,21 +183,16 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && !error && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
-    {groups.map((g) => <section key={g.id} className="pos-section" aria-label={g.label}>
-      <h2 className="pos-section-title"><SectionIcon id={g.id} size={17} />{g.label}</h2>
-      {g.categories.map((c) => <div key={c.name} className="pos-category">
-        {g.categories.length > 1 && <h3>{c.name}</h3>}
-        <div className="pos-grid">{c.items.map((p) => {
+    <div className="pos-grid">{groups.flatMap((g) => g.categories.flatMap((c) => c.items.map((p) => ({ p, g })))).map(({ p, g }) => {
       const out = p.trackStock && p.stockQuantity <= inCart(p.id)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
       return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={!shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
+        <span className="pos-icon" aria-hidden="true"><SectionIcon id={g.id} size={20} /></span>
         <span className="pos-name">{p.name}</span>
         <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
         {out && <small className="pos-reason">{reason}</small>}
       </button>
-        })}</div>
-      </div>)}
-    </section>)}
+    })}</div>
     </div>
     <section ref={cartRef} className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
