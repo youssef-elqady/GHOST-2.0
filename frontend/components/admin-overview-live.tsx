@@ -106,9 +106,9 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
-            <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
-            <Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} formatter={(v) => m(Number(v))} />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted)" }} />
+            <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} tick={{ fill: "var(--muted)" }} />
+            <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8 }} itemStyle={{ color: "var(--foreground)" }} labelStyle={{ color: "var(--foreground)" }} cursor={{ fill: "var(--line)", opacity: 0.35 }} formatter={(v) => m(Number(v))} />
             <Legend />
             <Bar dataKey="gaming" name="الألعاب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
             <Bar dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
