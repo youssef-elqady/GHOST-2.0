@@ -28,7 +28,7 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد سجلات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">الوقت</th><th scope="col">المستخدم</th><th scope="col">الإجراء</th><th scope="col">الكيان</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+      <thead><tr><th scope="col">الوقت</th><th scope="col">المستخدم</th><th scope="col">الإجراء</th><th scope="col">الكيان</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.map((a) => <Fragment key={a.id}>
         <tr><td>{when(a.at, timezone)}</td><td>{a.userName ?? actorLabel(a.actorType)}</td><td>{auditActionLabel(a.action)}</td><td>{entityTypeLabel(a.entityType)}</td>
           <td>{(a.oldValues || a.newValues) && <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? 'إخفاء' : 'القيم'}</button>}</td></tr>

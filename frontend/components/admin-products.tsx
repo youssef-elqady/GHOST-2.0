@@ -65,7 +65,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد منتجات.</p>}
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">ستاف</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+      <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">ستاف</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <tr key={p.id}>
                 <td><span className="cell-with-thumb"><SectionIcon id={sectionOf(p.category, p.name)} size={16} />{p.name}</span></td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}<small className="cell-sub">{sectionLabel(sectionOf(p.category, p.name))}</small></td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
         <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
