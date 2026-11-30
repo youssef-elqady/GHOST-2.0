@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
+import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
 import { completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName } from '@/lib/ghost-api'
@@ -15,13 +16,19 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
   token: string; device: ControlDevice; sessionId: string | null; shiftId: string | null
   targets: TransferTarget[]; onClose: () => void; onDone: () => void
 }) {
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [target, setTarget] = useState('')
-  const [playType, setPlayType] = useState<PlayTypeName>('Single')
+  const [playTypeChoice, setPlayTypeChoice] = useState<PlayTypeName | null>(null)
   const [endedAt, setEndedAt] = useState<number | null>(null)
   const ended = endedAt !== null
   const detail = useSessionDetail(token, ended ? sessionId : null)
+  const liveDetail = useSessionDetail(token, sessionId)
+  // The transfer starts from the session's current play type, so a transfer does not silently change it.
+  const currentType = liveDetail?.segments[liveDetail.segments.length - 1]?.playType as PlayTypeName | undefined
+  const playType: PlayTypeName = playTypeChoice ?? currentType ?? 'Single'
+  const setPlayType = setPlayTypeChoice
   const paused = device.apiStatus.toLowerCase() === 'paused'
 
   async function run(action: () => Promise<unknown>, stay = false) {
@@ -48,7 +55,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>
           : <button disabled={busy} onClick={() => run(() => pauseSession(token, sessionId))}><Pause size={18} /><strong>إيقاف مؤقت</strong></button>}
-        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={() => run(async () => { await completeSession(token, sessionId, shiftId!); setEndedAt(Date.now()) }, true)}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
+        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={async () => { if (!(await confirm({ title: 'إنهاء الجلسة', danger: true, confirmLabel: 'نعم، أنهِ الجلسة', message: `إنهاء جلسة ${device.name} الآن؟ سيتوقف الوقت ويُحسب المبلغ.` }))) return; void run(async () => { await completeSession(token, sessionId, shiftId!); setEndedAt(Date.now()) }, true) }}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
       </div>
       <div className="form-grid">
         <div><label>نقل إلى جهاز متاح</label>

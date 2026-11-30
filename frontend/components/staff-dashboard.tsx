@@ -61,6 +61,8 @@ function mapApiDevice(device: ApiDevice): Device {
   }
 }
 
+const devicesCount = (n: number) => n === 1 ? 'جهاز واحد' : n === 2 ? 'جهازان' : n <= 10 ? `${n} أجهزة` : `${n} جهازًا`
+
 export function StaffDashboard({ token, userId, userName, isAdmin = false, onLogout }: { token: string; userId: string; userName: string; isAdmin?: boolean; onLogout: () => void }) {
   const [devices, setDevices] = useState<Device[]>([])
   const [devicesLoading, setDevicesLoading] = useState(true)
@@ -75,15 +77,22 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
   const [refreshKey, setRefreshKey] = useState(0)
   const [startBusy, setStartBusy] = useState(false)
   const [startError, setStartError] = useState('')
+  const [shiftError, setShiftError] = useState(false)
   const refresh = () => setRefreshKey((key) => key + 1)
 
   useEffect(() => {
     let cancelled = false
     Promise.all([getCurrentShift(token), listSessions(token, { status: 'Active', pageSize: 100 })])
-      .then(([currentShift, sessions]) => { if (!cancelled) { setShift(currentShift); setActiveSessions(sessions.items) } })
-      .catch(() => { /* devices error banner already explains connectivity */ })
+      .then(([currentShift, sessions]) => { if (!cancelled) { setShift(currentShift); setActiveSessions(sessions.items); setShiftError(false) } })
+      .catch(() => { if (!cancelled) setShiftError(true) })
     return () => { cancelled = true }
   }, [token, refreshKey])
+
+  // The screen keeps itself current while it is on screen: a session started on another device shows up without a manual reload.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') setRefreshKey((key) => key + 1) }, 45_000)
+    return () => clearInterval(t)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -130,13 +139,13 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
   }, [devices])
 
   const navItems = [
-    { id: 'overview', label: 'الرئيسية', en: 'Operations', icon: LayoutGrid },
-    { id: 'devices', label: 'الأجهزة والجلسات', en: 'Devices & sessions', icon: Gamepad2 },
-    { id: 'products', label: 'الطلبات والمنتجات', en: 'Orders & products', icon: Zap },
-    { id: 'intake', label: 'توريد المخزون', en: 'Stock intake', icon: Plus },
-    { id: 'payments', label: 'الفواتير والمدفوعات', en: 'Invoices & payments', icon: WalletCards },
-    { id: 'shift', label: 'شيفتي', en: 'My shift', icon: ClipboardCheck },
-    { id: 'history', label: 'سجل نشاطي', en: 'My history', icon: History },
+    { id: 'overview', label: 'الرئيسية', icon: LayoutGrid },
+    { id: 'devices', label: 'الأجهزة والجلسات', icon: Gamepad2 },
+    { id: 'products', label: 'الطلبات والمنتجات', icon: Zap },
+    { id: 'intake', label: 'توريد المخزون', icon: Plus },
+    { id: 'payments', label: 'الفواتير والمدفوعات', icon: WalletCards },
+    { id: 'shift', label: 'شيفتي', icon: ClipboardCheck },
+    { id: 'history', label: 'سجل نشاطي', icon: History },
   ]
 
   const status = { available: { label: 'متاح', cls: 'available' }, playing: { label: 'قيد التشغيل', cls: 'playing' }, maintenance: { label: 'صيانة', cls: 'maintenance' } }
@@ -154,20 +163,22 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
           <p className="nav-label">مساحة العمل</p>
           {navItems.map((item) => {
             const Icon = item.icon
-            return <button key={item.id} className={`nav-item ${activeNav === item.id ? 'active' : ''}`} onClick={() => { setActiveNav(item.id); setMobileNav(false) }}><Icon size={19} /><span>{item.label}<small>{item.en}</small></span></button>
+            return <button key={item.id} className={`nav-item ${activeNav === item.id ? 'active' : ''}`} onClick={() => { setActiveNav(item.id); setMobileNav(false) }}><Icon size={19} /><span>{item.label}</span></button>
           })}
         </nav>
-        <div className="sidebar-bottom"><div className="user-card"><div className="avatar">G</div><div><strong>{userName}</strong><small>حساب الكاشير</small></div><MoreHorizontal size={18} /></div><button className="logout" onClick={onLogout}><LogOut size={17} /> تسجيل الخروج</button></div>
+        <div className="sidebar-bottom"><div className="user-card"><div className="avatar">{(userName ?? '').trim().charAt(0) || 'م'}</div><div><strong>{userName}</strong><small>حساب الكاشير</small></div><MoreHorizontal size={18} /></div><button className="logout" onClick={onLogout}><LogOut size={17} /> تسجيل الخروج</button></div>
       </aside>
 
       <section className="content-area">
         <header className="topbar"><button className="icon-button menu-button" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu size={21} /></button><div className="breadcrumbs"><span>مساحة الموظفين</span><ChevronLeft size={14} /><strong>{navItems.find(n => n.id === activeNav)?.label}</strong></div><div className="top-actions"><div className="sync-state"><span /> {devicesLoading ? 'جاري الاتصال' : devicesError ? 'تعذر الاتصال' : 'متصل'}</div><button className="icon-button notification" aria-label="التنبيهات"><Bell size={19} /></button><ThemeToggle /></div></header>
 
+        {shiftError && <div className="notice-bar" role="alert"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر التحقق من الشيفت المفتوح</strong><p>قد لا تظهر حالة الشيفت بشكل صحيح. تأكد من الاتصال ثم أعد المحاولة.</p><button type="button" className="link-button" onClick={refresh}>إعادة المحاولة</button></div></div>}
+
         {activeNav === 'overview' && <>
           <StaffTasks token={token} />
-          <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>أهلاً بك في GHOST <span>—</span></h1><p className="subheading">هذه نظرة سريعة على ما يحتاج انتباهك خلال ورديتك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'لا يوجد شيفت مفتوح'}</strong></div><ArrowLeftRight size={17} /></div></div>
+          <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>أهلاً بك في GHOST</h1><p className="subheading">هذه نظرة سريعة على ما يحتاج انتباهك خلال ورديتك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'لا يوجد شيفت مفتوح'}</strong></div><ArrowLeftRight size={17} /></div></div>
           <div className="section-header"><div><h2>الأجهزة والجلسات</h2><p>إدارة سريعة لحالة الأجهزة في مساحتك</p></div><div className="legend"><span><i className="dot green" /> متاح <b>{devices.filter((d) => d.status === 'available').length}</b></span><span><i className="dot amber" /> قيد التشغيل <b>{devices.filter((d) => d.status === 'playing').length}</b></span><span><i className="dot red" /> صيانة <b>{devices.filter((d) => d.status === 'maintenance').length}</b></span></div></div>
-          {devicesLoading && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>جاري تحميل الأجهزة</strong><p>يرجى الانتظار.</p></div></div>}{devicesError && <div className="notice-bar"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر تحميل الأجهزة</strong><p>{devicesError}</p></div></div>}{!devicesLoading && !devicesError && devices.length === 0 && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>أضف الأجهزة من النظام ثم أعد تحميل الصفحة.</p></div></div>}<div className="device-groups">{Object.entries(grouped).map(([room, roomDevices]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{roomDevices.length} أجهزة · <b>{roomDevices.filter(d => d.status === 'available').length} متاحة الآن</b></span></div><button className="text-button">عرض الكل <ChevronLeft size={15} /></button></div><div className="device-grid">{roomDevices.map((device) => <button className={`device-card ${device.status}`} key={device.id} onClick={() => device.status !== 'maintenance' && setSelectedDevice(device)} disabled={device.status === 'maintenance'}><div className="device-card-top"><span className={`status-label ${status[device.status].cls}`}><i />{status[device.status].label}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'playing' && <div className="session-info"><span><Clock3 size={14} /> قيد التشغيل</span></div>}{device.status === 'playing' && <span className="start-hint">فتح الجلسة الجارية <Zap size={14} /></span>}{device.status === 'available' && <span className="start-hint">عرض إعدادات الجلسة <Zap size={14} /></span>}{device.status === 'maintenance' && <span className="maintenance-note">غير متاح مؤقتاً</span>}</button>)}</div></section>)}</div>
+          {devicesLoading && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>جاري تحميل الأجهزة</strong><p>يرجى الانتظار.</p></div></div>}{devicesError && <div className="notice-bar"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر تحميل الأجهزة</strong><p>{devicesError}</p></div></div>}{!devicesLoading && !devicesError && devices.length === 0 && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>أضف الأجهزة من النظام ثم أعد تحميل الصفحة.</p></div></div>}<div className="device-groups">{Object.entries(grouped).map(([room, roomDevices]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{devicesCount(roomDevices.length)} · <b>{roomDevices.filter(d => d.status === 'available').length} متاحة الآن</b></span></div></div><div className="device-grid">{roomDevices.map((device) => <button className={`device-card ${device.status}`} key={device.id} onClick={() => device.status !== 'maintenance' && setSelectedDevice(device)} disabled={device.status === 'maintenance'}><div className="device-card-top"><span className={`status-label ${status[device.status].cls}`}><i />{status[device.status].label}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'playing' && <div className="session-info"><span><Clock3 size={14} /> قيد التشغيل</span></div>}{device.status === 'playing' && <span className="start-hint">فتح الجلسة الجارية <Zap size={14} /></span>}{device.status === 'available' && <span className="start-hint">عرض إعدادات الجلسة <Zap size={14} /></span>}{device.status === 'maintenance' && <span className="maintenance-note">غير متاح مؤقتاً</span>}</button>)}</div></section>)}</div>
           
         </>}
 
@@ -179,7 +190,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
         {activeNav === 'history' && <HistoryView token={token} />}
       </section>
 
-      {selectedDevice && selectedDevice.status === 'available' && <div className="modal-backdrop" onClick={() => setSelectedDevice(null)}><div className="session-modal" onClick={(e) => e.stopPropagation()}><div className="modal-header"><div><span className="eyebrow session-step">الخطوة 1 من 2 · إعداد الجلسة</span><h2>بدء جلسة جديدة</h2><p><strong>{selectedDevice.name}</strong> · {selectedDevice.room}</p></div><button className="icon-button" onClick={() => setSelectedDevice(null)} aria-label="إغلاق"><X size={18} /></button></div><div className="mode-select"><label>نوع الجلسة</label><div className="mode-buttons"><button className={mode === 'single' ? 'selected' : ''} onClick={() => setMode('single')}><Gamepad2 size={18} /><strong>فردية</strong></button><button className={mode === 'multi' ? 'selected' : ''} onClick={() => setMode('multi')}><Users size={18} /><strong>متعددة</strong></button></div></div><div className="form-grid"><div><label>التسعيرة المعتمدة</label><strong>{(() => { const rate = selectedDevice.rates?.find((item) => item.playType.toLowerCase() === mode); return rate ? `${rate.hourlyRate.toFixed(2)} ج.م / ساعة` : 'لا توجد تسعيرة لهذا النوع. يضبطها المدير من صفحة الأجهزة.' })()}</strong></div><div><label>الشيفت</label><strong>{shift ? 'الشيفت المفتوح جاهز' : <button type="button" className="link-button" onClick={() => { setSelectedDevice(null); setActiveNav('shift') }}>افتح شيفتك أولًا ←</button>}</strong></div></div><div className="modal-note"><ShieldCheck size={16} /> الأسعار حسب إعدادات الجهاز.</div>{startError && <p className="admin-login-error" role="alert">{startError}</p>}{!shift ? <p className="modal-note" data-testid="start-blocked">لا يمكن بدء الجلسة قبل فتح شيفتك. اضغط «افتح شيفتك أولًا» أعلاه.</p> : !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode) ? <p className="modal-note" data-testid="start-blocked">هذا الجهاز بدون سعر لهذا النوع. اطلب من المدير ضبط السعر من صفحة الأجهزة، أو اختر النوع الآخر.</p> : null}<button className="primary-button" disabled={!shift || startBusy || !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode)} onClick={startNow}>{startBusy ? 'جارٍ البدء…' : 'بدء الجلسة'} <ChevronLeft size={16} /></button></div></div>}
+      {selectedDevice && selectedDevice.status === 'available' && <div className="modal-backdrop" onClick={() => setSelectedDevice(null)}><div className="session-modal" onClick={(e) => e.stopPropagation()}><div className="modal-header"><div><span className="eyebrow session-step">إعداد الجلسة</span><h2>بدء جلسة جديدة</h2><p><strong>{selectedDevice.name}</strong> · {selectedDevice.room}</p></div><button className="icon-button" onClick={() => setSelectedDevice(null)} aria-label="إغلاق"><X size={18} /></button></div><div className="mode-select"><label>نوع الجلسة</label><div className="mode-buttons"><button className={mode === 'single' ? 'selected' : ''} onClick={() => setMode('single')}><Gamepad2 size={18} /><strong>فردية</strong></button><button className={mode === 'multi' ? 'selected' : ''} onClick={() => setMode('multi')}><Users size={18} /><strong>متعددة</strong></button></div></div><div className="form-grid"><div><label>التسعيرة المعتمدة</label><strong>{(() => { const rate = selectedDevice.rates?.find((item) => item.playType.toLowerCase() === mode); return rate ? `${rate.hourlyRate.toFixed(2)} ج.م / ساعة` : 'لا توجد تسعيرة لهذا النوع. يضبطها المدير من صفحة الأجهزة.' })()}</strong></div><div><label>الشيفت</label><strong>{shift ? 'الشيفت المفتوح جاهز' : <button type="button" className="link-button" onClick={() => { setSelectedDevice(null); setActiveNav('shift') }}>افتح شيفتك أولًا ←</button>}</strong></div></div><div className="modal-note"><ShieldCheck size={16} /> الأسعار حسب إعدادات الجهاز.</div>{startError && <p className="admin-login-error" role="alert">{startError}</p>}{!shift ? <p className="modal-note" data-testid="start-blocked">لا يمكن بدء الجلسة قبل فتح شيفتك. اضغط «افتح شيفتك أولًا» أعلاه.</p> : !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode) ? <p className="modal-note" data-testid="start-blocked">هذا الجهاز بدون سعر لهذا النوع. اطلب من المدير ضبط السعر من صفحة الأجهزة، أو اختر النوع الآخر.</p> : null}<button className="primary-button" disabled={!shift || startBusy || !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode)} onClick={startNow}>{startBusy ? 'جارٍ البدء…' : 'بدء الجلسة'} <ChevronLeft size={16} /></button></div></div>}
       {selectedDevice && selectedDevice.status === 'playing' && activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.needsReview && <div className="modal-backdrop" onClick={() => setSelectedDevice(null)}><div className="session-modal" onClick={(e) => e.stopPropagation()}><div className="modal-header"><div><h2>{selectedDevice.name}</h2><p>هذه الجلسة بانتظار اعتماد المدير بعد انقطاع الكهرباء. لن تُحسب مدة الانقطاع على العميل، ولا يمكن إنهاؤها أو إصدار فاتورة لها قبل اعتماد المدير.</p></div></div><button className="primary-button" onClick={() => setSelectedDevice(null)}>حسنًا</button></div></div>}
       {selectedDevice && selectedDevice.status === 'playing' && !activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.needsReview && <SessionControls token={token} device={{ id: selectedDevice.id, name: selectedDevice.name, apiStatus: selectedDevice.apiStatus ?? '' }} sessionId={activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.id ?? null} shiftId={shift?.id ?? null} targets={devices.filter((d) => d.status === 'available').map((d) => ({ id: d.id, name: d.name }))} onClose={() => setSelectedDevice(null)} onDone={() => { setSelectedDevice(null); refresh() }} onBill={(id) => { setBillSession(id); setSelectedDevice(null); setActiveNav('products'); refresh() }} />}
     </main>

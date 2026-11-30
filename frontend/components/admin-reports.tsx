@@ -5,26 +5,30 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
-const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
+/** Calendar day on the venue's clock, so the range matches how the server groups days. */
+const venueDay = (at: Date, timezone: string) => { const z = zonedYmd(at, timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` }
+const dayStart = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day, timezone).toISOString() }
+const dayEnd = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day + 1, timezone).toISOString() }
+const dayLabel = (iso: string, digits: DigitMode) => formatDigits(iso.slice(0, 10).split('-').reverse().join('/'), digits)
+const tooltipStyle = { contentStyle: { background: 'var(--admin-surface)', border: '1px solid var(--admin-line)', borderRadius: 8, color: 'var(--admin-text)' }, itemStyle: { color: 'var(--admin-text)' }, labelStyle: { color: 'var(--admin-text)' } }
+const axisTick = { fill: 'var(--admin-muted)', fontSize: 12 }
 
-function useRange() {
-  const [from, setFrom] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 6); return localDay(d) })
-  const [to, setTo] = useState(() => localDay(new Date()))
+function useRange(timezone: string) {
+  const [from, setFrom] = useState(() => venueDay(new Date(Date.now() - 6 * 86_400_000), timezone))
+  const [to, setTo] = useState(() => venueDay(new Date(), timezone))
   const valid = !!from && !!to && to >= from
   const picker = <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} className="no-print">
     <label>من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
     <label>إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
   </div>
-  return { picker, valid, rangeFrom: valid ? dayStart(from) : '', rangeTo: valid ? dayEnd(to) : '', label: `${from}_${to}` }
+  return { picker, valid, rangeFrom: valid ? dayStart(from, timezone) : '', rangeTo: valid ? dayEnd(to, timezone) : '', label: `${from}_${to}` }
 }
 
 function Actions({ onCsv }: { onCsv: () => void }) {
@@ -33,7 +37,7 @@ function Actions({ onCsv }: { onCsv: () => void }) {
 
 /** Reports: dashboard totals, daily revenue, shifts, employees, devices. All from GET /api/reports/*. */
 export function AdminReports({ token, digits, timezone }: Props) {
-  const r = useRange()
+  const r = useRange(timezone)
   const state = useLoad<{ dash: ApiDashboard; daily: ApiDailyRow[]; shifts: ApiShiftReportRow[]; devices: ApiDeviceReportRow[] } | null>(async () => {
     if (!r.valid) return null
     const [dash, daily, shifts, devices] = await Promise.all([getDashboard(token, r.rangeFrom, r.rangeTo), getDailyReport(token, r.rangeFrom, r.rangeTo), getShiftReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo)])
@@ -72,9 +76,9 @@ export function AdminReports({ token, digits, timezone }: Props) {
       </dl>
       <h2>الإيراد اليومي</h2>
       {d.daily.length === 0 ? <p>لا توجد مبيعات في الفترة.</p> : <>
-        <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} /><Bar dataKey="revenue" name="الإيراد" fill="#6d5dfc" /></BarChart></ResponsiveContainer></div>
+        <div style={{ height: 240 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => dayLabel(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip {...tooltipStyle} /><Bar dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
-          <tbody>{d.daily.map((x) => <tr key={x.date}><td>{x.date}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
+          <tbody>{d.daily.map((x) => <tr key={x.date}><td>{dayLabel(x.date, digits)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
       <h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">مدفوعات الموردين</th><th scope="col">سداد الديون</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.supplierPayments ?? 0)}</td><td className="admin-mono">{m(x.debtPayments ?? 0)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
@@ -88,8 +92,8 @@ export function AdminReports({ token, digits, timezone }: Props) {
 }
 
 /** Employees page: per-employee totals from GET /api/reports/employees. */
-export function AdminEmployees({ token, digits }: Props) {
-  const r = useRange()
+export function AdminEmployees({ token, digits, timezone }: Props) {
+  const r = useRange(timezone)
   const state = useLoad<ApiEmployeeReportRow[] | null>(async () => r.valid ? getEmployeeReport(token, r.rangeFrom, r.rangeTo) : null, [token, r.rangeFrom, r.rangeTo])
   const rows = state.data ?? []
   const m = (v: number) => formatCurrency(v, digits)
@@ -106,8 +110,8 @@ export function AdminEmployees({ token, digits }: Props) {
 }
 
 /** Analytics: revenue split and device usage charts from the same report endpoints. No invented figures. */
-export function AdminAnalytics({ token, digits }: Props) {
-  const r = useRange()
+export function AdminAnalytics({ token, digits, timezone }: Props) {
+  const r = useRange(timezone)
   const state = useLoad<{ daily: ApiDailyRow[]; devices: ApiDeviceReportRow[] } | null>(async () => {
     if (!r.valid) return null
     const [daily, devices] = await Promise.all([getDailyReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo)])
@@ -120,9 +124,9 @@ export function AdminAnalytics({ token, digits }: Props) {
     <Status loading={state.loading} error={state.error} />
     {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <>
       <h2>الإيراد اليومي (ألعاب / منتجات)</h2>
-      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} /><Bar dataKey="gamingRevenue" name="ألعاب" stackId="a" fill="#6d5dfc" /><Bar dataKey="productRevenue" name="منتجات" stackId="a" fill="#18b58a" /></BarChart></ResponsiveContainer></div>
+      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => dayLabel(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip {...tooltipStyle} /><Bar dataKey="gamingRevenue" name="ألعاب" stackId="a" fill="var(--brand-green)" /><Bar dataKey="productRevenue" name="منتجات" stackId="a" fill="var(--brand-gold)" /></BarChart></ResponsiveContainer></div>
       <h2>ساعات استخدام الأجهزة</h2>
-      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.devices}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip itemStyle={{ color: "#10202e" }} labelStyle={{ color: "#10202e" }} formatter={(v) => formatDigits(String(v), digits)} /><Bar dataKey="hours" name="الساعات" fill="#e0894b" /></BarChart></ResponsiveContainer></div>
+      <div style={{ height: 260 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.devices}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={axisTick} /><YAxis tick={axisTick} /><Tooltip {...tooltipStyle} formatter={(v) => formatDigits(String(v), digits)} /><Bar dataKey="hours" name="الساعات" fill="var(--brand-gold)" /></BarChart></ResponsiveContainer></div>
     </>)}
   </div>
 }

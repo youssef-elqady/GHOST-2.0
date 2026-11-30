@@ -142,7 +142,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
-    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} />
+    <input className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= (cart[pick.id] ?? 0))) { change(pick.id, 1); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
