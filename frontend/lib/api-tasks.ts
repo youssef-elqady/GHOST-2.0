@@ -36,11 +36,12 @@ export function cancelTask(token: string, id: string) {
 }
 
 /** "اليوم" / "غدًا" / the date, and whether the day has passed. */
+const fmt = (d: string) => d.slice(0, 10).split('-').reverse().join('/')
 export function dueLabel(due: string | null): { text: string; late: boolean } | null {
   if (!due) return null
   const now = new Date()
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   if (due === today) return { text: 'اليوم', late: false }
-  if (due < today) return { text: `متأخرة منذ ${due}`, late: true }
-  return { text: due, late: false }
+  if (due < today) return { text: `متأخرة منذ ${fmt(due)}`, late: true }
+  return { text: fmt(due), late: false }
 }

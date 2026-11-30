@@ -6,7 +6,7 @@ import { listMyWithdrawals, recordAdvance, recordVenuePurchase, type ApiDrawerWi
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 const money = (v: number) => `${new Intl.NumberFormat('ar-EG-u-nu-latn').format(v)} ج.م`
-const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? 'سلفة' : 'مشتريات للمكان'
+const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? (e.category === 'Other' ? 'سحب آخر' : 'سلفة') : 'مشتريات للمكان'
 
 /**
  * Cash taken from the drawer during the open shift: an advance for the staff member, or a purchase for the venue with a note.

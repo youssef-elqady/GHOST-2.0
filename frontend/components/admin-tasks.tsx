@@ -25,6 +25,7 @@ export function AdminTasks({ token }: Props) {
     return { tasks, staff: users.items.map((u) => ({ id: u.id, name: u.fullName || u.userName })) }
   }, [token, filter, reload])
   const d = state.data
+  const showNote = !!d?.tasks.some((t) => t.doneNote)
 
   async function run(action: () => Promise<unknown>, ok: string) {
     setBusy(true); setMessage(null)
@@ -88,16 +89,16 @@ export function AdminTasks({ token }: Props) {
       {!state.loading && (d?.tasks.length ?? 0) === 0 ? <p>لا توجد مهام في هذه القائمة.</p> : (
         <div className="admin-table-scroll">
           <table className="admin-data-table" data-testid="task-rows">
-            <thead><tr><th scope="col">المهمة</th><th scope="col">الموظف</th><th scope="col">اليوم المطلوب</th><th scope="col">الحالة</th><th scope="col">ملاحظة الموظف</th><th scope="col" /></tr></thead>
+            <thead><tr><th scope="col">المهمة</th><th scope="col">الموظف</th><th scope="col">اليوم المطلوب</th><th scope="col">الحالة</th>{showNote && <th scope="col">ملاحظة الموظف</th>}<th scope="col" /></tr></thead>
             <tbody>
               {d?.tasks.map((t) => {
                 const due = t.status === 'Open' ? dueLabel(t.dueDate) : null
                 return <tr key={t.id}>
                   <td><strong>{t.title}</strong>{t.details && <><br /><small>{t.details}</small></>}</td>
                   <td>{t.assignedToName}</td>
-                  <td style={due?.late ? { color: '#b44b4b' } : undefined}>{due ? due.text : t.dueDate ?? '—'}</td>
+                  <td style={due?.late ? { color: '#b44b4b' } : undefined}>{due ? due.text : t.dueDate ? t.dueDate.slice(0, 10).split('-').reverse().join('/') : '—'}</td>
                   <td data-testid="task-status">{TASK_STATUS_AR[t.status]}</td>
-                  <td>{t.doneNote ?? '—'}</td>
+                  {showNote && <td>{t.doneNote ?? '—'}</td>}
                   <td>{t.status === 'Open' && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => cancel(t.id, t.title)}>إلغاء</button>}</td>
                 </tr>
               })}
