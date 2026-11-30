@@ -16,11 +16,13 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
   const [action, setAction] = useState('')
   const [entityType, setEntityType] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  const state = useLoad<ApiPaged<ApiAuditLog>>(() => listAuditLogs(token, { action, entityType, page, pageSize: PAGE_SIZE }), [token, page, action, entityType])
+  const [days, setDays] = useState('30')
+  const state = useLoad<ApiPaged<ApiAuditLog>>(() => listAuditLogs(token, { action, entityType, from: days ? new Date(Date.now() - Number(days) * 86400000).toISOString() : undefined, page, pageSize: PAGE_SIZE }), [token, page, action, entityType, days])
   const items = state.data?.items ?? []
   const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
   return <div className="admin-page-content">
     <PageHeader title="سجل التدقيق" description="كل العمليات المسجلة في النظام." />
+    <label>الفترة <select value={days} onChange={(e) => { setPage(1); setDays(e.target.value) }} aria-label="تصفية حسب الفترة"><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option><option value="90">آخر 90 يومًا</option><option value="">كل الفترات</option></select></label>
     <label>الإجراء <select value={action} onChange={(e) => { setPage(1); setAction(e.target.value) }} aria-label="تصفية حسب الإجراء"><option value="">كل الإجراءات</option>{AUDIT_ACTIONS.map((x) => <option key={x} value={x}>{auditActionLabel(x)}</option>)}</select></label>{' '}
     <label>الكيان <select value={entityType} onChange={(e) => { setPage(1); setEntityType(e.target.value) }} aria-label="تصفية حسب الكيان"><option value="">كل الكيانات</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{entityTypeLabel(x)}</option>)}</select></label>
     <Status loading={state.loading} error={state.error} />
