@@ -1,0 +1,45 @@
+using GHOST.API.Security;
+using GHOST.Application.Abstractions.CurrentUser;
+using GHOST.Application.Debts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GHOST.API.Controllers;
+
+/// <summary>People who owe the venue money for the unpaid part of an invoice. Admin only: staff never see names or totals.</summary>
+[ApiController]
+[Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+[Route("api/debts")]
+public sealed class DebtsController : ControllerBase
+{
+    private readonly DebtsHandler _handler;
+    private readonly ICurrentUser _currentUser;
+
+    public DebtsController(DebtsHandler handler, ICurrentUser currentUser)
+    {
+        _handler = handler;
+        _currentUser = currentUser;
+    }
+
+    public sealed record RecordDebtPaymentRequest(decimal Amount, string? Note, string? IdempotencyKey);
+
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? search, CancellationToken ct)
+        => Ok(await _handler.ListAsync(status, search, ct));
+
+    [HttpGet("{saleId:guid}")]
+    public async Task<IActionResult> Get(Guid saleId, CancellationToken ct)
+    {
+        var detail = await _handler.GetAsync(saleId, ct);
+        return detail is null ? NotFound(new { error = "Debt was not found." }) : Ok(detail);
+    }
+
+    [HttpPost("{saleId:guid}/payments")]
+    public async Task<IActionResult> RecordPayment(Guid saleId, [FromBody] RecordDebtPaymentRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId)
+            return Unauthorized();
+        var result = await _handler.RecordPaymentAsync(new RecordDebtPaymentCommand(saleId, request.Amount, adminId, request.Note, request.IdempotencyKey), ct);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
+    }
+}

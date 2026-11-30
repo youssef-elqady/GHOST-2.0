@@ -18,6 +18,7 @@ public sealed class CashTransaction
     [
         CashTransactionType.OpeningBalance,
         CashTransactionType.SaleCash,
+        CashTransactionType.DebtPayment,
         CashTransactionType.StockPurchaseReversal,
         CashTransactionType.HandoverIn,
         CashTransactionType.Adjustment
@@ -41,7 +42,8 @@ public sealed class CashTransaction
         CashTransactionType.Refund,
         CashTransactionType.Adjustment,
         CashTransactionType.StockPurchaseReversal,
-        CashTransactionType.SupplierPayment
+        CashTransactionType.SupplierPayment,
+        CashTransactionType.DebtPayment
     ];
 
     public Guid Id { get; private set; }

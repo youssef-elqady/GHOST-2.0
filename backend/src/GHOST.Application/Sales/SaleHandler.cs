@@ -22,7 +22,9 @@ public sealed record CheckoutCommand(
     IReadOnlyList<SaleLineInput> Lines,
     Guid? SessionId,
     DiscountRequest? Discount,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    decimal? AmountReceived = null,
+    string? CustomerName = null);
 
 public sealed record SaleItemDto(
     string ItemType, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal);
@@ -42,7 +44,8 @@ public sealed record SaleDto(
     int PrintCount,
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt,
-    IReadOnlyList<SaleItemDto> Items);
+    IReadOnlyList<SaleItemDto> Items,
+    decimal DebtAmount = 0m);
 
 public sealed record InvoicePrintDto(SaleDto Sale, bool IsCopy, string Label, GHOST.Application.Reads.SaleGamingDetailDto? Gaming = null);
 
@@ -120,6 +123,9 @@ public sealed class SaleHandler
               + (includeDiscountReason ? "|" + (d.Reason ?? string.Empty).Trim() : string.Empty)
             : "none";
         var raw = FormattableString.Invariant($"{command.ShiftId:N}|{command.SessionId:N}|{lines}|{discount}");
+        // A partial payment changes what the request means, so it is part of the fingerprint; a full payment keeps the old hash.
+        if (command.AmountReceived is not null || !string.IsNullOrWhiteSpace(command.CustomerName))
+            raw += FormattableString.Invariant($"|recv:{command.AmountReceived:0.##}|{(command.CustomerName ?? string.Empty).Trim()}");
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
@@ -208,7 +214,9 @@ public sealed class SaleHandler
                 saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity)).ToList(),
                 gaming,
                 discount,
-                command.IdempotencyKey);
+                command.IdempotencyKey,
+                command.AmountReceived,
+                command.CustomerName);
 
             sale.SetRequestFingerprint(Fingerprint(command));
             await _sales.AddAsync(sale, cancellationToken);
@@ -226,6 +234,14 @@ public sealed class SaleHandler
                     sale.Total,
                     sale.DiscountReason
                 }));
+
+            if (sale.DebtAmount > 0)
+                _audit.Record(
+                    command.ActorUserId,
+                    "Debt.Created",
+                    "Sale",
+                    sale.Id.ToString(),
+                    JsonSerializer.Serialize(new { sale.InvoiceNumber, customer = sale.DebtCustomerName, debt = sale.DebtAmount, received = sale.PaidTotal, sale.Total }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<SaleDto>.Success(ToDto(sale));
@@ -401,5 +417,6 @@ public sealed class SaleHandler
     public static SaleDto ToDto(Sale s) => new(
         s.Id, s.InvoiceNumber, s.ShiftId, s.CreatedById, s.SessionId, s.Status.ToString(), s.Subtotal,
         s.DiscountType.ToString(), s.DiscountAmount, s.Total, s.PaidTotal, s.PrintCount, s.CreatedAt, s.PaidAt,
-        s.Items.Select(i => new SaleItemDto(i.ItemType.ToString(), i.DescriptionSnapshot, i.Quantity, i.UnitPrice, i.LineTotal)).ToList());
+        s.Items.Select(i => new SaleItemDto(i.ItemType.ToString(), i.DescriptionSnapshot, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
+        s.Status == SaleStatus.Refunded ? 0m : s.DebtAmount);
 }

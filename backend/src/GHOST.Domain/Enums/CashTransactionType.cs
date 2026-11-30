@@ -14,5 +14,8 @@ public enum CashTransactionType
     Adjustment = 10,
 
     /// <summary>Cash paid to a supplier against an on-credit receipt.</summary>
-    SupplierPayment = 11
+    SupplierPayment = 11,
+
+    /// <summary>An Admin received money from a customer who owed the venue for an unpaid part of an invoice.</summary>
+    DebtPayment = 12
 }

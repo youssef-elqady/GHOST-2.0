@@ -108,6 +108,8 @@ builder.Services.AddScoped<IShiftRepository, ShiftRepository>();
 builder.Services.AddScoped<ShiftCashHandler>();
 builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>();
 builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();
+builder.Services.AddScoped<GHOST.Application.Debts.DebtsHandler>();
+builder.Services.AddScoped<GHOST.Application.Debts.IDebtStore, GHOST.Infrastructure.Persistence.Repositories.DebtStore>();
 builder.Services.AddScoped<GHOST.Application.Consumption.StaffConsumptionHandler>();
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IMoneyLedgerRepository, GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository>();
 builder.Services.AddScoped<GHOST.Application.Expenses.IExpenseQueries, GHOST.Infrastructure.Persistence.ExpenseQueries>();
