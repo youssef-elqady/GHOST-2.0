@@ -64,7 +64,14 @@ On a Linux machine electron-builder cannot edit exe resources without Wine, so
 - `node --check` on every JS file.
 - Real run under Xvfb: picker renders, both role windows open, both show the loaded page,
   the waiting screen appears when the frontend is down, single-instance focusing works.
-  Screenshots: `desktop/docs/screenshots/`.
+- The **real** frontend (`next build` + `next start` of this branch) was loaded inside the
+  shell: the Staff window showed the Staff login screen and the Admin window showed the
+  Admin login screen, each in its own window. Screenshots: `desktop/docs/screenshots/`
+  (`staff-login-real.png`, `admin-login-real.png`).
+- The packaged build (asar, role baked in, no dev paths) starts and opens the right window:
+  checked with the Linux dir build; the Windows exe uses the same packaging.
+- Closing the app used to throw "Object has been destroyed" from the window-closed handler
+  (webContents read after destruction). Found by running it, fixed, re-run clean.
 - Windows exe produced by electron-builder (win-unpacked + portable), **not executed**.
 
 ## Still open (needs Youssef)
