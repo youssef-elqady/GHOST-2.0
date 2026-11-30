@@ -193,7 +193,7 @@ export function AdminExpenses({ token, digits }: Props) {
             <thead><tr><th scope="col">التاريخ</th><th scope="col">البند</th><th scope="col">المبلغ</th><th scope="col">المصدر</th><th scope="col">الموظف</th><th scope="col">ملاحظة</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.page.items.map((row) => <tr key={row.id}>
-                <td>{new Date(row.paidAt).toLocaleDateString('ar-EG')}</td>
+                <td>{new Date(row.paidAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
                 <td><strong>{row.category}</strong></td>
                 <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
                 <td>{row.source === 'Drawer' ? 'من الخزينة' : 'من برة'}</td>
@@ -279,7 +279,7 @@ export function AdminExpenses({ token, digits }: Props) {
             <thead><tr><th scope="col">التاريخ</th><th scope="col">الموظف</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المبلغ</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.taken.items.map((row) => <tr key={row.id}>
-                <td>{new Date(row.takenAt).toLocaleDateString('ar-EG')}</td>
+                <td>{new Date(row.takenAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
                 <td><strong>{row.staffName}</strong></td>
                 <td>{row.productName}</td>
                 <td className="admin-mono">{n(row.quantity)}</td>
