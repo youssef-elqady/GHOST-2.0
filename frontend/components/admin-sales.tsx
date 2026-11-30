@@ -1,6 +1,7 @@
 'use client'
 
 import { itemDescriptionLabel } from '@/lib/labels'
+import { getDebt, type DebtDetail } from '@/lib/api-debts'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
@@ -45,6 +46,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
 
 export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { saleId: string }) {
   const state = useLoad<ApiSale>(() => getSale(token, saleId), [token, saleId])
+  const debt = useLoad<DebtDetail | null>(() => getDebt(token, saleId).catch(() => null), [token, saleId])
   const [printMsg, setPrintMsg] = useState('')
   const [copy, setCopy] = useState(false)
   const [gaming, setGaming] = useState<ApiSaleGaming | null>(null)
@@ -73,6 +75,10 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         <thead><tr><th scope="col">البند</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{s.items.map((it, i) => <tr key={i}><td>{itemDescriptionLabel(it.description)}</td><td>{formatDigits(String(it.quantity), digits)}</td><td className="admin-mono">{formatCurrency(it.unitPrice, digits)}</td><td className="admin-mono">{formatCurrency(it.lineTotal, digits)}</td></tr>)}</tbody>
       </table></div>
+      {debt.data && <div className="panel" data-testid="sale-debt">
+        <div className="panel-heading"><div><h2>دين على عميل</h2><p>{debt.data.debt.customerName} · المتبقي {formatCurrency(debt.data.debt.remaining, digits)} من {formatCurrency(debt.data.debt.amount, digits)}</p></div><Link href="/admin/debts">سجل الديون</Link></div>
+        {debt.data.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : <ul>{debt.data.payments.map((p) => <li key={p.id}>{when(p.createdAt, timezone)} · {formatCurrency(p.amount, digits)}</li>)}</ul>}
+      </div>}
       <InvoiceSheet sale={s} isCopy={copy} gaming={gaming} />
       <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
       {printMsg && <p role="status">{printMsg}</p>}
