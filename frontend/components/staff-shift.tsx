@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { parseMoney } from '@/lib/money'
-import { ChevronLeft, ClipboardCheck } from 'lucide-react'
+import { ChevronLeft, TriangleAlert, ClipboardCheck } from 'lucide-react'
 import { StaffDrawerWithdrawals } from '@/components/staff-drawer-withdrawals'
 import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
 
@@ -64,7 +64,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     <button className="back-link" onClick={onBack}><ChevronLeft size={16} /> العودة للتشغيل</button>
     <div className="page-heading compact"><div><p className="eyebrow">الشيفتات والخزينة</p><h1>الشيفت الحالي</h1><p className="subheading">افتح الشيفت برصيد الخزينة، وأغلقه بعد عدّ النقدية. النظام يحسب المتوقع والفرق.</p></div></div>
     {loading && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>جاري التحميل</strong><p>يرجى الانتظار.</p></div></div>}
-    {error && <div className="notice-bar" role="alert"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
+    {error && <div className="notice-bar" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
     {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>{closedShort ? 'تم تسجيل النقدية المعدودة وسبب الفرق. النقدية أقل من المطلوب وتم إبلاغ الأدمن.' : 'تم تسجيل النقدية المعدودة.'}</p></div></div>}
     {!loading && shift && <section className="panel" aria-label="الشيفت المفتوح">
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
