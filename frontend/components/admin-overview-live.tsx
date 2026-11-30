@@ -129,26 +129,37 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           </BarChart></ResponsiveContainer></div> : <p className="ov-empty">لا توجد إيرادات في هذه الفترة بعد.</p>}
       </section>
 
-      <div className="ov-grid">
-        <Panel title="الأكثر مبيعًا" icon={<TrendingUp size={16} />}>
-          {d.dash.topProducts.length === 0 ? <p className="ov-empty">لا توجد مبيعات اليوم.</p> : <ul>{d.dash.topProducts.slice(0, 5).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.quantity)} · {m(p.revenue)}</b></li>)}</ul>}
-        </Panel>
-        <Panel title={`الأجهزة الأكثر نشاطًا (${n(30)} يومًا)`} icon={<Gamepad2 size={16} />}>
-          {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
-        </Panel>
-        <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
-          {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><Link href="/admin/inventory"><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></Link></li>)}</ul>}
-        </Panel>
+      <div className="ov-grid ov-grid--calm">
         <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
-          <ul><li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li><li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li></ul>
-        </Panel>
-        <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
-          {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
+          <ul>
+            <li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li>
+            <li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li>
+            <li><Link href="/admin/inventory" data-testid="go-low-stock"><span>منتجات منخفضة المخزون</span><b>{n(d.dash.lowStock.length)}</b></Link></li>
+            <li><Link href="/admin/shifts" data-testid="go-cash-diffs"><span>{`فروق الخزينة عند الإغلاق (آخر ${n(30)} يومًا)`}</span><b>{n(diffs.length)}</b></Link></li>
+          </ul>
         </Panel>
         <Panel title="آخر التنبيهات" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات حالية.</p> : <ul>{d.alerts.slice(0, 6).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
+          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات حالية.</p> : <ul>{d.alerts.slice(0, 4).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
         </Panel>
       </div>
+
+      <details className="ov-more" data-testid="ov-more">
+        <summary>المزيد من التفاصيل</summary>
+        <div className="ov-grid ov-grid--calm">
+          <Panel title="الأكثر مبيعًا" icon={<TrendingUp size={16} />}>
+            {d.dash.topProducts.length === 0 ? <p className="ov-empty">لا توجد مبيعات اليوم.</p> : <ul>{d.dash.topProducts.slice(0, 5).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.quantity)} · {m(p.revenue)}</b></li>)}</ul>}
+          </Panel>
+          <Panel title={`الأجهزة الأكثر نشاطًا (${n(30)} يومًا)`} icon={<Gamepad2 size={16} />}>
+            {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
+          </Panel>
+          <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
+            {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><Link href="/admin/inventory"><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></Link></li>)}</ul>}
+          </Panel>
+          <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
+            {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
+          </Panel>
+        </div>
+      </details>
     </>}
   </div>
 }
