@@ -3,6 +3,7 @@ const RULES: [RegExp, string][] = [
   [/^A customer name is required when the received amount/, 'اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'],
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح شيفتًا أولًا.'],
   [/^A debt payment must be greater than zero/, 'مبلغ السداد يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
+  [/^This payment conflicts with an existing record/, 'تعارض هذا السداد مع سجل موجود. حدّث الصفحة وأعد المحاولة.'],
   [/^Debt was not found/, 'الدين غير موجود.'],
   [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
   [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],
