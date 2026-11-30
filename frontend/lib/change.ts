@@ -1,4 +1,4 @@
-import { parseMoney } from './money'
+import { parseMoney } from './money.ts'
 /** Cash handed over versus what is due. Display only: nothing here is sent to the server or stored. */
 export type ChangeResult = { kind: 'empty' } | { kind: 'short'; amount: number } | { kind: 'change'; amount: number }
 

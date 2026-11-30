@@ -9,7 +9,9 @@ import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format
 import { getDevices, getSession, listSessions, type ApiDevice, type ApiPaged, type ApiSessionDetail, type ApiSessionSummary } from '@/lib/ghost-api'
 
 const PAGE_SIZE = 25
-const statusLabel = (s: string) => s === 'Active' ? 'نشطة' : s === 'Completed' ? 'مكتملة' : s === 'Cancelled' ? 'ملغاة' : s
+const statusLabel = (s: string) => s === 'Active' ? 'نشطة' : s === 'Completed' ? 'مكتملة' : s === 'Cancelled' ? 'ملغاة' : '—'
+const minutesBetween = (a: string, b: string) => Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000))
+const durationLabel = (m: number, digits: DigitMode) => formatDigits(m >= 60 ? `${Math.floor(m / 60)} س ${m % 60} د` : `${m} د`, digits)
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 export function AdminSessionList({ token, digits, timezone }: Props) {
@@ -28,10 +30,11 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد جلسات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">البداية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col" aria-label="إجراءات" /></tr></thead>
+      <thead><tr><th scope="col">البداية</th><th scope="col">النهاية</th><th scope="col">المدة الكلية</th><th scope="col">الجهاز الحالي</th><th scope="col">الحالة</th><th scope="col">عدد المقاطع</th><th scope="col">الفاتورة</th><th scope="col" aria-label="إجراءات" /></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
-        <td>{when(s.startedAt, timezone)}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
+        <td>{when(s.startedAt, timezone)}</td><td>{s.endedAt ? when(s.endedAt, timezone) : '—'}</td><td>{s.endedAt ? durationLabel(minutesBetween(s.startedAt, s.endedAt), digits) : '—'}</td><td>{s.currentDeviceId ? names.get(s.currentDeviceId) ?? '—' : '—'}</td>
         <td>{statusLabel(s.status)}{s.isVoided ? ' · ملغاة إداريًا' : ''}{s.needsReview ? ' · بانتظار اعتماد المدير' : ''}</td><td>{formatDigits(String(s.segmentCount), digits)}</td>
+        <td>{s.invoiceId ? <Link prefetch={false} href={`/admin/sales/${s.invoiceId}`}>{formatDigits(s.invoiceNumber ?? '', digits)}{s.invoiceTotal != null ? ` · ${formatCurrency(s.invoiceTotal, digits)}` : ''}</Link> : '—'}</td>
         <td><Link prefetch={false} href={`/admin/sessions/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}

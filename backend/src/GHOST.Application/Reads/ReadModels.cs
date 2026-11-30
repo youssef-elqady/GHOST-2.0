@@ -19,7 +19,8 @@ public sealed record SegmentDto(
 
 public sealed record SessionSummaryDto(
     Guid Id, Guid StartShiftId, Guid? EndShiftId, SessionStatus Status, DateTimeOffset StartedAt,
-    DateTimeOffset? CancelledAt, bool IsVoided, Guid? CurrentDeviceId, int SegmentCount, bool IsInvoiced = false, bool NeedsReview = false);
+    DateTimeOffset? CancelledAt, bool IsVoided, Guid? CurrentDeviceId, int SegmentCount, bool IsInvoiced = false, bool NeedsReview = false,
+    DateTimeOffset? EndedAt = null, Guid? InvoiceId = null, string? InvoiceNumber = null, decimal? InvoiceTotal = null);
 
 public sealed record SessionDetailDto(
     Guid Id, Guid StartShiftId, Guid? EndShiftId, SessionStatus Status, DateTimeOffset StartedAt,

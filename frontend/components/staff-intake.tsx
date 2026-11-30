@@ -39,6 +39,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     e.preventDefault()
     setError(''); setMessage('')
     if (!np.name.trim() || !np.category.trim() || !np.unit.trim()) { setError('اكتب اسم المنتج وفئته ووحدته.'); return }
+    const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
+    const dup = products.find((x) => norm(x.name) === norm(np.name) || (np.barcode.trim() !== '' && x.barcode === np.barcode.trim()))
+    if (dup) { setError(`المنتج موجود بالفعل: ${dup.name}. اخترْه من القائمة بدل إضافته مرة ثانية.`); return }
     setBusy(true)
     try {
       const created = await createProduct(token, { name: np.name.trim(), category: np.category.trim(), unit: np.unit.trim(), barcode: np.barcode.trim() || undefined, trackStock: true })
@@ -157,7 +160,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <h3>توريدات المنتج المختار (للتصحيح)</h3>
           {movements.map((m) => (
             <div key={m.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0' }}>
-              <span>{when(m.createdAt)}</span><span>الكمية {m.qtyDelta}</span><span>التكلفة {money(m.unitCost)}</span>
+              <span>{when(m.createdAt)}</span><span>الكمية {m.qtyDelta}</span>
               <input inputMode="decimal" placeholder="كمية الخصم" value={corrQty[m.id] ?? ''} onChange={(e) => setCorrQty((p) => ({ ...p, [m.id]: e.target.value }))} aria-label="كمية التصحيح" />
               <input placeholder="السبب (إجباري)" value={corrReason[m.id] ?? ''} onChange={(e) => setCorrReason((p) => ({ ...p, [m.id]: e.target.value }))} maxLength={300} aria-label="سبب التصحيح" />
               <button type="button" disabled={busy} onClick={() => void correct(m)}>تصحيح</button>

@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { InvoiceSheet } from '@/components/invoice-sheet'
-import { type ApiSaleGaming, getSale, listSalesPage, printInvoice, type ApiSale } from '@/lib/ghost-api'
+import { type ApiSaleGaming, getSale, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s === 'Voided' ? 'ملغاة' : s === 'Draft' ? 'مسودة' : '—'
 const PAGE = 50
@@ -50,14 +50,23 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
   const hasDebt = (state.data?.debtAmount ?? 0) > 0
   const debt = useLoad<DebtDetail | null>(() => (hasDebt ? getDebt(token, saleId).catch(() => null) : Promise.resolve(null)), [token, saleId, hasDebt])
   const [printMsg, setPrintMsg] = useState('')
+  const cashier = useLoad<string | null>(async () => {
+    const id = state.data?.createdById
+    if (!id) return null
+    const users = await listUsers(token, { pageSize: 100 })
+    return users.items.find((u) => u.id === id)?.fullName ?? null
+  }, [token, state.data?.createdById])
   const [copy, setCopy] = useState(false)
   const [gaming, setGaming] = useState<ApiSaleGaming | null>(null)
   const [printErr, setPrintErr] = useState('')
   const s = state.data
+  const [printing, setPrinting] = useState(false)
   async function print() {
+    if (printing) return
+    setPrinting(true)
     setPrintErr(''); setPrintMsg('')
-    try { const r = await printInvoice(token, saleId); setPrintMsg(r.label); setCopy(r.isCopy); setGaming(r.gaming ?? null); document.body.classList.add('receipt-printing'); window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true }); setTimeout(() => window.print(), 50) }
-    catch (e) { setPrintErr(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.') }
+    try { const r = await printInvoice(token, saleId); setPrintMsg(r.label); setCopy(r.isCopy); setGaming(r.gaming ?? null); document.body.classList.add('receipt-printing'); window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); setPrinting(false) }, { once: true }); setTimeout(() => window.print(), 50); setTimeout(() => setPrinting(false), 5000) }
+    catch (e) { setPrintErr(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.'); setPrinting(false) }
   }
   return <div className="admin-page-content">
     <PageHeader title="تفاصيل الفاتورة" description="بنود الفاتورة والإجماليات." />
@@ -68,6 +77,9 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         <div><dt>رقم الفاتورة</dt><dd className="admin-mono">{formatDigits(s.invoiceNumber, digits)}</dd></div>
         <div><dt>الحالة</dt><dd>{statusLabel(s.status)}</dd></div>
         <div><dt>الوقت</dt><dd>{when(s.createdAt, timezone)}</dd></div>
+        {cashier.data && <div><dt>الكاشير</dt><dd>{cashier.data}</dd></div>}
+        <div><dt>الشيفت</dt><dd><Link href={`/admin/shifts/${s.shiftId}`}>فتح الشيفت</Link></dd></div>
+        {s.sessionId && <div><dt>الجلسة</dt><dd><Link href={`/admin/sessions/${s.sessionId}`}>فتح الجلسة</Link></dd></div>}
         <div><dt>المجموع قبل الخصم</dt><dd className="admin-mono">{formatCurrency(s.subtotal, digits)}</dd></div>
         <div><dt>الخصم</dt><dd className="admin-mono">{formatCurrency(s.discountAmount, digits)}</dd></div>
         <div><dt>الإجمالي</dt><dd className="admin-mono">{formatCurrency(s.total, digits)}</dd></div>
@@ -82,7 +94,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
         {debt.data.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : <ul>{debt.data.payments.map((p) => <li key={p.id}>{when(p.createdAt, timezone)} · {formatCurrency(p.amount, digits)}</li>)}</ul>}
       </div>}
       <InvoiceSheet sale={s} isCopy={copy} gaming={gaming} />
-      <button type="button" onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
+      <button type="button" disabled={printing} onClick={() => void print()}>طباعة الفاتورة (تُسجَّل في التدقيق)</button>
       {printMsg && <p role="status">{printMsg}</p>}
       {printErr && <p role="alert" className="admin-login-error">{printErr}</p>}
     </>}

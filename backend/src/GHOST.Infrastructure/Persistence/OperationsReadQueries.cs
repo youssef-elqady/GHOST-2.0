@@ -73,7 +73,11 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
                 s.Segments.OrderByDescending(g => g.StartedAt).Select(g => (Guid?)g.DeviceId).FirstOrDefault(),
                 s.Segments.Count(),
                 _db.Sales.Any(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided),
-                s.NeedsReview && s.Status == SessionStatus.Active))
+                s.NeedsReview && s.Status == SessionStatus.Active,
+                s.Status == SessionStatus.Active ? null : s.Segments.Select(g => g.EndedAt).Max(),
+                _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => (Guid?)x.Id).FirstOrDefault(),
+                _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => x.InvoiceNumber).FirstOrDefault(),
+                _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => (decimal?)x.Total).FirstOrDefault()))
             .ToListAsync(ct);
         return new PagedResult<SessionSummaryDto>(items, page, pageSize, total);
     }

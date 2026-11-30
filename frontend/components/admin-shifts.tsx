@@ -8,13 +8,17 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { reconciliation } from '@/lib/reconciliation'
 import { cashCategoryLabel, cashDirectionLabel, cashTypeLabel } from '@/lib/labels'
 import { PageHeader } from '@/components/ui/page-header'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { formatDuration, hoursByStaff, shiftMs } from '@/lib/work-hours'
+import { formatCurrency, formatDigits, zonedMidnight, type DigitMode } from '@/lib/admin-format'
+import { getAttendanceShifts } from '@/lib/api-attendance'
+import { formatDuration, hoursByStaff, shiftMs, type ShiftSpan } from '@/lib/work-hours'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
 
 const PAGE_SIZE = 25
-const dayStart = (d: string) => d ? new Date(`${d}T00:00:00`).toISOString() : undefined
-const dayAfter = (d: string) => { if (!d) return undefined; const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
+/** Start of a calendar day (YYYY-MM-DD) on the venue's clock, not the browser's. */
+const dayStart = (d: string, timezone: string) => { if (!d) return undefined; const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day, timezone).toISOString() }
+const dayAfter = (d: string, timezone: string) => { if (!d) return undefined; const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day + 1, timezone).toISOString() }
+/** The per-shift attendance report is capped at 62 days; a bounded period inside that is read in one request. */
+const MAX_FAST_DAYS = 62
 /** Every shift opened in the period, all pages, so the per-employee totals do not depend on the page being shown. */
 async function allShifts(token: string, from?: string, to?: string) {
   const out: ApiShift[] = []
@@ -35,10 +39,14 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   const [status, setStatus] = useState(mode === 'cash' ? 'Closed' : '')
   const [fromDay, setFromDay] = useState('')
   const [toDay, setToDay] = useState('')
-  const fromIso = dayStart(fromDay)
-  const toIso = dayAfter(toDay)
+  const fromIso = dayStart(fromDay, timezone)
+  const toIso = dayAfter(toDay, timezone)
   const validPeriod = !fromDay || !toDay || fromDay <= toDay
-  const hours = useLoad<ApiShift[]>(() => mode === 'shifts' && validPeriod ? allShifts(token, fromIso, toIso) : Promise.resolve([]), [token, mode, fromIso, toIso, validPeriod])
+  const hours = useLoad<ShiftSpan[]>(() => {
+    if (mode !== 'shifts' || !validPeriod) return Promise.resolve([])
+    if (fromIso && toIso && Date.parse(toIso) - Date.parse(fromIso) <= MAX_FAST_DAYS * 86_400_000) return getAttendanceShifts(token, { from: fromIso, to: toIso })
+    return allShifts(token, fromIso, toIso)
+  }, [token, mode, fromIso, toIso, validPeriod])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t) }, [])
   const staffHours = hoursByStaff(hours.data ?? [], now)
