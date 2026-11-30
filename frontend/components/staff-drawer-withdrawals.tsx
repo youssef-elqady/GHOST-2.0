@@ -57,7 +57,7 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
     {error && <p role="alert" className="subheading">{error}</p>}
     {message && <p role="status" className="subheading">{message}</p>}
     {entries.length > 0 && <ul aria-label="ما سجلته في هذا الشيفت">
-      {entries.map((e) => <li key={e.id}><strong>{kindLabel(e)}</strong> · {money(e.amount)}{e.reason && e.reason !== 'سلفة' ? ` · ${e.reason}` : ''} · <small>{time(e.createdAt)}</small></li>)}
+      {entries.map((e) => <li key={e.id} className="withdrawal-row"><span><strong>{kindLabel(e)}</strong> · {money(e.amount)}</span><small>{e.reason && e.reason !== 'سلفة' ? `${e.reason} · ` : ''}{time(e.createdAt)}</small></li>)}
     </ul>}
   </section>
 }

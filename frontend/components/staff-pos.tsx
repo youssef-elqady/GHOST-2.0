@@ -28,6 +28,15 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [runningSessions, setRunningSessions] = useState<ApiSessionSummary[]>([])
   const [itemsRevision, setItemsRevision] = useState(0)
   const [itemBusy, setItemBusy] = useState(false)
+  const cartRef = useRef<HTMLElement | null>(null)
+  const [cartInView, setCartInView] = useState(false)
+  useEffect(() => {
+    const el = cartRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([entry]) => setCartInView(entry.isIntersecting), { threshold: 0.15 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
   const [received, setReceived] = useState('')
   const [receivedForReceipt, setReceivedForReceipt] = useState('')
@@ -189,7 +198,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       </div>)}
     </section>)}
     </div>
-    <section className="panel pos-cart" aria-label="سلة البيع">
+    <section ref={cartRef} className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
         <select value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
@@ -224,5 +233,6 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       </>}
     </section>
     </div>
+    {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : total + sessionItemsTotal)}</b></button>}
   </div>
 }

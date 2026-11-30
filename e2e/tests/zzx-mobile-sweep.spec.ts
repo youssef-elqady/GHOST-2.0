@@ -38,6 +38,12 @@ test('phone width: staff and admin screens', async ({ browser }) => {
     await page.getByRole('button', { name: re }).first().click({ timeout: 8000 })
     await page.waitForTimeout(400)
     await measure(page, `staff-${key}`)
+    if (key === 'pos') {
+      // Client-side cart only (nothing is saved): the floating cart bar must show on a phone.
+      await page.locator('button.pos-card:not([disabled])').first().click().catch(() => undefined)
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: 'test-results/mobile-pos-cart-bar.png' })
+    }
   }
   await ctx.close()
 
