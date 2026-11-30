@@ -2,10 +2,13 @@
 
 import { stockMovementLabel } from '@/lib/labels'
 import { useState } from 'react'
+import { Drawer, DrawerMore } from '@/components/drawer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
-import { SectionIcon } from '@/components/product-thumb'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
-import { ALL_CATEGORIES, sectionLabel, sectionOf } from '@/lib/categories'
+import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
@@ -19,6 +22,8 @@ const receiptStatus = (s: string) => s === 'Pending' ? 'بانتظار المر�
 export function AdminProducts({ token, digits, timezone }: Props) {
   const confirm = useConfirm()
   const [revision, setRevision] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const state = useLoad<ApiProduct[]>(() => listAllProducts(token, search.trim() || undefined), [token, revision, search])
   const [staffPriceFor, setStaffPriceFor] = useState<string | null>(null)
@@ -46,54 +51,59 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     if (await run(() => createProduct(token, { name: np.name.trim(), barcode: np.barcode.trim() || undefined, category: np.category.trim(), unit: np.unit.trim(), salePrice: Number(np.price), minStock: Number(np.minStock), trackStock: true }), 'تمت إضافة المنتج.')) setNp({ ...np, name: '', barcode: '', price: '' })
   }
   const items = state.data ?? []
+  const selected = items.find((p) => p.id === selectedId)
   return <div className="admin-page-content">
     <PageHeader title="المنتجات" description="كتالوج المنتجات والمخزون الحالي. تغيير السعر يُسجَّل في التدقيق مع السبب." />
-    <form aria-label="إضافة منتج" onSubmit={(e) => void addProduct(e)}>
+    <Button onClick={() => setAdding(!adding)}>{adding ? 'إغلاق الإضافة' : 'إضافة منتج'}</Button>
+    {adding && <form aria-label="إضافة منتج" onSubmit={(e) => void addProduct(e)}>
       <h2>إضافة منتج</h2>
-      <label>الاسم <input required maxLength={150} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /><small data-testid="name-counter">{np.name.length} / 150</small>{np.name.trim() !== '' && /^[0-9٠-٩\s.,-]+$/.test(np.name) && <small role="alert" style={{ color: '#b42318' }}>الاسم أرقام فقط. تأكد أنه اسم المنتج.</small>}</label>
+      <label>الاسم <input required maxLength={150} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /><small data-testid="name-counter">{np.name.length} / 150</small>{np.name.trim() !== '' && /^[0-9٠-٩\s.,-]+$/.test(np.name) && <small role="alert" className="calm-danger">الاسم أرقام فقط. تأكد أنه اسم المنتج.</small>}</label>
       <label>الباركود (اختياري) <input dir="ltr" maxLength={64} value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
       <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
       <label>وحدة البيع <select required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })}>{['قطعة', 'زجاجة', 'علبة', 'كوب', 'كيس', 'كرتونة'].map((u) => <option key={u} value={u}>{u}</option>)}</select><small>تُقاس بها الكمية، مثل قطعة أو زجاجة. عدد الوحدات يُسجَّل عند التوريد.</small></label>
-      <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} />{np.price.trim() !== '' && !(Number(np.price) >= 0) && <small role="alert" style={{ color: '#b42318' }}>اكتب سعرًا صحيحًا بالأرقام.</small>}</label>
-      <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} />{!(Number(np.minStock) >= 0) && <small role="alert" style={{ color: '#b42318' }}>اكتب عددًا صحيحًا لا يقل عن صفر.</small>}</label>
+      <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} />{np.price.trim() !== '' && !(Number(np.price) >= 0) && <small role="alert" className="calm-danger">اكتب سعرًا صحيحًا بالأرقام.</small>}</label>
+      <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} />{!(Number(np.minStock) >= 0) && <small role="alert" className="calm-danger">اكتب عددًا صحيحًا لا يقل عن صفر.</small>}</label>
       <button type="submit" disabled={busy || !validNew}>إضافة</button>
-    </form>
+    </form>}
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
-    {message && <p role="status">{message}</p>}
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {!selected && message && <p role="status">{message}</p>}
+    {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {!state.loading && !state.error && items.length === 0 && <p>لا توجد منتجات.</p>}
+    {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد منتجات" description="غيّر البحث أو أضف منتجًا جديدًا." />}
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
-    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">المنتج</th><th scope="col">الباركود</th><th scope="col">الفئة</th><th scope="col">سعر البيع</th><th scope="col">تكلفة الشراء</th><th scope="col">ربح القطعة</th><th scope="col">الهامش</th><th scope="col">ستاف</th><th scope="col">المخزون</th><th scope="col">الحالة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
-      <tbody>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <tr key={p.id}>
-                <td><span className="cell-with-thumb"><SectionIcon id={sectionOf(p.category, p.name)} size={16} />{p.name}</span></td><td className="admin-mono">{p.barcode ?? '—'}</td><td>{p.category}<small className="cell-sub">{sectionLabel(sectionOf(p.category, p.name))}</small></td><td className="admin-mono">{formatCurrency(p.salePrice, digits)}</td>
-        <td className="admin-mono" data-testid="product-cost">{p.avgCost > 0 ? formatCurrency(p.avgCost, digits) : 'بدون تكلفة'}</td>
-        <td className="admin-mono" data-testid="product-profit" style={p.avgCost > 0 && p.salePrice > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? formatCurrency(p.salePrice - p.avgCost, digits) : '—'}</td>
-        <td className="admin-mono" data-testid="product-margin" style={p.avgCost > 0 && p.salePrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.avgCost > 0 && p.salePrice > 0 ? `${formatDigits(String(Math.round(((p.salePrice - p.avgCost) / p.salePrice) * 10000) / 100), digits)}%` : '—'}</td>
-        <td className="admin-mono" data-testid="product-staff-price" style={p.staffPrice != null && p.avgCost > 0 && p.staffPrice < p.avgCost ? { color: '#b44b4b', fontWeight: 600 } : undefined}>{p.staffPrice != null ? formatCurrency(p.staffPrice, digits) : '—'}</td>
-        <td>{p.trackStock ? formatDigits(String(p.stockQuantity), digits) : 'غير متتبع'}</td><td>{productStatus(p.status)}</td>
-        <td className="product-actions-cell">
-          <button type="button" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</button>{' '}
-          <button type="button" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</button>{' '}
-          <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.' })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</button>{' '}
-          <button type="button" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</button>
+    <div>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <article key={p.id} className="calm-device-row">
+      <strong>{p.name}</strong><Badge tone={p.status === 'Disabled' ? 'danger' : p.status !== 'Active' ? 'warning' : 'success'}>{productStatus(p.status)}</Badge>
+      <span className="calm-device-rate">{formatCurrency(p.salePrice, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(p.id); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>تفاصيل</Button>
+    </article>)}</div>
+    {selected && <Drawer title={selected.name} onClose={() => { setSelectedId(null); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>
+      {message && <p role="status">{message}</p>}{error && <p role="alert" className="calm-danger">{error}</p>}
+      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd>{formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}</dd></div></dl>
+      <DrawerMore><dl className="calm-detail-list"><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
+        <div><dt>ربح القطعة</dt><dd data-testid="product-profit" className={selected.avgCost > 0 && selected.salePrice > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? formatCurrency(selected.salePrice - selected.avgCost, digits) : '—'}</dd></div>
+        <div><dt>الهامش</dt><dd data-testid="product-margin" className={selected.avgCost > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? `${formatDigits(String(Math.round(((selected.salePrice - selected.avgCost) / selected.salePrice) * 10000) / 100), digits)}%` : '—'}</dd></div>
+        <div><dt>سعر الستاف</dt><dd data-testid="product-staff-price" className={selected.staffPrice != null && selected.avgCost > 0 && selected.staffPrice < selected.avgCost ? 'calm-danger' : ''}>{selected.staffPrice != null ? formatCurrency(selected.staffPrice, digits) : '—'}</dd></div>
+      </dl></DrawerMore>
+      <div className="calm-device-fields">{[selected].map((p) => <div key={p.id}>
+          <Button variant="secondary" size="sm" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</Button>{' '}
+          <Button variant="secondary" size="sm" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</Button>{' '}
+          <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.' })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</Button>{' '}
+          <Button variant="secondary" size="sm" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</Button>
           {staffPriceFor === p.id && <div>
             <label>سعر الستاف <input inputMode="decimal" value={staffPrice} onChange={(e) => setStaffPrice(e.target.value)} aria-label={`سعر الستاف ${p.name}`} placeholder="فاضي يعني سعر البيع" /></label>{' '}
-            <button type="button" disabled={busy || (staffPrice.trim() !== '' && !(Number(staffPrice) >= 0))} onClick={() => void run(() => setProductStaffPrice(token, p.id, staffPrice.trim() === '' ? null : Number(staffPrice)), 'تم حفظ سعر الستاف.').then((ok) => { if (ok) setStaffPriceFor(null) })}>حفظ</button>
+            <Button variant="secondary" size="sm" disabled={busy || (staffPrice.trim() !== '' && !(Number(staffPrice) >= 0))} onClick={() => void run(() => setProductStaffPrice(token, p.id, staffPrice.trim() === '' ? null : Number(staffPrice)), 'تم حفظ سعر الستاف.').then((ok) => { if (ok) setStaffPriceFor(null) })}>حفظ</Button>
           </div>}
           {priceFor === p.id && <div>
             <label>السعر الجديد <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} aria-label={`سعر ${p.name}`} /></label>{' '}
             <label>السبب <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label={`سبب تغيير سعر ${p.name}`} /></label>{' '}
-            <button type="button" disabled={busy || !reason.trim() || !(Number(price) >= 0) || price.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير السعر', message: `تغيير سعر ${p.name} إلى ${price}؟`, confirmLabel: 'حفظ السعر' })) void run(() => setProductPrice(token, p.id, Number(price), reason.trim()), 'تم حفظ السعر.').then((ok) => { if (ok) setPriceFor(null) }) }}>حفظ</button>
+            <Button variant="secondary" size="sm" disabled={busy || !reason.trim() || !(Number(price) >= 0) || price.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير السعر', message: `تغيير سعر ${p.name} إلى ${price}؟`, confirmLabel: 'حفظ السعر' })) void run(() => setProductPrice(token, p.id, Number(price), reason.trim()), 'تم حفظ السعر.').then((ok) => { if (ok) setPriceFor(null) }) }}>حفظ</Button>
           </div>}
-        </td>
-      </tr>)}</tbody>
-    </table></div>}
-    {moves && <div><h2>حركات المخزون</h2>{moves.rows.length === 0 ? <p>لا توجد حركات.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
+      </div>)}</div>
+    {moves && moves.id === selected.id && <div><h2>حركات المخزون</h2>{moves.rows.length === 0 ? <p>لا توجد حركات.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">التغير</th><th scope="col">الرصيد بعد</th><th scope="col">السبب</th></tr></thead>
-      <tbody>{moves.rows.map((m) => <tr key={m.id}><td>{when(m.createdAt, timezone)}</td><td>{stockMovementLabel(m.type)}{(m.correctedQuantity ?? 0) > 0 && <small className="subheading" style={{ display: 'block' }}>تم التصحيح · خُصم {formatDigits(String(m.correctedQuantity), digits)} من الكمية الأصلية</small>}</td><td>{formatDigits(String(m.qtyDelta), digits)}</td><td>{formatDigits(String(m.balanceAfter), digits)}</td><td>{m.reason}</td></tr>)}</tbody>
+      <tbody>{moves.rows.map((m) => <tr key={m.id}><td>{when(m.createdAt, timezone)}</td><td>{stockMovementLabel(m.type)}{(m.correctedQuantity ?? 0) > 0 && <small className="subheading calm-block">تم التصحيح · خُصم {formatDigits(String(m.correctedQuantity), digits)} من الكمية الأصلية</small>}</td><td>{formatDigits(String(m.qtyDelta), digits)}</td><td>{formatDigits(String(m.balanceAfter), digits)}</td><td>{m.reason}</td></tr>)}</tbody>
     </table></div>}</div>}
+    </Drawer>}
+
   </div>
 }
 

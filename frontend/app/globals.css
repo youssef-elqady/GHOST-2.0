@@ -824,3 +824,4 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .calm-detail-list{margin:0;display:grid;gap:18px}.calm-detail-list>div{display:grid;gap:6px}.calm-detail-list dt{color:var(--muted);font-size:13px}.calm-detail-list dd{margin:0;overflow-wrap:anywhere;line-height:1.7}
 .calm-invoice-lines{list-style:none;padding:0;margin:0 0 20px}.calm-invoice-lines>li{padding:14px 0;border-bottom:1px solid var(--line)}.calm-invoice-lines p{color:var(--muted);line-height:1.7}
 .calm-history-list{list-style:none;margin:0;padding:0}
+.calm-danger{color:var(--red);font-weight:600}.calm-block{display:block}
