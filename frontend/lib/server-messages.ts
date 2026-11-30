@@ -1,5 +1,18 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^A customer name is required when the received amount/, 'اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'],
+  [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح شيفتًا أولًا.'],
+  [/^A debt payment must be greater than zero/, 'مبلغ السداد يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
+  [/^Debt was not found/, 'الدين غير موجود.'],
+  [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
+  [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],
+  [/^The invoice, the shift and the acting user are required/, 'بيانات السداد ناقصة. أعد المحاولة.'],
+  [/^The note cannot exceed/, 'الملاحظة طويلة جدًا.'],
+  [/^The payment is more than the remaining debt/, 'المبلغ أكبر من المتبقي من الدين.'],
+  [/^The received amount can have at most two decimal places/, 'المبلغ المستلم يقبل خانتين عشريتين فقط.'],
+  [/^The received amount cannot be negative/, 'المبلغ المستلم لا يمكن أن يكون أقل من صفر.'],
+  [/^This debt is already settled/, 'هذا الدين مسدد بالكامل.'],
+  [/^This invoice was refunded, so its debt is cancelled/, 'هذه الفاتورة مرتجعة، فالدين ملغى.'],
   [/^A closing reason is required when there is a cash difference/, 'يوجد عجز في النقدية. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
   [/^Closing reason required: the counted cash is below the required amount/, 'النقدية المعدودة أقل من المطلوب. اكتب السبب في خانة سبب الفرق ثم أغلق الشيفت.'],
   [/^The drawer does not hold enough cash/, 'الدرج لا يحتوي على هذا المبلغ.'],
