@@ -137,12 +137,16 @@ Checks at combined HEAD: tsc 0; eslint 0 warnings; 58/58 tests; build OK. Mocked
 
 `Status` (admin-common) keeps the "جارٍ التحميل…" text and aria-live and adds three decorative skeleton bars (aria-hidden, shimmer disabled under prefers-reduced-motion). Every admin screen using `Status` gets it. No data or timing change. Checks: tsc 0; eslint 0; 58/58; build OK. Mocked Chrome 1366x768 with a delayed attendance request: before/after loading state compared. NOT VERIFIED: screens that do not use `Status` (custom loading text, e.g. POS "جاري تحميل المنتجات…", staff screens), dark/1920 for skeletons.
 
+## Phase 5: success toasts (first consumer: admin Expenses)
+
+New `components/toast.tsx` (`ToastProvider` in the root layout, `useToast().success(text)`): non-blocking, role=status aria-live=polite, at most 3 shown, auto-dismiss after 6 seconds, manual close button, bottom-left on RTL desktop. No actions and no Undo. It is called only after the awaited request succeeded. Admin Expenses `run()` (expense, consumption, salary, reversal) now toasts success instead of an inline alert that sat at the top of a long page, and its failure alert now carries collapsed `ErrorDetails` (raw server text, rendered as text). Checks: tsc 0; eslint 0; 58/58; build OK. Mocked Chrome 1366x768: salary save toasts once, close button works, failure shows alert plus collapsed raw details with HTML kept literal, no toast on failure, exactly one PUT each. NOT VERIFIED: toast on any other screen (not wired yet), dark, 1920, real API, reduced-motion (no animation used), stacking of three toasts in a browser.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
-Unknown-error details (`ErrorDetails`) consumers still missing in: admin-device-manager, admin-expenses, admin-suppliers, admin-tasks, admin-outage-review, admin-business-day, admin-intake-report, admin-login, staff-* components and POS/mutation catch blocks (they show messages without raw details).
+Unknown-error details (`ErrorDetails`) consumers still missing in: admin-device-manager, admin-suppliers, admin-tasks, admin-outage-review, admin-business-day, admin-intake-report, admin-login, staff-* components and POS/mutation catch blocks (they show messages without raw details).
 Skeletons: only `Status` users; custom loaders remain text-only.
-Honest success feedback (toasts or inline confirmations after mutations): not started; no shared toast component exists.
+Success toasts: component built and wired only to admin Expenses; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
 Quick jump (optional): not started.
 Resilience patch (ghost-frontend-resilience.patch and test): never received; auth untouched.
 Backend-needed list: see the earlier section; full sessions segments and pauses still missing from list data.

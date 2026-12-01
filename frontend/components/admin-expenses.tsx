@@ -5,6 +5,9 @@ import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { useLoad } from '@/components/admin-common'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import {
   getExpenseCategories,
@@ -53,7 +56,8 @@ export function AdminExpenses({ token, digits }: Props) {
   const [salaryForm, setSalaryForm] = useState({ staffUserId: '', amount: '' })
   const [takeForm, setTakeForm] = useState({ staffUserId: '', productId: '', quantity: '1' })
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string; details?: string } | null>(null)
+  const toast = useToast()
   const [reversing, setReversing] = useState<{ id: string; reason: string } | null>(null)
   const [reload, setReload] = useState(0)
 
@@ -86,11 +90,11 @@ export function AdminExpenses({ token, digits }: Props) {
     setBusy(true); setMessage(null)
     try {
       await action()
-      setMessage({ tone: 'good', text: ok })
+      toast.success(ok)
       setReload((x) => x + 1)
       return true
     } catch (error) {
-      setMessage({ tone: 'bad', text: error instanceof Error ? error.message : 'تعذر تنفيذ العملية.' })
+      setMessage({ tone: 'bad', text: error instanceof Error ? error.message : 'تعذر تنفيذ العملية.', details: rawErrorDetails(error) })
       return false
     } finally {
       setBusy(false)
@@ -135,7 +139,7 @@ export function AdminExpenses({ token, digits }: Props) {
     <div className="admin-page-content">
       <PageHeader title="المصروفات والمرتبات" description="كل مبلغ يخرج من المكان تحت بند: مرتبات، إيجار، صيانة، مستلزمات أو بند تكتبه." />
 
-      {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}>{message.text}</Alert>}
+      {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}><div>{message.text}<ErrorDetails text={message.details} /></div></Alert>}
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
       <div className="admin-table-tools" style={{ marginTop: 12 }}>
