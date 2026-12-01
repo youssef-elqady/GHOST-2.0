@@ -157,6 +157,10 @@ Admin Users (create staff, reset password, activate/deactivate) and Settings act
 
 Admin Tasks (assign, cancel) toast after verified success; failures show the alert with collapsed raw `ErrorDetails`. Checks: tsc 0; eslint 0; 58/58; build OK. Mocked Chrome: assigning a task toasts "تم تكليف الموظف بالمهمة." with one POST; a 500 shows alert plus collapsed raw text, no toast, one POST. NOT VERIFIED: cancel task in a browser, dark/1920, real API.
 
+## Phase 5: toast and raw details for Debts
+
+`admin-debts.tsx`: a recorded debt payment now shows a toast after the API succeeds; the inline `debt-ok` paragraph is removed (no e2e spec references it; `zz13-debt.spec.ts` is API-only). A failure renders inside the open debt panel with collapsed raw details. Idempotency key handling and amount validation are unchanged. Evidence (mocked Chrome, not real API): success shows one POST with amount 25 and an idempotency key, one toast; a 500 shows the alert in the panel, no toast, one POST. NOT VERIFIED: dark/1920, real API, e2e. Known risk: existing Playwright specs assert inline success text on other converted screens (aaa-business-day, zz-expenses, sale, users); e2e has not been run, no spec was changed.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.

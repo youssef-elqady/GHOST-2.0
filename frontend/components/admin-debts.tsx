@@ -8,6 +8,9 @@ import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getDebt, getDebts, recordDebtPayment, type DebtRow } from '@/lib/api-debts'
 import { newIdempotencyKey } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -23,7 +26,8 @@ export function AdminDebts({ token, digits, timezone }: Props) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [ok, setOk] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const keyRef = useRef(newIdempotencyKey())
   const m = (v: number) => formatCurrency(v, digits)
 
@@ -32,7 +36,7 @@ export function AdminDebts({ token, digits, timezone }: Props) {
 
   async function pay(row: DebtRow, e: React.FormEvent) {
     e.preventDefault()
-    setError(''); setOk('')
+    setError(''); setErrorDetails(undefined)
     const value = parseMoney(amount)
     if (!Number.isFinite(value) || value <= 0) { setError('اكتب المبلغ بالأرقام، وبقيمة أكبر من صفر.'); return }
     if (value > row.remaining) { setError(`المبلغ أكبر من المتبقي (${m(row.remaining)}).`); return }
@@ -40,10 +44,10 @@ export function AdminDebts({ token, digits, timezone }: Props) {
     try {
       await recordDebtPayment(token, row.saleId, { amount: value, note: note.trim() || undefined, idempotencyKey: keyRef.current })
       keyRef.current = newIdempotencyKey()
-      setOk(`تم تسجيل ${m(value)} من ${row.customerName}. دخل المبلغ في درج الشيفت المفتوح.`)
+      toast.success(`تم تسجيل ${m(value)} من ${row.customerName}. دخل المبلغ في درج الشيفت المفتوح.`)
       setAmount(''); setNote('')
       setTick((t) => t + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل السداد. يمكنك المحاولة مرة أخرى دون خطر التكرار.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل السداد. يمكنك المحاولة مرة أخرى دون خطر التكرار.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
 
@@ -57,8 +61,6 @@ export function AdminDebts({ token, digits, timezone }: Props) {
       </select>
     </div>
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
-    {ok && <p role="status" data-testid="debt-ok">{ok}</p>}
     {data && <>
       <div className="admin-stat-grid admin-stat-grid--three">
         <div className="admin-stat-card ui-card"><p>إجمالي المستحق على العملاء</p><strong className="admin-mono" data-testid="debt-total">{m(data.totalOutstanding)}</strong></div>
@@ -70,11 +72,12 @@ export function AdminDebts({ token, digits, timezone }: Props) {
           <td><strong>{x.customerName}</strong></td><td className="admin-mono"><Link href={`/admin/sales/${x.saleId}`}>{x.invoiceNumber}</Link></td><td>{x.cashierName ?? '—'}</td><td>{when(x.createdAt, timezone)}</td>
           <td className="admin-mono">{m(x.amount)}</td><td className="admin-mono">{m(x.paid)}</td><td className="admin-mono"><strong>{m(x.remaining)}</strong></td>
           <td>{statusLabel[x.status] ?? x.status}</td>
-          <td><button type="button" className="admin-secondary-button" onClick={() => { setOpenId(openId === x.saleId ? '' : x.saleId); setOk(''); setError('') }}>{openId === x.saleId ? 'إخفاء' : 'تفاصيل وسداد'}</button></td>
+          <td><button type="button" className="admin-secondary-button" onClick={() => { setOpenId(openId === x.saleId ? '' : x.saleId); setError(''); setErrorDetails(undefined) }}>{openId === x.saleId ? 'إخفاء' : 'تفاصيل وسداد'}</button></td>
         </tr>)}</tbody></table></div>}
     </>}
     {openId && detail.data && <div className="panel" data-testid="debt-detail" style={{ marginTop: 16 }}>
       <div className="panel-heading"><div><h2>{detail.data.debt.customerName}</h2><p>فاتورة {detail.data.debt.invoiceNumber} · المتبقي {m(detail.data.debt.remaining)}</p></div></div>
+      {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
       {detail.data.debt.remaining > 0 && <form className="admin-table-tools no-print" onSubmit={(e) => void pay(detail.data!.debt, e)} aria-label="تسجيل سداد دين">
         <label className="admin-filter">المبلغ المستلم (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ سداد الدين" /></label>
         <label className="admin-filter">ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" aria-label="ملاحظة السداد" /></label>
