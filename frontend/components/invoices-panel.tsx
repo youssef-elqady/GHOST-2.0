@@ -81,9 +81,9 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       <div className="panel-heading"><div><h2>الفواتير</h2><p>{isAdmin ? 'كل الفواتير' : 'فواتيرك'}</p></div></div>
       {!selected && error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
       {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <Empty title="لا توجد فواتير" description="تظهر الفواتير هنا بعد إتمام البيع." />) : sales.map((s) => (
-        <div key={s.id} className={`calm-device-row${invoiceFlag(s) ? ` invoice-flag-${invoiceFlag(s)}` : ''}`}>
+        <div key={s.id} className={`invoice-row${invoiceFlag(s) ? ` invoice-flag-${invoiceFlag(s)}` : ''}`}>
           <strong><bdi>{s.invoiceNumber}</bdi></strong><Badge tone={s.status === 'Paid' ? 'success' : ['Refunded', 'Voided'].includes(s.status) ? 'danger' : 'warning'}>{statusAr[s.status] ?? 'حالة غير معروفة'}</Badge>
-          {(() => { const f = invoiceFlag(s); return f ? <Badge tone="warning">{invoiceFlagLabel[f]}</Badge> : null })()}
+          {(() => { const f = invoiceFlag(s); return <span className="invoice-flag-slot">{f ? <Badge tone="warning">{invoiceFlagLabel[f]}</Badge> : null}</span> })()}
           {isAdmin ? <span className="calm-device-rate">{money(s.total)}</span> : <time className="calm-device-rate" dateTime={s.createdAt}>{when(s.createdAt)}</time>}
           <Button variant="secondary" size="sm" onClick={() => setSelectedId(s.id)}>تفاصيل</Button>
         </div>
