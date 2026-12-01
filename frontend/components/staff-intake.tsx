@@ -7,6 +7,9 @@ import { Alert } from '@/components/ui/alert'
 import { correctIntake, createProduct, createStockReceipt, listAllProducts, getProductMovements, listStockReceipts, newIdempotencyKey, type ApiProduct, type ApiReceipt, type ApiStockMovement } from '@/lib/ghost-api'
 import { parseMoney, formatMoney as money } from '@/lib/money'
 import { getSupplierNames } from '@/lib/api-suppliers'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -28,7 +31,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [invoiceRef, setInvoiceRef] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [error, setError] = useState('')
   const [movements, setMovements] = useState<ApiStockMovement[]>([])
   const [corrQty, setCorrQty] = useState<Record<string, string>>({})
@@ -37,7 +41,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [np, setNp] = useState({ name: '', category: '', unit: 'قطعة', barcode: '' })
   async function addNewProduct(e: FormEvent) {
     e.preventDefault()
-    setError(''); setMessage('')
+    setError(''); setErrorDetails(undefined)
     if (!np.name.trim() || !np.category.trim() || !np.unit.trim()) { setError('اكتب اسم المنتج وفئته ووحدته.'); return }
     const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
     const dup = products.find((x) => norm(x.name) === norm(np.name) || (np.barcode.trim() !== '' && x.barcode === np.barcode.trim()))
@@ -48,8 +52,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       setNp({ name: '', category: '', unit: 'قطعة', barcode: '' })
       setKey((k) => k + 1)
       setProductId(created.id)
-      setMessage('تمت إضافة المنتج. اختر كميته وتكلفته أدناه. سعر البيع يحدده المدير قبل أن يمكن بيعه.')
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إضافة المنتج.') }
+      toast.success('تمت إضافة المنتج. اختر كميته وتكلفته أدناه. سعر البيع يحدده المدير قبل أن يمكن بيعه.')
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إضافة المنتج.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
   // One key per delivery. A retry of the same content (timeout, double tap) reuses it so the server records it once.
@@ -66,14 +70,14 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const loadMovements = useCallback(async (id: string) => {
     if (!id) { setMovements([]); return }
     try { setMovements((await getProductMovements(token, id)).filter((m) => m.type === 'Purchase')) }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.'); setErrorDetails(rawErrorDetails(e)) }
   }, [token])
 
   useEffect(() => { const t = setTimeout(() => { void loadMovements(productId) }, 0); return () => clearTimeout(t) }, [productId, loadMovements, key])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setError(''); setMessage('')
+    setError(''); setErrorDetails(undefined)
     const q = parseMoney(quantity); const c = parseMoney(unitCost)
     if (!shiftId) { setError('افتح شيفت أولًا لتسجيل التوريد.'); return }
     if (!productId) { setError('اختر المنتج.'); return }
@@ -96,16 +100,16 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       const r = await createStockReceipt(token, { shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c }] })
       receiptKeyRef.current = null
       const added = products.find((x) => x.id === productId)
-      setMessage(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار موافقة الأدمن', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
+      toast.success(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار موافقة الأدمن', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       setQuantity(''); setUnitCost(''); setInvoiceRef(''); setNotes('')
       setKey((k) => k + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل التوريد.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل التوريد.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
 
   async function correct(m: ApiStockMovement) {
-    setError(''); setMessage('')
+    setError(''); setErrorDetails(undefined)
     const q = Number(corrQty[m.id]); const reason = (corrReason[m.id] ?? '').trim()
     if (!(q > 0)) { setError('اكتب الكمية المراد خصمها.'); return }
     if (q > m.qtyDelta - (m.correctedQuantity ?? 0)) { setError(`لا يمكن خصم أكثر من الكمية الموردة (${qty(m.qtyDelta - (m.correctedQuantity ?? 0))}).`); return }
@@ -113,10 +117,10 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     setBusy(true)
     try {
       await correctIntake(token, m.id, q, reason, shiftId ?? undefined)
-      setMessage('تم تسجيل التصحيح كحركة مرتبطة. الحركة الأصلية لم تتغير ولا يوجد رد نقدي تلقائي.')
+      toast.success('تم تسجيل التصحيح كحركة مرتبطة. الحركة الأصلية لم تتغير ولا يوجد رد نقدي تلقائي.')
       setCorrQty((p) => ({ ...p, [m.id]: '' })); setCorrReason((p) => ({ ...p, [m.id]: '' }))
       setKey((k) => k + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر التصحيح.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر التصحيح.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
 
@@ -124,8 +128,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     <section className="panel" aria-label="توريد المخزون">
       <div className="panel-heading"><div><h2>توريد المخزون</h2><p>سجّل البضاعة المستلمة. لا يمكن تعديل أو حذف أي توريد، والتصحيح يتم بحركة مرتبطة بسبب.</p></div></div>
       {!shiftId && <Alert variant="warning">لا يمكن تسجيل توريد قبل فتح الشيفت، لأن التوريد يُسجَّل على الشيفت المفتوح. {onOpenShift && <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك الآن ←</button>} يمكنك إضافة منتج جديد بدون شيفت.</Alert>}
-      {error && <Alert variant="warning">{error}</Alert>}
-      {message && <Alert variant="success">{message}</Alert>}
+      {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
       <details className="intake-details">
         <summary><Plus size={16} /> منتج جديد غير موجود في القائمة؟</summary>
         <form className="intake-new" aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
