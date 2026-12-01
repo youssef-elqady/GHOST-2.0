@@ -25,6 +25,7 @@ public sealed class WorkersController : ControllerBase
     public sealed record CreateWorkerRequest(string? Name);
     public sealed record WithdrawalRequest(Guid WorkerId, decimal Amount, string? Note, string? IdempotencyKey);
     public sealed record WageRequest(decimal DailyWage, string? EffectiveFrom);
+    public sealed record ReverseRequest(string? Reason);
     public sealed record DaysRequest(string? Month, decimal DaysWorked);
 
     [HttpGet("api/workers")]
@@ -47,6 +48,15 @@ public sealed class WorkersController : ControllerBase
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var result = await _handler.RecordWithdrawalAsync(new RecordWorkerWithdrawalCommand(request.WorkerId, request.Amount, userId, request.Note, request.IdempotencyKey), ct);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost("api/worker-withdrawals/{withdrawalId:guid}/reverse")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Reverse(Guid withdrawalId, [FromBody] ReverseRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _handler.ReverseWithdrawalAsync(withdrawalId, request.Reason, adminId, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
     }
 
     [HttpGet("api/worker-withdrawals/mine")]

@@ -40,7 +40,9 @@ public sealed class SalesController : ControllerBase
         CheckoutDiscount? Discount,
         string? IdempotencyKey,
         decimal? AmountReceived = null,
-        string? CustomerName = null);
+        string? CustomerName = null,
+        Guid? CustomerId = null,
+        bool SpecialPrice = false);
 
     /// <summary>Whole-invoice refund. ReturnToStock is false unless the Admin explicitly confirms the goods came back and can be sold. CashShiftId is optional and only checked against the Admin's own open shift.</summary>
     public sealed record RefundRequest(string? Reason, bool ReturnToStock = false, Guid? CashShiftId = null);
@@ -66,7 +68,9 @@ public sealed class SalesController : ControllerBase
                     : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
                 request.IdempotencyKey,
                 request.AmountReceived,
-                request.CustomerName),
+                request.CustomerName,
+                request.CustomerId,
+                request.SpecialPrice),
             cancellationToken);
 
         return result.IsSuccess

@@ -858,3 +858,4 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .worker-figures{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.worker-edit{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.worker-edit input{min-height:34px;width:160px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit}
 .special-edit-row{grid-template-columns:minmax(0,1fr) minmax(0,150px) 130px auto;direction:rtl}.special-edit-row>*{min-width:0}.special-edit-row input{width:100%;box-sizing:border-box}
 .special-use-row{direction:rtl}.special-use-row>*{min-width:0}
+.invoice-row.invoice-flag-special{border-color:#0d9488;background:color-mix(in srgb,#14b8a6 12%,var(--card));border-inline-start:5px solid #0d9488}

@@ -8,7 +8,9 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 {
     public void Configure(EntityTypeBuilder<Session> builder)
     {
-        builder.ToTable("Sessions");
+        builder.ToTable("Sessions", table => table.HasCheckConstraint("CK_Sessions_Special_Beneficiary", "[UsesSpecialPrice] = 0 OR [SpecialCustomerId] IS NOT NULL"));
+        builder.Property(x => x.UsesSpecialPrice).HasDefaultValue(false);
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.SpecialCustomerId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasKey(s => s.Id);
 

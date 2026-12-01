@@ -78,6 +78,13 @@ public sealed class Device : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>The special hourly rate for this play type, or null when the admin has not set one.</summary>
+    public decimal? GetSpecialRate(PlayType playType)
+    {
+        EnsureActive();
+        return _rates.FirstOrDefault(rate => rate.PlayType == playType)?.SpecialHourlyRate;
+    }
+
     public decimal GetRate(PlayType playType)
     {
         EnsureActive();

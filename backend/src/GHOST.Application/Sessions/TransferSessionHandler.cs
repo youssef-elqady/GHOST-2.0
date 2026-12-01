@@ -76,7 +76,10 @@ public sealed class TransferSessionHandler
 
         try
         {
-            var appliedRate = destination.GetRate(command.PlayType);
+            // A session that started at the special rate keeps it on the new device when that device has one; otherwise the normal rate.
+            var appliedRate = session.UsesSpecialPrice
+                ? destination.GetSpecialRate(command.PlayType) ?? destination.GetRate(command.PlayType)
+                : destination.GetRate(command.PlayType);
 
             // Apply all three domain changes in one unit of work. The database
             // uniqueness constraints protect against concurrent transfers/starts.

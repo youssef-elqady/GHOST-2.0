@@ -5,4 +5,5 @@ namespace GHOST.Application.Sessions.StartSession;
 public sealed record StartSessionCommand(
     Guid ShiftId,
     Guid DeviceId,
-    PlayType PlayType);
+    PlayType PlayType,
+    Guid? SpecialCustomerId = null);

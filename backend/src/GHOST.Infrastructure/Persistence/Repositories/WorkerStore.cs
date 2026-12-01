@@ -24,13 +24,20 @@ public sealed class WorkerStore : IWorkerStore
     public Task<WorkerWithdrawal?> GetWithdrawalByKeyAsync(Guid userId, string key, CancellationToken cancellationToken = default)
         => _db.WorkerWithdrawals.AsNoTracking().FirstOrDefaultAsync(w => w.CreatedById == userId && w.IdempotencyKey == key, cancellationToken);
 
+    public Task<WorkerWithdrawal?> GetWithdrawalAsync(Guid id, CancellationToken cancellationToken = default)
+        => _db.WorkerWithdrawals.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+
+    public Task<bool> IsReversedAsync(Guid withdrawalId, CancellationToken cancellationToken = default)
+        => _db.WorkerWithdrawals.AsNoTracking().AnyAsync(w => w.ReversalOfId == withdrawalId, cancellationToken);
+
     public async Task AddWithdrawalAsync(WorkerWithdrawal withdrawal, CancellationToken cancellationToken = default)
         => await _db.WorkerWithdrawals.AddAsync(withdrawal, cancellationToken);
 
     public async Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid shiftId, Guid userId, CancellationToken cancellationToken = default)
         => await (from w in _db.WorkerWithdrawals.AsNoTracking()
                   join k in _db.Workers.AsNoTracking() on w.WorkerId equals k.Id
-                  where w.ShiftId == shiftId && w.CreatedById == userId
+                  where w.ShiftId == shiftId && w.CreatedById == userId && w.ReversalOfId == null
+                        && !_db.WorkerWithdrawals.Any(r => r.ReversalOfId == w.Id)
                   orderby w.CreatedAt descending
                   select new MyWorkerWithdrawalDto(w.Id, k.Name, w.Amount, w.Note, w.CreatedAt)).ToListAsync(cancellationToken);
 
@@ -52,7 +59,7 @@ public sealed class WorkerStore : IWorkerStore
 
     public async Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken = default)
         => (await _db.WorkerWithdrawals.AsNoTracking().Where(w => w.CreatedAt >= fromInclusive && w.CreatedAt < toExclusive)
-            .GroupBy(w => w.WorkerId).Select(g => new { g.Key, Sum = g.Sum(x => x.Amount) }).ToListAsync(cancellationToken))
+            .GroupBy(w => w.WorkerId).Select(g => new { g.Key, Sum = g.Sum(x => x.ReversalOfId == null ? x.Amount : -x.Amount) }).ToListAsync(cancellationToken))
             .ToDictionary(x => x.Key, x => x.Sum);
 
     public async Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly month, CancellationToken cancellationToken = default)

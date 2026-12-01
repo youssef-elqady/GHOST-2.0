@@ -22,6 +22,8 @@ public interface IWorkerStore
     Task<Worker?> FindByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default);
     Task AddAsync(Worker worker, CancellationToken cancellationToken = default);
     Task<WorkerWithdrawal?> GetWithdrawalByKeyAsync(Guid userId, string key, CancellationToken cancellationToken = default);
+    Task<WorkerWithdrawal?> GetWithdrawalAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<bool> IsReversedAsync(Guid withdrawalId, CancellationToken cancellationToken = default);
     Task AddWithdrawalAsync(WorkerWithdrawal withdrawal, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid shiftId, Guid userId, CancellationToken cancellationToken = default);
     Task<WorkerWage?> GetWageInForceAsync(Guid workerId, DateOnly onDay, CancellationToken cancellationToken = default);
@@ -137,6 +139,57 @@ public sealed class WorkersHandler
         {
             return Result<MyWorkerWithdrawalDto>.Failure("This withdrawal conflicts with an existing record. Refresh and try again.");
         }
+    }
+
+    /// <summary>
+    /// Admin only. Undoes one withdrawal with a reason: the cash goes back into the drawer of the original shift when that shift is
+    /// still open, otherwise into the one open shift. Appends a reversal row; the original stays as it was.
+    /// </summary>
+    public async Task<Result<bool>> ReverseWithdrawalAsync(Guid withdrawalId, string? reason, Guid adminUserId, CancellationToken cancellationToken = default)
+    {
+        if (adminUserId == Guid.Empty)
+            return Result<bool>.Failure("The acting user is required.");
+        if (string.IsNullOrWhiteSpace(reason))
+            return Result<bool>.Failure("A reason is required to reverse a withdrawal.");
+        var original = await _workers.GetWithdrawalAsync(withdrawalId, cancellationToken);
+        if (original is null || original.ReversalOfId is not null)
+            return Result<bool>.Failure("Withdrawal was not found.");
+        if (await _workers.IsReversedAsync(withdrawalId, cancellationToken))
+            return Result<bool>.Failure("This withdrawal was already reversed.");
+
+        var originalShift = await _shifts.GetWithCashAsync(original.ShiftId, cancellationToken);
+        Shift? target = originalShift is { Status: ShiftStatus.Open } ? originalShift : null;
+        if (target is null)
+        {
+            var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
+            if (open.Count != 1)
+                return Result<bool>.Failure("The original shift is closed and there is not exactly one open shift to take the cash back. Open a shift first.");
+            target = open[0];
+        }
+
+        try
+        {
+            var sourceId = Guid.NewGuid();
+            var worker = await _workers.GetAsync(original.WorkerId, cancellationToken);
+            var movement = target.RecordCash(
+                CashTransactionType.Adjustment,
+                CashDirection.In,
+                original.Amount,
+                adminUserId,
+                reason: $"إلغاء سحب عامل: {worker?.Name} - {reason.Trim()}",
+                category: "WorkerWithdrawalReversal",
+                sourceType: nameof(WorkerWithdrawal),
+                sourceId: sourceId,
+                idempotencyKey: $"worker-withdrawal-reversal:{original.Id}");
+            var row = WorkerWithdrawal.Reverse(original, target.Id, movement.Id, adminUserId, reason);
+            await _workers.AddWithdrawalAsync(row, cancellationToken);
+            _audit.Record(adminUserId, "Worker.WithdrawalReversed", "Worker", original.WorkerId.ToString(),
+                JsonSerializer.Serialize(new { withdrawalId = original.Id, amount = original.Amount, shiftId = target.Id, reason = reason.Trim() }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<bool>.Failure("This withdrawal was already reversed or the drawer changed. Refresh and try again."); }
+        return Result<bool>.Success(true);
     }
 
     /// <summary>The caller's own entries in the caller's open shift. Nothing about wages, balances or other people's entries.</summary>

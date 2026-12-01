@@ -65,6 +65,7 @@ public sealed class SaleItemConfiguration : IEntityTypeConfiguration<SaleItem>
 {
     public void Configure(EntityTypeBuilder<SaleItem> builder)
     {
+        builder.Property(x => x.NormalUnitPrice).HasColumnType("decimal(18,2)");
         builder.ToTable("SaleItems", table =>
         {
             table.HasCheckConstraint("CK_SaleItems_Quantity", "[Quantity] > 0");

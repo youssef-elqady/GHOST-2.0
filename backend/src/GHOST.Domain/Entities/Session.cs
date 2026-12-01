@@ -37,6 +37,23 @@ public sealed class Session : BaseEntity
 
     public DateTimeOffset StartedAt => CreatedAt;
 
+    /// <summary>True when the session started at the special hourly rate. Decided once at start and never changed afterwards.</summary>
+    public bool UsesSpecialPrice { get; private set; }
+
+    /// <summary>The person the special rate was given to. Required when UsesSpecialPrice.</summary>
+    public Guid? SpecialCustomerId { get; private set; }
+
+    /// <summary>Only valid on a session that has just been created, before it is saved.</summary>
+    public void MarkSpecialAtStart(Guid customerId)
+    {
+        if (customerId == Guid.Empty)
+            throw new BusinessRuleValidationException("A special rate needs the beneficiary's name.");
+        if (_segments.Count != 1 || UsesSpecialPrice)
+            throw new BusinessRuleValidationException("The special rate can only be set when the session starts.");
+        UsesSpecialPrice = true;
+        SpecialCustomerId = customerId;
+    }
+
     public IReadOnlyCollection<SessionSegment> Segments => _segments.AsReadOnly();
 
     private Session()

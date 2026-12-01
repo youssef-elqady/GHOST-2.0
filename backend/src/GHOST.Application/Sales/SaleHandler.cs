@@ -24,7 +24,9 @@ public sealed record CheckoutCommand(
     DiscountRequest? Discount,
     string? IdempotencyKey,
     decimal? AmountReceived = null,
-    string? CustomerName = null);
+    string? CustomerName = null,
+    Guid? CustomerId = null,
+    bool SpecialPrice = false);
 
 public sealed record SaleItemDto(
     string ItemType, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal);
@@ -46,7 +48,9 @@ public sealed record SaleDto(
     DateTimeOffset? PaidAt,
     IReadOnlyList<SaleItemDto> Items,
     decimal DebtAmount = 0m,
-    decimal RefundedAmount = 0m);
+    decimal RefundedAmount = 0m,
+    bool IsSpecialPrice = false,
+    Guid? CustomerId = null);
 
 public sealed record InvoicePrintDto(SaleDto Sale, bool IsCopy, string Label, GHOST.Application.Reads.SaleGamingDetailDto? Gaming = null);
 
@@ -62,6 +66,7 @@ public sealed class SaleHandler
     private readonly IRejectionAudit? _rejections;
     private readonly ISettingsRepository? _settings;
     private readonly ISessionItemRepository? _sessionItems;
+    private readonly GHOST.Application.Customers.ICustomerStore? _customers;
 
     public SaleHandler(
         ISaleRepository sales,
@@ -72,8 +77,10 @@ public sealed class SaleHandler
         IAuditTrail audit,
         IRejectionAudit? rejections = null,
         ISettingsRepository? settings = null,
-        ISessionItemRepository? sessionItems = null)
+        ISessionItemRepository? sessionItems = null,
+        GHOST.Application.Customers.ICustomerStore? customers = null)
     {
+        _customers = customers;
         _sessionItems = sessionItems;
         _settings = settings;
         _rejections = rejections;
@@ -127,6 +134,9 @@ public sealed class SaleHandler
         // A partial payment changes what the request means, so it is part of the fingerprint; a full payment keeps the old hash.
         if (command.AmountReceived is not null || !string.IsNullOrWhiteSpace(command.CustomerName))
             raw += FormattableString.Invariant($"|recv:{command.AmountReceived:0.##}|{(command.CustomerName ?? string.Empty).Trim()}");
+        // The beneficiary and the special flag change what the request means; plain requests keep the old hash.
+        if (command.CustomerId is not null || command.SpecialPrice)
+            raw += FormattableString.Invariant($"|cust:{command.CustomerId:N}|special:{command.SpecialPrice}");
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
@@ -158,6 +168,19 @@ public sealed class SaleHandler
 
         if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin)
             return Result<SaleDto>.Failure("Only an Admin can apply a discount.");
+
+        // The beneficiary / debtor is a person from the customers list. Prices are never taken from the request: a special
+        // price is read from the admin's list on the server, and only when the cashier ticked the box and named the person.
+        string? customerName = command.CustomerName;
+        if (command.SpecialPrice && command.CustomerId is null)
+            return Result<SaleDto>.Failure("A special price needs the beneficiary's name.");
+        if (command.CustomerId is { } pickedId)
+        {
+            var person = _customers is null ? null : await _customers.GetAsync(pickedId, cancellationToken);
+            if (person is null)
+                return Result<SaleDto>.Failure("The customer was not found.");
+            customerName = person.Name;
+        }
 
         var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
         if (shift is null)
@@ -217,7 +240,22 @@ public sealed class SaleHandler
                 discount,
                 command.IdempotencyKey,
                 command.AmountReceived,
-                command.CustomerName);
+                customerName,
+                command.CustomerId,
+                command.SpecialPrice);
+
+            // A debt typed by name only (older clients) is attached to a person on the customers list, so staff see it grouped.
+            if (sale.DebtAmount > 0 && sale.CustomerId is null && _customers is not null && !string.IsNullOrWhiteSpace(customerName))
+            {
+                var key = NameNormalizer.Fold(customerName);
+                var person = await _customers.FindByNormalizedNameAsync(key, cancellationToken);
+                if (person is null)
+                {
+                    person = Customer.Create(customerName, null, command.ActorUserId);
+                    await _customers.AddAsync(person, cancellationToken);
+                }
+                sale.LinkCustomer(person.Id);
+            }
 
             sale.SetRequestFingerprint(Fingerprint(command));
             await _sales.AddAsync(sale, cancellationToken);
@@ -421,5 +459,7 @@ public sealed class SaleHandler
         s.DiscountType.ToString(), s.DiscountAmount, s.Total, s.PaidTotal, s.PrintCount, s.CreatedAt, s.PaidAt,
         s.Items.Select(i => new SaleItemDto(i.ItemType.ToString(), i.DescriptionSnapshot, i.Quantity, i.UnitPrice, i.LineTotal)).ToList(),
         s.Status == SaleStatus.Refunded ? 0m : s.DebtAmount,
-        s.Refunds.Sum(r => r.Amount));
+        s.Refunds.Sum(r => r.Amount),
+        s.IsSpecialPrice,
+        s.CustomerId);
 }

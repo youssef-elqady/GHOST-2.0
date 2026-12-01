@@ -60,6 +60,7 @@ public sealed class WorkerWithdrawalConfiguration : IEntityTypeConfiguration<Wor
         builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Note).HasMaxLength(WorkerWithdrawal.MaxNoteLength);
         builder.Property(x => x.IdempotencyKey).HasMaxLength(WorkerWithdrawal.MaxIdempotencyKeyLength);
+        builder.Property(x => x.Reason).HasMaxLength(WorkerWithdrawal.MaxNoteLength);
         builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CashTransaction>().WithMany().HasForeignKey(x => x.CashTransactionId).OnDelete(DeleteBehavior.Restrict);

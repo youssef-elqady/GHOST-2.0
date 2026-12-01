@@ -16,12 +16,16 @@ public sealed class StartSessionHandler
     private readonly IAuditTrail? _audit;
     private readonly ICurrentUser? _currentUser;
 
+    private readonly GHOST.Application.Customers.ICustomerStore? _customers;
+
     public StartSessionHandler(
         ISessionRepository sessionRepository,
         IUnitOfWork unitOfWork,
         IAuditTrail? audit = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        GHOST.Application.Customers.ICustomerStore? customers = null)
     {
+        _customers = customers;
         _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
         _audit = audit;
@@ -82,6 +86,14 @@ public sealed class StartSessionHandler
         try
         {
             var appliedHourlyRate = device.GetRate(command.PlayType);
+            if (command.SpecialCustomerId is { } beneficiary)
+            {
+                // The special rate is decided here, once. The server reads it from the admin's list; the client never sends a price.
+                if (_customers is null || await _customers.GetAsync(beneficiary, cancellationToken) is null)
+                    return Result<Guid>.Failure("The customer for the special rate was not found.");
+                appliedHourlyRate = device.GetSpecialRate(command.PlayType)
+                    ?? throw new BusinessRuleValidationException("This device has no special rate for this play type.");
+            }
 
             // Domain validation controls whether this device may start.
             device.MarkAsRunning(command.PlayType);
@@ -92,9 +104,12 @@ public sealed class StartSessionHandler
                 command.PlayType,
                 appliedHourlyRate);
 
+            if (command.SpecialCustomerId is { } special)
+                session.MarkSpecialAtStart(special);
+
             await _sessionRepository.AddAsync(session, cancellationToken);
             OperationAudit.Record(_audit, _currentUser, "Session.Started", "Session", session.Id,
-                new { command.ShiftId, command.DeviceId, playType = command.PlayType.ToString(), hourlyRate = appliedHourlyRate });
+                new { command.ShiftId, command.DeviceId, playType = command.PlayType.ToString(), hourlyRate = appliedHourlyRate, special = session.UsesSpecialPrice, specialCustomerId = session.SpecialCustomerId });
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<Guid>.Success(session.Id);

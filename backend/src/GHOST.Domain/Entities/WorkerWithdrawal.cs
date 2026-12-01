@@ -15,11 +15,33 @@ public sealed class WorkerWithdrawal : BaseEntity
     public Guid ShiftId { get; private set; }
     public Guid CashTransactionId { get; private set; }
     public Guid? ReversalOfId { get; private set; }
+
+    /// <summary>Why an admin reversed a withdrawal. Only set on reversal rows.</summary>
+    public string? Reason { get; private set; }
     public string? IdempotencyKey { get; private set; }
     public Guid CreatedById { get; private set; }
 
     private WorkerWithdrawal()
     {
+    }
+
+    /// <summary>An admin undoes a withdrawal: a new row with the same amount that points at the original. The original is never changed.</summary>
+    public static WorkerWithdrawal Reverse(WorkerWithdrawal original, Guid shiftId, Guid cashTransactionId, Guid adminId, string? reason)
+    {
+        if (original.ReversalOfId is not null)
+            throw new BusinessRuleValidationException("A reversal cannot be reversed.");
+        if (shiftId == Guid.Empty || adminId == Guid.Empty)
+            throw new BusinessRuleValidationException("The shift and the acting user are required.");
+        var why = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (why is null)
+            throw new BusinessRuleValidationException("A reason is required to reverse a withdrawal.");
+        if (why.Length > MaxNoteLength)
+            throw new BusinessRuleValidationException($"The reason cannot exceed {MaxNoteLength} characters.");
+        return new WorkerWithdrawal
+        {
+            WorkerId = original.WorkerId, Amount = original.Amount, ShiftId = shiftId, CashTransactionId = cashTransactionId,
+            CreatedById = adminId, ReversalOfId = original.Id, Reason = why
+        };
     }
 
     public static WorkerWithdrawal Record(Guid workerId, decimal amount, Guid shiftId, Guid cashTransactionId, Guid createdById, string? note, string? idempotencyKey)

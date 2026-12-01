@@ -15,6 +15,9 @@ public sealed class SaleItem
     public decimal Quantity { get; private set; }
     public decimal UnitPrice { get; private set; }
 
+    /// <summary>The normal price at sale time when a special price was charged instead. Null on normal-price lines.</summary>
+    public decimal? NormalUnitPrice { get; private set; }
+
     /// <summary>Average cost frozen at the time of sale (FR-53).</summary>
     public decimal UnitCostSnapshot { get; private set; }
     public decimal LineTotal { get; private set; }
@@ -23,7 +26,7 @@ public sealed class SaleItem
     {
     }
 
-    internal static SaleItem ForProduct(Guid saleId, Product product, decimal quantity)
+    internal static SaleItem ForProduct(Guid saleId, Product product, decimal quantity, decimal? specialUnitPrice = null)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -32,9 +35,10 @@ public sealed class SaleItem
             ProductId = product.Id,
             DescriptionSnapshot = product.Name,
             Quantity = quantity,
-            UnitPrice = product.SalePrice,
+            UnitPrice = specialUnitPrice ?? product.SalePrice,
+            NormalUnitPrice = specialUnitPrice is null ? null : product.SalePrice,
             UnitCostSnapshot = product.AvgCost,
-            LineTotal = decimal.Round(quantity * product.SalePrice, 2, MidpointRounding.AwayFromZero)
+            LineTotal = decimal.Round(quantity * (specialUnitPrice ?? product.SalePrice), 2, MidpointRounding.AwayFromZero)
         };
 
     internal static SaleItem ForGaming(Guid saleId, Guid sessionId, string description, decimal amount)
@@ -227,8 +231,12 @@ public sealed record DiscountInput(
         DiscountInput? discount,
         string? idempotencyKey,
         decimal? amountReceived = null,
-        string? debtCustomerName = null)
+        string? debtCustomerName = null,
+        Guid? customerId = null,
+        bool specialPrice = false)
     {
+        if (specialPrice && customerId is null)
+            throw new BusinessRuleValidationException("A special price needs the beneficiary's name.");
         if (string.IsNullOrWhiteSpace(invoiceNumber))
             throw new BusinessRuleValidationException("Invoice number is required.");
 
@@ -268,7 +276,16 @@ public sealed record DiscountInput(
                     $"'{line.Product.Name}' cannot be sold (waiting for an Admin price, or disabled).");
 
             // Freeze price and cost before the stock movement can change the average cost.
-            sale._items.Add(SaleItem.ForProduct(sale.Id, line.Product, line.Quantity));
+            // Special price: only products the admin put on the list. Everything else keeps its normal price.
+            var special = specialPrice ? line.Product.SpecialPrice : null;
+            sale._items.Add(SaleItem.ForProduct(sale.Id, line.Product, line.Quantity, special));
+        }
+
+        if (customerId is { } owner)
+        {
+            var difference = sale._items.Where(i => i.NormalUnitPrice is not null).Sum(i => (i.NormalUnitPrice!.Value - i.UnitPrice) * i.Quantity);
+            if (specialPrice) sale.MarkSpecialPrice(owner, difference);
+            else sale.LinkCustomer(owner);
         }
 
         sale.Subtotal = sale._items.Sum(i => i.LineTotal);

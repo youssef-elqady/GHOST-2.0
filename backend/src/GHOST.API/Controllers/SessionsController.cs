@@ -42,7 +42,8 @@ public sealed class SessionsController : ControllerBase
     public sealed record StartSessionRequest(
         Guid ShiftId,
         Guid DeviceId,
-        PlayType PlayType);
+        PlayType PlayType,
+        Guid? SpecialCustomerId = null);
 
     public sealed record CompleteSessionRequest(Guid EndShiftId);
 
@@ -65,7 +66,8 @@ public sealed class SessionsController : ControllerBase
             new StartSessionCommand(
                 request.ShiftId,
                 request.DeviceId,
-                request.PlayType),
+                request.PlayType,
+                request.SpecialCustomerId),
             cancellationToken);
 
         if (!result.IsSuccess)
