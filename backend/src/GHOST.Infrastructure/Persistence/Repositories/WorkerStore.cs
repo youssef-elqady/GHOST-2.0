@@ -12,6 +12,23 @@ public sealed class WorkerStore : IWorkerStore
     public async Task<IReadOnlyList<Worker>> ListActiveAsync(CancellationToken cancellationToken = default)
         => await _db.Workers.AsNoTracking().Where(w => w.IsActive).OrderBy(w => w.Name).ToListAsync(cancellationToken);
 
+    public Task<bool> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default)
+        => _db.Set<GHOST.Infrastructure.Identity.ApplicationUser>().AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken);
+
+    public Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken cancellationToken = default)
+        => _db.Workers.AsNoTracking().AnyAsync(w => w.LinkedUserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<WorkerWithdrawalRowDto>> ListForWorkerAsync(Guid workerId, DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.WorkerWithdrawals.AsNoTracking()
+            .Where(w => w.WorkerId == workerId && w.CreatedAt >= fromInclusive && w.CreatedAt < toExclusive)
+            .OrderByDescending(w => w.CreatedAt).ToListAsync(cancellationToken);
+        var ids = rows.Select(r => r.CreatedById).Distinct().ToList();
+        var names = await _db.Set<GHOST.Infrastructure.Identity.ApplicationUser>().AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+        var reversedIds = (await _db.WorkerWithdrawals.AsNoTracking().Where(w => w.WorkerId == workerId && w.ReversalOfId != null).Select(w => w.ReversalOfId!.Value).ToListAsync(cancellationToken)).ToHashSet();
+        return rows.Select(r => new WorkerWithdrawalRowDto(r.Id, r.Amount, r.Note, r.Reason, r.CreatedAt, names.GetValueOrDefault(r.CreatedById), r.ReversalOfId != null, reversedIds.Contains(r.Id))).ToList();
+    }
+
     public Task<Worker?> GetAsync(Guid id, CancellationToken cancellationToken = default)
         => _db.Workers.FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
 

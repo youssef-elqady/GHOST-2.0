@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
-import { createWorker, listMyWorkerWithdrawals, listWorkers, recordWorkerWithdrawal, type MyWorkerWithdrawal, type Worker } from '@/lib/api-v2'
+import { listMyWorkerWithdrawals, listWorkers, recordWorkerWithdrawal, type MyWorkerWithdrawal, type Worker } from '@/lib/api-v2'
 import { newIdempotencyKey } from '@/lib/ghost-api'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatMoney as money, parseMoney } from '@/lib/money'
-import { foldName } from '@/lib/customer-search'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -20,8 +19,6 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
   const [workers, setWorkers] = useState<Worker[] | null>(null)
   const [entries, setEntries] = useState<MyWorkerWithdrawal[]>([])
   const [workerId, setWorkerId] = useState('')
-  const [newName, setNewName] = useState('')
-  const [adding, setAdding] = useState(false)
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,14 +35,6 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
   }, [token])
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t) }, [load])
 
-  async function addWorker() {
-    const name = newName.trim()
-    if (!name || adding) return
-    setAdding(true); setError(''); setErrorDetails(undefined)
-    try { const w = await createWorker(token, name); setWorkers((l) => (l && l.some((x) => x.id === w.id) ? l : [...(l ?? []), w])); setWorkerId(w.id); setNewName(''); toast.success(`تمت إضافة ${w.name} إلى القائمة`) }
-    catch (err) { setError(err instanceof Error ? err.message : 'تعذرت الإضافة.'); setErrorDetails(rawErrorDetails(err)) }
-    finally { setAdding(false) }
-  }
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy || !valid) return
@@ -58,17 +47,15 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل السحب.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
-  const nameTaken = workers?.some((w) => foldName(w.name) === foldName(newName)) ?? false
 
   return (
     <section className="panel" aria-label="مسحوبات العاملين">
-      <div className="panel-heading"><div><h2>مسحوبات العاملين</h2><p>أي مبلغ يأخذه عامل من الدرج يُسجَّل باسمه ويُخصم من كاش الشيفت.</p></div></div>
+      <div className="panel-heading"><div><h2>مسحوبات العاملين</h2><p>أي مبلغ يأخذه شخص من الدرج (موظف أو عامل) يُسجَّل باسمه ويُخصم من كاش الشيفت. الأسماء يضيفها الأدمن فقط.</p></div></div>
       {!shiftId && <p className="modal-note">لا يوجد شيفت مفتوح. <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك أولًا ←</button></p>}
       <form onSubmit={(e) => void submit(e)} className="calm-device-fields" aria-label="تسجيل سحب">
         {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
-        <label>العامل<select value={workerId} onChange={(e) => setWorkerId(e.target.value)} aria-label="العامل"><option value="">اختر الاسم</option>{(workers ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-        <div className="withdraw-add"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="اسم عامل جديد (يُضاف مرة واحدة)" maxLength={100} aria-label="اسم عامل جديد" /><Button type="button" variant="secondary" size="sm" disabled={adding || !newName.trim() || nameTaken} onClick={() => void addWorker()}>إضافة للقائمة</Button></div>
-        {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود في القائمة بالفعل.</p>}
+        <label>الشخص<select value={workerId} onChange={(e) => setWorkerId(e.target.value)} aria-label="الشخص"><option value="">اختر الاسم</option>{(workers ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+        {workers !== null && workers.length === 0 && <p className="modal-note">لا توجد أسماء في القائمة. يضيف الأدمن الأشخاص من صفحة «العاملون».</p>}
         <label>المبلغ (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ السحب" /></label>
         <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" maxLength={300} aria-label="ملاحظة السحب" /></label>
         <Button type="submit" disabled={busy || !valid || !shiftId}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السحب'}</Button>

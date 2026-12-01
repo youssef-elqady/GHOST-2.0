@@ -22,7 +22,7 @@ public sealed class WorkersController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record CreateWorkerRequest(string? Name);
+    public sealed record CreateWorkerRequest(string? Name, Guid? LinkedUserId = null);
     public sealed record WithdrawalRequest(Guid WorkerId, decimal Amount, string? Note, string? IdempotencyKey);
     public sealed record WageRequest(decimal DailyWage, string? EffectiveFrom);
     public sealed record ReverseRequest(string? Reason);
@@ -32,12 +32,13 @@ public sealed class WorkersController : ControllerBase
     [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
     public async Task<IActionResult> List(CancellationToken ct) => Ok(await _handler.ListAsync(ct));
 
+    /// <summary>Only the admin adds a person (a cashier account or a helper). Staff pick from this list and cannot add names.</summary>
     [HttpPost("api/workers")]
-    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> Create([FromBody] CreateWorkerRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _handler.CreateAsync(request.Name, userId, ct);
+        var result = await _handler.CreateAsync(request.Name, request.LinkedUserId, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -72,6 +73,14 @@ public sealed class WorkersController : ControllerBase
     public async Task<IActionResult> Balances([FromQuery] string? month, CancellationToken ct)
     {
         var result = await _handler.BalancesAsync(month, DateTimeOffset.UtcNow, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpGet("api/workers/{workerId:guid}/withdrawals")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Entries(Guid workerId, [FromQuery] string? month, CancellationToken ct)
+    {
+        var result = await _handler.ListForWorkerAsync(workerId, month, DateTimeOffset.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

@@ -35,12 +35,15 @@ export function getSpecialUses(token: string, date: string) { return apiRequest<
 
 export type Worker = { id: string; name: string }
 export function listWorkers(token: string) { return apiRequest<Worker[]>('/api/workers', undefined, token) }
-export function createWorker(token: string, name: string) { return apiRequest<Worker>('/api/workers', json({ name }), token) }
+/** Admin only. linkedUserId ties the person to a staff account (a cashier). Leave it out for a helper. */
+export function createWorker(token: string, input: { name: string; linkedUserId?: string }) { return apiRequest<Worker>('/api/workers', json(input), token) }
+export type WorkerEntry = { id: string; amount: number; note: string | null; reason: string | null; createdAt: string; cashierName: string | null; isReversal: boolean; isReversed: boolean }
+export function listWorkerEntries(token: string, workerId: string, month: string) { return apiRequest<WorkerEntry[]>(`/api/workers/${enc(workerId)}/withdrawals?month=${enc(month)}`, undefined, token) }
 export type MyWorkerWithdrawal = { id: string; workerName: string; amount: number; note: string | null; createdAt: string }
 export function listMyWorkerWithdrawals(token: string) { return apiRequest<MyWorkerWithdrawal[]>('/api/worker-withdrawals/mine', undefined, token) }
 export function recordWorkerWithdrawal(token: string, input: { workerId: string; amount: number; note?: string; idempotencyKey: string }) { return apiRequest<MyWorkerWithdrawal>('/api/worker-withdrawals', json(input), token) }
 
-export type WorkerBalance = { workerId: string; name: string; dailyWage: number | null; daysWorked: number; earned: number; withdrawn: number; balance: number }
+export type WorkerBalance = { workerId: string; name: string; dailyWage: number | null; daysWorked: number; earned: number; withdrawn: number; balance: number; isStaffAccount?: boolean }
 /** Admin only. balance = earned (daily wage x days worked in the month) minus withdrawn in that month. */
 export function getWorkerBalances(token: string, month: string) { return apiRequest<WorkerBalance[]>(`/api/workers/balances?month=${enc(month)}`, undefined, token) }
 export function setWorkerWage(token: string, workerId: string, input: { dailyWage: number; effectiveFrom: string }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/wage`, put(input), token) }

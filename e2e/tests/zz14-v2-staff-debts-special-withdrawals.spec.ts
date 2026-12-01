@@ -65,7 +65,10 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   expect(after.items.some((d: { customerId: string }) => d.customerId === c1.id)).toBe(false) // settled customers are hidden
 
   // Worker withdrawal comes out of the drawer; staff cannot see balances; admin reverses with a reason
-  const worker = await (await request.post(`${API}/api/workers`, { headers: S, data: { name: 'عامل ' + unique } })).json()
+  // only the admin adds people; staff get 403 and can still list them
+  expect((await request.post(`${API}/api/workers`, { headers: S, data: { name: 'ممنوع ' + unique } })).status()).toBe(403)
+  const worker = await (await request.post(`${API}/api/workers`, { headers: A, data: { name: 'عامل ' + unique } })).json()
+  expect((await request.get(`${API}/api/workers`, { headers: S })).status()).toBe(200)
   const cash0 = await cashOf()
   const wKey = 'zz14-w-' + unique
   const w = await request.post(`${API}/api/worker-withdrawals`, { headers: S, data: { workerId: worker.id, amount: 30, idempotencyKey: wKey } })

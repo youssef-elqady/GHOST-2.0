@@ -29,6 +29,8 @@ const RULES: [RegExp, string][] = [
   [/^This withdrawal was already reversed/, 'هذا السحب أُلغي من قبل.'],
   [/^Withdrawal was not found/, 'السحب غير موجود.'],
   [/^Worker was not found/, 'العامل غير موجود.'],
+  [/^The linked staff account was not found/, 'حساب الموظف المختار غير موجود.'],
+  [/^This staff account is already linked to a person/, 'حساب الموظف هذا مرتبط بشخص آخر بالفعل.'],
   [/^A customer name is required when the received amount/, 'اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'],
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح شيفتًا أولًا.'],
   [/^A debt payment must be greater than zero/, 'مبلغ السداد يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],

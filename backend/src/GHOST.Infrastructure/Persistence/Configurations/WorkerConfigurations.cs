@@ -16,6 +16,8 @@ public sealed class WorkerConfiguration : IEntityTypeConfiguration<Worker>
         builder.Property(x => x.NormalizedName).IsRequired().HasMaxLength(Worker.MaxNameLength);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.LinkedUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.LinkedUserId).IsUnique().HasFilter("[LinkedUserId] IS NOT NULL").HasDatabaseName("UX_Workers_LinkedUserId");
         builder.HasIndex(x => x.NormalizedName).IsUnique().HasDatabaseName("UX_Workers_NormalizedName");
     }
 }

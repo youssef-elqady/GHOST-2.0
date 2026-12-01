@@ -8,7 +8,10 @@ import { Status, useLoad } from '@/components/admin-common'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
-import { getWorkerBalances, setWorkerDays, setWorkerWage } from '@/lib/api-v2'
+import { createWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
+import { listUsers, type ApiUser } from '@/lib/ghost-api'
+import { foldName } from '@/lib/customer-search'
+import { useEffect } from 'react'
 import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -20,12 +23,29 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [tick, setTick] = useState(0)
   const [wage, setWage] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
+  const [newName, setNewName] = useState('')
+  const [newUser, setNewUser] = useState('')
+  const [staff, setStaff] = useState<ApiUser[]>([])
+  const [open, setOpen] = useState('')
+  const [entries, setEntries] = useState<WorkerEntry[] | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const toast = useToast()
   const list = useLoad(() => getWorkerBalances(token, month), [month, tick, token])
   const m = (v: number) => formatCurrency(v, digits)
+  useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(r.items) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
+  const nameTaken = (list.data ?? []).some((w) => foldName(w.name) === foldName(newName))
+  function addPerson() {
+    const name = newName.trim()
+    if (!name || nameTaken) return
+    void run('add', `تمت إضافة ${name}`, async () => { await createWorker(token, { name, ...(newUser ? { linkedUserId: newUser } : {}) }); setNewName(''); setNewUser('') })
+  }
+  async function toggle(id: string) {
+    if (open === id) { setOpen(''); return }
+    setOpen(id); setEntries(null)
+    try { setEntries(await listWorkerEntries(token, id, month)) } catch (e) { setError(e instanceof Error ? e.message : 'تعذر التحميل.'); setErrorDetails(rawErrorDetails(e)); setEntries([]) }
+  }
 
   async function run(id: string, ok: string, call: () => Promise<unknown>) {
     setBusy(id); setError(''); setErrorDetails(undefined)
@@ -47,17 +67,27 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
 
   return <div className="admin-page-content">
     <PageHeader title="العاملون والمسحوبات" description="رصيد كل عامل = المرتب اليومي × أيام العمل − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
+    <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addPerson() }}>
+      <h3>إضافة شخص</h3>
+      <p className="subheading">الأدمن وحده يضيف الأسماء. الموظف يختار منها فقط عند تسجيل السحب.</p>
+      <label>الاسم<input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} aria-label="اسم الشخص" /></label>
+      <label>حساب موظف (اختياري)<select value={newUser} onChange={(e) => setNewUser(e.target.value)} aria-label="حساب الموظف"><option value="">عامل بدون حساب</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
+      <Button type="submit" size="sm" disabled={busy === 'add' || !newName.trim() || nameTaken}>إضافة</Button>
+      {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
+    </form>
     <div className="admin-table-tools no-print"><label>الشهر<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="الشهر" /></label></div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
-    {list.data && (list.data.length === 0 ? <Empty title="لا يوجد عاملون" description="يضيف الموظف العامل مرة واحدة من صفحة «مسحوبات العاملين»." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <div className="worker-head"><strong>{w.name}</strong><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></div>
+    {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
+      <div className="worker-head"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></div>
       <dl className="calm-detail-list worker-figures">
         <div><dt>المرتب اليومي</dt><dd className="admin-mono">{w.dailyWage === null ? 'غير محدد' : m(w.dailyWage)}</dd></div>
         <div><dt>أيام العمل</dt><dd className="admin-mono">{w.daysWorked}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
+      <Button size="sm" variant="ghost" onClick={() => void toggle(w.workerId)} aria-expanded={open === w.workerId}>{open === w.workerId ? 'إخفاء السحوبات' : 'عرض السحوبات'}</Button>
+      {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <ul className="calm-invoice-lines">{entries.map((x) => <li key={x.id}><strong className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</strong><p>{new Date(x.createdAt).toLocaleString('ar-EG')}{x.cashierName ? ` · الكاشير ${x.cashierName}` : ''}{x.note ? ` · ${x.note}` : ''}{x.reason ? ` · السبب: ${x.reason}` : ''}</p></li>)}</ul>)}
       <div className="worker-edit">
         <input inputMode="decimal" dir="ltr" placeholder="مرتب يومي جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب اليومي لـ ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>

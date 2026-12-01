@@ -12,12 +12,16 @@ namespace GHOST.Application.Workers;
 
 public sealed record WorkerDto(Guid Id, string Name);
 public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal Amount, string? Note, DateTimeOffset CreatedAt);
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? DailyWage, decimal DaysWorked, decimal Earned, decimal Withdrawn, decimal Balance);
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? DailyWage, decimal DaysWorked, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false);
+public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
 public interface IWorkerStore
 {
     Task<IReadOnlyList<Worker>> ListActiveAsync(CancellationToken cancellationToken = default);
+    Task<bool> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<WorkerWithdrawalRowDto>> ListForWorkerAsync(Guid workerId, DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken = default);
     Task<Worker?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Worker?> FindByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default);
     Task AddAsync(Worker worker, CancellationToken cancellationToken = default);
@@ -59,12 +63,19 @@ public sealed class WorkersHandler
     public async Task<IReadOnlyList<WorkerDto>> ListAsync(CancellationToken cancellationToken = default)
         => (await _workers.ListActiveAsync(cancellationToken)).Select(w => new WorkerDto(w.Id, w.Name)).ToList();
 
-    public async Task<Result<WorkerDto>> CreateAsync(string? name, Guid actorUserId, CancellationToken cancellationToken = default)
+    public async Task<Result<WorkerDto>> CreateAsync(string? name, Guid? linkedUserId, Guid actorUserId, CancellationToken cancellationToken = default)
     {
         if (actorUserId == Guid.Empty)
             return Result<WorkerDto>.Failure("The acting user is required.");
         Worker candidate;
-        try { candidate = Worker.Create(name, actorUserId); }
+        if (linkedUserId is { } linked)
+        {
+            if (!await _workers.UserExistsAsync(linked, cancellationToken))
+                return Result<WorkerDto>.Failure("The linked staff account was not found.");
+            if (await _workers.UserAlreadyLinkedAsync(linked, cancellationToken))
+                return Result<WorkerDto>.Failure("This staff account is already linked to a person.");
+        }
+        try { candidate = Worker.Create(name, actorUserId, linkedUserId); }
         catch (BusinessRuleValidationException ex) { return Result<WorkerDto>.Failure(ex.Message); }
         if (await _workers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } existing)
             return Result<WorkerDto>.Success(new WorkerDto(existing.Id, existing.Name));
@@ -218,9 +229,23 @@ public sealed class WorkersHandler
             var d = days.GetValueOrDefault(w.Id);
             var earned = (wage?.DailyWage ?? 0m) * d;
             var taken = withdrawn.GetValueOrDefault(w.Id);
-            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.DailyWage, d, earned, taken, earned - taken));
+            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.DailyWage, d, earned, taken, earned - taken, w.LinkedUserId is not null));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);
+    }
+
+    /// <summary>Admin only. Every entry of one person in a month, reversals included, so the page adds up to the balance.</summary>
+    public async Task<Result<IReadOnlyList<WorkerWithdrawalRowDto>>> ListForWorkerAsync(Guid workerId, string? month, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var zone = GHOST.Application.Reports.ReportDays.Cairo();
+        if (!TryMonth(month, GHOST.Application.Reports.ReportDays.LocalDay(now, zone), out var first))
+            return Result<IReadOnlyList<WorkerWithdrawalRowDto>>.Failure("The month must look like 2026-12.");
+        if (await _workers.GetAsync(workerId, cancellationToken) is null)
+            return Result<IReadOnlyList<WorkerWithdrawalRowDto>>.Failure("Worker was not found.");
+        var next = first.AddMonths(1);
+        var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(first.ToDateTime(TimeOnly.MinValue)));
+        var to = new DateTimeOffset(next.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(next.ToDateTime(TimeOnly.MinValue)));
+        return Result<IReadOnlyList<WorkerWithdrawalRowDto>>.Success(await _workers.ListForWorkerAsync(workerId, from, to, cancellationToken));
     }
 
     public async Task<Result<bool>> SetWageAsync(Guid workerId, decimal dailyWage, string? effectiveFrom, Guid adminUserId, CancellationToken cancellationToken = default)
