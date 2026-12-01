@@ -8,6 +8,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Alert } from '@/components/ui/alert'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { getCurrentShift, listSales, printInvoice, refundSale, type ApiSale, type ApiSaleGaming } from '@/lib/ghost-api'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -25,7 +28,8 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   const [toStock, setToStock] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [key, setKey] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [printed, setPrinted] = useState<{ sale: ApiSale; isCopy: boolean; gaming: ApiSaleGaming | null } | null>(null)
@@ -40,7 +44,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   }, [token, key])
 
   async function refund(sale: ApiSale) {
-    setError(''); setMessage('')
+    setError(''); setErrorDetails(undefined)
     const reason = (reasons[sale.id] ?? '').trim()
     if (!openShiftId) { setError('افتح شيفت أولًا. الاسترداد يخرج من الشيفت المفتوحة.'); return }
     if (reason.length < 3) { setError('اكتب سبب الاسترداد (إجباري).'); return }
@@ -48,16 +52,16 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
     setBusy(sale.id)
     try {
       await refundSale(token, sale.id, { reason, returnToStock: toStock[sale.id] === true })
-      setMessage(`تم استرداد الفاتورة ${sale.invoiceNumber}.`)
+      toast.success(`تم استرداد الفاتورة ${sale.invoiceNumber}.`)
       setKey((k) => k + 1)
-    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر الاسترداد.') }
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر الاسترداد.'); setErrorDetails(rawErrorDetails(e)) }
     finally { setBusy(null) }
   }
 
   /** Prints the invoice again. The server decides original or copy and records every print. */
   async function reprint(sale: ApiSale) {
     if (printingId) return
-    setError(''); setMessage(''); setPrintingId(sale.id)
+    setError(''); setErrorDetails(undefined); setPrintingId(sale.id)
     try {
       const r = await printInvoice(token, sale.id)
       setPrinted({ sale: r.sale, isCopy: r.isCopy, gaming: r.gaming ?? null })
@@ -66,7 +70,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
         window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
         window.print()
       }, 50)
-    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.') }
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.'); setErrorDetails(rawErrorDetails(e)) }
     finally { setPrintingId(null) }
   }
 
@@ -74,8 +78,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   return (
     <section className="panel" aria-label="الفواتير">
       <div className="panel-heading"><div><h2>الفواتير</h2><p>{isAdmin ? 'كل الفواتير' : 'فواتيرك'}</p></div></div>
-      {!selected && error && <Alert variant="warning">{error}</Alert>}
-      {!selected && message && <Alert variant="success">{message}</Alert>}
+      {!selected && error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
       {!loaded ? <p className="subheading" aria-live="polite">جاري تحميل الفواتير…</p> : sales.length === 0 ? (error ? null : <Empty title="لا توجد فواتير" description="تظهر الفواتير هنا بعد إتمام البيع." />) : sales.map((s) => (
         <div key={s.id} className="calm-device-row">
           <strong><bdi>{s.invoiceNumber}</bdi></strong><Badge tone={s.status === 'Paid' ? 'success' : ['Refunded', 'Voided'].includes(s.status) ? 'danger' : 'warning'}>{statusAr[s.status] ?? 'حالة غير معروفة'}</Badge>
@@ -84,7 +87,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
         </div>
       ))}
       {selected && <Drawer title={`فاتورة ${selected.invoiceNumber}`} onClose={() => setSelectedId(null)}>
-        {error && <Alert variant="warning">{error}</Alert>}{message && <Alert variant="success">{message}</Alert>}
+        {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
         <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}</dl>
         {selected.status === 'Paid' && <Button variant="secondary" disabled={printingId === selected.id} onClick={() => void reprint(selected)}>طباعة نسخة</Button>}
         <DrawerMore>

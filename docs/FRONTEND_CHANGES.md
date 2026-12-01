@@ -169,6 +169,10 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `admin-outage-review.tsx`: approving an outage session toasts after the API succeeds (total shown is the API's `totalAmount`, unchanged); the inline success alert is removed. Failures stay in the review section with collapsed raw details, also for the acknowledge action. Reason and end-time validation unchanged. Evidence (mocked Chrome, not real API): one POST with end shift, actual end and reason, one toast; a 500 shows the alert with raw text, no toast. No e2e spec references this component text. NOT VERIFIED: acknowledge path in the browser, dark/1920, real API.
 
+## Phase 5: toast and raw details for the invoices panel refund
+
+`invoices-panel.tsx`: a refund toasts after `refundSale` succeeds; the inline success alert and its state are removed. Errors (refund and reprint) keep the alert inside the Drawer (or above the list when no Drawer is open) with collapsed raw details. Reason rule, confirm dialog and return-to-stock default are unchanged. NOT VERIFIED in a browser: this panel only renders `isAdmin` inside the staff dashboard, and `staff-gate.tsx` redirects Admin users to `/admin` (it shows the panel only when that redirect is stuck), so the refund path cannot be reached with a normal mocked login. Evidence is the four checks and code reading only. `admin-sales.tsx` `printMsg` is the server's original/copy label rather than a success confirmation, so it stays inline.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
