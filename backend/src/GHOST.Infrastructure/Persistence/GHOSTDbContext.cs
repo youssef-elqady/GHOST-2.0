@@ -10,6 +10,11 @@ public sealed class GHOSTDbContext
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Worker> Workers => Set<Worker>();
+    public DbSet<WorkerWage> WorkerWages => Set<WorkerWage>();
+    public DbSet<WorkerMonthDays> WorkerMonthDays => Set<WorkerMonthDays>();
+    public DbSet<WorkerWithdrawal> WorkerWithdrawals => Set<WorkerWithdrawal>();
     public DbSet<DeviceRate> DeviceRates => Set<DeviceRate>();
     public DbSet<BusinessDay> BusinessDays => Set<BusinessDay>();
     public DbSet<Shift> Shifts => Set<Shift>();

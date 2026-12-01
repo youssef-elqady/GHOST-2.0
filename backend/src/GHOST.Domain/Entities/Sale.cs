@@ -146,6 +146,33 @@ public sealed class Sale : BaseEntity
 
     public decimal DebtRemaining => DebtAmount - DebtPaid;
 
+    /// <summary>The customer this invoice belongs to (debt owner or special-price beneficiary). Null on old invoices and plain cash sales.</summary>
+    public Guid? CustomerId { get; private set; }
+
+    /// <summary>True when the cashier ticked the special price. Needs a beneficiary (CustomerId).</summary>
+    public bool IsSpecialPrice { get; private set; }
+
+    /// <summary>Normal price total minus the special price total, frozen at sale time. Zero when not special.</summary>
+    public decimal SpecialPriceDifference { get; private set; }
+
+    public void LinkCustomer(Guid customerId)
+    {
+        if (customerId == Guid.Empty)
+            throw new BusinessRuleValidationException("The customer is required.");
+        CustomerId = customerId;
+    }
+
+    public void MarkSpecialPrice(Guid beneficiaryCustomerId, decimal difference)
+    {
+        if (beneficiaryCustomerId == Guid.Empty)
+            throw new BusinessRuleValidationException("A special price needs the beneficiary's name.");
+        if (difference < 0)
+            throw new BusinessRuleValidationException("The special price difference cannot be negative.");
+        CustomerId = beneficiaryCustomerId;
+        IsSpecialPrice = true;
+        SpecialPriceDifference = difference;
+    }
+
     public void ApplyDebtPayment(decimal amount)
     {
         if (Status == SaleStatus.Refunded)

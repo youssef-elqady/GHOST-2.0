@@ -12,6 +12,17 @@ public sealed class DeviceRate : BaseEntity
 
     public decimal HourlyRate { get; private set; }
 
+    /// <summary>Special hourly rate, chosen only at session start. Null means no special rate for this device and play type.</summary>
+    public decimal? SpecialHourlyRate { get; private set; }
+
+    public void SetSpecialHourlyRate(decimal? rate)
+    {
+        if (rate is { } r && (r < 0 || decimal.Round(r, 2) != r))
+            throw new BusinessRuleValidationException("The special rate must be zero or more with at most two decimal places.");
+        SpecialHourlyRate = rate;
+        MarkAsUpdated();
+    }
+
     private DeviceRate()
     {
     }

@@ -1,0 +1,85 @@
+using GHOST.API.Security;
+using GHOST.Application.Abstractions.CurrentUser;
+using GHOST.Application.Workers;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GHOST.API.Controllers;
+
+/// <summary>
+/// Workers who take cash from the drawer. Staff list workers, add one once, record a withdrawal and see their own entries of the open shift.
+/// Wages, days and balances are admin only.
+/// </summary>
+[ApiController]
+public sealed class WorkersController : ControllerBase
+{
+    private readonly WorkersHandler _handler;
+    private readonly ICurrentUser _currentUser;
+
+    public WorkersController(WorkersHandler handler, ICurrentUser currentUser)
+    {
+        _handler = handler;
+        _currentUser = currentUser;
+    }
+
+    public sealed record CreateWorkerRequest(string? Name);
+    public sealed record WithdrawalRequest(Guid WorkerId, decimal Amount, string? Note, string? IdempotencyKey);
+    public sealed record WageRequest(decimal DailyWage, string? EffectiveFrom);
+    public sealed record DaysRequest(string? Month, decimal DaysWorked);
+
+    [HttpGet("api/workers")]
+    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
+    public async Task<IActionResult> List(CancellationToken ct) => Ok(await _handler.ListAsync(ct));
+
+    [HttpPost("api/workers")]
+    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
+    public async Task<IActionResult> Create([FromBody] CreateWorkerRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.CreateAsync(request.Name, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost("api/worker-withdrawals")]
+    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
+    public async Task<IActionResult> Withdraw([FromBody] WithdrawalRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.RecordWithdrawalAsync(new RecordWorkerWithdrawalCommand(request.WorkerId, request.Amount, userId, request.Note, request.IdempotencyKey), ct);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpGet("api/worker-withdrawals/mine")]
+    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
+    public async Task<IActionResult> Mine(CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        return Ok(await _handler.ListMineAsync(userId, ct));
+    }
+
+    [HttpGet("api/workers/balances")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Balances([FromQuery] string? month, CancellationToken ct)
+    {
+        var result = await _handler.BalancesAsync(month, DateTimeOffset.UtcNow, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPut("api/workers/{workerId:guid}/wage")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetWage(Guid workerId, [FromBody] WageRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _handler.SetWageAsync(workerId, request.DailyWage, request.EffectiveFrom, adminId, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPut("api/workers/{workerId:guid}/days")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetDays(Guid workerId, [FromBody] DaysRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _handler.SetDaysAsync(workerId, request.Month, request.DaysWorked, adminId, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
+    }
+}

@@ -22,6 +22,9 @@ public sealed class DeviceRateConfiguration : IEntityTypeConfiguration<DeviceRat
             .IsRequired()
             .HasColumnType("decimal(18,2)");
 
+        builder.Property(dr => dr.SpecialHourlyRate)
+            .HasColumnType("decimal(18,2)");
+
         builder.Property(dr => dr.CreatedAt)
             .IsRequired();
 

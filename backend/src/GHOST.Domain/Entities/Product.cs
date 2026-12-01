@@ -35,6 +35,17 @@ public sealed class Product : BaseEntity
     /// <summary>The price this product is charged to staff at when they take it; null means the normal sale price.</summary>
     public decimal? StaffPrice { get; private set; }
 
+    /// <summary>Special price for acquaintances and venue friends. Null means the product is not on the special list. Set by the admin only.</summary>
+    public decimal? SpecialPrice { get; private set; }
+
+    public void SetSpecialPrice(decimal? price)
+    {
+        if (price is { } p && (p < 0 || decimal.Round(p, 2) != p))
+            throw new BusinessRuleValidationException("The special price must be zero or more with at most two decimal places.");
+        SpecialPrice = price;
+        MarkAsUpdated();
+    }
+
     public decimal StockQuantity { get; private set; }
 
     /// <summary>Below this the stock is critical (SRS default: less than 10).</summary>

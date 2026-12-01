@@ -27,6 +27,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(x => x.SalePrice).HasColumnType("decimal(18,2)");
         builder.Property(x => x.StaffPrice).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.SpecialPrice).HasColumnType("decimal(18,2)");
         builder.Property(x => x.AvgCost).HasColumnType("decimal(18,4)");
         builder.Property(x => x.StockQuantity).HasColumnType("decimal(18,3)");
         builder.Property(x => x.MinStock).HasColumnType("decimal(18,3)");

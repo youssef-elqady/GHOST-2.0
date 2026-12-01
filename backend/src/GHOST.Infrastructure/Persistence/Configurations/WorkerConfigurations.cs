@@ -1,0 +1,73 @@
+using GHOST.Domain.Entities;
+using GHOST.Infrastructure.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GHOST.Infrastructure.Persistence.Configurations;
+
+public sealed class WorkerConfiguration : IEntityTypeConfiguration<Worker>
+{
+    public void Configure(EntityTypeBuilder<Worker> builder)
+    {
+        builder.ToTable("Workers", table => table.HasCheckConstraint("CK_Workers_Name", "LEN(LTRIM(RTRIM([Name]))) > 0"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Name).IsRequired().HasMaxLength(Worker.MaxNameLength);
+        builder.Property(x => x.NormalizedName).IsRequired().HasMaxLength(Worker.MaxNameLength);
+        builder.Property(x => x.IsActive).HasDefaultValue(true);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.NormalizedName).IsUnique().HasDatabaseName("UX_Workers_NormalizedName");
+    }
+}
+
+public sealed class WorkerWageConfiguration : IEntityTypeConfiguration<WorkerWage>
+{
+    public void Configure(EntityTypeBuilder<WorkerWage> builder)
+    {
+        builder.ToTable("WorkerWages", table => table.HasCheckConstraint("CK_WorkerWages_Wage", "[DailyWage] >= 0"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.DailyWage).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.EffectiveFrom).HasColumnType("date");
+        builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.EffectiveFrom }).IsUnique().HasDatabaseName("UX_WorkerWages_Worker_From");
+    }
+}
+
+public sealed class WorkerMonthDaysConfiguration : IEntityTypeConfiguration<WorkerMonthDays>
+{
+    public void Configure(EntityTypeBuilder<WorkerMonthDays> builder)
+    {
+        builder.ToTable("WorkerMonthDays", table => table.HasCheckConstraint("CK_WorkerMonthDays_Days", "[DaysWorked] >= 0 AND [DaysWorked] <= 31"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Month).HasColumnType("date");
+        builder.Property(x => x.DaysWorked).HasColumnType("decimal(4,1)");
+        builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UpdatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.Month }).IsUnique().HasDatabaseName("UX_WorkerMonthDays_Worker_Month");
+    }
+}
+
+public sealed class WorkerWithdrawalConfiguration : IEntityTypeConfiguration<WorkerWithdrawal>
+{
+    public void Configure(EntityTypeBuilder<WorkerWithdrawal> builder)
+    {
+        builder.ToTable("WorkerWithdrawals", table => table.HasCheckConstraint("CK_WorkerWithdrawals_Amount", "[Amount] > 0"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.Note).HasMaxLength(WorkerWithdrawal.MaxNoteLength);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(WorkerWithdrawal.MaxIdempotencyKeyLength);
+        builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CashTransaction>().WithMany().HasForeignKey(x => x.CashTransactionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<WorkerWithdrawal>().WithMany().HasForeignKey(x => x.ReversalOfId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.CreatedAt }).HasDatabaseName("IX_WorkerWithdrawals_Worker_CreatedAt");
+        builder.HasIndex(x => x.CashTransactionId).IsUnique().HasDatabaseName("UX_WorkerWithdrawals_Cash");
+        builder.HasIndex(x => new { x.CreatedById, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL").HasDatabaseName("UX_WorkerWithdrawals_Key");
+        builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL").HasDatabaseName("UX_WorkerWithdrawals_Reversal");
+    }
+}

@@ -1,0 +1,223 @@
+using System.Text.Json;
+using GHOST.Application.Abstractions.Auditing;
+using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Common.Exceptions;
+using GHOST.Application.Common.Result;
+using GHOST.Domain.Common;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
+using GHOST.Domain.Exceptions;
+
+namespace GHOST.Application.Workers;
+
+public sealed record WorkerDto(Guid Id, string Name);
+public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal Amount, string? Note, DateTimeOffset CreatedAt);
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? DailyWage, decimal DaysWorked, decimal Earned, decimal Withdrawn, decimal Balance);
+public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
+
+public interface IWorkerStore
+{
+    Task<IReadOnlyList<Worker>> ListActiveAsync(CancellationToken cancellationToken = default);
+    Task<Worker?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Worker?> FindByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default);
+    Task AddAsync(Worker worker, CancellationToken cancellationToken = default);
+    Task<WorkerWithdrawal?> GetWithdrawalByKeyAsync(Guid userId, string key, CancellationToken cancellationToken = default);
+    Task AddWithdrawalAsync(WorkerWithdrawal withdrawal, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid shiftId, Guid userId, CancellationToken cancellationToken = default);
+    Task<WorkerWage?> GetWageInForceAsync(Guid workerId, DateOnly onDay, CancellationToken cancellationToken = default);
+    Task<WorkerWage?> GetWageStartingAsync(Guid workerId, DateOnly from, CancellationToken cancellationToken = default);
+    Task AddWageAsync(WorkerWage wage, CancellationToken cancellationToken = default);
+    Task<WorkerMonthDays?> GetDaysAsync(Guid workerId, DateOnly month, CancellationToken cancellationToken = default);
+    Task AddDaysAsync(WorkerMonthDays days, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly month, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Workers who take cash from the drawer (cleaners). Staff record a withdrawal and it leaves the staff member's own open shift drawer.
+/// Only the admin sees wages, days and balances. Balance = daily wage x days worked in the month - cash withdrawn in the month.
+/// </summary>
+public sealed class WorkersHandler
+{
+    public const int MaxClientKeyLength = WorkerWithdrawal.MaxIdempotencyKeyLength;
+
+    private readonly IWorkerStore _workers;
+    private readonly IShiftRepository _shifts;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditTrail _audit;
+
+    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit)
+    {
+        _workers = workers;
+        _shifts = shifts;
+        _unitOfWork = unitOfWork;
+        _audit = audit;
+    }
+
+    public async Task<IReadOnlyList<WorkerDto>> ListAsync(CancellationToken cancellationToken = default)
+        => (await _workers.ListActiveAsync(cancellationToken)).Select(w => new WorkerDto(w.Id, w.Name)).ToList();
+
+    public async Task<Result<WorkerDto>> CreateAsync(string? name, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<WorkerDto>.Failure("The acting user is required.");
+        Worker candidate;
+        try { candidate = Worker.Create(name, actorUserId); }
+        catch (BusinessRuleValidationException ex) { return Result<WorkerDto>.Failure(ex.Message); }
+        if (await _workers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } existing)
+            return Result<WorkerDto>.Success(new WorkerDto(existing.Id, existing.Name));
+        try
+        {
+            await _workers.AddAsync(candidate, cancellationToken);
+            _audit.Record(actorUserId, "Worker.Created", "Worker", candidate.Id.ToString(), JsonSerializer.Serialize(new { candidate.Name }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            if (await _workers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } winner)
+                return Result<WorkerDto>.Success(new WorkerDto(winner.Id, winner.Name));
+            return Result<WorkerDto>.Failure("The worker could not be saved. Try again.");
+        }
+        return Result<WorkerDto>.Success(new WorkerDto(candidate.Id, candidate.Name));
+    }
+
+    public async Task<Result<MyWorkerWithdrawalDto>> RecordWithdrawalAsync(RecordWorkerWithdrawalCommand command, CancellationToken cancellationToken = default)
+    {
+        if (command.StaffUserId == Guid.Empty)
+            return Result<MyWorkerWithdrawalDto>.Failure("The acting user is required.");
+        if (command.Amount <= 0 || decimal.Round(command.Amount, 2) != command.Amount)
+            return Result<MyWorkerWithdrawalDto>.Failure("The amount must be greater than zero with at most two decimal places.");
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is { Length: > MaxClientKeyLength })
+            return Result<MyWorkerWithdrawalDto>.Failure($"The idempotency key cannot exceed {MaxClientKeyLength} characters.");
+
+        var worker = await _workers.GetAsync(command.WorkerId, cancellationToken);
+        if (worker is null || !worker.IsActive)
+            return Result<MyWorkerWithdrawalDto>.Failure("Worker was not found.");
+
+        if (key is not null && await _workers.GetWithdrawalByKeyAsync(command.StaffUserId, key, cancellationToken) is { } already)
+        {
+            // The same tap sent twice: return the original entry, record nothing again. A key reused for something else is refused.
+            if (already.WorkerId != command.WorkerId || already.Amount != command.Amount)
+                return Result<MyWorkerWithdrawalDto>.Failure("This idempotency key was already used for a different withdrawal.");
+            return Result<MyWorkerWithdrawalDto>.Success(new MyWorkerWithdrawalDto(already.Id, worker.Name, already.Amount, already.Note, already.CreatedAt));
+        }
+
+        var mine = await _shifts.GetOpenShiftsForUserWithCashAsync(command.StaffUserId, cancellationToken);
+        if (mine.Count != 1)
+            return Result<MyWorkerWithdrawalDto>.Failure("A withdrawal comes out of your drawer and needs exactly one open shift of yours. Open your shift first.");
+        var shift = mine[0];
+
+        try
+        {
+            var sourceId = Guid.NewGuid();
+            // Refused by the shift itself when the drawer does not hold enough cash (existing rule for every outgoing movement).
+            var movement = shift.RecordCash(
+                CashTransactionType.Withdrawal,
+                CashDirection.Out,
+                command.Amount,
+                command.StaffUserId,
+                reason: $"سحب عامل: {worker.Name}",
+                category: "WorkerWithdrawal",
+                sourceType: nameof(WorkerWithdrawal),
+                sourceId: sourceId,
+                idempotencyKey: $"worker-withdrawal:{sourceId}");
+            var withdrawal = WorkerWithdrawal.Record(worker.Id, command.Amount, shift.Id, movement.Id, command.StaffUserId, command.Note, key);
+            await _workers.AddWithdrawalAsync(withdrawal, cancellationToken);
+            _audit.Record(command.StaffUserId, "Worker.WithdrawalRecorded", "Worker", worker.Id.ToString(),
+                JsonSerializer.Serialize(new { worker = worker.Name, amount = command.Amount, shiftId = shift.Id }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<MyWorkerWithdrawalDto>.Success(new MyWorkerWithdrawalDto(withdrawal.Id, worker.Name, withdrawal.Amount, withdrawal.Note, withdrawal.CreatedAt));
+        }
+        catch (BusinessRuleValidationException ex)
+        {
+            return Result<MyWorkerWithdrawalDto>.Failure(ex.Message);
+        }
+        catch (PersistenceConflictException)
+        {
+            return Result<MyWorkerWithdrawalDto>.Failure("This withdrawal conflicts with an existing record. Refresh and try again.");
+        }
+    }
+
+    /// <summary>The caller's own entries in the caller's open shift. Nothing about wages, balances or other people's entries.</summary>
+    public async Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListMineAsync(Guid staffUserId, CancellationToken cancellationToken = default)
+    {
+        var mine = await _shifts.GetOpenShiftsForUserWithCashAsync(staffUserId, cancellationToken);
+        if (mine.Count != 1) return [];
+        return await _workers.ListForShiftByUserAsync(mine[0].Id, staffUserId, cancellationToken);
+    }
+
+    public async Task<Result<IReadOnlyList<WorkerBalanceDto>>> BalancesAsync(string? month, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var zone = GHOST.Application.Reports.ReportDays.Cairo();
+        if (!TryMonth(month, GHOST.Application.Reports.ReportDays.LocalDay(now, zone), out var first))
+            return Result<IReadOnlyList<WorkerBalanceDto>>.Failure("The month must look like 2026-12.");
+        var next = first.AddMonths(1);
+        var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(first.ToDateTime(TimeOnly.MinValue)));
+        var to = new DateTimeOffset(next.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(next.ToDateTime(TimeOnly.MinValue)));
+        var withdrawn = await _workers.WithdrawnByWorkerAsync(from, to, cancellationToken);
+        var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
+        var rows = new List<WorkerBalanceDto>();
+        foreach (var w in await _workers.ListActiveAsync(cancellationToken))
+        {
+            // ASSUMPTION: the wage in force on the last day of the month applies to the whole month.
+            var wage = await _workers.GetWageInForceAsync(w.Id, next.AddDays(-1), cancellationToken);
+            var d = days.GetValueOrDefault(w.Id);
+            var earned = (wage?.DailyWage ?? 0m) * d;
+            var taken = withdrawn.GetValueOrDefault(w.Id);
+            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.DailyWage, d, earned, taken, earned - taken));
+        }
+        return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);
+    }
+
+    public async Task<Result<bool>> SetWageAsync(Guid workerId, decimal dailyWage, string? effectiveFrom, Guid adminUserId, CancellationToken cancellationToken = default)
+    {
+        if (!DateOnly.TryParseExact(effectiveFrom?.Trim(), "yyyy-MM-dd", out var from))
+            return Result<bool>.Failure("The date must look like 2026-12-01.");
+        var worker = await _workers.GetAsync(workerId, cancellationToken);
+        if (worker is null)
+            return Result<bool>.Failure("Worker was not found.");
+        if (await _workers.GetWageStartingAsync(workerId, from, cancellationToken) is not null)
+            return Result<bool>.Failure("A wage already starts on that date. Pick a later date; history is never rewritten.");
+        try
+        {
+            await _workers.AddWageAsync(WorkerWage.Set(workerId, dailyWage, from, adminUserId), cancellationToken);
+            _audit.Record(adminUserId, "Worker.WageSet", "Worker", workerId.ToString(), JsonSerializer.Serialize(new { dailyWage, effectiveFrom = from.ToString("yyyy-MM-dd") }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<bool>.Failure("A wage already starts on that date. Refresh and try again."); }
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> SetDaysAsync(Guid workerId, string? month, decimal daysWorked, Guid adminUserId, CancellationToken cancellationToken = default)
+    {
+        if (!TryMonth(month, default, out var first) || month is null)
+            return Result<bool>.Failure("The month must look like 2026-12.");
+        if (await _workers.GetAsync(workerId, cancellationToken) is null)
+            return Result<bool>.Failure("Worker was not found.");
+        try
+        {
+            var row = await _workers.GetDaysAsync(workerId, first, cancellationToken);
+            if (row is null) await _workers.AddDaysAsync(WorkerMonthDays.Create(workerId, first, daysWorked, adminUserId), cancellationToken);
+            else row.Set(daysWorked, adminUserId);
+            _audit.Record(adminUserId, "Worker.DaysSet", "Worker", workerId.ToString(), JsonSerializer.Serialize(new { month = first.ToString("yyyy-MM"), daysWorked }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<bool>.Failure("The days changed meanwhile. Refresh and try again."); }
+        return Result<bool>.Success(true);
+    }
+
+    private static bool TryMonth(string? text, DateOnly fallbackDay, out DateOnly first)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            first = new DateOnly(fallbackDay.Year, fallbackDay.Month, 1);
+            return fallbackDay != default;
+        }
+        if (DateOnly.TryParseExact(text.Trim() + "-01", "yyyy-MM-dd", out var d)) { first = d; return true; }
+        first = default;
+        return false;
+    }
+}

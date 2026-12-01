@@ -110,6 +110,14 @@ builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>(
 builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.DebtsHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.IDebtStore, GHOST.Infrastructure.Persistence.Repositories.DebtStore>();
+builder.Services.AddScoped<GHOST.Application.Debts.StaffDebtsHandler>();
+builder.Services.AddScoped<GHOST.Application.Debts.IStaffDebtStore, GHOST.Infrastructure.Persistence.Repositories.StaffDebtStore>();
+builder.Services.AddScoped<GHOST.Application.Customers.CustomersHandler>();
+builder.Services.AddScoped<GHOST.Application.Customers.ICustomerStore, GHOST.Infrastructure.Persistence.Repositories.CustomerStore>();
+builder.Services.AddScoped<GHOST.Application.SpecialPrices.SpecialPricesHandler>();
+builder.Services.AddScoped<GHOST.Application.SpecialPrices.ISpecialPriceStore, GHOST.Infrastructure.Persistence.Repositories.SpecialPriceStore>();
+builder.Services.AddScoped<GHOST.Application.Workers.WorkersHandler>();
+builder.Services.AddScoped<GHOST.Application.Workers.IWorkerStore, GHOST.Infrastructure.Persistence.Repositories.WorkerStore>();
 builder.Services.AddScoped<GHOST.Application.Consumption.StaffConsumptionHandler>();
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IMoneyLedgerRepository, GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository>();
 builder.Services.AddScoped<GHOST.Application.Expenses.IExpenseQueries, GHOST.Infrastructure.Persistence.ExpenseQueries>();
