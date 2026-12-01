@@ -42,3 +42,9 @@ export function zonedMidnight(y: number, m: number, d: number, timezone: string)
   const back = Date.UTC(g2('year'), g2('month') - 1, g2('day'), g2('hour'), g2('minute'), g2('second'))
   return new Date(first.getTime() - (back - guess))
 }
+
+/** Today's calendar date in the business timezone as YYYY-MM-DD. */
+export function todayYmd(timezone: string, at: Date = new Date()) {
+  const { y, m, d } = zonedYmd(at, timezone)
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}

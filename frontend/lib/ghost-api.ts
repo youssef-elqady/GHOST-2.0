@@ -139,7 +139,7 @@ export type ApiBusinessDay = { id: string; businessDate: string; openedAt: strin
 export type ApiShift = { id: string; businessDayId: string; staffUserId: string; staffName: string | null; status: 'Open' | 'Closed' | string; openedAt: string; closedAt: string | null; openingCash: number; expectedCash: number; actualCash: number | null; cashDifference: number | null; closingReason: string | null }
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number; isInvoiced?: boolean; needsReview?: boolean; endedAt?: string | null; invoiceId?: string | null; invoiceNumber?: string | null; invoiceTotal?: number | null }
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
-export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string }
+export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string; customerId?: string; specialPrice?: boolean }
 export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null }
 export type ApiSale = { id: string; invoiceNumber: string; shiftId: string; createdById?: string; sessionId?: string | null; paidAt?: string | null; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; debtAmount?: number; refundedAmount?: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 const enc = encodeURIComponent
@@ -162,7 +162,8 @@ export function listSessions(token: string, query: { status?: string; shiftId?: 
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiSessionSummary>>(`/api/sessions${qs ? `?${qs}` : ''}`, undefined, token)
 }
-export function startSession(token: string, shiftId: string, deviceId: string, playType: PlayTypeName) { return request<{ sessionId: string }>('/api/sessions', { method: 'POST', body: JSON.stringify({ shiftId, deviceId, playType }) }, token) }
+/** specialCustomerId: the special hourly rate is chosen when the session starts and never afterwards. */
+export function startSession(token: string, shiftId: string, deviceId: string, playType: PlayTypeName, specialCustomerId?: string) { return request<{ sessionId: string }>('/api/sessions', { method: 'POST', body: JSON.stringify({ shiftId, deviceId, playType, ...(specialCustomerId ? { specialCustomerId } : {}) }) }, token) }
 export function pauseSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/pause`, { method: 'POST' }, token) }
 export function resumeSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/resume`, { method: 'POST' }, token) }
 export function transferSession(token: string, id: string, newDeviceId: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/transfer`, { method: 'POST', body: JSON.stringify({ newDeviceId, playType }) }, token) }

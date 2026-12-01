@@ -8,6 +8,8 @@ import { parseMoney, formatMoney as money } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
 import { findPriceDrift } from '@/lib/price-check'
 import { Alert } from '@/components/ui/alert'
+import { CustomerPicker } from '@/components/customer-picker'
+import type { Customer } from '@/lib/api-v2'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
@@ -63,7 +65,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [doneSessions, setDoneSessions] = useState<ApiSessionSummary[]>([])
   const [received, setReceived] = useState('')
   const [receivedForReceipt, setReceivedForReceipt] = useState('')
-  const [customerName, setCustomerName] = useState('')
+  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [special, setSpecial] = useState(false)
   const [receiptGaming, setReceiptGaming] = useState<ApiSaleGaming | null>(null)
   const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
@@ -178,7 +181,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   async function pay() {
     if (busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid) return
     if (missingIds.length > 0) { setError(`لم يعد متاحًا للبيع: ${missingIds.map((id) => knownNames[id] ?? 'منتج').join('، ')}. احذفه من السلة قبل تأكيد البيع.`); return }
-    if (shortPay && discountType === 'None' && customerName.trim().length === 0) { setError('اكتب اسم العميل: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
+    if (shortPay && discountType === 'None' && !customer) { setError('اختر العميل من القائمة أو أضفه: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
+    if (special && !customer) { setError('السعر الخاص يحتاج اسم المستفيد: اختر العميل أو أضفه.'); return }
     setBusy(true)
     setError('')
     setPriceNotice('')
@@ -197,16 +201,16 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
         return
       }
-      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(shortPay && customerName.trim() ? { customerName: customerName.trim() } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
+      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       // Flag any difference between the preview and the server: full invoice total for a plain cash
       // sale; product portion (gaming time and discount excluded from both sides) otherwise.
       const serverProducts = sumMoney(sale.items.filter((i) => i.itemType !== 'Gaming').map((i) => i.lineTotal))
-      const differs = plainSale ? sale.total !== previewProducts : serverProducts !== previewProducts
+      const differs = special ? false : plainSale ? sale.total !== previewProducts : serverProducts !== previewProducts
       setMismatch(differs ? { id: sale.id, full: plainSale } : null)
       setReceivedForReceipt(received)
       setReceived('')
-      setCustomerName('')
+      setCustomer(null); setSpecial(false)
       if (sessionId) setDoneSessions((list) => list.filter((x) => x.id !== sessionId))
       setCart({})
       setSessionId('')
@@ -276,7 +280,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       <div className="pos-change" data-testid="pos-change">
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
         {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
-        {shortPay && <label>{discountType === 'None' ? 'اسم العميل (مطلوب لتسجيل الباقي دينًا)' : 'اسم العميل (يُطلب إن بقي جزء من الفاتورة بعد الخصم)'}<input data-testid="pos-customer-name" value={customerName} maxLength={100} onChange={(e) => { setCustomerName(e.target.value); touchCheckout() }} /></label>}
+        <CustomerPicker token={token} value={customer} onChange={(c) => { setCustomer(c); touchCheckout() }} label="اسم العميل" required={shortPay || special} />
+        <label className="special-price-toggle"><input type="checkbox" checked={special} onChange={(e) => { setSpecial(e.target.checked); touchCheckout() }} /> سعر خاص للمقربين (يلزم اسم المستفيد)</label>
+        {special && <small>يُطبَّق السعر الخاص على الأصناف المعتمدة فقط. الباقي بسعره العادي. السعر النهائي يظهر على الفاتورة بعد التأكيد.</small>}
         {sessionId && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
       <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>

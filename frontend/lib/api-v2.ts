@@ -1,0 +1,47 @@
+import { apiRequest } from '@/lib/ghost-api'
+
+/*
+ * API contract for customers, staff debts, special prices and worker withdrawals.
+ * These endpoints are written in the backend branch and have never been run against a real server.
+ * Staff-facing responses carry only what staff may see; the server enforces it, not the UI.
+ */
+const json = (v: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(v) })
+const put = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(v) })
+const enc = encodeURIComponent
+
+export type Customer = { id: string; name: string; phone?: string | null }
+export function listCustomers(token: string, search = '') { return apiRequest<Customer[]>(`/api/customers${search.trim() ? `?search=${enc(search.trim())}` : ''}`, undefined, token) }
+/** Same normalized name returns the existing customer instead of a duplicate. */
+export function createCustomer(token: string, input: { name: string; phone?: string }) { return apiRequest<Customer>('/api/customers', json(input), token) }
+
+/** Staff view of debts: one row per customer, name and remaining only. Settled customers are not returned. */
+export type StaffDebt = { customerId: string; customerName: string; remaining: number }
+export function getStaffDebts(token: string) { return apiRequest<{ items: StaffDebt[] }>('/api/staff/debts', undefined, token) }
+/** Paid against the customer's oldest open invoices first, into the caller's open shift. Never above the remaining. */
+export function recordStaffDebtPayment(token: string, customerId: string, input: { amount: number; note?: string; idempotencyKey: string }) {
+  return apiRequest<StaffDebt>(`/api/staff/debts/${enc(customerId)}/payments`, json(input), token)
+}
+
+export type SpecialProductRow = { productId: string; name: string; salePrice: number; specialPrice: number | null }
+export type SpecialRateRow = { rateId: string; deviceName: string; playType: string; hourlyRate: number; specialHourlyRate: number | null }
+/** Admin only. Staff never receive this list. */
+export function getSpecialPrices(token: string) { return apiRequest<{ products: SpecialProductRow[]; deviceRates: SpecialRateRow[] }>('/api/special-prices', undefined, token) }
+export function setProductSpecialPrice(token: string, productId: string, specialPrice: number | null) { return apiRequest<SpecialProductRow>(`/api/special-prices/products/${enc(productId)}`, put({ specialPrice }), token) }
+export function setRateSpecialPrice(token: string, rateId: string, specialHourlyRate: number | null) { return apiRequest<SpecialRateRow>(`/api/special-prices/device-rates/${enc(rateId)}`, put({ specialHourlyRate }), token) }
+
+export type SpecialUse = { saleId: string; invoiceNumber: string; at: string; customerName: string; cashierName: string | null; total: number; difference: number }
+export type SpecialUsesDay = { date: string; items: SpecialUse[]; count: number; totalDifference: number }
+export function getSpecialUses(token: string, date: string) { return apiRequest<SpecialUsesDay>(`/api/special-prices/uses?date=${enc(date)}`, undefined, token) }
+
+export type Worker = { id: string; name: string }
+export function listWorkers(token: string) { return apiRequest<Worker[]>('/api/workers', undefined, token) }
+export function createWorker(token: string, name: string) { return apiRequest<Worker>('/api/workers', json({ name }), token) }
+export type MyWorkerWithdrawal = { id: string; workerName: string; amount: number; note: string | null; createdAt: string }
+export function listMyWorkerWithdrawals(token: string) { return apiRequest<MyWorkerWithdrawal[]>('/api/worker-withdrawals/mine', undefined, token) }
+export function recordWorkerWithdrawal(token: string, input: { workerId: string; amount: number; note?: string; idempotencyKey: string }) { return apiRequest<MyWorkerWithdrawal>('/api/worker-withdrawals', json(input), token) }
+
+export type WorkerBalance = { workerId: string; name: string; dailyWage: number | null; daysWorked: number; earned: number; withdrawn: number; balance: number }
+/** Admin only. balance = earned (daily wage x days worked in the month) minus withdrawn in that month. */
+export function getWorkerBalances(token: string, month: string) { return apiRequest<WorkerBalance[]>(`/api/workers/balances?month=${enc(month)}`, undefined, token) }
+export function setWorkerWage(token: string, workerId: string, input: { dailyWage: number; effectiveFrom: string }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/wage`, put(input), token) }
+export function setWorkerDays(token: string, workerId: string, input: { month: string; daysWorked: number }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/days`, put(input), token) }

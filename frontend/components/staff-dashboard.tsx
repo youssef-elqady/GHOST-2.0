@@ -8,6 +8,10 @@ import { StaffDialog } from '@/components/staff-dialog'
 import { StaffTasks } from '@/components/staff-tasks'
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
+import { CustomerPicker } from '@/components/customer-picker'
+import { StaffDebts } from '@/components/staff-debts'
+import { StaffWorkerWithdrawals } from '@/components/staff-worker-withdrawals'
+import type { Customer } from '@/lib/api-v2'
 import { SessionAlarmHost, registerAlarm } from '@/components/session-alarm-host'
 import { parseAlarmMinutes } from '@/lib/session-alarm'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
@@ -37,6 +41,8 @@ import {
   WalletCards,
   X,
   Zap,
+  Banknote,
+  Receipt,
 } from 'lucide-react'
 
 type Device = { id: string; name: string; type: string; room: string; status: 'available' | 'playing' | 'maintenance'; rates?: ApiDevice['rates']; apiStatus?: string; duration?: string; game?: string; price?: string }
@@ -84,6 +90,8 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
   const [activeSessions, setActiveSessions] = useState<ApiSessionSummary[]>([])
   const [alarmMin, setAlarmMin] = useState('')
   const [sessionsKnown, setSessionsKnown] = useState(false)
+  const [specialOn, setSpecialOn] = useState(false)
+  const [specialCustomer, setSpecialCustomer] = useState<Customer | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [startBusy, setStartBusy] = useState(false)
   const [startError, setStartError] = useState('')
@@ -131,10 +139,10 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
     setStartBusy(true)
     setStartError('')
     try {
-      const started = await startSession(token, shift.id, selectedDevice.id, mode === 'single' ? 'Single' : 'Multi')
+      const started = await startSession(token, shift.id, selectedDevice.id, mode === 'single' ? 'Single' : 'Multi', specialOn && specialCustomer ? specialCustomer.id : undefined)
       const planned = parseAlarmMinutes(alarmMin)
       if (planned && started?.sessionId) registerAlarm(started.sessionId, planned, selectedDevice.name)
-      setAlarmMin('')
+      setAlarmMin(''); setSpecialOn(false); setSpecialCustomer(null)
       setSelectedDevice(null)
       refresh()
     } catch (reason) {
@@ -157,6 +165,8 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
     { id: 'products', label: 'الطلبات والمنتجات', icon: Zap },
     { id: 'intake', label: 'توريد المخزون', icon: Plus },
     { id: 'payments', label: 'الفواتير والمدفوعات', icon: WalletCards },
+    { id: 'debts', label: 'الديون', icon: Receipt },
+    { id: 'worker-withdrawals', label: 'مسحوبات العاملين', icon: Banknote },
     { id: 'shift', label: 'شيفتي', icon: ClipboardCheck },
     { id: 'history', label: 'سجل نشاطي', icon: History },
   ]
@@ -200,11 +210,13 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
         {activeNav === 'products' && <StaffPos cashierName={userName} key={billSession ?? 'pos'} initialSessionId={billSession} token={token} shiftId={shift?.id ?? null} isAdmin={isAdmin} />}
         {activeNav === 'intake' && <div className="inner-page"><StaffIntake token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'payments' && <div className="inner-page"><InvoicesPanel token={token} isAdmin={isAdmin} /></div>}
+        {activeNav === 'debts' && <div className="inner-page"><StaffDebts token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
+        {activeNav === 'worker-withdrawals' && <div className="inner-page"><StaffWorkerWithdrawals token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'shift' && <StaffShiftView token={token} userId={userId} onChanged={refresh} onBack={() => setActiveNav('overview')} />}
         {activeNav === 'history' && <HistoryView token={token} />}
       </section>
 
-      {selectedDevice && selectedDevice.status === 'available' && <StaffDialog label={`جلسة ${selectedDevice.name}`} onClose={() => setSelectedDevice(null)}><div className="modal-header"><div><span className="eyebrow session-step">إعداد الجلسة</span><h2>بدء جلسة جديدة</h2><p><strong>{selectedDevice.name}</strong> · {selectedDevice.room}</p></div><button className="icon-button" onClick={() => setSelectedDevice(null)} aria-label="إغلاق"><X size={18} /></button></div><div className="mode-select"><label>نوع الجلسة</label><div className="mode-buttons"><button className={mode === 'single' ? 'selected' : ''} onClick={() => setMode('single')}><Gamepad2 size={18} /><strong>فردية</strong></button><button className={mode === 'multi' ? 'selected' : ''} onClick={() => setMode('multi')}><Users size={18} /><strong>متعددة</strong></button></div></div><div className="form-grid"><div><label>التسعيرة المعتمدة</label><strong>{(() => { const rate = selectedDevice.rates?.find((item) => item.playType.toLowerCase() === mode); return rate ? `${rate.hourlyRate.toFixed(2)} ج.م / ساعة` : 'لا توجد تسعيرة لهذا النوع. يضبطها المدير من صفحة الأجهزة.' })()}</strong></div><div><label>الشيفت</label><strong>{shift ? 'الشيفت المفتوح جاهز' : <button type="button" className="link-button" onClick={() => { setSelectedDevice(null); setActiveNav('shift') }}>افتح شيفتك أولًا ←</button>}</strong></div></div><div className="alarm-plan"><label htmlFor="alarm-min">تنبيه عند انتهاء وقت (اختياري)</label><div className="alarm-plan-row">{[30, 60, 120].map((m) => <button type="button" key={m} className={alarmMin === String(m) ? 'selected' : ''} aria-pressed={alarmMin === String(m)} onClick={() => setAlarmMin(alarmMin === String(m) ? '' : String(m))}>{m === 60 ? 'ساعة' : m === 120 ? 'ساعتان' : '30 د'}</button>)}<input id="alarm-min" inputMode="numeric" placeholder="دقائق" value={alarmMin} onChange={(e) => setAlarmMin(e.target.value)} aria-invalid={alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null} /></div>{alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null && <p className="admin-login-error" role="alert">اكتب عدد دقائق صحيح من 1 إلى 1440 أو اتركه فارغًا.</p>}<p className="modal-note">تنبيه صوتي فقط، لا يغيّر الحساب ولا ينهي الجلسة.</p></div><div className="modal-note"><ShieldCheck size={16} /> الأسعار حسب إعدادات الجهاز.</div>{startError && <p className="admin-login-error" role="alert">{startError}</p>}{!shift ? <p className="modal-note" data-testid="start-blocked">لا يمكن بدء الجلسة قبل فتح شيفتك. اضغط «افتح شيفتك أولًا» أعلاه.</p> : !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode) ? <p className="modal-note" data-testid="start-blocked">هذا الجهاز بدون سعر لهذا النوع. اطلب من المدير ضبط السعر من صفحة الأجهزة، أو اختر النوع الآخر.</p> : null}<button className="primary-button" disabled={!shift || startBusy || (alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null) || !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode)} onClick={startNow}>{startBusy ? 'جارٍ البدء…' : 'بدء الجلسة'} <ChevronLeft size={16} /></button></StaffDialog>}
+      {selectedDevice && selectedDevice.status === 'available' && <StaffDialog label={`جلسة ${selectedDevice.name}`} onClose={() => setSelectedDevice(null)}><div className="modal-header"><div><span className="eyebrow session-step">إعداد الجلسة</span><h2>بدء جلسة جديدة</h2><p><strong>{selectedDevice.name}</strong> · {selectedDevice.room}</p></div><button className="icon-button" onClick={() => setSelectedDevice(null)} aria-label="إغلاق"><X size={18} /></button></div><div className="mode-select"><label>نوع الجلسة</label><div className="mode-buttons"><button className={mode === 'single' ? 'selected' : ''} onClick={() => setMode('single')}><Gamepad2 size={18} /><strong>فردية</strong></button><button className={mode === 'multi' ? 'selected' : ''} onClick={() => setMode('multi')}><Users size={18} /><strong>متعددة</strong></button></div></div><div className="form-grid"><div><label>التسعيرة المعتمدة</label><strong>{(() => { const rate = selectedDevice.rates?.find((item) => item.playType.toLowerCase() === mode); return rate ? `${rate.hourlyRate.toFixed(2)} ج.م / ساعة` : 'لا توجد تسعيرة لهذا النوع. يضبطها المدير من صفحة الأجهزة.' })()}</strong></div><div><label>الشيفت</label><strong>{shift ? 'الشيفت المفتوح جاهز' : <button type="button" className="link-button" onClick={() => { setSelectedDevice(null); setActiveNav('shift') }}>افتح شيفتك أولًا ←</button>}</strong></div></div><div className="special-start"><label className="special-price-toggle"><input type="checkbox" checked={specialOn} onChange={(e) => setSpecialOn(e.target.checked)} /> سعر خاص للمقربين لهذه الجلسة</label>{specialOn && <><CustomerPicker token={token} value={specialCustomer} onChange={setSpecialCustomer} label="اسم المستفيد" required /><p className="modal-note">يُحدَّد من بداية الجلسة فقط ولا يمكن تفعيله بعد البدء.</p></>}</div><div className="alarm-plan"><label htmlFor="alarm-min">تنبيه عند انتهاء وقت (اختياري)</label><div className="alarm-plan-row">{[30, 60, 120].map((m) => <button type="button" key={m} className={alarmMin === String(m) ? 'selected' : ''} aria-pressed={alarmMin === String(m)} onClick={() => setAlarmMin(alarmMin === String(m) ? '' : String(m))}>{m === 60 ? 'ساعة' : m === 120 ? 'ساعتان' : '30 د'}</button>)}<input id="alarm-min" inputMode="numeric" placeholder="دقائق" value={alarmMin} onChange={(e) => setAlarmMin(e.target.value)} aria-invalid={alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null} /></div>{alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null && <p className="admin-login-error" role="alert">اكتب عدد دقائق صحيح من 1 إلى 1440 أو اتركه فارغًا.</p>}<p className="modal-note">تنبيه صوتي فقط، لا يغيّر الحساب ولا ينهي الجلسة.</p></div><div className="modal-note"><ShieldCheck size={16} /> الأسعار حسب إعدادات الجهاز.</div>{startError && <p className="admin-login-error" role="alert">{startError}</p>}{!shift ? <p className="modal-note" data-testid="start-blocked">لا يمكن بدء الجلسة قبل فتح شيفتك. اضغط «افتح شيفتك أولًا» أعلاه.</p> : !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode) ? <p className="modal-note" data-testid="start-blocked">هذا الجهاز بدون سعر لهذا النوع. اطلب من المدير ضبط السعر من صفحة الأجهزة، أو اختر النوع الآخر.</p> : null}<button className="primary-button" disabled={!shift || startBusy || (alarmMin.trim() !== '' && parseAlarmMinutes(alarmMin) === null) || (specialOn && !specialCustomer) || !selectedDevice?.rates?.some((item) => item.playType.toLowerCase() === mode)} onClick={startNow}>{startBusy ? 'جارٍ البدء…' : 'بدء الجلسة'} <ChevronLeft size={16} /></button></StaffDialog>}
       {selectedDevice && selectedDevice.status === 'playing' && activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.needsReview && <StaffDialog label={`جلسة ${selectedDevice.name}`} onClose={() => setSelectedDevice(null)}><div className="modal-header"><div><h2>{selectedDevice.name}</h2><p>هذه الجلسة بانتظار اعتماد المدير بعد انقطاع الكهرباء. لن تُحسب مدة الانقطاع على العميل، ولا يمكن إنهاؤها أو إصدار فاتورة لها قبل اعتماد المدير.</p></div></div><button className="primary-button" onClick={() => setSelectedDevice(null)}>حسنًا</button></StaffDialog>}
       {selectedDevice && selectedDevice.status === 'playing' && !activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.needsReview && <SessionControls token={token} device={{ id: selectedDevice.id, name: selectedDevice.name, apiStatus: selectedDevice.apiStatus ?? '' }} sessionId={activeSessions.find((x) => x.currentDeviceId === selectedDevice.id)?.id ?? null} shiftId={shift?.id ?? null} targets={devices.filter((d) => d.status === 'available').map((d) => ({ id: d.id, name: d.name }))} onClose={() => setSelectedDevice(null)} onDone={() => { setSelectedDevice(null); refresh() }} onOpenProducts={(id) => { setBillSession(`run:${id}`); setSelectedDevice(null); setActiveNav('products') }} onBill={(id) => { setBillSession(id); setSelectedDevice(null); setActiveNav('products'); refresh() }} />}
     </main>
