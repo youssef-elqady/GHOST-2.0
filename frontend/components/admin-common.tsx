@@ -29,7 +29,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 export function Status({ loading, error, errorDetails }: { loading: boolean; error?: string; errorDetails?: string }) {
-  if (loading) return <p aria-live="polite">جارٍ التحميل…</p>
+  if (loading) return <div data-testid="loading-skeleton"><p aria-live="polite">جارٍ التحميل…</p><div className="skeleton-rows" aria-hidden="true"><span /><span /><span /></div></div>
   if (error) return <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>
   return null
 }
