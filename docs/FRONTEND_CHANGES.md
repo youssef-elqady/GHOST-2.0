@@ -185,12 +185,13 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `admin-suppliers.tsx`: the two CSV export failure alerts now include collapsed raw details (`ErrorDetails`, `rawErrorDetails`). No behaviour change otherwise. NOT VERIFIED in a browser (the list and the export use the same endpoint, so a mocked failure cannot isolate the export); evidence is the four checks only.
 
-## Remaining-work inventory (as of this commit)
+## Remaining-work inventory (updated after the toast batch)
 
-Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
-Unknown-error details (`ErrorDetails`) consumers still missing in: admin-device-manager, admin-suppliers, admin-tasks, admin-outage-review, admin-business-day, admin-intake-report, admin-login, staff-* components and POS/mutation catch blocks (they show messages without raw details).
+Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-suppliers and admin-supplier-payments (tables), admin-audit, admin-reports, admin-profit, admin-business-day; staff-shift, staff-tasks, staff-session-controls, staff-dashboard home. (Debts, Users, Tasks, outage review, staff intake and withdrawals are functionally converted for toasts but their layouts are not redesigned.)
+Success toasts wired: Expenses, Products, Inventory receipts, Devices, Users, Settings, Tasks, Debts, staff withdrawals, outage review, invoices refund, staff intake, supplier payments. Deliberately left inline: POS sale confirmation (`staff-pos.tsx`, persistent receipt bar with invoice number plus the printable InvoiceSheet that e2e asserts as "تم البيع"; a 6 s toast would drop the cashier's confirmation) and admin-sales `printMsg` (original/copy label). Not yet checked for inline messages: admin-business-day, staff-session-controls, staff-tasks, admin-shifts, admin-attendance.
+Unknown-error details (`ErrorDetails`) still missing in: admin-business-day, admin-intake-report, admin-login, staff-session-controls, staff-tasks, staff-shift, POS catch blocks, load-time `.catch` in staff-intake.
 Skeletons: only `Status` users; custom loaders remain text-only.
-Success toasts: component built and wired to admin Expenses, Products, Inventory receipts, Devices, Users, Settings and Tasks; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
 Quick jump (optional): not started.
 Resilience patch (ghost-frontend-resilience.patch and test): never received; auth untouched.
 Backend-needed list: see the earlier section; full sessions segments and pauses still missing from list data.
+NOT VERIFIED across the toast batch: any Playwright e2e (specs assert old inline text in aaa-business-day, zz-expenses, sale, users, stock-intake; none edited, none run against the toast), real API and SQL Server, dark and 1920 for most screens, and the invoices-panel refund in a browser (unreachable via mocked admin login).
