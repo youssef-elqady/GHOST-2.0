@@ -10,6 +10,9 @@ import {
   reverseSupplierPayment,
   type SupplierAccount,
 } from '@/lib/api-suppliers'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 
 type Props = { token: string; digits: DigitMode; timezone: string; name?: string }
 
@@ -28,7 +31,8 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [ok, setOk] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [reverseId, setReverseId] = useState('')
   const [reverseReason, setReverseReason] = useState('')
   const [tick, setTick] = useState(0)
@@ -47,7 +51,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    setError(''); setOk('')
+    setError(''); setErrorDetails(undefined)
     const value = Number(amount)
     if (!active) { setError('اختر المورد أولًا.'); return }
     if (!Number.isFinite(value) || value <= 0) { setError('أدخل مبلغًا أكبر من صفر.'); return }
@@ -60,23 +64,23 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
         source,
         note: note.trim() || null,
       })
-      setOk(`تم تسجيل ${m(res.amount)} لـ ${res.supplierName}. المتبقي بعد السداد: ${m(res.supplierBalanceAfter)}`)
+      toast.success(`تم تسجيل ${m(res.amount)} لـ ${res.supplierName}. المتبقي بعد السداد: ${m(res.supplierBalanceAfter)}`)
       setAmount(''); setNote('')
       setTick((t) => t + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل السداد.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل السداد.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
 
   async function reverse(id: string) {
-    setError(''); setOk('')
+    setError(''); setErrorDetails(undefined)
     if (!reverseReason.trim()) { setError('اكتب سبب عكس السداد.'); return }
     setBusy(true)
     try {
       await reverseSupplierPayment(token, id, reverseReason.trim())
-      setOk('تم عكس السداد ورجع المبلغ للحساب.')
+      toast.success('تم عكس السداد ورجع المبلغ للحساب.')
       setReverseId(''); setReverseReason('')
       setTick((t) => t + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر عكس السداد.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر عكس السداد.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
   }
 
@@ -90,8 +94,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
     </div>
 
     <Status loading={balances.loading} error={balances.error} errorDetails={balances.errorDetails} />
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
-    {ok && <p role="status" className="admin-mono">{ok}</p>}
+    {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
 
     {!name && rows.length > 0 && <div className="admin-table-scroll" style={{ marginBottom: 16 }}>
       <table className="admin-data-table">
@@ -105,7 +108,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
           <td className="admin-mono"><strong style={{ color: x.balance > 0 ? '#b42318' : undefined }}>{m(x.balance)}</strong></td>
           <td className="admin-mono">{n(x.paymentCount)}</td>
           <td>{x.lastPaymentAt ? when(x.lastPaymentAt, timezone) : '—'}</td>
-          <td><button type="button" className="admin-secondary-button" onClick={() => { setPickedName(x.name); setOk(''); setError('') }}>{active === x.name ? 'مختار' : 'اختيار'}</button></td>
+          <td><button type="button" className="admin-secondary-button" onClick={() => { setPickedName(x.name); setError(''); setErrorDetails(undefined) }}>{active === x.name ? 'مختار' : 'اختيار'}</button></td>
         </tr>)}</tbody>
       </table>
     </div>}

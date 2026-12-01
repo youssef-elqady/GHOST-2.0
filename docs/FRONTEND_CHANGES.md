@@ -177,6 +177,10 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `staff-intake.tsx`: new product, receipt registration and correction now toast after the API succeeds (the text, including the receipt status the server returned, is unchanged); the inline success alert is removed. Errors keep the alert with collapsed raw details. All validation, the cost-versus-price warning and the receipt idempotency key are unchanged. Evidence (mocked Chrome, not real API): one POST with shift, invoice reference, items and an idempotency key, one toast showing the server status "بانتظار موافقة الأدمن"; a 500 shows the alert with raw text, no toast, one POST. NOT VERIFIED: new-product and correction paths in the browser, dark/1920, real API. Risk: `e2e/tests/stock-intake.spec.ts:24` and `sale.spec.ts:56/72` assert the old success text (`getByText(/تمت إضافة المنتج/)`, `getByRole('status')`); the toast contains the same text and is the only status region, but it disappears after 6 s and e2e has NOT been run. No spec was changed.
 
+## Phase 5: toast and raw details for supplier payments
+
+`admin-supplier-payments.tsx`: recording and reversing a supplier payment toast after the API succeeds (the balance after payment in the text is the API's `supplierBalanceAfter`); the inline status line is removed. Errors keep the alert with collapsed raw details. Amount validation and the per-attempt idempotency key (`withAttemptKey`) are unchanged. Evidence (mocked Chrome, not real API): one POST {supplier, amount 50, source Drawer, idempotency key}, one toast; a 500 shows the alert with raw text, no toast, one POST. NOT VERIFIED: reversal path in the browser, dark/1920, real API. No e2e spec asserts the old text.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
