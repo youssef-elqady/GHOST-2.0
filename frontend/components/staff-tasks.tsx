@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { dueLabel, listTasks, markTaskDone, type TaskRow } from '@/lib/api-tasks'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 
 /** "مهامي": the jobs the Admin gave to this staff member. Shows nothing at all when there are none. */
 export function StaffTasks({ token }: { token: string }) {
   const [tasks, setTasks] = useState<TaskRow[]>([])
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
 
   const refresh = useCallback(async () => {
     try { setTasks(await listTasks(token)); setError('') } catch { /* keep the last list */ }
@@ -21,9 +24,9 @@ export function StaffTasks({ token }: { token: string }) {
   }, [refresh])
 
   async function done(id: string) {
-    setBusyId(id); setError('')
+    setBusyId(id); setError(''); setErrorDetails(undefined)
     try { await markTaskDone(token, id, null); await refresh() }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل المهمة.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل المهمة.'); setErrorDetails(rawErrorDetails(e)) }
     finally { setBusyId(null) }
   }
 
@@ -31,7 +34,7 @@ export function StaffTasks({ token }: { token: string }) {
   return (
     <section className="staff-tasks" aria-label="مهامي" data-testid="staff-tasks">
       <h2>مهامي <b>{tasks.length}</b></h2>
-      {error && <p className="staff-tasks-error">{error}</p>}
+      {error && <p className="staff-tasks-error">{error}<ErrorDetails text={errorDetails} /></p>}
       <ul>
         {tasks.map((t) => {
           const due = dueLabel(t.dueDate)

@@ -7,6 +7,8 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
 import { completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName } from '@/lib/ghost-api'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 
 export type ControlDevice = { id: string; name: string; apiStatus: string }
 export type TransferTarget = { id: string; name: string }
@@ -21,6 +23,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [target, setTarget] = useState('')
   const [playTypeChoice, setPlayTypeChoice] = useState<PlayTypeName | null>(null)
   const [endedAt, setEndedAt] = useState<number | null>(null)
@@ -36,8 +39,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
   async function run(action: () => Promise<unknown>, stay = false) {
     if (busy) return
     setBusy(true)
-    setError('')
-    try { await action(); if (!stay) onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') } finally { setBusy(false) }
+    setError(''); setErrorDetails(undefined)
+    try { await action(); if (!stay) onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.'); setErrorDetails(rawErrorDetails(reason)) } finally { setBusy(false) }
   }
 
   return <StaffDialog label={`إدارة جلسة ${device.name}`} onClose={onClose}>
@@ -68,6 +71,6 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, on
       </div>
       <button className="primary-button" disabled={busy || !target} onClick={() => run(() => transferSession(token, sessionId, target, playType))}>نقل الجلسة</button>
     </>}
-    {error && <p className="admin-login-error" role="alert">{error}</p>}
+    {error && <p className="admin-login-error" role="alert">{error}<ErrorDetails text={errorDetails} /></p>}
   </StaffDialog>
 }

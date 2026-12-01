@@ -185,11 +185,15 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `admin-suppliers.tsx`: the two CSV export failure alerts now include collapsed raw details (`ErrorDetails`, `rawErrorDetails`). No behaviour change otherwise. NOT VERIFIED in a browser (the list and the export use the same endpoint, so a mocked failure cannot isolate the export); evidence is the four checks only.
 
+## Phase 6: raw details for business day, session controls and staff tasks errors
+
+`admin-business-day.tsx`, `staff-session-controls.tsx` (alert is inside the dialog) and `staff-tasks.tsx`: failure alerts now include collapsed raw details; details are cleared on each retry. No success message existed on these screens, so no toast. Evidence: four checks; mocked Chrome for the business-day open failure only (one POST, 500, alert with raw text). NOT VERIFIED in a browser: session controls and staff tasks failure paths, dark/1920, real API. `admin-shifts` and `admin-attendance` contain no mutation messages, so nothing to wire.
+
 ## Remaining-work inventory (updated after the toast batch)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-suppliers and admin-supplier-payments (tables), admin-audit, admin-reports, admin-profit, admin-business-day; staff-shift, staff-tasks, staff-session-controls, staff-dashboard home. (Debts, Users, Tasks, outage review, staff intake and withdrawals are functionally converted for toasts but their layouts are not redesigned.)
 Success toasts wired: Expenses, Products, Inventory receipts, Devices, Users, Settings, Tasks, Debts, staff withdrawals, outage review, invoices refund, staff intake, supplier payments. Deliberately left inline: POS sale confirmation (`staff-pos.tsx`, persistent receipt bar with invoice number plus the printable InvoiceSheet that e2e asserts as "تم البيع"; a 6 s toast would drop the cashier's confirmation) and admin-sales `printMsg` (original/copy label). Not yet checked for inline messages: admin-business-day, staff-session-controls, staff-tasks, admin-shifts, admin-attendance.
-Unknown-error details (`ErrorDetails`) still missing in: admin-business-day, admin-intake-report, admin-login, staff-session-controls, staff-tasks, staff-shift, POS catch blocks, load-time `.catch` in staff-intake.
+Unknown-error details (`ErrorDetails`) still missing in: admin-intake-report, admin-login, staff-shift, POS catch blocks, load-time `.catch` in staff-intake.
 Skeletons: only `Status` users; custom loaders remain text-only.
 Quick jump (optional): not started.
 Resilience patch (ghost-frontend-resilience.patch and test): never received; auth untouched.
