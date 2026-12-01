@@ -4,6 +4,9 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { formatCurrency } from '@/lib/admin-format'
 import { Alert } from '@/components/ui/alert'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { acknowledgeOutage, approveOutage, getCurrentShift, getOutageNotices, getOutageReview, type ApiOutageItem, type ApiOutageNotice } from '@/lib/ghost-api'
 
 function toLocalInput(iso: string) {
@@ -20,7 +23,8 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
   const [ends, setEnds] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -44,11 +48,11 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
     return () => clearTimeout(timer)
   }, [load])
 
-  if (items.length === 0 && notices.length === 0 && !error && !message) return null
+  if (items.length === 0 && notices.length === 0 && !error) return null
 
   async function seen(sessionId: string) {
-    setBusy(sessionId); setError(null)
-    try { await acknowledgeOutage(token, sessionId); await load() } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الاطلاع.') } finally { setBusy(null) }
+    setBusy(sessionId); setError(null); setErrorDetails(undefined)
+    try { await acknowledgeOutage(token, sessionId); await load() } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الاطلاع.'); setErrorDetails(rawErrorDetails(e)) } finally { setBusy(null) }
   }
 
   async function approve(item: ApiOutageItem) {
@@ -57,13 +61,13 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
     if (!value) { setError('حدد وقت النهاية الفعلي.'); return }
     const reason = (reasons[item.sessionId] ?? '').trim()
     if (reason.length < 3) { setError('اكتب سبب تحديد وقت النهاية (إجباري).'); return }
-    setBusy(item.sessionId); setError(null); setMessage(null)
+    setBusy(item.sessionId); setError(null); setErrorDetails(undefined)
     try {
       const result = await approveOutage(token, item.sessionId, shiftId, new Date(value).toISOString(), reason)
-      setMessage(`تم اعتماد الجلسة. الإجمالي ${formatCurrency(result.totalAmount)}`)
+      toast.success(`تم اعتماد الجلسة. الإجمالي ${formatCurrency(result.totalAmount)}`)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر الاعتماد.')
+      setError(e instanceof Error ? e.message : 'تعذر الاعتماد.'); setErrorDetails(rawErrorDetails(e))
     } finally { setBusy(null) }
   }
 
@@ -84,8 +88,7 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
           <button type="button" className="admin-secondary-button" disabled={busy === n.sessionId} onClick={() => void seen(n.sessionId)}>تم الاطلاع</button>
         </div>
       ))}
-      {error && <Alert variant="warning">{error}</Alert>}
-      {message && <Alert variant="success">{message}</Alert>}
+      {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
       {items.map((item) => (
         <div key={item.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }}>
           <h3>{item.deviceName ?? 'جهاز'}</h3>

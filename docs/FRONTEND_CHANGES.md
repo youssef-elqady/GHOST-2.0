@@ -165,6 +165,10 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `staff-drawer-withdrawals.tsx`: advance and venue purchase now toast after the API succeeds; the inline status line is gone and failures keep the alert in the section with collapsed raw details. Amount parsing, note rule and idempotency key are unchanged. Evidence (mocked Chrome via the staff "شيفتي" tab, not real API): one POST to `/cash/expenses`, one toast; a 500 shows the alert with raw text, no toast. No e2e spec references the old text. NOT VERIFIED: the advance path in the browser, dark/1920, real API.
 
+## Phase 5: toast and raw details for outage review
+
+`admin-outage-review.tsx`: approving an outage session toasts after the API succeeds (total shown is the API's `totalAmount`, unchanged); the inline success alert is removed. Failures stay in the review section with collapsed raw details, also for the acknowledge action. Reason and end-time validation unchanged. Evidence (mocked Chrome, not real API): one POST with end shift, actual end and reason, one toast; a 500 shows the alert with raw text, no toast. No e2e spec references this component text. NOT VERIFIED: acknowledge path in the browser, dark/1920, real API.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
