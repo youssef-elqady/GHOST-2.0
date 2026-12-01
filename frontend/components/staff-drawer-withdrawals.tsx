@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { parseMoney, formatMoney as money } from '@/lib/money'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { listMyWithdrawals, recordAdvance, recordVenuePurchase, type ApiDrawerWithdrawal } from '@/lib/ghost-api'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -18,7 +21,8 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [entries, setEntries] = useState<ApiDrawerWithdrawal[]>([])
   const keyRef = useRef(crypto.randomUUID())
   const value = parseMoney(amount)
@@ -32,16 +36,16 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
     event.preventDefault()
     if (busy || !valid) return
     if (needsNote && note.trim() === '') { setError('اكتب ما الذي تم شراؤه.'); return }
-    setBusy(true); setError(''); setMessage('')
+    setBusy(true); setError(''); setErrorDetails(undefined)
     try {
       if (kind === 'advance') await recordAdvance(token, shiftId, value, note.trim() || 'سلفة', keyRef.current)
       else await recordVenuePurchase(token, shiftId, value, note.trim(), keyRef.current)
       keyRef.current = crypto.randomUUID()
-      setMessage(kind === 'advance' ? 'تم تسجيل السلفة.' : 'تم تسجيل المشتريات.')
+      toast.success(kind === 'advance' ? 'تم تسجيل السلفة.' : 'تم تسجيل المشتريات.')
       setAmount(''); setNote('')
       load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر تسجيل العملية.')
+      setError(e instanceof Error ? e.message : 'تعذر تسجيل العملية.'); setErrorDetails(rawErrorDetails(e))
     } finally { setBusy(false) }
   }
 
@@ -54,8 +58,7 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
       <label>{needsNote ? 'ما الذي تم شراؤه؟' : 'ملاحظة (اختياري)'}<input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السحب" /></label>
       <button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
     </form>
-    {error && <p role="alert" className="subheading">{error}</p>}
-    {message && <p role="status" className="subheading">{message}</p>}
+    {error && <p role="alert" className="subheading">{error}<ErrorDetails text={errorDetails} /></p>}
     {entries.length > 0 && <ul aria-label="ما سجلته في هذا الشيفت">
       {entries.map((e) => <li key={e.id} className="withdrawal-row"><span><strong>{kindLabel(e)}</strong> · {money(e.amount)}</span><small>{e.reason && e.reason !== 'سلفة' ? `${e.reason} · ` : ''}{time(e.createdAt)}</small></li>)}
     </ul>}

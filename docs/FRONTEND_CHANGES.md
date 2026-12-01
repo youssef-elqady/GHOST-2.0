@@ -161,6 +161,10 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `admin-debts.tsx`: a recorded debt payment now shows a toast after the API succeeds; the inline `debt-ok` paragraph is removed (no e2e spec references it; `zz13-debt.spec.ts` is API-only). A failure renders inside the open debt panel with collapsed raw details. Idempotency key handling and amount validation are unchanged. Evidence (mocked Chrome, not real API): success shows one POST with amount 25 and an idempotency key, one toast; a 500 shows the alert in the panel, no toast, one POST. NOT VERIFIED: dark/1920, real API, e2e. Known risk: existing Playwright specs assert inline success text on other converted screens (aaa-business-day, zz-expenses, sale, users); e2e has not been run, no spec was changed.
 
+## Phase 5: toast and raw details for staff drawer withdrawals
+
+`staff-drawer-withdrawals.tsx`: advance and venue purchase now toast after the API succeeds; the inline status line is gone and failures keep the alert in the section with collapsed raw details. Amount parsing, note rule and idempotency key are unchanged. Evidence (mocked Chrome via the staff "شيفتي" tab, not real API): one POST to `/cash/expenses`, one toast; a 500 shows the alert with raw text, no toast. No e2e spec references the old text. NOT VERIFIED: the advance path in the browser, dark/1920, real API.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
