@@ -1,5 +1,8 @@
 'use client'
 
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { stockMovementLabel } from '@/lib/labels'
 import { useState } from 'react'
 import { Drawer, DrawerMore } from '@/components/drawer'
@@ -33,15 +36,16 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
-  const [message, setMessage] = useState('')
+  const toast = useToast()
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات غازية', unit: 'قطعة', price: '', minStock: '0' })
 
   async function run(action: () => Promise<unknown>, done: string) {
-    setBusy(true); setError(''); setMessage('')
-    try { await action(); setMessage(done); setRevision((r) => r + 1); return true }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
+    setBusy(true); setError(''); setErrorDetails(undefined)
+    try { await action(); toast.success(done); setRevision((r) => r + 1); return true }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); setErrorDetails(rawErrorDetails(e)); return false }
     finally { setBusy(false) }
   }
   const validNew = np.name.trim() !== '' && np.category.trim() !== '' && np.unit.trim() !== '' && np.price.trim() !== '' && Number(np.price) >= 0 && Number(np.minStock) >= 0
@@ -66,8 +70,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       <button type="submit" disabled={busy || !validNew}>إضافة</button>
     </form>}
     <label>بحث <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" /></label>
-    {!selected && message && <p role="status">{message}</p>}
-    {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}
+        {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}{!selected && error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد منتجات" description="غيّر البحث أو أضف منتجًا جديدًا." />}
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
@@ -76,7 +79,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       <span className="calm-device-rate">{formatCurrency(p.salePrice, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(p.id); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>تفاصيل</Button>
     </article>)}</div>
     {selected && <Drawer title={selected.name} onClose={() => { setSelectedId(null); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>
-      {message && <p role="status">{message}</p>}{error && <p role="alert" className="calm-danger">{error}</p>}
+      {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd>{formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}</dd></div></dl>
       <DrawerMore><dl className="calm-detail-list"><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
         <div><dt>ربح القطعة</dt><dd data-testid="product-profit" className={selected.avgCost > 0 && selected.salePrice > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? formatCurrency(selected.salePrice - selected.avgCost, digits) : '—'}</dd></div>
@@ -119,15 +122,16 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   const [rejectFor, setRejectFor] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [outcome, setOutcome] = useState<ReceiptRejectionOutcomeName | ''>('ReverseCash')
-  const [message, setMessage] = useState('')
+  const toast = useToast()
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const names = new Map((state.data?.products ?? []).map((p) => [p.id, p.name]))
 
   async function run(action: () => Promise<unknown>, done: string) {
-    setBusy(true); setError(''); setMessage('')
-    try { await action(); setMessage(done); setRevision((r) => r + 1); return true }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
+    setBusy(true); setError(''); setErrorDetails(undefined)
+    try { await action(); toast.success(done); setRevision((r) => r + 1); return true }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); setErrorDetails(rawErrorDetails(e)); return false }
     finally { setBusy(false) }
   }
   async function reject(r: ApiReceipt) {
@@ -146,15 +150,14 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   const selected = receipts.find((r) => r.id === selectedId)
   return <div className="admin-page-content">
     <PageHeader title="المخزون" description="مراجعة استلامات البضاعة. الموافقة والرفض عمليات مسجلة في التدقيق." />
-    {!selected && message && <p role="status">{message}</p>}
-    {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}
+        {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}{!selected && error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && receipts.length === 0 && <Empty title="لا توجد استلامات" description="تظهر استلامات البضاعة هنا للمراجعة بعد تسجيلها." />}
     {receipts.map((r) => <article key={r.id} className="calm-device-row">
       <strong>{r.supplierName ?? 'مورد غير مسجل'}</strong><Badge tone={r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}>{receiptStatus(r.status)}</Badge><span className="calm-device-rate">{formatCurrency(r.totalCost, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(r.id); setRejectFor(null); setReason(''); setOutcome('ReverseCash') }}>تفاصيل</Button>
     </article>)}
     {selected && <Drawer title="تفاصيل الاستلام" onClose={() => { setSelectedId(null); setRejectFor(null) }}>
-      {message && <p role="status">{message}</p>}{error && <p role="alert" className="calm-danger">{error}</p>}
+      {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>المورد</dt><dd>{selected.supplierName ?? 'مورد غير مسجل'}</dd></div><div><dt>الحالة</dt><dd>{receiptStatus(selected.status)}</dd></div><div><dt>الإجمالي</dt><dd>{formatCurrency(selected.totalCost, digits)}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div></dl>
       <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب الرفض: {selected.rejectionReason}</p>}<ul className="calm-invoice-lines">{selected.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul></DrawerMore>
       {[selected].map((r) => <div key={r.id} className="calm-device-fields">
