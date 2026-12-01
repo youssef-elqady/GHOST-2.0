@@ -193,6 +193,20 @@ Admin Tasks (assign, cancel) toast after verified success; failures show the ale
 
 `admin-debts.tsx`: the 9-column table is now calm rows (customer and invoice number, remaining amount, status badge, "تفاصيل وسداد"). The payment form, debt amount, paid amount, cashier, date and payment history moved into the shared `Drawer` (the old inline panel below the table is gone, so the form no longer sits below the fold). Calculations, the over-remaining validation, idempotency key handling, the "money goes into the open shift drawer" text and the `debt-row` / `debt-detail` / `debt-total` test ids are unchanged. Information removed from the list view: cashier, date, debt amount and paid amount (now in the Drawer only). Images: `/downloads/calm-debts-{1366,1920}-{list,detail}-comparison.png`, before (baseline 39f0cb2) on the left, after on the right, same mocked data (3 debts: partial, open, settled), same viewport. Evidence is mocked Chrome with all API data faked; not real API. Re-ran the debt toast and failure checks after the redesign: success toast, one POST; 500 shows the alert inside the Drawer with raw details, no toast. NOT VERIFIED: dark mode, keyboard focus return after closing the Drawer on this screen, a debt with many payments, real API.
 
+## Final verification (clean worktree at 4d990f0)
+
+Run in a fresh `git worktree` at 4d990f0 (docs-only commits after the last code commit 4a03699; code identical), local only, nothing pushed:
+
+| Check | Actual baseline 39f0cb2 | Final (4d990f0) |
+| --- | --- | --- |
+| `npx tsc --noEmit` | 0 errors | 0 errors |
+| `npx eslint .` | 12 warnings | 0 warnings, exit 0 |
+| `node --experimental-strip-types --test tests/*.test.mts` | 34/34 | 58/58 (24 new tests, no existing test changed) |
+| `npx next build` | OK | OK |
+
+Branch `feature/frontend-calm-ui` is 37 commits ahead of 39f0cb2: 51 files, 1161 insertions, 332 deletions. No file under backend, desktop, deploy, e2e, package manifests or lockfiles changed.
+NOT RUN / NOT VERIFIED: the Playwright e2e suite, real API and SQL Server, CI on this branch (earlier green CI exists only for the old baseline), the supplied resilience patch (never received; auth untouched), dark mode and 1920 on most screens, and every screenshot is from mocked API data in local Chrome, not seeded data.
+
 ## Decision: analytic and money-comparison screens stay as tables
 
 `admin-shifts` (shifts and cash reconciliation, one component with two modes, plus the per-employee hours table and the shift detail page), supplier balances, reports, profit, audit and attendance are intentionally NOT converted to calm rows with a Drawer. Reason: the owner scans them across rows (opening, expected, counted, difference, match; per-supplier balances; totals), and hiding those columns behind a Drawer works against their purpose. They also carry test ids and e2e assertions (`cash-difference`, `cash-match`, `shift-duration`, `staff-hours-total`) and money calculations that must not change. Recommendation was made by this work and agreed by the parent; the user can veto, nothing is pushed.
