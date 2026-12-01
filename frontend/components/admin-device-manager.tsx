@@ -8,6 +8,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowUpLeft, Check, Gamepad2, Plus, RefreshCw, Save, Search } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
@@ -76,12 +79,14 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   const groups = [...new Set(visibleDevices.map((device) => device.category))]
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
+  const toast = useToast()
   const [ratesDraft, setRatesDraft] = useState<Record<string, DraftRates>>(() => result.status === 'ready' ? draftsFromDevices(result.devices) : {})
   const form = useForm<DeviceFormValues>({ resolver: zodResolver(deviceSchema), defaultValues: { name: '', category: '', Single: '', Multi: '' } })
 
   async function create(values: DeviceFormValues) {
     setSaving('create')
-    setError('')
+    setError(''); setErrorDetails(undefined)
     onMessage('')
     try {
       const rates: RateInput[] = []
@@ -89,10 +94,10 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
       if (values.Multi) rates.push({ playType: 'Multi', hourlyRate: Number(values.Multi) })
       await createDevice(token, { name: values.name.trim(), category: values.category.trim(), rates })
       form.reset({ name: '', category: '', Single: '', Multi: '' })
-      onMessage('تم إنشاء الجهاز وحفظ الأسعار التي أدخلتها.')
+      toast.success('تم إنشاء الجهاز وحفظ الأسعار التي أدخلتها.')
       onRefresh()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'تعذر إنشاء الجهاز.')
+      setError(reason instanceof Error ? reason.message : 'تعذر إنشاء الجهاز.'); setErrorDetails(rawErrorDetails(reason))
     } finally {
       setSaving(null)
     }
@@ -121,14 +126,14 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     }
     if (!(await confirm({ title: 'حفظ الأسعار', message: `حفظ أسعار الساعة للجهاز «${device.name}»؟`, confirmLabel: 'حفظ' }))) return
     setSaving(device.id)
-    setError('')
+    setError(''); setErrorDetails(undefined)
     onMessage('')
     try {
       await updateDeviceRates(device.id, rates, token)
-      onMessage(`تم حفظ أسعار «${device.name}» في النظام.`)
+      toast.success(`تم حفظ أسعار «${device.name}» في النظام.`)
       onRefresh()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'تعذر حفظ الأسعار.')
+      setError(reason instanceof Error ? reason.message : 'تعذر حفظ الأسعار.'); setErrorDetails(rawErrorDetails(reason))
     } finally {
       setSaving(null)
     }
@@ -137,7 +142,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   const requestError = result.status === 'error' ? result.message : ''
   return <section className="admin-device-manager" aria-label="إدارة الأجهزة">
     
-    {(error || requestError) && <Alert variant="warning"><span><strong>تعذر إكمال العملية</strong><small>{error || requestError}</small></span><button className="admin-inline-action" onClick={onRefresh}>إعادة المحاولة</button></Alert>}
+    {(requestError || (error && !selected)) && <Alert variant="warning"><span><strong>تعذر إكمال العملية</strong><small>{error || requestError}</small>{error && <ErrorDetails text={errorDetails} />}</span><button className="admin-inline-action" onClick={onRefresh}>إعادة المحاولة</button></Alert>}
     {message && <Alert variant="success"><Check aria-hidden="true" /><span>{message}</span></Alert>}
     {!deviceId && <><Button onClick={() => setCreateOpen((open) => !open)} aria-expanded={createOpen} leadingIcon={<Plus aria-hidden="true" />}>{createOpen ? 'إخفاء نموذج الإضافة' : 'إضافة جهاز'}</Button>{createOpen && <section className="admin-device-create"><div><h2>إضافة جهاز</h2><p>أدخل سعرًا واحدًا على الأقل.</p></div>
       <form className="admin-device-form" onSubmit={form.handleSubmit(create)}>
@@ -165,6 +170,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
       const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
       return <Drawer title={device.name} onClose={() => setSelectedId(null)}>
         <Badge tone={deviceStatusTone(device.status, device.isActive)} dot>{deviceStatusLabel(device.status, device.isActive)}</Badge>
+        {error && <div role="alert" className="calm-danger">{error}<ErrorDetails text={errorDetails} /></div>}
         <div className="calm-device-fields">
         <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'single') ? undefined : 'غير محدد'} /></label>
         <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'multi') ? undefined : 'غير محدد'} /></label>

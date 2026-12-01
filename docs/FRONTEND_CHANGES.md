@@ -145,12 +145,16 @@ New `components/toast.tsx` (`ToastProvider` in the root layout, `useToast().succ
 
 Admin Products and Inventory receipt actions (`run()` in admin-products.tsx) now toast after the awaited request succeeds instead of an inline status line, and failures show the alert plus collapsed `ErrorDetails`. No money, price or approval logic changed. Checks: tsc 0; eslint 0; 58/58; build OK. Existing Products and Inventory fixtures still pass. New mocked Chrome check (inventory-toast-check): approving a receipt toasts "تم اعتماد الاستلام." with exactly one POST; a 500 on approve shows the alert plus collapsed raw text and no toast, one POST. NOT VERIFIED: Products add/price/enable success toasts in a browser (same code path, not exercised), reject success toast, dark/1920, real API.
 
+## Phase 5: Devices toast, raw details and drawer-visible failure
+
+Device create and rate saves toast on verified success. Failures now show inside the open Drawer with collapsed raw `ErrorDetails`; before this fix a failed rate save showed its alert at page level behind the Drawer overlay (a defect from my earlier Drawer conversion, found by this check). The page-level alert still shows load errors and failures outside the Drawer. Checks: tsc 0; eslint 0; 58/58; build OK; existing Devices fixture passes. Mocked Chrome: rate save toasts "تم حفظ أسعار «جهاز 1» في النظام." with one PUT; a 500 shows the alert and raw details inside the Drawer, no toast, one PUT. NOT VERIFIED: device create (add form) success/failure in a browser, dark/1920, real API.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
 Unknown-error details (`ErrorDetails`) consumers still missing in: admin-device-manager, admin-suppliers, admin-tasks, admin-outage-review, admin-business-day, admin-intake-report, admin-login, staff-* components and POS/mutation catch blocks (they show messages without raw details).
 Skeletons: only `Status` users; custom loaders remain text-only.
-Success toasts: component built and wired to admin Expenses, Products and Inventory receipts; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
+Success toasts: component built and wired to admin Expenses, Products, Inventory receipts and Devices; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
 Quick jump (optional): not started.
 Resilience patch (ghost-frontend-resilience.patch and test): never received; auth untouched.
 Backend-needed list: see the earlier section; full sessions segments and pauses still missing from list data.
