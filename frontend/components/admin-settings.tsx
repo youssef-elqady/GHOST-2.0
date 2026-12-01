@@ -1,5 +1,8 @@
 'use client'
 
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -35,16 +38,17 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     return { settings, backups }
   }, [token, revision])
   const [edits, setEdits] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState('')
+  const toast = useToast()
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [nextDigits, setNextDigits] = useState<DigitMode>(digits)
   const [saved, setSaved] = useState(false)
 
   async function run(action: () => Promise<unknown>, done: string) {
-    setBusy(true); setError(''); setMessage('')
-    try { await action(); setMessage(done); setRevision((r) => r + 1); return true }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
+    setBusy(true); setError(''); setErrorDetails(undefined)
+    try { await action(); toast.success(done); setRevision((r) => r + 1); return true }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); setErrorDetails(rawErrorDetails(e)); return false }
     finally { setBusy(false) }
   }
   function savePreferences() {
@@ -57,8 +61,8 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
   const d = state.data
   return <div className="admin-page-content">
     <PageHeader title="الإعدادات" description="إعدادات النظام والنسخ الاحتياطي وتفضيلات العرض." />
-    {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
       <h2>إعدادات النظام</h2>

@@ -1,5 +1,8 @@
 'use client'
 
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { useState, type FormEvent } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -18,16 +21,17 @@ export function AdminUsers({ token, timezone }: Props) {
   const [userName, setUserName] = useState('')
   const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
-  const [message, setMessage] = useState('')
+  const toast = useToast()
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [resetFor, setResetFor] = useState<string | null>(null)
   const [resetPassword, setResetPasswordValue] = useState('')
 
   async function run(action: () => Promise<unknown>, done: string) {
-    setBusy(true); setError(''); setMessage('')
-    try { await action(); setMessage(done); setRevision((r) => r + 1); return true }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); return false }
+    setBusy(true); setError(''); setErrorDetails(undefined)
+    try { await action(); toast.success(done); setRevision((r) => r + 1); return true }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); setErrorDetails(rawErrorDetails(e)); return false }
     finally { setBusy(false) }
   }
   async function create(event: FormEvent) {
@@ -48,8 +52,8 @@ export function AdminUsers({ token, timezone }: Props) {
       <button type="submit" disabled={busy}>إنشاء</button>
       <p><small>12 حرفًا على الأقل مع حرف كبير وصغير ورقم ورمز. يُطلب من الموظف تغييرها عند أول دخول.</small></p>
     </form>
-    {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
       <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
