@@ -12,6 +12,7 @@ import { createWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setW
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -79,14 +80,14 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <div className="worker-head"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></div>
+      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></button>
+      {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures">
         <div><dt>المرتب اليومي</dt><dd className="admin-mono">{w.dailyWage === null ? 'غير محدد' : m(w.dailyWage)}</dd></div>
         <div><dt>أيام العمل</dt><dd className="admin-mono">{w.daysWorked}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
-      <Button size="sm" variant="ghost" onClick={() => void toggle(w.workerId)} aria-expanded={open === w.workerId}>{open === w.workerId ? 'إخفاء السحوبات' : 'عرض السحوبات'}</Button>
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <ul className="calm-invoice-lines">{entries.map((x) => <li key={x.id}><strong className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</strong><p>{new Date(x.createdAt).toLocaleString('ar-EG')}{x.cashierName ? ` · الكاشير ${x.cashierName}` : ''}{x.note ? ` · ${x.note}` : ''}{x.reason ? ` · السبب: ${x.reason}` : ''}</p></li>)}</ul>)}
       <div className="worker-edit">
         <input inputMode="decimal" dir="ltr" placeholder="مرتب يومي جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب اليومي لـ ${w.name}`} />
@@ -94,6 +95,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <input inputMode="numeric" dir="ltr" placeholder="أيام العمل في الشهر" value={days[w.workerId] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`أيام عمل ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
       </div>
+      </div>}
     </div>))}
   </div>
 }
