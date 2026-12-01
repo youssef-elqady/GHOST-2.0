@@ -9,6 +9,8 @@ import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -65,6 +67,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
   const [selected, setSelected] = useState<Record<string, SupplierRow>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
 
   // A new filter starts again from page 1 without an effect that would render twice.
   const filterKey = `${r.rangeFrom ?? ''}|${r.rangeTo ?? ''}|${debounced.trim()}`
@@ -94,7 +97,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
 
   async function exportCsv() {
     if (!r.valid) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setErrorDetails(undefined)
     try {
       // Every supplier in the range, not only the visible page. Capped so the browser never hangs on a huge export.
       const collected: SupplierRow[] = []
@@ -111,7 +114,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
       const body = collected.map((x) => [x.name, x.receiptCount, x.unitCount, toMoney2(x.totalCost), toMoney2(x.approvedCost), toMoney2(x.pendingCost), toMoney2(x.rejectedCost), x.lastReceivedAt ? when(x.lastReceivedAt, timezone) : '—'])
       body.push(['الإجمالي', collected.reduce((s, x) => s + x.receiptCount, 0), totalUnits, toMoney2(totalCost), '', '', '', ''])
       downloadCsv(`ghost-suppliers-${r.label}`, toCsv(['المورد', 'عدد التوريدات', 'الكمية المستلمة', 'الإجمالي', 'معتمد', 'معلق', 'مرفوض', 'آخر توريد'], body))
-    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.') }
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.'); setErrorDetails(rawErrorDetails(e)) }
     finally { setBusy(false) }
   }
 
@@ -124,7 +127,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
       <button type="button" className="admin-secondary-button" disabled={busy || !r.valid} onClick={() => void exportCsv()}><Download aria-hidden="true" />تصدير Excel (CSV)</button>
       <button type="button" className="admin-secondary-button" onClick={() => window.print()}><Printer aria-hidden="true" />طباعة / PDF</button>
     </div>
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={state.loading} error={state.error} />
 
     {data && <>
@@ -181,6 +184,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
   const [selected, setSelected] = useState<Record<string, SupplierReceiptRow>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState<string | undefined>()
 
   const filterKey = `${r.rangeFrom ?? ''}|${r.rangeTo ?? ''}|${name}`
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 })
@@ -205,7 +209,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
 
   async function exportCsv() {
     if (!r.valid || !d) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setErrorDetails(undefined)
     try {
       const all: SupplierReceiptRow[] = []
       let pageNo = 1
@@ -220,7 +224,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
       ])
       body.push(['الإجمالي', '', '', '', `${all.length} توريد`, toMoney2(sumMoney(all.map((x) => x.totalCost)))])
       downloadCsv(`ghost-supplier-${d.name}-${r.label}`, toCsv(['التاريخ', 'رقم الفاتورة', 'الحالة', 'الموظف', 'الأصناف', 'الإجمالي'], body))
-    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.') }
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تصدير الملف.'); setErrorDetails(rawErrorDetails(e)) }
     finally { setBusy(false) }
   }
 
@@ -236,7 +240,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
     />
     {r.picker}
     <AdminSupplierPayments token={token} digits={digits} timezone={timezone} name={name} />
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={state.loading} error={state.error} />
     {!state.loading && !state.error && !d && <p>لا توجد توريدات مسجلة باسم هذا المورد.</p>}
 
