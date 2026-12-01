@@ -90,7 +90,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       ))}
       {selected && <Drawer title={`فاتورة ${selected.invoiceNumber}`} onClose={() => setSelectedId(null)}>
         {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
-        <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}</dl>
+        <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}{selected.status === 'Paid' && (selected.debtAmount ?? 0) > 0 && <div data-testid="invoice-debt-line"><dt>عليها دين</dt><dd>{money(selected.debtAmount ?? 0)}</dd></div>}</dl>
         {selected.status === 'Paid' && <Button variant="secondary" disabled={printingId === selected.id} onClick={() => void reprint(selected)}>طباعة نسخة</Button>}
         <DrawerMore>
           <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>الكمية: {item.quantity}</p></li>)}</ul>
