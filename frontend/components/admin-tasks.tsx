@@ -5,6 +5,9 @@ import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { useLoad } from '@/components/admin-common'
+import { useToast } from '@/components/toast'
+import { ErrorDetails } from '@/components/error-details'
+import { rawErrorDetails } from '@/lib/error-details'
 import { useConfirm } from '@/components/confirm-dialog'
 import { listUsers } from '@/lib/ghost-api'
 import { TASK_STATUS_AR, cancelTask, createTask, dueLabel, listTasks, type TaskStatus } from '@/lib/api-tasks'
@@ -17,7 +20,8 @@ export function AdminTasks({ token }: Props) {
   const [filter, setFilter] = useState<TaskStatus | ''>('Open')
   const [form, setForm] = useState({ staffUserId: '', title: '', details: '', dueDate: '' })
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string; details?: string } | null>(null)
+  const toast = useToast()
   const [reload, setReload] = useState(0)
 
   const state = useLoad(async () => {
@@ -29,8 +33,8 @@ export function AdminTasks({ token }: Props) {
 
   async function run(action: () => Promise<unknown>, ok: string) {
     setBusy(true); setMessage(null)
-    try { await action(); setMessage({ tone: 'good', text: ok }); setReload((x) => x + 1); return true }
-    catch (error) { setMessage({ tone: 'bad', text: error instanceof Error ? error.message : 'تعذر تنفيذ العملية.' }); return false }
+    try { await action(); toast.success(ok); setReload((x) => x + 1); return true }
+    catch (error) { setMessage({ tone: 'bad', text: error instanceof Error ? error.message : 'تعذر تنفيذ العملية.', details: rawErrorDetails(error) }); return false }
     finally { setBusy(false) }
   }
 
@@ -49,7 +53,7 @@ export function AdminTasks({ token }: Props) {
   return (
     <div className="admin-page-content">
       <PageHeader title="المهام" description="كلّف موظفًا بمهمة محددة، وتابع ما تم تنفيذه." />
-      {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}>{message.text}</Alert>}
+      {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}><div>{message.text}<ErrorDetails text={message.details} /></div></Alert>}
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
       <div className="admin-table-card ui-card">

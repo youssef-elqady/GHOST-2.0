@@ -153,12 +153,16 @@ Device create and rate saves toast on verified success. Failures now show inside
 
 Admin Users (create staff, reset password, activate/deactivate) and Settings actions toast after the awaited request succeeds and show failures with collapsed raw `ErrorDetails`. Passwords are never put in toasts or storage. Checks: tsc 0; eslint 0; 58/58; build OK; existing Settings fixture passes. Mocked Chrome (Users): create staff toasts with one POST; a 500 shows the alert and collapsed raw text, no toast, form values kept for retry; no password found in local/session storage. NOT VERIFIED: password reset and activate/deactivate in a browser, Settings mutations in a browser (code path only), dark/1920, real API.
 
+## Phase 5: toasts and raw details for Tasks
+
+Admin Tasks (assign, cancel) toast after verified success; failures show the alert with collapsed raw `ErrorDetails`. Checks: tsc 0; eslint 0; 58/58; build OK. Mocked Chrome: assigning a task toasts "تم تكليف الموظف بالمهمة." with one POST; a 500 shows alert plus collapsed raw text, no toast, one POST. NOT VERIFIED: cancel task in a browser, dark/1920, real API.
+
 ## Remaining-work inventory (as of this commit)
 
 Not calm yet (no Drawer/summary rows): admin-attendance, admin-shifts, admin-expenses (partial), admin-debts, admin-suppliers, admin-supplier-payments (partial), admin-users, admin-tasks, admin-audit, admin-reports, admin-profit, admin-outage-review, admin-business-day; staff-intake, staff-shift, staff-tasks, staff-drawer-withdrawals, staff-session-controls, staff-dashboard home.
 Unknown-error details (`ErrorDetails`) consumers still missing in: admin-device-manager, admin-suppliers, admin-tasks, admin-outage-review, admin-business-day, admin-intake-report, admin-login, staff-* components and POS/mutation catch blocks (they show messages without raw details).
 Skeletons: only `Status` users; custom loaders remain text-only.
-Success toasts: component built and wired to admin Expenses, Products, Inventory receipts, Devices, Users and Settings; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
+Success toasts: component built and wired to admin Expenses, Products, Inventory receipts, Devices, Users, Settings and Tasks; every other mutation (products, inventory, devices, sessions, sales, users, suppliers, POS sale receipt, etc.) still uses its own inline message and needs wiring.
 Quick jump (optional): not started.
 Resilience patch (ghost-frontend-resilience.patch and test): never received; auth untouched.
 Backend-needed list: see the earlier section; full sessions segments and pauses still missing from list data.
