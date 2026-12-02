@@ -48,7 +48,7 @@ export function AdminUsers({ token, timezone }: Props) {
       <h2>إضافة موظف</h2>
       <label>اسم المستخدم <input required maxLength={64} value={userName} onChange={(e) => setUserName(e.target.value)} autoComplete="off" /></label>{' '}
       <label>الاسم الكامل <input required maxLength={128} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" /></label>{' '}
-      <label>كلمة المرور المبدئية <input required type="password" maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>{' '}
+      <label>كلمة المرور المبدئية <input required type="password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>{' '}
       <button type="submit" disabled={busy}>إنشاء</button>
       <p><small>12 حرفًا على الأقل مع حرف كبير وصغير ورقم ورمز. يُطلب من الموظف تغييرها عند أول دخول.</small></p>
     </form>
@@ -62,7 +62,7 @@ export function AdminUsers({ token, timezone }: Props) {
         <td>{u.role === 'Staff' && <>
           <button type="button" disabled={busy} onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPasswordValue('') }}>تغيير كلمة المرور</button>{' '}
           <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: u.isActive ? 'إيقاف حساب' : 'تفعيل حساب', danger: u.isActive, confirmLabel: u.isActive ? 'إيقاف' : 'تفعيل', message: u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟' })) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
-          {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" maxLength={128} value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}
+          {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" minLength={8} maxLength={128} value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}
         </>}</td>
       </tr>)}</tbody>
     </table></div>}

@@ -73,7 +73,7 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
             <label>{step === 'login' ? 'كلمة المرور' : 'كلمة المرور الحالية'}
               <span className="admin-password-field"><input autoComplete="current-password" required type={visible ? 'text' : 'password'} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="كلمة المرور" /><button type="button" aria-label={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setVisible((value) => !value)}>{visible ? <EyeOff /> : <Eye />}</button></span>
             </label>
-            {step === 'password' && <label>كلمة المرور الجديدة<input autoComplete="new-password" required minLength={8} maxLength={128} type={visible ? 'text' : 'password'} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="ثمانية أحرف على الأقل" /><small>يتم التحقق من متطلبات كلمة المرور عند الحفظ.</small></label>}
+            {step === 'password' && <label>كلمة المرور الجديدة<input autoComplete="new-password" required minLength={8} maxLength={128} type={visible ? 'text' : 'password'} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="ثمانية أحرف على الأقل" /><small>8 أحرف على الأقل، وفيها حروف وأرقام.</small></label>}
             {error && <p className="admin-login-error" role="alert">{error}</p>}
             <button className="admin-login-submit" type="submit" disabled={busy}>{busy ? 'جارٍ التحقق…' : step === 'login' ? 'تسجيل الدخول' : 'حفظ كلمة المرور'}{!busy && <ArrowLeft />}</button>
           </form>

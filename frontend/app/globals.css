@@ -459,6 +459,8 @@
 .admin-page-content input:focus,.admin-page-content select:focus,.admin-page-content textarea:focus{outline:2px solid var(--admin-green,#237b5b);outline-offset:1px}
 .admin-page-content input[type=checkbox]{height:auto}
 .admin-page-content button{height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--card-line);background:var(--card-bg);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.admin-page-content form[aria-label="إضافة منتج"]{flex-direction:column;align-items:stretch}
+.admin-page-content form[aria-label="إضافة منتج"] label{flex:1 1 auto;min-width:0;width:100%}
 .admin-page-content button[type=submit],.admin-page-content form button:not([type=button]){background:var(--admin-green,#237b5b);border-color:var(--admin-green,#237b5b);color:#fff}
 .admin-page-content button:disabled{opacity:.5;cursor:not-allowed}
 .admin-page-content table button{height:32px;padding:0 11px;font-size:12px;background:var(--card-bg);color:inherit;border-color:var(--card-line)}
