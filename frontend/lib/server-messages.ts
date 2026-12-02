@@ -171,5 +171,7 @@ const RULES: [RegExp, string][] = [
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null
+  const short = /^Received amount is less than the invoice total\. Remaining: ([\d.]+)/.exec(message)
+  if (short) return `لسه باقي ${short[1]} جنيه. اختر «دين» لتسجيل الباقي على العميل.`
   return RULES.find(([pattern]) => pattern.test(message))?.[1] ?? null
 }

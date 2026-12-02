@@ -49,7 +49,7 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   expect(uses.items.some((u: { saleId: string; difference: number }) => u.saleId === sale.id && u.difference === 30)).toBe(true)
 
   // Partial payment against the customer: staff see name + remaining only
-  const debtSale = await request.post(`${API}/api/sales/checkout`, { headers: S, data: { shiftId: shift.id, items: [{ productId: prod.id, quantity: 1 }], amountReceived: 40, customerId: c1.id, idempotencyKey: 'zz14-c-' + unique } })
+  const debtSale = await request.post(`${API}/api/sales/checkout`, { headers: S, data: { shiftId: shift.id, items: [{ productId: prod.id, quantity: 1 }], amountReceived: 40, allowDebt: true, customerId: c1.id, idempotencyKey: 'zz14-c-' + unique } })
   expect(debtSale.status()).toBe(201)
   const list = await (await request.get(`${API}/api/staff/debts`, { headers: S })).json()
   const mine = list.items.find((d: { customerId: string }) => d.customerId === c1.id)

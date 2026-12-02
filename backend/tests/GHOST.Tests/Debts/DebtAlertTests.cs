@@ -16,7 +16,7 @@ public sealed class DebtAlertTests
     {
         var p = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", price, Admin);
         p.ApplyMovement(StockMovementType.Purchase, 5m, Admin, "رصيد", unitCost: 1m);
-        return Sale.CheckoutCash(shift, staff, "GS-" + Guid.NewGuid().ToString("N")[..5], new[] { new Sale.ProductLine(p, 1m) }, null, null, "k" + Guid.NewGuid(), received, "عميل");
+        return Sale.CheckoutCash(shift, staff, "GS-" + Guid.NewGuid().ToString("N")[..5], new[] { new Sale.ProductLine(p, 1m) }, null, null, "k" + Guid.NewGuid(), received, "عميل", allowDebt: true);
     }
 
     [Fact]

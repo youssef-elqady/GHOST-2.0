@@ -234,7 +234,8 @@ public sealed record DiscountInput(
         decimal? amountReceived = null,
         string? debtCustomerName = null,
         Guid? customerId = null,
-        bool specialPrice = false)
+        bool specialPrice = false,
+        bool allowDebt = false)
     {
         if (specialPrice && customerId is null)
             throw new BusinessRuleValidationException("A special price needs the beneficiary's name.");
@@ -297,6 +298,11 @@ public sealed record DiscountInput(
         if (decimal.Floor(sale.Total) != sale.Total)
             throw new BusinessRuleValidationException(
                 "Invoice total must be a whole number of EGP. Use whole quantities for priced items.");
+
+        // A short payment never becomes a debt by accident: the cashier must say so explicitly (AllowDebt).
+        // Checked before any stock or cash moves, so a refusal leaves every object untouched.
+        if (amountReceived is { } shortGiven && shortGiven >= 0 && shortGiven < sale.Total && !allowDebt)
+            throw new BusinessRuleValidationException(FormattableString.Invariant($"Received amount is less than the invoice total. Remaining: {sale.Total - shortGiven:0.##}"));
 
         foreach (var line in products)
         {

@@ -39,7 +39,7 @@ test('partial payment becomes a debt; the admin settles it later; staff never se
 
   // With a name: sold, the drawer gets 40 only
   const key = 'zz13-b-' + Date.now()
-  const body = { shiftId: shift.id, items: [{ productId: prod.id, quantity: 1 }], amountReceived: 40, customerName: 'أحمد علي', idempotencyKey: key }
+  const body = { shiftId: shift.id, items: [{ productId: prod.id, quantity: 1 }], amountReceived: 40, allowDebt: true, customerName: 'أحمد علي', idempotencyKey: key }
   const sold = await request.post(`${API}/api/sales/checkout`, { headers: S, data: body })
   expect(sold.status()).toBe(201)
   const sale = await sold.json()

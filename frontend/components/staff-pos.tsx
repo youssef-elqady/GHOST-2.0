@@ -68,6 +68,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [receivedForReceipt, setReceivedForReceipt] = useState('')
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [special, setSpecial] = useState(false)
+  const [allowDebt, setAllowDebt] = useState(false)
   const [receiptGaming, setReceiptGaming] = useState<ApiSaleGaming | null>(null)
   const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
@@ -152,6 +153,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const toNumber = parseMoney
   const shortPay = changeFor(received, dueTotal).kind === 'short'
   function touchCheckout() { keyRef.current = newIdempotencyKey() }
+  // The debt choice is explicit and only holds for the amounts on screen: any change of received amount or total clears it.
+  useEffect(() => { setAllowDebt(false) }, [received, dueTotal])
 
   async function doPrint(saleId: string) {
     setPrinting(true)
@@ -227,7 +230,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
         return
       }
-      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
+      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       // Flag any difference between the preview and the server: full invoice total for a plain cash
       // sale; product portion (gaming time and discount excluded from both sides) otherwise.
@@ -311,13 +314,13 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       {quote && quote.warnings.length > 0 && <p role="alert" className="admin-login-error">{quote.warnings.join(' ')}</p>}
       <div className="pos-change" data-testid="pos-change">
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
-        {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b></p> : null })()}
+        {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b> <button type="button" className={`link-button ${allowDebt ? 'is-active' : ''}`} data-testid="pos-allow-debt" aria-pressed={allowDebt} disabled={busy} onClick={() => { setAllowDebt((v) => !v); touchCheckout() }}>{allowDebt ? '✓ دين' : 'دين'}</button></p> : null })()}
         <CustomerPicker token={token} value={customer} onChange={(c) => { setCustomer(c); touchCheckout() }} label="اسم العميل" required={shortPay || special} />
         <label className="special-price-toggle"><input type="checkbox" checked={special} onChange={(e) => { setSpecial(e.target.checked); touchCheckout() }} /> سعر خاص للمقربين (يلزم اسم المستفيد)</label>
         {special && <small>يُطبَّق السعر الخاص على الأصناف المعتمدة فقط. الباقي بسعره العادي. السعر النهائي يظهر على الفاتورة بعد التأكيد.</small>}
         {sessionId && !quote && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
-      <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
+      <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid || (shortPay && !allowDebt)} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
       </>}
     </section>
     </div>

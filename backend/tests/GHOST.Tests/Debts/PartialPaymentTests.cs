@@ -19,7 +19,41 @@ public sealed class PartialPaymentTests
     }
 
     private static Sale Sell(Shift shift, Product cola, decimal qty, decimal? received, string? customer)
-        => Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, qty) }, null, null, "k" + Guid.NewGuid(), received, customer);
+        => Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, qty) }, null, null, "k" + Guid.NewGuid(), received, customer, allowDebt: true);
+
+    [Fact]
+    public void ShortPayment_WithoutTheDebtChoice_IsRefused_WithTheRemainingAmount_AndNothingMoves()
+    {
+        var (shift, cola) = Setup();
+        var lines = new[] { new Sale.ProductLine(cola, 2m) }; // total 40
+        var ex = Assert.Throws<GHOST.Domain.Exceptions.BusinessRuleValidationException>(() =>
+            Sale.CheckoutCash(shift, Staff, "GS-1", lines, null, null, "k-short", 30m, "أحمد"));
+        Assert.Equal("Received amount is less than the invoice total. Remaining: 10", ex.Message);
+        // Same refusal when no customer is named, and for a zero amount.
+        Assert.Throws<GHOST.Domain.Exceptions.BusinessRuleValidationException>(() =>
+            Sale.CheckoutCash(shift, Staff, "GS-2", lines, null, null, "k-short2", 0m, null));
+        Assert.Equal(100m, shift.ExpectedCash);
+    }
+
+    [Fact]
+    public void ShortPayment_WithTheDebtChoice_PaysWhatCameInAndRecordsTheRest()
+    {
+        var (shift, cola) = Setup();
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2m) }, null, null, "k-debt", 30m, "أحمد", allowDebt: true);
+        Assert.Equal(30m, sale.PaidTotal);
+        Assert.Equal(10m, sale.DebtAmount);
+        Assert.Equal(130m, shift.ExpectedCash);
+    }
+
+    [Fact]
+    public void FullAndOverPayment_AreUnaffected_ByTheDebtChoice()
+    {
+        var (shift, cola) = Setup();
+        var full = Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2m) }, null, null, "k1", 40m, null);
+        var over = Sale.CheckoutCash(shift, Staff, "GS-2", new[] { new Sale.ProductLine(cola, 1m) }, null, null, "k2", 100m, null);
+        var flagged = Sale.CheckoutCash(shift, Staff, "GS-3", new[] { new Sale.ProductLine(cola, 1m) }, null, null, "k3", 20m, null, allowDebt: true);
+        Assert.Equal(0m, full.DebtAmount); Assert.Equal(0m, over.DebtAmount); Assert.Equal(0m, flagged.DebtAmount);
+    }
 
     [Fact]
     public void EmptyReceived_IsAFullPayment_AsBefore()

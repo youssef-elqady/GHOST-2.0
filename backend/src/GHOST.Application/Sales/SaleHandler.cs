@@ -26,7 +26,8 @@ public sealed record CheckoutCommand(
     decimal? AmountReceived = null,
     string? CustomerName = null,
     Guid? CustomerId = null,
-    bool SpecialPrice = false);
+    bool SpecialPrice = false,
+    bool AllowDebt = false);
 
 public sealed record SaleItemDto(
     string ItemType, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal);
@@ -143,6 +144,9 @@ public sealed class SaleHandler
         // The beneficiary and the special flag change what the request means; plain requests keep the old hash.
         if (command.CustomerId is not null || command.SpecialPrice)
             raw += FormattableString.Invariant($"|cust:{command.CustomerId:N}|special:{command.SpecialPrice}");
+        // Choosing to record the shortage as a debt changes what the request means; plain requests keep the old hash.
+        if (command.AllowDebt)
+            raw += "|debt:1";
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
@@ -394,7 +398,8 @@ public sealed class SaleHandler
                 command.AmountReceived,
                 customerName,
                 command.CustomerId,
-                command.SpecialPrice);
+                command.SpecialPrice,
+                command.AllowDebt);
 
             // A debt typed by name only (older clients) is attached to a person on the customers list, so staff see it grouped.
             if (sale.DebtAmount > 0 && sale.CustomerId is null && _customers is not null && !string.IsNullOrWhiteSpace(customerName))

@@ -153,6 +153,34 @@ public sealed class SaleQuoteTests
     }
 
     [Fact]
+    public async Task Short_payment_through_the_handler_needs_the_debt_choice_and_the_choice_is_part_of_the_key_fingerprint()
+    {
+        var w = new World();
+        var line = new SaleLineInput(w.Cola.Id, 2); // 40
+        var key = "short-" + Guid.NewGuid().ToString("N");
+        CheckoutCommand Cmd(bool debt) => w.Checkout(lines: line) with { IdempotencyKey = key, AmountReceived = 30m, CustomerName = "أحمد", AllowDebt = debt };
+
+        var refused = await w.Handler.CheckoutCashAsync(Cmd(false));
+        Assert.False(refused.IsSuccess);
+        Assert.Contains("Remaining: 10", refused.Error);
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+        Assert.Equal(100m, w.Shifts.Shift.ExpectedCash);
+
+        var ok = await w.Handler.CheckoutCashAsync(Cmd(true));
+        Assert.True(ok.IsSuccess, ok.Error);
+        Assert.Equal(10m, ok.Value!.DebtAmount);
+
+        // Replay with the same choice returns the same invoice; the same key without the choice is a different request.
+        var replay = await w.Handler.CheckoutCashAsync(Cmd(true));
+        Assert.True(replay.IsSuccess);
+        Assert.Single(w.Sales.Rows);
+        var different = await w.Handler.CheckoutCashAsync(Cmd(false));
+        Assert.False(different.IsSuccess);
+        Assert.Single(w.Sales.Rows);
+    }
+
+    [Fact]
     public async Task Quote_includes_the_gaming_charge_and_items_added_to_the_session()
     {
         var w = new World();

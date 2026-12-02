@@ -23,7 +23,7 @@ public sealed class DebtsSqlServerTests : IAsyncLifetime
             var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
             var product = await db.Products.SingleAsync(p => p.Id == productId);
             var sale = Sale.CheckoutCash(shift!, admin, "GS-CI-" + Guid.NewGuid().ToString("N")[..6],
-                new[] { new Sale.ProductLine(product, 2m) }, null, null, "ci-debt-" + Guid.NewGuid(), 20m, "عميل اختبار");
+                new[] { new Sale.ProductLine(product, 2m) }, null, null, "ci-debt-" + Guid.NewGuid(), 20m, "عميل اختبار", allowDebt: true);
             db.Sales.Add(sale);
             await db.SaveChangesAsync();
             saleId = sale.Id;

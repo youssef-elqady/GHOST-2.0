@@ -44,7 +44,8 @@ public sealed class SalesController : ControllerBase
         decimal? AmountReceived = null,
         string? CustomerName = null,
         Guid? CustomerId = null,
-        bool SpecialPrice = false);
+        bool SpecialPrice = false,
+        bool AllowDebt = false);
 
     /// <summary>Whole-invoice refund. ReturnToStock is false unless the Admin explicitly confirms the goods came back and can be sold. CashShiftId is optional and only checked against the Admin's own open shift.</summary>
     public sealed record RefundRequest(string? Reason, bool ReturnToStock = false, Guid? CashShiftId = null);
@@ -115,7 +116,8 @@ public sealed class SalesController : ControllerBase
             request.AmountReceived,
             request.CustomerName,
             request.CustomerId,
-            request.SpecialPrice);
+            request.SpecialPrice,
+            request.AllowDebt);
 
         // The whole checkout runs again (new scope, new DbContext, new transaction, same key) only if SQL Server picks it as a deadlock victim.
         GHOST.Application.Common.Result.Result<SaleDto> result;

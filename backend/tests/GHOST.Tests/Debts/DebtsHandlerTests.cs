@@ -55,7 +55,7 @@ public sealed class DebtsHandlerTests
         var shift = new BusinessDay(new DateOnly(2026, 11, 29)).OpenShift(Staff, 100m);
         var cola = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 20m, Admin);
         cola.ApplyMovement(StockMovementType.Purchase, 10m, Admin, "رصيد", unitCost: 5m);
-        var sale = Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2m) }, null, null, "k1", 10m, "أحمد"); // debt 30
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2m) }, null, null, "k1", 10m, "أحمد", allowDebt: true); // debt 30
         var store = new Store(sale);
         var audit = new Audit();
         var uow = new Uow();
