@@ -1,4 +1,4 @@
-﻿using GHOST.Domain.Common;
+using GHOST.Domain.Common;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
 
@@ -79,11 +79,22 @@ public sealed class Device : BaseEntity
     }
 
     /// <summary>The special hourly rate for this play type, or null when the admin has not set one.</summary>
+    public const decimal MovieSpecialExtra = 20m;
+
     public decimal? GetSpecialRate(PlayType playType)
     {
         EnsureActive();
-        return _rates.FirstOrDefault(rate => rate.PlayType == playType)?.SpecialHourlyRate;
+        var own = _rates.FirstOrDefault(rate => rate.PlayType == playType);
+        if (own?.SpecialHourlyRate is { } special) return special;
+        // A movie has no special price of its own: it is the single-play special price + 20 (owner-approved default).
+        if (playType == PlayType.Movie && own is not null
+            && _rates.FirstOrDefault(rate => rate.PlayType == PlayType.Single) is { SpecialHourlyRate: { } singleSpecial })
+            return singleSpecial + MovieSpecialExtra;
+        return null;
     }
+
+    /// <summary>True when this device has a rate for the play type (for a movie: the device supports movies).</summary>
+    public bool HasRate(PlayType playType) => _rates.Any(rate => rate.PlayType == playType);
 
     public decimal GetRate(PlayType playType)
     {

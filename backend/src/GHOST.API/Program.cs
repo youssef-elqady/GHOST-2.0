@@ -107,6 +107,7 @@ builder.Services.AddSingleton<GHOST.Application.Abstractions.Auditing.IRejection
 builder.Services.AddScoped<CancelSessionHandler>();
 builder.Services.AddScoped<SessionLifecycleHandler>();
 builder.Services.AddScoped<TransferSessionHandler>();
+builder.Services.AddScoped<ChangePlayTypeHandler>();
 builder.Services.AddScoped<IShiftRepository, ShiftRepository>();
 builder.Services.AddScoped<ShiftCashHandler>();
 builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>();

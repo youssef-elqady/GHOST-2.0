@@ -77,18 +77,20 @@ public sealed class TransferSessionHandler
         try
         {
             // A session that started at the special rate keeps it on the new device when that device has one; otherwise the normal rate.
+            // A movie session moved to a device that has no movie rate becomes a normal play session (single) automatically.
+            var playType = command.PlayType == PlayType.Movie && !destination.HasRate(PlayType.Movie) ? PlayType.Single : command.PlayType;
             var appliedRate = session.UsesSpecialPrice
-                ? destination.GetSpecialRate(command.PlayType) ?? destination.GetRate(command.PlayType)
-                : destination.GetRate(command.PlayType);
+                ? destination.GetSpecialRate(playType) ?? destination.GetRate(playType)
+                : destination.GetRate(playType);
 
             // Apply all three domain changes in one unit of work. The database
             // uniqueness constraints protect against concurrent transfers/starts.
-            session.TransferToDevice(destination.Id, command.PlayType, appliedRate);
+            session.TransferToDevice(destination.Id, playType, appliedRate);
             currentDevice.MarkAsAvailable();
-            destination.MarkAsRunning(command.PlayType);
+            destination.MarkAsRunning(playType);
 
             OperationAudit.Record(_audit, _currentUser, "Session.Transferred", "Session", session.Id,
-                new { fromDeviceId = currentDevice.Id, toDeviceId = destination.Id, playType = command.PlayType.ToString(), rate = appliedRate });
+                new { fromDeviceId = currentDevice.Id, toDeviceId = destination.Id, playType = playType.ToString(), rate = appliedRate });
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<SessionSnapshot>.Success(new SessionSnapshot(

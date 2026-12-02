@@ -76,7 +76,7 @@ export function AdminSessionDetail({ token, digits, timezone, sessionId }: Props
       </dl>
       <h2>المقاطع</h2>
       {s.segments.map((g, i) => <div key={g.id}>
-        <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز محذوف'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : '—'} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
+        <p><strong>{formatDigits(String(i + 1), digits)}.</strong> {names.get(g.deviceId) ?? 'جهاز محذوف'} · {g.playType === 'Single' ? 'فردي' : g.playType === 'Multi' ? 'متعدد' : g.playType === 'Movie' ? 'فيلم' : '—'} · {formatCurrency(g.appliedHourlyRate, digits)} / ساعة · {when(g.startedAt, timezone)} → {when(g.endedAt, timezone)}</p>
         {g.pauses.length > 0 && <ul>{g.pauses.map((p, j) => <li key={j}>إيقاف مؤقت: {when(p.startedAt, timezone)} → {when(p.endedAt, timezone)}{p.reason ? ` · ${p.reason}` : ''}</li>)}</ul>}
       </div>)}
     </>}

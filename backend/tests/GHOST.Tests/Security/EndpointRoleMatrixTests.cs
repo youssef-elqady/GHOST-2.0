@@ -46,7 +46,7 @@ public sealed class EndpointRoleMatrixTests
         ["SessionsController.Start"] = S, ["SessionsController.Pause"] = S, ["SessionsController.Resume"] = S,
         ["SessionsController.ListItems"] = S, ["SessionsController.AddItem"] = S, ["SessionsController.RemoveItem"] = S,
         ["ProductImagesController.List"] = S, ["ProductImagesController.Get"] = S, ["ProductImagesController.Put"] = A, ["ProductImagesController.Delete"] = A,
-        ["SessionsController.Transfer"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
+        ["SessionsController.Transfer"] = S, ["SessionsController.ChangePlayType"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
         ["SettingsController.List"] = A, ["SettingsController.Update"] = A,
         ["ShiftCashController.AcknowledgeHandover"] = A, ["ShiftCashController.GetSummary"] = A,
         ["ShiftCashController.RecordExpense"] = S, ["ShiftCashController.ListWithdrawals"] = S, ["ShiftCashController.RecordWithdrawal"] = S,

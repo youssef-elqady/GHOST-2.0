@@ -2,7 +2,7 @@ import { ServerMessageError } from './error-details.ts'
 import { translateServerMessage } from './server-messages.ts'
 export type ApiDeviceRate = { id: string; playType: 'Single' | 'Multi' | string; hourlyRate: number }
 export type ApiDevice = { id: string; name: string; category: string; status: string; isActive: boolean; rates: ApiDeviceRate[] }
-export type RateInput = { playType: 'Single' | 'Multi'; hourlyRate: number }
+export type RateInput = { playType: 'Single' | 'Multi' | 'Movie'; hourlyRate: number }
 export type AuthenticatedUser = { id: string; username: string; fullName: string; roles: string[]; welcomeName?: string | null }
 export type AuthResponse = { status: 'authenticated'; tokenType: 'Bearer'; accessToken: string; expiresAtUtc: string; user: AuthenticatedUser }
 export type PasswordChangeRequired = { status: 'password_change_required'; tokenType: 'Bearer'; passwordChangeToken: string; expiresAtUtc: string }
@@ -137,7 +137,7 @@ export function setDeviceActive(id: string, active: boolean, token: string): Pro
 export function deleteDevice(id: string, token: string): Promise<void> { return request(`/api/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }, token) }
 
 // ---- Operations: business day, shifts, sessions, sales (server decides money, stock and permissions) ----
-export type PlayTypeName = 'Single' | 'Multi'
+export type PlayTypeName = 'Single' | 'Multi' | 'Movie'
 export type ApiBusinessDay = { id: string; businessDate: string; openedAt: string }
 export type ApiShift = { id: string; businessDayId: string; staffUserId: string; staffName: string | null; status: 'Open' | 'Closed' | string; openedAt: string; closedAt: string | null; openingCash: number; expectedCash: number; actualCash: number | null; cashDifference: number | null; closingReason: string | null }
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number; isInvoiced?: boolean; needsReview?: boolean; endedAt?: string | null; invoiceId?: string | null; invoiceNumber?: string | null; invoiceTotal?: number | null }
@@ -174,6 +174,7 @@ export function listSessions(token: string, query: { status?: string; shiftId?: 
 export function startSession(token: string, shiftId: string, deviceId: string, playType: PlayTypeName, specialCustomerId?: string) { return request<{ sessionId: string }>('/api/sessions', { method: 'POST', body: JSON.stringify({ shiftId, deviceId, playType, ...(specialCustomerId ? { specialCustomerId } : {}) }) }, token) }
 export function pauseSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/pause`, { method: 'POST' }, token) }
 export function resumeSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/resume`, { method: 'POST' }, token) }
+export function changePlayType(token: string, id: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/play-type`, { method: 'POST', body: JSON.stringify({ playType }) }, token) }
 export function transferSession(token: string, id: string, newDeviceId: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/transfer`, { method: 'POST', body: JSON.stringify({ newDeviceId, playType }) }, token) }
 export function completeSession(token: string, id: string, endShiftId: string) { return request<unknown>(`/api/sessions/${enc(id)}/complete`, { method: 'POST', body: JSON.stringify({ endShiftId }) }, token) }
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */

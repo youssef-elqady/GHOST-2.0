@@ -25,10 +25,12 @@ const deviceSchema = z.object({
   category: z.string().trim().min(1, 'أدخل فئة الجهاز.').max(100, 'اسم الفئة طويل جدًا.'),
   Single: validOptionalRate,
   Multi: validOptionalRate,
+  Movie: validOptionalRate,
 }).refine((values) => Boolean(values.Single || values.Multi), { message: 'أدخل سعرًا واحدًا على الأقل؛ لا توجد أسعار افتراضية.', path: ['Single'] })
 const ratesSchema = z.object({
   Single: z.string().trim().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) > 0), 'أدخل قيمة موجبة صالحة.'),
   Multi: z.string().trim().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) > 0), 'أدخل قيمة موجبة صالحة.'),
+  Movie: z.string().trim().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) > 0), 'أدخل قيمة موجبة صالحة.'),
 })
 type DeviceFormValues = z.infer<typeof deviceSchema>
 type DraftRates = z.infer<typeof ratesSchema>
@@ -37,6 +39,7 @@ function draftsFromDevices(devices: ApiDevice[]): Record<string, DraftRates> {
   return Object.fromEntries(devices.map((device) => [device.id, {
     Single: String(device.rates.find((rate) => rate.playType.toLowerCase() === 'single')?.hourlyRate ?? ''),
     Multi: String(device.rates.find((rate) => rate.playType.toLowerCase() === 'multi')?.hourlyRate ?? ''),
+    Movie: String(device.rates.find((rate) => rate.playType.toLowerCase() === 'movie')?.hourlyRate ?? ''),
   }]))
 }
 
@@ -83,7 +86,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   const toast = useToast()
   const [ratesDraft, setRatesDraft] = useState<Record<string, DraftRates>>(() => result.status === 'ready' ? draftsFromDevices(result.devices) : {})
   const [nameDraft, setNameDraft] = useState<Record<string, string>>({})
-  const form = useForm<DeviceFormValues>({ resolver: zodResolver(deviceSchema), defaultValues: { name: '', category: '', Single: '', Multi: '' } })
+  const form = useForm<DeviceFormValues>({ resolver: zodResolver(deviceSchema), defaultValues: { name: '', category: '', Single: '', Multi: '', Movie: '' } })
 
   async function create(values: DeviceFormValues) {
     setSaving('create')
@@ -93,8 +96,9 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
       const rates: RateInput[] = []
       if (values.Single) rates.push({ playType: 'Single', hourlyRate: Number(values.Single) })
       if (values.Multi) rates.push({ playType: 'Multi', hourlyRate: Number(values.Multi) })
+      if (values.Movie) rates.push({ playType: 'Movie', hourlyRate: Number(values.Movie) })
       await createDevice(token, { name: values.name.trim(), category: values.category.trim(), rates })
-      form.reset({ name: '', category: '', Single: '', Multi: '' })
+      form.reset({ name: '', category: '', Single: '', Multi: '', Movie: '' })
       toast.success('تم إنشاء الجهاز وحفظ الأسعار التي أدخلتها.')
       onRefresh()
     } catch (reason) {
@@ -105,14 +109,14 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   }
 
   async function saveRates(device: ApiDevice) {
-    const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
+    const draft = ratesDraft[device.id] ?? { Single: '', Multi: '', Movie: '' }
     const parsed = ratesSchema.safeParse(draft)
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'أدخل أسعارًا موجبة وصالحة.')
       return
     }
     const rates: RateInput[] = []
-    for (const playType of ['Single', 'Multi'] as const) {
+    for (const playType of ['Single', 'Multi', 'Movie'] as const) {
       const value = parsed.data[playType]
       const existing = device.rates.find((rate) => rate.playType.toLowerCase() === playType.toLowerCase())
       if (!value) {
@@ -204,6 +208,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         <label>الفئة<input {...form.register('category')} aria-invalid={Boolean(form.formState.errors.category)} aria-describedby={form.formState.errors.category ? 'device-category-error' : undefined} placeholder="Room" maxLength={100} />{form.formState.errors.category && <small id="device-category-error" role="alert">{form.formState.errors.category.message}</small>}</label>
         <label>سعر الساعة الفردية (ج.م)<input {...form.register('Single')} inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Single)} aria-describedby={form.formState.errors.Single ? 'device-single-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Single && <small id="device-single-error" role="alert">{form.formState.errors.Single.message}</small>}</label>
         <label>سعر الساعة المتعددة (ج.م)<input {...form.register('Multi')} inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Multi)} aria-describedby={form.formState.errors.Multi ? 'device-multi-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Multi && <small id="device-multi-error" role="alert">{form.formState.errors.Multi.message}</small>}</label>
+        <label>سعر ساعة الفيلم (ج.م)<input {...form.register('Movie')} inputMode="decimal" type="number" step="any" min="0.01" placeholder="غير محدد" /></label>
         <button className="admin-primary-button" type="submit" disabled={saving !== null || Boolean(requestError)}><Plus aria-hidden="true" />{saving === 'create' ? 'جارٍ الإنشاء…' : 'إنشاء الجهاز'}</button>
       </form>
     </section>}</>}
@@ -221,13 +226,14 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     })}</div></section>)}
     {selected && (() => {
       const device = selected
-      const draft = ratesDraft[device.id] ?? { Single: '', Multi: '' }
+      const draft = ratesDraft[device.id] ?? { Single: '', Multi: '', Movie: '' }
       return <Drawer title={device.name} onClose={() => setSelectedId(null)}>
         <Badge tone={deviceStatusTone(device.status, device.isActive)} dot>{deviceStatusLabel(device.status, device.isActive)}</Badge>
         {error && <div role="alert" className="calm-danger">{error}<ErrorDetails text={errorDetails} /></div>}
         <div className="calm-device-fields">
         <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'single') ? undefined : 'غير محدد'} /></label>
         <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'multi') ? undefined : 'غير محدد'} /></label>
+        <label>سعر ساعة الفيلم (ج.م)<input inputMode="decimal" type="number" step="any" value={draft.Movie} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Movie: event.target.value } }))} placeholder={device.rates.some((rate) => rate.playType.toLowerCase() === 'movie') ? undefined : 'غير محدد'} /></label>
         <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
         <Button onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Save aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>
         </div>

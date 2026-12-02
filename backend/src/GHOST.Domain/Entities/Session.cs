@@ -100,6 +100,25 @@ public sealed class Session : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>Play to movie or back on the same device: the running segment ends and a new one starts at the new rate, so each part is billed at its own rate.</summary>
+    public void ChangePlayType(PlayType playType, decimal appliedHourlyRate)
+    {
+        EnsureSessionIsActive();
+
+        var activeSegment = GetActiveSegment();
+        if (activeSegment is null)
+            throw new BusinessRuleValidationException("No active segment to change.");
+        if (activeSegment.PlayType == playType)
+            throw new BusinessRuleValidationException("The session already uses this play type.");
+        if (activeSegment.Pauses.Any(p => p.IsActive))
+            throw new BusinessRuleValidationException("Resume the session before changing its play type.");
+
+        var deviceId = activeSegment.DeviceId;
+        activeSegment.End();
+        _segments.Add(new SessionSegment(Id, deviceId, playType, appliedHourlyRate));
+        MarkAsUpdated();
+    }
+
     public void PauseActiveDevice(string? reason = null)
     {
         EnsureSessionIsActive();

@@ -16,6 +16,7 @@ public sealed class SessionsController : ControllerBase
     private readonly StartSessionHandler _startSessionHandler;
     private readonly SessionLifecycleHandler _lifecycleHandler;
     private readonly TransferSessionHandler _transferSessionHandler;
+    private readonly ChangePlayTypeHandler _changePlayTypeHandler;
     private readonly ShiftAccess _shiftAccess;
     private readonly CancelSessionHandler _cancelSessionHandler;
     private readonly ICurrentUser _currentUser;
@@ -28,8 +29,10 @@ public sealed class SessionsController : ControllerBase
         ShiftAccess shiftAccess,
         CancelSessionHandler cancelSessionHandler,
         ICurrentUser currentUser,
-        SessionItemsHandler itemsHandler)
+        SessionItemsHandler itemsHandler,
+        ChangePlayTypeHandler changePlayTypeHandler)
     {
+        _changePlayTypeHandler = changePlayTypeHandler;
         _itemsHandler = itemsHandler;
         _cancelSessionHandler = cancelSessionHandler;
         _currentUser = currentUser;
@@ -53,6 +56,8 @@ public sealed class SessionsController : ControllerBase
         string? Details);
 
     public sealed record TransferSessionRequest(Guid NewDeviceId, PlayType PlayType);
+
+    public sealed record ChangePlayTypeRequest(PlayType PlayType);
 
     [HttpPost]
     public async Task<IActionResult> Start(
@@ -143,6 +148,23 @@ public sealed class SessionsController : ControllerBase
         var result = await _transferSessionHandler.HandleAsync(
             new TransferSessionCommand(sessionId, request.NewDeviceId, request.PlayType),
             cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Play to movie (or back) on the same device. Each part is billed at its own rate.</summary>
+    [HttpPost("{sessionId:guid}/play-type")]
+    public async Task<IActionResult> ChangePlayType(
+        Guid sessionId,
+        [FromBody] ChangePlayTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
+        var result = await _changePlayTypeHandler.HandleAsync(new ChangePlayTypeCommand(sessionId, request.PlayType), cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)

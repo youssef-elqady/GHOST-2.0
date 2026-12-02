@@ -8,7 +8,7 @@ const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionD
 const stamp = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
 const hhmm = (seconds: number) => { const m = Math.round(seconds / 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
-const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد' }
+const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 
 const Row = ({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) => <div className={strong ? 'invoice-row strong' : 'invoice-row'}><span>{k}</span><b>{v}</b></div>
