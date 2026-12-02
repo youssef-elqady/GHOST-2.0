@@ -8,8 +8,10 @@ Unregister-ScheduledTask -TaskName 'GHOST Frontend' -Confirm:$false -ErrorAction
 if (Get-Service 'GHOST API' -ErrorAction SilentlyContinue) { Stop-Service 'GHOST API' -Force; & sc.exe delete 'GHOST API' | Out-Null }
 Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
 Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
-Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'GHOST.lnk') -ErrorAction SilentlyContinue
+$desktopDir = [Environment]::GetFolderPath('CommonDesktopDirectory')
+foreach ($n in 'GHOST Staff.lnk','GHOST Admin.lnk','GHOST.lnk') { Remove-Item (Join-Path $desktopDir $n) -ErrorAction SilentlyContinue }
 Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk') -ErrorAction SilentlyContinue
+Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'GHOST') -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host 'Services, task and shortcuts removed.'
 if ($RemoveProgramFiles) { Remove-Item (Join-Path $InstallDir 'app') -Recurse -Force -ErrorAction SilentlyContinue; Write-Host 'Program files removed. Logs are kept.' }
 if ($RemoveBackups) {

@@ -10,6 +10,14 @@ directories:
   output: dist
   buildResources: build
 
+# The two role shortcuts in Windows need their icons as real files next to GHOST.exe;
+# a shortcut icon cannot point inside the asar.
+extraFiles:
+  - from: build/icon-staff.ico
+    to: build/icon-staff.ico
+  - from: build/icon-admin.ico
+    to: build/icon-admin.ico
+
 files:
   - main.js
   - preload.js

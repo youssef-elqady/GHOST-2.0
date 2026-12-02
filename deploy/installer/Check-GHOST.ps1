@@ -11,6 +11,10 @@ try { Invoke-WebRequest 'http://localhost:3000' -UseBasicParsing -TimeoutSec 5 |
 $desktopExe = 'C:\GHOST\app\desktop\GHOST.exe'
 $hasDesktop = Test-Path $desktopExe
 Line 'Desktop app' $hasDesktop $(if ($hasDesktop) { 'GHOST.exe' } else { 'not installed (browser version)' })
+$desktopDir = [Environment]::GetFolderPath('CommonDesktopDirectory')
+$staffLnk = Test-Path (Join-Path $desktopDir 'GHOST Staff.lnk')
+$adminLnk = Test-Path (Join-Path $desktopDir 'GHOST Admin.lnk')
+Line 'Role shortcuts (Staff, Admin)' ($hasDesktop -eq $false -or ($staffLnk -and $adminLnk)) ("Staff=" + $staffLnk + " Admin=" + $adminLnk)
 $listen = Get-NetTCPConnection -State Listen -LocalPort 5153,3000 -ErrorAction SilentlyContinue
 $wide = $listen | Where-Object { $_.LocalAddress -notin '127.0.0.1','::1' }
 Line 'Listening on this PC only' (-not $wide) (($listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) -join ', ')

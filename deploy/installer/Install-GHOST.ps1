@@ -199,28 +199,56 @@ try {
   $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
 
-  Step '8/9 Desktop shortcut'
+  Step '8/9 Shortcuts'
+  $wsh = New-Object -ComObject WScript.Shell
+  $desktopDir = [Environment]::GetFolderPath('CommonDesktopDirectory')
+  $startMenuDir = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'GHOST'
+  New-Item -ItemType Directory -Force $startMenuDir | Out-Null
   if ($hasDesktop) {
     $exe = Join-Path $app 'desktop\GHOST.exe'
-    $target = $exe; $arguments = ''; $workdir = (Join-Path $app 'desktop'); $icon = "$exe,0"
+    $workdir = (Join-Path $app 'desktop')
+    # Two icons on the Desktop: each opens its own screen, and both can be open at the same time.
+    $roles = @(
+      @{ File = 'GHOST Staff.lnk'; Arg = '--role=staff'; Icon = 'icon-staff.ico'; Text = 'GHOST - شاشة الموظف' },
+      @{ File = 'GHOST Admin.lnk'; Arg = '--role=admin'; Icon = 'icon-admin.ico'; Text = 'GHOST - شاشة الإدارة' }
+    )
+    foreach ($r in $roles) {
+      $ico = Join-Path $app ('desktop\build\' + $r.Icon)
+      $lnk = $wsh.CreateShortcut((Join-Path $desktopDir $r.File))
+      $lnk.TargetPath = $exe
+      $lnk.Arguments = $r.Arg
+      $lnk.WorkingDirectory = $workdir
+      $lnk.Description = $r.Text
+      if (Test-Path $ico) { $lnk.IconLocation = "$ico,0" } else { $lnk.IconLocation = "$exe,0" }
+      $lnk.Save()
+    }
+    # One icon from an older install opened the picker; the picker now lives in the Start Menu only.
+    Remove-Item (Join-Path $desktopDir 'GHOST.lnk') -ErrorAction SilentlyContinue
+    $pick = $wsh.CreateShortcut((Join-Path $startMenuDir 'GHOST.lnk'))
+    $pick.TargetPath = $exe
+    $pick.Arguments = ''
+    $pick.WorkingDirectory = $workdir
+    $pick.Description = 'GHOST - اختيار الشاشة'
+    $pick.IconLocation = "$exe,0"
+    $pick.Save()
+    if (-not $NoAutoOpen) {
+      $startup = Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk'
+      $l2 = $wsh.CreateShortcut($startup); $l2.TargetPath = $exe; $l2.Arguments = ''; $l2.WorkingDirectory = $workdir; $l2.IconLocation = "$exe,0"
+      $l2.Save()
+    }
   } else {
     $browser = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $browser) { Write-Host 'WARNING: Edge or Chrome was not found. GHOST needs Chrome or Edge.' -ForegroundColor Yellow }
-    $target = 'powershell.exe'; $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Open-GHOST.ps1`""; $workdir = $app; $icon = ''
-  }
-  $wsh = New-Object -ComObject WScript.Shell
-  $lnk = $wsh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'GHOST.lnk'))
-  $lnk.TargetPath = $target
-  $lnk.Arguments = $arguments
-  $lnk.WorkingDirectory = $workdir
-  $lnk.Description = 'Open GHOST'
-  if ($icon) { $lnk.IconLocation = $icon }
-  $lnk.Save()
-  if (-not $NoAutoOpen) {
-    $startup = Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk'
-    $l2 = $wsh.CreateShortcut($startup); $l2.TargetPath = $target; $l2.Arguments = $arguments; $l2.WorkingDirectory = $workdir
-    if ($icon) { $l2.IconLocation = $icon }
-    $l2.Save()
+    $target = 'powershell.exe'
+    $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Open-GHOST.ps1`""
+    $lnk = $wsh.CreateShortcut((Join-Path $desktopDir 'GHOST.lnk'))
+    $lnk.TargetPath = $target; $lnk.Arguments = $arguments; $lnk.WorkingDirectory = $app; $lnk.Description = 'Open GHOST'
+    $lnk.Save()
+    if (-not $NoAutoOpen) {
+      $startup = Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk'
+      $l2 = $wsh.CreateShortcut($startup); $l2.TargetPath = $target; $l2.Arguments = $arguments; $l2.WorkingDirectory = $app
+      $l2.Save()
+    }
   }
 
   Step '9/9 Starting and checking'

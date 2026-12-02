@@ -15,7 +15,7 @@ STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) 
    - With a backup drive: open PowerShell as administrator in the `installer` folder and run `.\Install-GHOST.ps1 -ExternalBackupDir E:\GhostBackups -ExternalDriveId <id>`.
 3. The installer checks the PC, verifies the files, installs SQL Server Express if needed (10 to 20 minutes), then asks you to type `CREATE GHOST` to make a NEW empty database. If a database named GHOST already exists it stops and changes nothing.
 4. When it says the API is READY, answer `y` to create the first Admin account and follow the prompts (it asks you to type a confirmation phrase and a password).
-5. Use the GHOST icon on the Desktop: it opens the GHOST window (Staff or Admin). GHOST also opens by itself when a user signs in to Windows.
+5. Two icons on the Desktop: **GHOST Staff** and **GHOST Admin**. Each opens its own screen, and both can be open at once on the one PC (one window per screen, one shared backend and database, the two logins stay separate). The GHOST icon in the Start Menu opens the picker that asks which screen to open, and GHOST opens by itself when a user signs in to Windows.
 
 ## Upgrade (a newer package on a PC that already runs GHOST)
 1. Copy the new release folder to the PC (anywhere; do not move files out of it).
@@ -49,4 +49,4 @@ Logs: `C:\GHOST\logs` (api and frontend, install-*.log). Run Check-GHOST.ps1 and
 2. كليك يمين على Install-GHOST.cmd ثم Run as administrator.
 3. اكتب CREATE GHOST لما يسألك (هيعمل قاعدة جديدة فاضية فقط، ولو فيه قاعدة بنفس الاسم هيقف من غير ما يلمسها).
 4. أنشئ حساب الأدمن الأول لما يسألك.
-5. افتح GHOST من الأيقونة على سطح المكتب. الإزالة لا تحذف القاعدة ولا النسخ الاحتياطية.
+5. على سطح المكتب أيقونتين: GHOST Staff و GHOST Admin، وكل واحدة بتفتح شاشتها والاتنين ينفع يبقوا مفتوحين مع بعض. الإزالة لا تحذف القاعدة ولا النسخ الاحتياطية.
