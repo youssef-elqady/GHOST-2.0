@@ -34,7 +34,10 @@ const APP_ID = 'com.ghost.venue'
 app.setName('GHOST')
 
 const DEFAULT_CONFIG = {
-  frontendUrl: 'http://127.0.0.1:3000',
+  // localhost, not 127.0.0.1: the API allows exactly http://localhost:3000 as a frontend
+  // origin (Authentication:RefreshToken:AllowedOrigins), and a different origin makes the
+  // login and refresh calls fail CORS in the window.
+  frontendUrl: 'http://localhost:3000',
   apiUrl: 'http://127.0.0.1:5153',
   healthPath: '/health/ready'
 }
