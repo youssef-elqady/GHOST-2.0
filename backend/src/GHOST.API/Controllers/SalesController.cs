@@ -49,6 +49,45 @@ public sealed class SalesController : ControllerBase
     /// <summary>Whole-invoice refund. ReturnToStock is false unless the Admin explicitly confirms the goods came back and can be sold. CashShiftId is optional and only checked against the Admin's own open shift.</summary>
     public sealed record RefundRequest(string? Reason, bool ReturnToStock = false, Guid? CashShiftId = null);
 
+    public sealed record QuoteRequest(
+        Guid ShiftId,
+        List<CheckoutLine>? Items,
+        Guid? SessionId,
+        CheckoutDiscount? Discount,
+        bool SpecialPrice = false);
+
+    /// <summary>
+    /// F2: the price checkout would charge right now, computed on the server with the checkout's own
+    /// rules. Writes nothing. The cashier's preview uses it so the shown total (session charge and
+    /// discount included) is the charged total; checkout itself still re-validates everything.
+    /// </summary>
+    [HttpPost("quote")]
+    public async Task<IActionResult> Quote([FromBody] QuoteRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
+            return Forbid();
+
+        var result = await _handler.QuoteAsync(
+            new QuoteCommand(
+                request.ShiftId,
+                actorId,
+                _currentUser.IsAdmin,
+                (request.Items ?? new()).Select(i => new SaleLineInput(i.ProductId, i.Quantity)).ToList(),
+                request.SessionId,
+                request.Discount is null
+                    ? null
+                    : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
+                request.SpecialPrice),
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(new { error = result.Error });
+    }
+
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request, CancellationToken cancellationToken)
     {

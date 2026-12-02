@@ -145,6 +145,9 @@ export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCou
 export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string; customerId?: string; specialPrice?: boolean }
 export type ApiProduct = { id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null; createdById?: string | null; createdAt?: string | null; isIngredient?: boolean }
 export type ApiSale = { isSpecialPrice?: boolean; id: string; invoiceNumber: string; shiftId: string; createdById?: string; sessionId?: string | null; paidAt?: string | null; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; debtAmount?: number; refundedAmount?: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
+export type ApiSaleQuoteLine = { productId: string; name: string; quantity: number; unitPrice: number; lineTotal: number; trackStock: boolean; stockAvailable: number; stockSufficient: boolean }
+/** Server-computed price preview (POST /api/sales/quote). The number the cashier sees before paying is the number checkout will charge. */
+export type ApiSaleQuote = { lines: ApiSaleQuoteLine[]; sessionId: string | null; gamingAmount: number | null; subtotal: number; discountAmount: number; total: number; warnings: string[] }
 const enc = encodeURIComponent
 /** 404 means "none open"; callers treat it as null instead of an error. */
 async function orNull<T>(call: Promise<T>): Promise<T | null> { try { return await call } catch (e) { if ((e as { status?: number })?.status === 404) return null; throw e } }
@@ -172,6 +175,7 @@ export function resumeSession(token: string, id: string) { return request<unknow
 export function transferSession(token: string, id: string, newDeviceId: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/transfer`, { method: 'POST', body: JSON.stringify({ newDeviceId, playType }) }, token) }
 export function completeSession(token: string, id: string, endShiftId: string) { return request<unknown>(`/api/sessions/${enc(id)}/complete`, { method: 'POST', body: JSON.stringify({ endShiftId }) }, token) }
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */
+export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function checkout(token: string, input: CheckoutInput) { return request<ApiSale>('/api/sales/checkout', { method: 'POST', body: JSON.stringify(input) }, token) }
 export type ApiInvoicePrint = { sale: ApiSale; isCopy: boolean; label: string; gaming?: ApiSaleGaming | null }
 /** Registers the print on the server (audited, first print is the original, later ones are copies). Staff can print only their own invoices. */
