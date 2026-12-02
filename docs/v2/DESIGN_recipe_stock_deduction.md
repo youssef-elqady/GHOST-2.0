@@ -175,3 +175,7 @@ Screens (admin, collapsed rows with an expand arrow, desktop only):
 3. الخامات: add ingredient (name, unit: جم / مل / قطعة, opening quantity optional, reference price). Optional "داخلة في مشروب" picker right in the same form: choose a drink, quantity, unit; it creates the recipe line.
 4. Drink page, "المكونات": rows of ingredient + quantity (unit shown from the ingredient), add / remove, a live cost line (uses the weighted average cost). Save.
 Data needed (NOT existing today, needs migration approval per step): Categories (name, icon key, sort, hidden), Recipe lines (ProductId, IngredientId, quantity), and an ingredient flag on stock items. Stock deduction at sale uses the existing RecipeConsumption movement type. Sale.cs is the money path, so the deduction goes behind tests on SQL Server before he relies on it.
+
+## 16. Refunds and ingredients (decided by the owner, 2 Dec 2026)
+
+A refunded sale does NOT return recipe ingredients to stock. Ingredients already consumed for a sale are waste ("هالك"). The refund returns the money (and the product stock only where the existing refund rule says so for stocked products); it never writes a reverse RecipeConsumption movement. This is the behaviour in code at eb20acb: no change was needed. A test that a refund leaves ingredient stock untouched is not written yet (needs the sale handler with recipe fakes or SQL Server).
