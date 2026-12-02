@@ -11,6 +11,7 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getDebt, getDebts, recordDebtPayment, type DebtRow } from '@/lib/api-debts'
 import { newIdempotencyKey } from '@/lib/ghost-api'
+import { AdminManualDebts } from '@/components/admin-manual-debts'
 import { parseMoney } from '@/lib/money'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
@@ -97,5 +98,6 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         {detail.data.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : <ul className="calm-invoice-lines">{detail.data.payments.map((p) => <li key={p.id}><strong className="admin-mono">{m(p.amount)}</strong><p>{when(p.createdAt, timezone)}{p.note ? ` · ${p.note}` : ''}</p></li>)}</ul>}
       </div>
     </Drawer>}
+      <AdminManualDebts token={token} digits={digits} />
   </div>
 }

@@ -502,6 +502,103 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.ManualDebt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DebtorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("SettledAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.ToTable("ManualDebts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ManualDebts_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_ManualDebts_Settled", "[SettledAmount] >= 0 AND [SettledAmount] <= [Amount]");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.ManualDebtSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CollectedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("DebtId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DebtId")
+                        .HasDatabaseName("IX_ManualDebtSettlements_DebtId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ManualDebtSettlements_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("ShiftId");
+
+                    b.ToTable("ManualDebtSettlements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ManualDebtSettlements_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2634,6 +2731,30 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.ManualDebt", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.ManualDebtSettlement", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.ManualDebt", null)
+                        .WithMany("Settlements")
+                        .HasForeignKey("DebtId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Shift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.Payment", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -3201,6 +3322,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("GHOST.Domain.Entities.Device", b =>
                 {
                     b.Navigation("Rates");
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.ManualDebt", b =>
+                {
+                    b.Navigation("Settlements");
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.Product", b =>

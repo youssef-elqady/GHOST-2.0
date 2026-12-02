@@ -1,5 +1,15 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح الشيفت أولًا.'],
+  [/^The person's name is required/, 'اكتب اسم الشخص.'],
+  [/^The name cannot exceed/, 'الاسم طويل جدًا.'],
+  [/^The amount is more than what is left on this debt/, 'المبلغ أكبر من المتبقي على هذا الدين.'],
+  [/^This debt is not open for settlement/, 'هذا الدين لم يعد مفتوحًا للتحصيل.'],
+  [/^Only an open debt can be reversed/, 'لا يمكن إلغاء دين مسدد أو مخفي.'],
+  [/^A debt that already received money cannot be reversed/, 'لا يمكن إلغاء دين تم تحصيل مبلغ منه. اكتب إلغاءً منفصلًا إن لزم.'],
+  [/^A reversed debt is already out of the lists/, 'هذا الدين ملغي بالفعل.'],
+  [/^The debt was not found/, 'الدين غير موجود.'],
+  [/^The note cannot exceed/, 'الملاحظة طويلة جدًا.'],
   [/^The treasury does not hold enough cash/, 'الخزنة لا تحتوي على هذا المبلغ.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
   [/^The collecting user is required/, 'البيانات ناقصة. أعد المحاولة.'],
