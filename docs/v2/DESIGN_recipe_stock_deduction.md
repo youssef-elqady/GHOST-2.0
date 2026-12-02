@@ -147,9 +147,16 @@ T5. Whether the menu import (menu-import-draft-v3) should create ingredient prod
 4. مشروب مفيش له وصفة معتمدة: يتباع عادي من غير خصم، وفي قايمة للادمن تقوله ده اتباع من غير وصفة. موافق؟
 5. الفاكهة بتتشتري بالكيلو بقشرها، والوصفة بالجرام صافي (مانجو 200 جم لب). نحط نسبة "الصافي" لكل فاكهة (مثلا مانجو 60%) عشان الخصم يبقى صح؟ ولو لأ هنعتمد على جرد.
 6. تقرير الربح: الايراد يتحسب ازاي لو الفاتورة فيها خصم او دين او سعر خاص؟ (قاعدتك: الايراد = اللي اتحصّل فعلا.)
-7. مين بيسجل سعر شراء الخامة؟ اقتراحي الادمن بس، والموظف يسجّل الكمية بس زي دلوقتي.
+7. مين بيسجل سعر شراء الخامة؟ الموظف يسجّل الكمية والمبلغ اللي دفعه وقت الشراء. الأدمن بس هو اللي يعدّل سعر المرجع بعد كده (قرار اتاخد 2 ديسمبر).
 8. قبل ما الخصم يشتغل لازم الادمن يجرد كل الخامات (جرد افتتاحي). موافق نبدأ الخصم من تاريخ بعد الجرد، من غير حساب اي حاجة قبله؟
 9. الخامات نفسها (لبن، سكر، سيرب...) هتتضاف كمنتجات "خامة" بمعرفة الادمن. نجهز لك قايمة الخامات من المنيو الجديد للمراجعة؟
 10. الاحجام (صغير / كبير) ومستوى السكر (سادة / مظبوط / زيادة): في الاصدار الاول ولا بعده؟ اقتراحي بعده.
 11. الكميات في الدليل (خصوصا الفانيليا والسحلب والشوكولاتة) تقديرية لحد ما تتعاير. نعتمد الارقام دي كبداية والادمن يعدّلها؟
 12. تسليم النسخة الاولى: نسلّم بالوصفات كنص بس (المرحلة 1) وبعدها نضيف الخصم بعد الاختبار، ولا نستنى الخصم كله؟ (قرارك، والتسليم هيتأخر لو استنينا.)
+
+## 13. Ingredient purchases and stock alerts, minimal UI (design only, approved with "no clutter", Dec 2)
+- One entry point: the ingredients page (الخامات). Staff taps an ingredient, enters quantity, amount paid, and picks آجل or نقدي. It is always stock intake, never a generic expense. The drawer-withdrawal screen gets NO extra option.
+- آجل: supplier name and invoice number required; books a supplier payable (exists in code: OnCredit receipt, supplier balance page). Nothing leaves the drawer.
+- نقدي: comes out of the drawer (exists in code for Admin only). For staff it needs a decision: today the API forces credit for staff. Not changed without his OK.
+- Stock alerts: one small list, shown only when something is below zero: ingredient name, balance, one button "وارد" that opens the purchase form for that ingredient. Collapsed row, expand arrow, desktop only. Hidden when empty.
+- Mis-recorded expense: Admin reverses the expense (exists), then records the intake.
