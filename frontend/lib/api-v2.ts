@@ -59,6 +59,8 @@ export function deleteCategory(token: string, id: string) { return apiRequest<un
 export function createIngredient(token: string, input: { name: string; unit: string }) { return apiRequest<{ id: string; name: string; unit: string }>('/api/ingredients', json(input), token) }
 export type RecipeLine = { ingredientId: string; ingredientName: string; unit: string; quantity: number; unitCost: number; lineCost: number }
 export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number }
+export type DrinkCost = { productId: string; name: string; salePrice: number; lines: RecipeLine[]; totalCost: number }
+export function getDrinkCosts(token: string) { return apiRequest<DrinkCost[]>('/api/recipes/costs', undefined, token) }
 export function getRecipe(token: string, productId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe`, undefined, token) }
 export function setRecipeLine(token: string, productId: string, ingredientId: string, quantity: number) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, put({ quantity }), token) }
 export function removeRecipeLine(token: string, productId: string, ingredientId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, { method: 'DELETE' }, token) }

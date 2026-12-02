@@ -11,6 +11,8 @@ namespace GHOST.Application.Catalog;
 public sealed record CategoryDto(Guid Id, string Name, string IconKey, int SortOrder, bool IsHidden, string? BuiltInKey);
 public sealed record RecipeLineDto(Guid IngredientId, string IngredientName, string Unit, decimal Quantity, decimal UnitCost, decimal LineCost);
 public sealed record RecipeDto(Guid ProductId, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
+/// <summary>One drink with its recipe cost, for the Admin's cost list. Same math as the cost frozen on a sale.</summary>
+public sealed record DrinkCostDto(Guid ProductId, string Name, decimal SalePrice, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
 
 /// <summary>Storage for POS categories (tiles) and recipe lines.</summary>
 public interface ICatalogStore
@@ -205,9 +207,32 @@ public sealed class CatalogHandler
         var dtos = lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Select(l =>
         {
             var i = ingredients[l.IngredientId];
-            return new RecipeLineDto(i.Id, i.Name, i.Unit, l.Quantity, i.AvgCost, decimal.Round(l.Quantity * i.AvgCost, 2, MidpointRounding.AwayFromZero));
+            return new RecipeLineDto(i.Id, i.Name, i.Unit, l.Quantity, i.AvgCost, decimal.Round(l.Quantity * i.AvgCost, 4, MidpointRounding.AwayFromZero));
         }).OrderBy(d => d.IngredientName).ToList();
-        return new RecipeDto(productId, dtos, dtos.Sum(d => d.LineCost));
+        // Same rounding as the cost a sale freezes (sum of qty x average cost, rounded to 4 places), so the number the Admin reads here is the number profit uses.
+        return new RecipeDto(productId, dtos, decimal.Round(lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Sum(l => l.Quantity * ingredients[l.IngredientId].AvgCost), 4, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Every drink that has a recipe, with its cost lines. Admin only.</summary>
+    public async Task<IReadOnlyList<DrinkCostDto>> ListDrinkCostsAsync(CancellationToken cancellationToken = default)
+    {
+        var drinks = (await _products.ListAsync(null, null, cancellationToken)).Where(p => !p.IsIngredient).ToList();
+        var recipes = await _store.GetRecipesAsync(drinks.Select(p => p.Id).ToList(), cancellationToken);
+        var ingredients = (await _products.GetManyAsync(recipes.Select(r => r.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        var result = new List<DrinkCostDto>();
+        foreach (var drink in drinks.OrderBy(d => d.Name))
+        {
+            var lines = recipes.Where(r => r.ProductId == drink.Id && ingredients.ContainsKey(r.IngredientId)).ToList();
+            if (lines.Count == 0) continue;
+            var dtos = lines.Select(l =>
+            {
+                var i = ingredients[l.IngredientId];
+                return new RecipeLineDto(i.Id, i.Name, i.Unit, l.Quantity, i.AvgCost, decimal.Round(l.Quantity * i.AvgCost, 4, MidpointRounding.AwayFromZero));
+            }).OrderBy(d => d.IngredientName).ToList();
+            result.Add(new DrinkCostDto(drink.Id, drink.Name, drink.SalePrice, dtos,
+                decimal.Round(lines.Sum(l => l.Quantity * ingredients[l.IngredientId].AvgCost), 4, MidpointRounding.AwayFromZero)));
+        }
+        return result;
     }
 }
 

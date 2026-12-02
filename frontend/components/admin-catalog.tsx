@@ -9,7 +9,7 @@ import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { IconByKey, ICONS } from '@/components/product-thumb'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
-import { createCategory, createIngredient, deleteCategory, getCategories, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
+import { createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
 import { createProduct, listAllProducts } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
@@ -149,6 +149,7 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   const price = drinks.find((d) => d.id === drinkId)?.salePrice ?? 0
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
+    <DrinkCosts token={token} digits={digits} tick={tick + rev} />
     <select aria-label="المشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
     {drinkId && recipe.data && <>
@@ -164,4 +165,24 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
       </div>
     </>}
   </>
+}
+
+/** Every drink with its total cost. Collapsed: the arrow opens the line-by-line cost (ingredients, sugar, cup, lid, straw, napkin: whatever the recipe holds). Admin only. */
+function DrinkCosts({ token, digits, tick }: { token: string; digits: DigitMode; tick: number }) {
+  const costs = useLoad(() => getDrinkCosts(token), [tick, token])
+  const [open, setOpen] = useState<string | null>(null)
+  const m = (v: number) => formatCurrency(v, digits)
+  if (costs.loading || !costs.data || costs.data.length === 0) return <Status loading={costs.loading} error={costs.error} errorDetails={costs.errorDetails} />
+  return <div data-testid="drink-costs">
+    <p className="subheading">تكلفة كل مشروب علينا</p>
+    {costs.data.map((d) => <div key={d.productId} className="invoice-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+      <button type="button" onClick={() => setOpen(open === d.productId ? null : d.productId)} aria-expanded={open === d.productId} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
+        <strong>{d.name}</strong><span className="admin-mono">{m(d.totalCost)}</span><span className="calm-device-rate">سعر البيع {m(d.salePrice)}</span><span aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
+      </button>
+      {open === d.productId && <div>
+        {d.lines.map((l) => <div key={l.ingredientId} className="invoice-row"><span>{l.ingredientName}</span><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit} × {m(l.unitCost)}</span><span className="admin-mono">{m(l.lineCost)}</span></div>)}
+        <div className="invoice-row"><strong>الإجمالي</strong><span /><strong className="admin-mono">{m(d.totalCost)}</strong></div>
+      </div>}
+    </div>)}
+  </div>
 }

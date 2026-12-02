@@ -32,6 +32,10 @@ public sealed class RecipesController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
+    /// <summary>Cost of every drink with a recipe, lines included. Admin only (the whole controller is).</summary>
+    [HttpGet("recipes/costs")]
+    public async Task<IActionResult> ListCosts(CancellationToken ct) => Ok(await _handler.ListDrinkCostsAsync(ct));
+
     [HttpGet("products/{productId:guid}/recipe")]
     public async Task<IActionResult> Get(Guid productId, CancellationToken ct)
     {
