@@ -37,9 +37,14 @@ public sealed class StaffConsumptionHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
+    private readonly IWriteTransaction _tx;
+    private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
-    public StaffConsumptionHandler(IProductRepository products, IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
+    public StaffConsumptionHandler(IProductRepository products, IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null,
+        IWriteTransaction? writeTransaction = null, GHOST.Application.Catalog.ICatalogStore? catalog = null)
     {
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
+        _catalog = catalog;
         _products = products;
         _ledger = ledger;
         _shifts = shifts;
@@ -49,6 +54,23 @@ public sealed class StaffConsumptionHandler
 
     public async Task<Result<ConsumptionSnapshot>> RecordAsync(RecordConsumptionCommand command, CancellationToken cancellationToken = default)
     {
+        // Same lock order as a sale (Products by ascending Id, the drink and its ingredients in one pass), so a staff drink and a sale
+        // cannot read the same ingredient stock at once and overwrite each other.
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            return await RecordLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ConsumptionSnapshot>> RecordLockedAsync(RecordConsumptionCommand command, CancellationToken cancellationToken)
+    {
+        var recipes = _catalog is null ? Array.Empty<RecipeLine>() : (IReadOnlyList<RecipeLine>)await _catalog.GetRecipesAsync(new[] { command.ProductId }, cancellationToken);
+        await _tx.LockProductsAsync(recipes.Select(r => r.IngredientId).Append(command.ProductId).Distinct().ToList(), cancellationToken);
         if (!await _ledger.StaffExistsAsync(command.StaffUserId, cancellationToken))
             return Result<ConsumptionSnapshot>.Failure("Staff member not found.");
 
@@ -66,25 +88,38 @@ public sealed class StaffConsumptionHandler
             var price = product.StaffPrice ?? product.SalePrice;
             if (price <= 0)
                 return Result<ConsumptionSnapshot>.Failure("This product has no price, so it cannot be charged to a staff member. Ask the Admin to set its price.");
+            // A drink made from a recipe costs the shop its ingredients (same rule as a sale); anything else costs its own average cost.
+            var ingredients = recipes.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(recipes.Select(r => r.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+            var unitCost = recipes.Count == 0
+                ? product.AvgCost
+                : decimal.Round(recipes.Sum(r => ingredients.TryGetValue(r.IngredientId, out var ing) ? r.Quantity * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
             entry = StaffConsumption.Record(
                 command.StaffUserId,
                 product.Id,
                 command.Quantity,
                 price,
-                product.AvgCost,
+                unitCost,
                 command.TakenAt ?? DateTimeOffset.UtcNow,
                 command.ActorUserId,
                 shiftId,
                 command.Note);
 
-            product.ApplyMovement(
-                StockMovementType.StaffConsumption,
-                command.Quantity,
-                command.ActorUserId,
-                "Staff consumption",
-                shiftId: shiftId,
-                sourceType: nameof(StaffConsumption),
-                sourceId: entry.Id);
+            if (recipes.Count == 0 || product.TrackStock)
+                product.ApplyMovement(
+                    StockMovementType.StaffConsumption,
+                    command.Quantity,
+                    command.ActorUserId,
+                    "Staff consumption",
+                    shiftId: shiftId,
+                    sourceType: nameof(StaffConsumption),
+                    sourceId: entry.Id);
+            // Ingredient stock may go below zero (sell and flag), exactly as for a sale.
+            foreach (var group in recipes.GroupBy(r => r.IngredientId))
+            {
+                var quantity = decimal.Round(group.Sum(r => r.Quantity) * command.Quantity, 3, MidpointRounding.AwayFromZero);
+                if (quantity > 0 && ingredients.TryGetValue(group.Key, out var ingredient) && ingredient.IsIngredient)
+                    ingredient.ConsumeForRecipe(quantity, command.ActorUserId, "Staff consumption", shiftId, nameof(StaffConsumption), entry.Id);
+            }
         }
         catch (BusinessRuleValidationException ex)
         {
@@ -95,6 +130,7 @@ public sealed class StaffConsumptionHandler
             System.Text.Json.JsonSerializer.Serialize(new { entry.StaffUserId, entry.ProductId, entry.Quantity, entry.Amount }));
         await _ledger.AddConsumptionAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _tx.CommitAsync(cancellationToken);
 
         return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
             entry.Id, entry.StaffUserId, entry.ProductId, entry.Quantity, entry.UnitPrice, entry.Amount, entry.Cost, product.StockQuantity));
@@ -110,6 +146,23 @@ public sealed class StaffConsumptionHandler
         if (await _ledger.ConsumptionAlreadyReversedAsync(original.Id, cancellationToken))
             return Result<ConsumptionSnapshot>.Failure("This consumption is already reversed.");
 
+        // Ingredients this entry took (by its stock movements, not by today's recipe, which may have changed since).
+        var taken = (await _products.GetMovementsBySourceAsync(nameof(StaffConsumption), original.Id, cancellationToken))
+            .Where(m => m.Type == StockMovementType.RecipeConsumption).ToList();
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            return await ReverseLockedAsync(command, original, taken, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ConsumptionSnapshot>> ReverseLockedAsync(ReverseConsumptionCommand command, StaffConsumption original, IReadOnlyList<StockMovement> taken, CancellationToken cancellationToken)
+    {
+        await _tx.LockProductsAsync(taken.Select(m => m.ProductId).Append(original.ProductId).Distinct().ToList(), cancellationToken);
         var product = await _products.GetAsync(original.ProductId, cancellationToken);
         if (product is null)
             return Result<ConsumptionSnapshot>.Failure("Product not found.");
@@ -126,10 +179,21 @@ public sealed class StaffConsumptionHandler
                 sourceId: reversal.Id);
         }
 
+        // Putting an ingredient back is the correction of a wrong entry, not a refund: it returns exactly what that entry took.
+        if (taken.Count > 0)
+        {
+            var back = (await _products.GetManyAsync(taken.Select(m => m.ProductId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+            foreach (var movement in taken)
+                if (back.TryGetValue(movement.ProductId, out var ingredient) && ingredient.TrackStock)
+                    ingredient.ApplyMovement(StockMovementType.StaffConsumptionReversal, Math.Abs(movement.QtyDelta), command.ActorUserId,
+                        reversal.Note ?? "عكس استهلاك ستاف", sourceType: nameof(StaffConsumption), sourceId: reversal.Id);
+        }
+
         await _ledger.AddConsumptionAsync(reversal, cancellationToken);
         try
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
         }
         catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
         {

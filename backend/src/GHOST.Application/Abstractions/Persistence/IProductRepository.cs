@@ -26,5 +26,9 @@ public interface IProductRepository
     Task<IReadOnlyDictionary<Guid, decimal>> GetCorrectedQuantitiesAsync(
         IReadOnlyCollection<Guid> movementIds, CancellationToken cancellationToken = default);
 
+    /// <summary>The stock movements one source (a sale, a staff drink) caused, so a reversal can put back exactly what was taken.</summary>
+    Task<IReadOnlyList<StockMovement>> GetMovementsBySourceAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<StockMovement>>(Array.Empty<StockMovement>());
+
     Task AddAsync(Product product, CancellationToken cancellationToken = default);
 }

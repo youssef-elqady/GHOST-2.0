@@ -99,4 +99,87 @@ public sealed class StaffConsumptionHandlerTests
         Assert.Empty(db.StaffConsumptions);
         Assert.Equal(10m, db.Products.Single().StockQuantity);
     }
+
+    private sealed class Recipes : GHOST.Application.Catalog.ICatalogStore
+    {
+        public List<RecipeLine> Lines = new();
+        public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId)).ToList());
+        public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId).ToList());
+        public Task<IReadOnlyList<ProductCategory>> ListCategoriesAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ProductCategory?> GetCategoryAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ProductCategory?> FindCategoryByNormalizedNameAsync(string n, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddCategoryAsync(ProductCategory c, CancellationToken ct = default) => throw new NotSupportedException();
+        public void RemoveCategory(ProductCategory c) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Product>> ProductsInCategoryAsync(string n, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddRecipeLineAsync(RecipeLine l, CancellationToken ct = default) => throw new NotSupportedException();
+        public void RemoveRecipeLine(RecipeLine l) => throw new NotSupportedException();
+    }
+
+    private static (GHOSTDbContext db, StaffConsumptionHandler handler, Recipes recipes, Product beans, Product cup, Product drink) BuildRecipeWorld(decimal beansStock)
+    {
+        var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
+        var beans = Product.CreateIngredient("Beans", "g", Admin);
+        beans.ApplyMovement(StockMovementType.Purchase, beansStock, Admin, "seed", unitCost: 0.5m);
+        var cup = Product.CreateIngredient("Cup", "pcs", Admin);
+        cup.ApplyMovement(StockMovementType.Purchase, 100, Admin, "seed", unitCost: 2m);
+        var drink = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin, trackStock: false);
+        db.Products.AddRange(beans, cup, drink);
+        db.SaveChanges();
+        var recipes = new Recipes();
+        recipes.Lines.Add(RecipeLine.Create(drink.Id, beans.Id, 10m));
+        recipes.Lines.Add(RecipeLine.Create(drink.Id, cup.Id, 1m));
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        return (db, handler, recipes, beans, cup, drink);
+    }
+
+    [Fact]
+    public async Task RecipeDrink_TakenByStaff_UsesIngredients_AndKeepsTheIngredientCost()
+    {
+        var (db, handler, _, beans, cup, drink) = BuildRecipeWorld(1000m);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        Assert.Equal(980m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+        Assert.Equal(98m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
+        // Cost per drink = 10 x 0.5 + 1 x 2 = 7. Two drinks = 14. Charged to the person at the sale price: 2 x 40 = 80.
+        var row = db.StaffConsumptions.Single();
+        Assert.Equal(7m, row.UnitCost);
+        Assert.Equal(14m, row.Cost);
+        Assert.Equal(80m, row.Amount);
+    }
+
+    [Fact]
+    public async Task RecipeDrink_WhenAnIngredientRunsOut_StillRecords_AndStockGoesNegative()
+    {
+        var (db, handler, _, beans, _, drink) = BuildRecipeWorld(5m);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 1m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        Assert.Equal(-5m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+    }
+
+    [Fact]
+    public async Task Reversal_PutsBackExactlyWhatTheEntryTook_EvenIfTheRecipeChangedSince()
+    {
+        var (db, handler, recipes, beans, cup, drink) = BuildRecipeWorld(1000m);
+        await using var _ = db;
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+        Assert.True(taken.IsSuccess, taken.Error);
+
+        recipes.Lines.Clear();
+        recipes.Lines.Add(RecipeLine.Create(drink.Id, beans.Id, 99m));
+
+        var reversed = await handler.ReverseAsync(new ReverseConsumptionCommand(Admin, taken.Value!.Id, "خطأ"));
+
+        Assert.True(reversed.IsSuccess, reversed.Error);
+        Assert.Equal(1000m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+        Assert.Equal(100m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
+    }
 }

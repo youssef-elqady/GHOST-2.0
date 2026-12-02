@@ -52,6 +52,9 @@ public sealed class ProductRepository : IProductRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<StockMovement>> GetMovementsBySourceAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken = default)
+        => await _db.StockMovements.Where(m => m.SourceType == sourceType && m.SourceId == sourceId).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Product>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
         => await _db.Products.Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
 
