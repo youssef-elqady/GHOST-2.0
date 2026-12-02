@@ -27,7 +27,9 @@ test('movie: switch play to movie, each part at its own rate, admin-only movie a
   const mk = async (name: string, rates: { playType: string; hourlyRate: number }[]) => {
     const r = await request.post(`${API}/api/devices`, { headers: A, data: { name, category: 'غرفة', rates } })
     expect(r.status(), 'create device ' + name).toBeLessThan(300)
-    return (await r.json()) as { id: string }
+    const id = ((await r.json()) as { deviceId: string }).deviceId
+    await request.post(`${API}/api/devices/${id}/activate`, { headers: A })
+    return { id }
   }
   const room = await mk(`فيلم ${stamp}`, [{ playType: 'Single', hourlyRate: 3600 }, { playType: 'Movie', hourlyRate: 7200 }])
   const plain = await mk(`عادي ${stamp}`, [{ playType: 'Single', hourlyRate: 3600 }])
