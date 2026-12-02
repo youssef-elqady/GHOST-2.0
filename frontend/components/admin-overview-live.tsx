@@ -5,7 +5,7 @@ import { useAdminAuth } from '@/lib/admin-auth'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp } from 'lucide-react'
+import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
@@ -104,10 +104,11 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
     {d && <>
       <div className="ov-stats">
+        <Stat icon={<Wallet size={18} />} label="فيه كام في الدرج" value={d.open.length ? m(drawer) : m(0)} note={d.open.length ? `${n(d.open.length)} شيفت مفتوح` : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="drawer" />
         <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
         <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
         <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
-        <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? `النقدية المتوقعة في الدرج ${m(drawer)}` : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
+        <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? 'مفتوحة الآن' : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
       </div>
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
