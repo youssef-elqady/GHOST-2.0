@@ -1,5 +1,6 @@
 name: SQL Server integration tests
 # (rerun marker 3)
+# (rev 4: also runs on pushes to wip/v2-features)
 
 # Runs the SQL Server integration tests against a throwaway SQL Server container on a GitHub-hosted runner.
 # The container, its random password and its databases exist only for this run. No repository secret is used and
@@ -13,6 +14,7 @@ on:
   push:
     branches:
       - feature/auth03-refresh-tokens
+      - wip/v2-features
     paths:
       - "backend/**"
       - "scripts/ci/**"

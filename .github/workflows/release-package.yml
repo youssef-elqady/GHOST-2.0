@@ -1,6 +1,6 @@
 name: Release package (Windows)
 
-# (rev 3: build script returns to backend/ before the seed tool step)
+# (rev 4: package rebuilt on the idempotency-key and shift-close fixes)
 
 # Builds the whole offline GHOST package in one artifact:
 #   api (self-contained win-x64) + bootstrap + migration bundle +
