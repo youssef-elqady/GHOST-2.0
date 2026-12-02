@@ -39,6 +39,12 @@ export function getProfit(token: string, from: string, to: string) {
   return apiRequest<ProfitReport>(`/api/reports/profit?${range(from, to)}`, undefined, token)
 }
 
+export type ActivityProfitRow = { month: string; activity: string; revenue: number; directCost: number; grossProfit: number; marginPercent: number }
+
+export function getProfitByActivity(token: string, from: string, to: string) {
+  return apiRequest<ActivityProfitRow[]>(`/api/reports/profit-by-activity?${range(from, to)}`, undefined, token)
+}
+
 export function getMargins(token: string, from: string, to: string) {
   return apiRequest<MarginRow[]>(`/api/reports/margins?${range(from, to)}`, undefined, token)
 }

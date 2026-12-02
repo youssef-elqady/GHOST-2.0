@@ -10,7 +10,7 @@ import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { getMargins, getProfit, type MarginRow, type ProfitReport } from '@/lib/api-profit'
+import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -20,6 +20,8 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
 const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01` }
+
+const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a === 'Multi' ? 'ألعاب متعددة' : a === 'Movie' ? 'أفلام' : a === 'Products' ? 'منتجات' : a
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
   return <div className="admin-stat-card ui-card">
@@ -35,10 +37,10 @@ export function AdminProfit({ token, digits }: Props) {
   const [to, setTo] = useState(() => localDay(new Date()))
   const valid = !!from && !!to && to >= from
 
-  const state = useLoad<{ profit: ProfitReport; margins: MarginRow[] } | null>(async () => {
+  const state = useLoad<{ profit: ProfitReport; margins: MarginRow[]; byActivity: ActivityProfitRow[] } | null>(async () => {
     if (!valid) return null
-    const [profit, margins] = await Promise.all([getProfit(token, dayStart(from), dayEnd(to)), getMargins(token, dayStart(from), dayEnd(to))])
-    return { profit, margins }
+    const [profit, margins, byActivity] = await Promise.all([getProfit(token, dayStart(from), dayEnd(to)), getMargins(token, dayStart(from), dayEnd(to)), getProfitByActivity(token, dayStart(from), dayEnd(to))])
+    return { profit, margins, byActivity }
   }, [token, from, to])
 
   const d = state.data
@@ -46,6 +48,12 @@ export function AdminProfit({ token, digits }: Props) {
   const n = (v: number) => formatDigits(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v), digits)
   const s = d?.profit.statement
   const rows = useMemo(() => d?.margins ?? [], [d])
+
+  const activityMonths = useMemo(() => {
+    const map = new Map<string, ActivityProfitRow[]>()
+    for (const r of d?.byActivity ?? []) map.set(r.month, [...(map.get(r.month) ?? []), r])
+    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]))
+  }, [d])
 
   const byCategory = useMemo(() => {
     const map = new Map<string, { category: string; units: number; revenues: number[]; costs: number[]; profits: number[] }>()
@@ -135,6 +143,24 @@ export function AdminProfit({ token, digits }: Props) {
         </table></div>
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
       </div>
+
+      <details className="admin-table-card ui-card" data-testid="profit-by-activity">
+        <summary style={{ cursor: 'pointer' }}><h2 style={{ display: 'inline' }}>الربح حسب النشاط، شهر بشهر</h2></summary>
+        <p className="subheading">إيراد كل نشاط وتكلفته المباشرة وهامشه. الألعاب بتتقسم حسب النوع من وقت الجلسة المحاسب عليها، ومجموعها يساوي إيراد الألعاب بالظبط. تخصيص الكهرباء والإنترنت على الأنشطة لسه مش متبني.</p>
+        {activityMonths.length === 0 ? <p>لا توجد مبيعات في هذه الفترة.</p> : activityMonths.map(([month, list]) => (
+          <div key={month}>
+            <h3 className="subheading" style={{ marginTop: 10 }}>شهر {month}</h3>
+            <div className="admin-table-scroll"><table className="admin-data-table">
+              <thead><tr><th scope="col">النشاط</th><th scope="col">الإيراد</th><th scope="col">التكلفة المباشرة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
+              <tbody>{list.map((r) => <tr key={r.activity}>
+                <td><strong>{activityName(r.activity)}</strong></td><td className="admin-mono">{m(r.revenue)}</td>
+                <td className="admin-mono">{m(r.directCost)}</td><td className="admin-mono">{m(r.grossProfit)}</td>
+                <td className="admin-mono">{n(r.marginPercent)}%</td>
+              </tr>)}</tbody>
+            </table></div>
+          </div>
+        ))}
+      </details>
 
       <h2>المصروفات حسب البند</h2>
       {d.profit.expensesByCategory.length === 0

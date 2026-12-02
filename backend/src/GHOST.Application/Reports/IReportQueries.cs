@@ -116,4 +116,13 @@ public interface IReportQueries
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Revenue, direct cost and margin per activity (games split by play type, products) per Cairo month.
+    /// Same paid/refunded basis as the dashboard, so the gaming rows sum to the gaming revenue figure.
+    /// </summary>
+    Task<IReadOnlyList<ActivityProfitRow>> GetProfitByActivityAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default);
 }

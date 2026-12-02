@@ -176,6 +176,117 @@ public sealed class ReportQueries : IReportQueries
                 .ToList());
     }
 
+    public async Task<IReadOnlyList<ActivityProfitRow>> GetProfitByActivityAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        // Same paid/refunded basis as the dashboard, so the activity rows reconcile with the figures beside them.
+        var paidStatuses = new[] { SaleStatus.Paid, SaleStatus.Refunded };
+        var sales = _db.Sales.AsNoTracking()
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && paidStatuses.Contains(s.Status));
+
+        var paidAtBySale = (await sales
+                .Select(s => new { s.Id, PaidAt = s.PaidAt!.Value })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(x => x.Id, x => x.PaidAt);
+
+        var productLines = (await _db.Set<SaleItem>().AsNoTracking()
+                .Where(i => paidAtBySale.Keys.Contains(i.SaleId) && i.ItemType == SaleItemType.Product)
+                .Select(i => new { i.SaleId, i.LineTotal, Cost = i.Quantity * i.UnitCostSnapshot })
+                .ToListAsync(cancellationToken))
+            .Select(i => new { PaidAt = paidAtBySale[i.SaleId], i.LineTotal, i.Cost })
+            .ToList();
+
+        var gamingSales = await _db.Sales.AsNoTracking()
+            .Where(s => paidAtBySale.Keys.Contains(s.Id) && s.SessionId != null)
+            .Select(s => new
+            {
+                SessionId = s.SessionId!.Value,
+                PaidAt = s.PaidAt!.Value,
+                LineTotal = s.Items.Where(i => i.ItemType == SaleItemType.Gaming).Sum(i => (decimal?)i.LineTotal) ?? 0m
+            })
+            .ToListAsync(cancellationToken);
+
+        var sessionIds = gamingSales.Select(g => g.SessionId).Distinct().ToList();
+        var segmentRows = await _db.SessionSegments.AsNoTracking()
+            .Where(g => sessionIds.Contains(g.SessionId))
+            .Select(g => new
+            {
+                g.Id,
+                g.SessionId,
+                PlayType = g.PlayType.ToString(),
+                g.AppliedHourlyRate,
+                g.StartedAt,
+                g.EndedAt
+            })
+            .ToListAsync(cancellationToken);
+        var segmentIds = segmentRows.Select(g => g.Id).ToList();
+        var pauseRows = await _db.SessionPauses.AsNoTracking()
+            .Where(p => segmentIds.Contains(p.SessionSegmentId))
+            .Select(p => new { p.SessionSegmentId, p.StartedAt, p.EndedAt })
+            .ToListAsync(cancellationToken);
+        var segments = segmentRows
+            .Select(g => new
+            {
+                g.SessionId,
+                g.PlayType,
+                g.AppliedHourlyRate,
+                g.StartedAt,
+                g.EndedAt,
+                Pauses = pauseRows.Where(p => p.SessionSegmentId == g.Id).Select(p => new { p.StartedAt, p.EndedAt }).ToList()
+            })
+            .ToList();
+
+        var totals = new Dictionary<(string Month, string Activity), (decimal Revenue, decimal Cost)>();
+        void Add(DateTimeOffset paidAt, string activity, decimal revenue, decimal cost)
+        {
+            var month = TimeZoneInfo.ConvertTime(paidAt, GHOST.Application.Common.VenueClock.Zone).ToString("yyyy-MM");
+            totals.TryGetValue((month, activity), out var current);
+            totals[(month, activity)] = (current.Revenue + revenue, current.Cost + cost);
+        }
+
+        foreach (var line in productLines)
+            Add(line.PaidAt, "Products", line.LineTotal, line.Cost);
+
+        var segmentsBySession = segments.GroupBy(x => x.SessionId).ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var sale in gamingSales)
+        {
+            var slices = segmentsBySession.TryGetValue(sale.SessionId, out var segs)
+                ? segs.Select(g => new ActivityProfitMath.GamingSlice(
+                    g.PlayType,
+                    BillableTicks(g.StartedAt, g.EndedAt, g.Pauses.Select(p => (p.StartedAt, p.EndedAt))),
+                    g.AppliedHourlyRate)).ToList()
+                : new List<ActivityProfitMath.GamingSlice>();
+            foreach (var part in ActivityProfitMath.AllocateGamingLine(sale.LineTotal, slices))
+                Add(sale.PaidAt, part.PlayType, part.Amount, 0m);
+        }
+
+        return totals
+            .Select(kvp => new ActivityProfitRow(
+                kvp.Key.Month,
+                kvp.Key.Activity,
+                kvp.Value.Revenue,
+                kvp.Value.Cost,
+                kvp.Value.Revenue - kvp.Value.Cost,
+                ActivityProfitMath.MarginPercent(kvp.Value.Revenue, kvp.Value.Revenue - kvp.Value.Cost)))
+            .OrderBy(r => r.Month)
+            .ThenBy(r => r.Activity)
+            .ToList();
+    }
+
+    private static long BillableTicks(
+        DateTimeOffset start,
+        DateTimeOffset? end,
+        IEnumerable<(DateTimeOffset Start, DateTimeOffset? End)> pauses)
+    {
+        var segmentEnd = end ?? GhostClock.UtcNow;
+        var ticks = (segmentEnd - start).Ticks;
+        foreach (var pause in pauses)
+            ticks -= ((pause.End ?? segmentEnd) - pause.Start).Ticks;
+        return Math.Max(0, ticks);
+    }
+
     public async Task<IReadOnlyList<MarginRow>> GetMarginsAsync(
         DateTimeOffset from,
         DateTimeOffset to,
