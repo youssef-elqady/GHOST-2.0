@@ -222,6 +222,9 @@ export function listShifts(token: string, query: { status?: string; staffUserId?
   return request<ApiPaged<ApiShift>>(`/api/shifts${qs ? `?${qs}` : ''}`, undefined, token)
 }
 export function getShift(token: string, id: string) { return request<ApiShift>(`/api/shifts/${enc(id)}`, undefined, token) }
+export type ApiTreasuryPool = { poolTotal: number; openShiftId: string | null; openDrawerCash: number; uncollectedClosedShifts: { shiftId: string; actualCash: number; alreadyCollected: number; uncollected: number }[] }
+export function getTreasuryPool(token: string) { return request<ApiTreasuryPool>('/api/treasury/pool', undefined, token) }
+export function collectFromTreasury(token: string, amount: number, reason: string, idempotencyKey: string) { return request<{ drawId: string; amount: number; poolAfter: number }>('/api/treasury/collect', { method: 'POST', body: JSON.stringify({ amount, reason, idempotencyKey }) }, token) }
 export function getShiftCash(token: string, id: string) { return request<ApiCashSummary>(`/api/shifts/${enc(id)}/cash`, undefined, token) }
 export type ApiSegment = { id: string; deviceId: string; playType: string; appliedHourlyRate: number; startedAt: string; endedAt: string | null; pauses: { startedAt: string; endedAt: string | null; reason: string | null }[] }
 export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; segments: ApiSegment[] }

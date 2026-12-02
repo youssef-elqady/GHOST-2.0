@@ -9,7 +9,7 @@ import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Recei
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
-import { getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
+import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, getShiftCash, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 
 type Period = 'day' | 'week' | 'month'
@@ -65,7 +65,7 @@ function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
 }
 
 
-type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; alerts: ApiAlert[] }
+type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; pool: ApiTreasuryPool; alerts: ApiAlert[] }
 
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const me = useAdminAuth().user
@@ -75,12 +75,12 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     const at = (dayOffset: number, monthOffset = 0) => zonedMidnight(z.y, z.m + monthOffset, monthOffset ? 1 : z.d + dayOffset, timezone)
     const t0 = at(0); const t1 = at(1); const y0 = at(-1); const m0 = at(0, -11)
     const iso = (d: Date) => d.toISOString()
-    const [dash, yesterday, daily, devices, shifts, openList, alerts] = await Promise.all([
+    const [dash, yesterday, daily, devices, shifts, openList, alerts, pool] = await Promise.all([
       getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(t0)), getDailyReport(token, iso(m0), iso(t1)),
-      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token),
+      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token), getTreasuryPool(token),
     ])
     const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
-    return { dash, yesterday, daily, devices, shifts, open, alerts }
+    return { dash, yesterday, daily, devices, shifts, open, alerts, pool }
   })
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
@@ -104,12 +104,14 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
     {d && <>
       <div className="ov-stats">
-        <Stat icon={<Wallet size={18} />} label="فيه كام في الدرج" value={d.open.length ? m(drawer) : m(0)} note={d.open.length ? `${n(d.open.length)} شيفت مفتوح` : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="drawer" />
+        <Stat icon={<Wallet size={18} />} label="القابل للتحصيل الآن" value={m(d.pool.poolTotal)} note={d.pool.openShiftId ? 'المبلغ الموجود في الخزنة الآن' : d.pool.poolTotal > 0 ? 'من آخر شيفت اتقفل' : 'لا يوجد مبلغ للتحصيل'} id="drawer" />
         <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
         <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
         <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
         <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? 'مفتوحة الآن' : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
       </div>
+
+      <Collect token={token} pool={d.pool} m={m} onDone={state.refresh} />
 
       <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
         <div className="ov-chart-head">
@@ -174,4 +176,33 @@ function Stat({ icon, label, value, note, extra, href, id }: { icon: React.React
 }
 function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return <section className="ui-card ui-card--padded ov-panel"><h2>{icon}{title}</h2>{children}</section>
+}
+
+function Collect({ token, pool, m, onDone }: { token: string; pool: ApiTreasuryPool; m: (v: number) => string; onDone: () => void }) {
+  const [amount, setAmount] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const key = useRef(newIdempotencyKey())
+  const value = Number(amount)
+  const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= pool.poolTotal && reason.trim().length > 0
+  const submit = async () => {
+    if (!valid || busy) return
+    setBusy(true); setMsg(null)
+    try {
+      const r = await collectFromTreasury(token, value, reason.trim(), key.current)
+      key.current = newIdempotencyKey(); setAmount(''); setReason('')
+      setMsg({ ok: true, text: `تم تحصيل ${m(r.amount)}. المتبقي ${m(r.poolAfter)}.` }); onDone()
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'تعذر التحصيل.' }) }
+    finally { setBusy(false) }
+  }
+  return <details className="ui-card ui-card--padded ov-more" data-testid="treasury-collect">
+    <summary>تحصيل مبلغ من الخزنة</summary>
+    <div className="ov-collect" style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+      <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="treasury-amount" /></label>
+      <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="treasury-reason" /></label>
+      <button type="button" className="admin-primary-button" disabled={!valid || busy} onClick={() => void submit()} data-testid="treasury-submit">{busy ? 'جارٍ التحصيل…' : 'تحصيل'}</button>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="treasury-msg">{msg.text}</p>}
+    </div>
+  </details>
 }
