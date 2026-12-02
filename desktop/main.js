@@ -264,17 +264,31 @@ function saveWindowState(key, win) {
   }
 }
 
+/** Keep a window inside the screen: never wider or taller than the work area, never off the edge. */
+function clampToWorkArea(bounds) {
+  const area = screen.getPrimaryDisplay().workArea
+  const width = Math.min(Math.max(bounds.width, 900), area.width)
+  const height = Math.min(Math.max(bounds.height, 600), area.height)
+  const x = Number.isFinite(bounds.x)
+    ? Math.min(Math.max(bounds.x, area.x), area.x + area.width - width)
+    : area.x + Math.round((area.width - width) / 2)
+  const y = Number.isFinite(bounds.y)
+    ? Math.min(Math.max(bounds.y, area.y), area.y + area.height - height)
+    : area.y + Math.round((area.height - height) / 2)
+  return { x, y, width, height }
+}
+
 function boundsOnScreen(key, fallback) {
   const saved = windowState[key]
-  if (!saved || !Number.isFinite(saved.width) || !Number.isFinite(saved.height)) return fallback
+  if (!saved || !Number.isFinite(saved.width) || !Number.isFinite(saved.height)) return clampToWorkArea(fallback)
   const visible = screen.getAllDisplays().some((display) => {
     const area = display.workArea
     const insideX = saved.x >= area.x - 40 && saved.x < area.x + area.width - 80
     const insideY = saved.y >= area.y - 40 && saved.y < area.y + area.height - 80
     return insideX && insideY
   })
-  if (!visible) return fallback
-  return { x: saved.x, y: saved.y, width: Math.max(saved.width, 900), height: Math.max(saved.height, 600) }
+  if (!visible) return clampToWorkArea(fallback)
+  return clampToWorkArea({ x: saved.x, y: saved.y, width: Math.max(saved.width, 900), height: Math.max(saved.height, 600) })
 }
 
 // ---------------------------------------------------------- window setup ----
@@ -337,11 +351,26 @@ async function loadRolePage(win, role) {
   }
 }
 
+/** When the other role is already open, offset this window so both stay visible. */
+function cascadeFromOtherRole(bounds) {
+  const other = Object.keys(ROLES)
+    .map((key) => roleWindows[key])
+    .find((win) => win && !win.isDestroyed())
+  if (!other) return bounds
+  const area = screen.getPrimaryDisplay().workArea
+  const step = 34
+  return {
+    ...bounds,
+    x: Math.min(bounds.x + step, area.x + area.width - bounds.width),
+    y: Math.min(bounds.y + step, area.y + area.height - bounds.height)
+  }
+}
+
 function createRoleWindow(role) {
   const meta = ROLES[role]
   const fallback = { width: 1440, height: 900 }
   const win = new BrowserWindow({
-    ...boundsOnScreen(role, fallback),
+    ...cascadeFromOtherRole(boundsOnScreen(role, fallback)),
     minWidth: 1024,
     minHeight: 680,
     show: false,
