@@ -68,7 +68,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 3. Admin approves the receipt in the UI
   await ap.goto('/admin/inventory'); await ap.waitForTimeout(1500)
   await shot(ap, '03-admin-inventory-pending')
-  await ap.getByRole('button', { name: 'اعتماد' }).first().click()
+  await ap.getByRole('button', { name: 'تفاصيل' }).first().click() // the approve button is inside the receipt drawer
+  await ap.getByRole('dialog', { name: 'تفاصيل الاستلام' }).getByRole('button', { name: 'اعتماد' }).click()
   await ap.getByTestId('confirm-yes').click() // in-app confirmation replaced the browser's native box
   await expect(ap.getByText(/تم اعتماد الاستلام/).first()).toBeVisible()
   await shot(ap, '04-admin-inventory-approved')
