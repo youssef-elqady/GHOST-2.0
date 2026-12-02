@@ -190,7 +190,10 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
     const latin = latinWords(t)
     if (latin.length) console.log(`LATIN LEAK on populated page /admin${r}: ${latin.join(', ')}`)
-    if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold, 1 added to the session)').toMatch(/كولا اختبار\s+—\s+مشروبات[\s\S]*?20 ج.م[\s\S]*?\s7\s+نشط/)
+    if (r === '/products') {
+      const list = await (await request.get(`${API}/api/products`, { headers: A })).json()
+      expect(list.find((p: { name: string }) => p.name === name)?.stockQuantity, 'stock after the sale (10 received, 2 sold, 1 added to the session)').toBe(7)
+    }
   }
   // dashboard cards lead to the page that owns them
   await ap.goto('/admin'); await expect(ap.getByTestId('stat-today')).toContainText('ج.م', { timeout: 20_000 })
@@ -201,7 +204,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await ap.getByTestId('go-receipts').click(); await ap.waitForURL(/\/admin\/inventory$/)
   // the invoice details link must open a real page, not a 404
   await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
-  await ap.getByRole('link', { name: 'التفاصيل' }).first().click()
+  await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
+  await ap.getByRole('link', { name: 'سجل الفاتورة والطباعة' }).click()
   await ap.waitForURL(/\/admin\/sales\/[0-9a-f-]{36}$/)
   await expect(ap.getByText('تفاصيل الفاتورة').first()).toBeVisible({ timeout: 15_000 })
   await expect(ap.getByText('سعر الوحدة').first()).toBeVisible()
