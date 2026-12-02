@@ -1,5 +1,6 @@
 'use client'
 
+import { backupStatusLabel, backupTypeLabel } from '@/lib/labels'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
@@ -77,7 +78,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
       <h2>النسخ الاحتياطي</h2>
       <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
       {d.backups.length === 0 ? <p>لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
-        <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{b.type}</td><td>{b.status}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
+        <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
     </>}
     <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
     <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}

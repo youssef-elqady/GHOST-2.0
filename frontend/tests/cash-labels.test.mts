@@ -16,3 +16,9 @@ test('cash reasons are Arabic and keep invoice numbers', () => {
   assert.equal(cashReasonLabel('Receipt rejected: سعر'), 'رفض إيصال: سعر')
   assert.equal(cashReasonLabel(null), '—')
 })
+
+import { backupStatusLabel, backupTypeLabel } from '../lib/labels.ts'
+test('backup type and status are Arabic', () => {
+  for (const t of ['Manual', 'Scheduled', 'ShiftClose']) assert.match(backupTypeLabel(t), /[\u0600-\u06FF]/)
+  for (const s of ['Succeeded', 'Failed']) assert.match(backupStatusLabel(s), /[\u0600-\u06FF]/)
+})

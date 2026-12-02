@@ -68,3 +68,8 @@ export const cashReasonLabel = (r: string | null | undefined) => {
   if (m) return `استرداد ${m[1]}: ${m[2]}`
   return r
 }
+
+const BACKUP_TYPE: Record<string, string> = { Manual: 'يدوية', Scheduled: 'مجدولة', ShiftClose: 'عند قفل الشيفت' }
+const BACKUP_STATUS: Record<string, string> = { Succeeded: 'نجحت', Failed: 'فشلت' }
+export const backupTypeLabel = (t: string) => BACKUP_TYPE[t] ?? t
+export const backupStatusLabel = (s: string) => BACKUP_STATUS[s] ?? s
