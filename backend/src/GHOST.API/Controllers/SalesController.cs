@@ -175,6 +175,18 @@ public sealed class SalesController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>Admin only: the part of the play charge that came from movie time. Display only, rounded up once like the session total.</summary>
+    [HttpGet("{id:guid}/movie-amount")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> MovieAmount(Guid id, CancellationToken cancellationToken)
+    {
+        var gaming = await _gaming.GetAsync(id, cancellationToken);
+        var amount = gaming is null ? 0m : GHOST.Domain.Services.SessionBillingCalculator.CalculateTotalAmount(
+            gaming.Segments.Where(g => g.PlayType == nameof(GHOST.Domain.Enums.PlayType.Movie) && g.HourlyRate > 0m)
+                .Select(g => (TimeSpan.FromSeconds(g.BillableSeconds), g.HourlyRate)));
+        return Ok(new { amount });
+    }
+
     [HttpPost("{id:guid}/print")]
     public async Task<IActionResult> Print(Guid id, CancellationToken cancellationToken)
     {

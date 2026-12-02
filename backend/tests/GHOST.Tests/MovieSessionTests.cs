@@ -164,4 +164,35 @@ public sealed class SwitchSingleMultiTests
         public Task<Shift?> GetShiftAsync(Guid id, CancellationToken ct = default) => Task.FromResult<Shift?>(null);
         public Task AddAsync(Session s, CancellationToken ct = default) => Task.CompletedTask;
     }
+
+    private sealed class FakeGaming(GHOST.Application.Reads.SaleGamingDetailDto? dto) : GHOST.Application.Reads.ISaleGamingQueries
+    {
+        public Task<GHOST.Application.Reads.SaleGamingDetailDto?> GetAsync(Guid saleId, CancellationToken ct) => Task.FromResult(dto);
+    }
+
+    private static GHOST.Application.Reads.GamingSegmentDto Seg(string type, decimal rate, long seconds) =>
+        new("R1", type, rate, DateTimeOffset.UtcNow.AddHours(-2), DateTimeOffset.UtcNow, seconds);
+
+    [Fact]
+    public async Task MovieAmount_CountsOnlyMovieSegments_RoundedUpOnce()
+    {
+        // 30 min at 100 (play) + 40 min at 60 (movie) + 20 min at 60 (movie) = movie 60 EGP exactly; play is excluded
+        var dto = new GHOST.Application.Reads.SaleGamingDetailDto(Guid.NewGuid(), DateTimeOffset.UtcNow, null, 5400,
+            new[] { Seg("Single", 100m, 1800), Seg("Movie", 60m, 2400), Seg("Movie", 60m, 1200) });
+        var controller = new GHOST.API.Controllers.SalesController(null!, null!, null!, new FakeGaming(dto), null!);
+        var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.MovieAmount(Guid.NewGuid(), CancellationToken.None));
+        Assert.Equal(60m, (decimal)ok.Value!.GetType().GetProperty("amount")!.GetValue(ok.Value)!);
+    }
+
+    [Fact]
+    public async Task MovieAmount_NoMovieOrNoSession_IsZero()
+    {
+        var noMovie = new GHOST.Application.Reads.SaleGamingDetailDto(Guid.NewGuid(), DateTimeOffset.UtcNow, null, 1800, new[] { Seg("Single", 100m, 1800) });
+        foreach (var dto in new GHOST.Application.Reads.SaleGamingDetailDto?[] { noMovie, null })
+        {
+            var controller = new GHOST.API.Controllers.SalesController(null!, null!, null!, new FakeGaming(dto), null!);
+            var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.MovieAmount(Guid.NewGuid(), CancellationToken.None));
+            Assert.Equal(0m, (decimal)ok.Value!.GetType().GetProperty("amount")!.GetValue(ok.Value)!);
+        }
+    }
 }

@@ -226,6 +226,7 @@ export function getShiftCash(token: string, id: string) { return request<ApiCash
 export type ApiSegment = { id: string; deviceId: string; playType: string; appliedHourlyRate: number; startedAt: string; endedAt: string | null; pauses: { startedAt: string; endedAt: string | null; reason: string | null }[] }
 export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; segments: ApiSegment[] }
 export function getSession(token: string, id: string) { return request<ApiSessionDetail>(`/api/sessions/${enc(id)}`, undefined, token) }
+export function getSaleMovieAmount(token: string, id: string) { return request<{ amount: number }>(`/api/sales/${enc(id)}/movie-amount`, undefined, token) }
 export function getSale(token: string, id: string) { return request<ApiSale>(`/api/sales/${enc(id)}`, undefined, token) }
 export type ApiAuditLog = { id: string; userId: string | null; userName: string | null; actorType: string; action: string; entityType: string; entityId: string | null; oldValues: string | null; newValues: string | null; at: string }
 export function listAuditLogs(token: string, query: { action?: string; entityType?: string; from?: string; to?: string; page?: number; pageSize?: number } = {}) {

@@ -3,7 +3,7 @@
 import { itemDescriptionLabel } from '@/lib/labels'
 import { getDebt, type DebtDetail } from '@/lib/api-debts'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Drawer, DrawerMore } from '@/components/drawer'
 import { Badge } from '@/components/ui/badge'
@@ -13,10 +13,18 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { InvoiceSheet } from '@/components/invoice-sheet'
-import { type ApiSaleGaming, getSale, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
+import { type ApiSaleGaming, getSale, getSaleMovieAmount, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s === 'Voided' ? 'ملغاة' : s === 'Draft' ? 'مسودة' : '—'
 const PAGE = 50
+
+/** Admin-only line: how much of the play charge was movie time. Shown only when there was some. */
+function MovieAmountRow({ token, saleId, digits }: { token: string; saleId: string; digits: DigitMode }) {
+  const [amount, setAmount] = useState(0)
+  useEffect(() => { let live = true; getSaleMovieAmount(token, saleId).then((r) => { if (live) setAmount(r.amount) }).catch(() => { if (live) setAmount(0) }); return () => { live = false } }, [token, saleId])
+  if (amount <= 0) return null
+  return <div><dt>منها أفلام</dt><dd data-testid="sale-movie-amount">{formatCurrency(amount, digits)}</dd></div>
+}
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 /** Invoices list. The API returns every invoice for Admin; the page filters by status only. */
@@ -61,6 +69,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
         <div><dt>الكاشير</dt><dd>{(selected.createdById && staff.data?.[selected.createdById]) || '—'}</dd></div>
         <div><dt>الإجمالي</dt><dd>{formatCurrency(selected.total, digits)}</dd></div>
         <div><dt>المدفوع</dt><dd>{formatCurrency(selected.paidTotal, digits)}</dd></div>
+        <MovieAmountRow token={token} saleId={selected.id} digits={digits} />
         {(selected.refundedAmount ?? 0) > 0 && <div><dt>المبلغ المسترد</dt><dd>{formatCurrency(selected.refundedAmount ?? 0, digits)}</dd></div>}
       </dl>
       <DrawerMore>
