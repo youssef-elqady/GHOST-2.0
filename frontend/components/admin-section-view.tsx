@@ -15,6 +15,7 @@ import { AdminTasks } from '@/components/admin-tasks'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
 import { AdminDebts } from '@/components/admin-debts'
+import { AdminCatalog } from '@/components/admin-catalog'
 import { AdminSpecialPrices } from '@/components/admin-special-prices'
 import { AdminWorkers } from '@/components/admin-workers'
 import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
@@ -56,6 +57,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'sessions': return recordId ? <AdminSessionDetail {...common} sessionId={recordId} /> : <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminOutageReview token={token} timezone={timezone} /></div><AdminSessionList {...common} /></>
     case 'sales': return recordId ? <AdminSaleDetail {...common} saleId={recordId} /> : <AdminSaleList {...common} />
     case 'debts': return <AdminDebts {...common} />
+    case 'catalog': return <AdminCatalog {...common} />
     case 'special-prices': return <AdminSpecialPrices {...common} />
     case 'workers': return <AdminWorkers {...common} />
     case 'products': return <AdminProducts {...common} />

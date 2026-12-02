@@ -11,6 +11,8 @@ public sealed class GHOSTDbContext
 {
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
     public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<WorkerWage> WorkerWages => Set<WorkerWage>();
     public DbSet<WorkerMonthDays> WorkerMonthDays => Set<WorkerMonthDays>();

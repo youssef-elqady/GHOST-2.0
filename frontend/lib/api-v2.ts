@@ -48,3 +48,17 @@ export type WorkerBalance = { workerId: string; name: string; monthlySalary: num
 export function getWorkerBalances(token: string, month: string) { return apiRequest<WorkerBalance[]>(`/api/workers/balances?month=${enc(month)}`, undefined, token) }
 export function setWorkerWage(token: string, workerId: string, input: { monthlySalary: number; effectiveFrom: string }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/wage`, put(input), token) }
 export function setWorkerDays(token: string, workerId: string, input: { month: string; daysWorked: number }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/days`, put(input), token) }
+
+/* POS categories (tiles), ingredients and recipes. Written against the V2C backend; never run against a real server yet. */
+export type ApiCategory = { id: string; name: string; iconKey: string; sortOrder: number; isHidden: boolean; builtInKey: string | null }
+export function getCategories(token: string) { return apiRequest<ApiCategory[]>('/api/categories', undefined, token) }
+export function createCategory(token: string, input: { name: string; iconKey: string }) { return apiRequest<ApiCategory>('/api/categories', json(input), token) }
+export function updateCategory(token: string, id: string, input: { name?: string; iconKey?: string; isHidden?: boolean }) { return apiRequest<ApiCategory>(`/api/categories/${enc(id)}`, put(input), token) }
+export function moveCategoryProducts(token: string, id: string, toCategoryId: string) { return apiRequest<{ moved: number }>(`/api/categories/${enc(id)}/move-products`, json({ toCategoryId }), token) }
+export function deleteCategory(token: string, id: string) { return apiRequest<unknown>(`/api/categories/${enc(id)}`, { method: 'DELETE' }, token) }
+export function createIngredient(token: string, input: { name: string; unit: string }) { return apiRequest<{ id: string; name: string; unit: string }>('/api/ingredients', json(input), token) }
+export type RecipeLine = { ingredientId: string; ingredientName: string; unit: string; quantity: number; unitCost: number; lineCost: number }
+export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number }
+export function getRecipe(token: string, productId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe`, undefined, token) }
+export function setRecipeLine(token: string, productId: string, ingredientId: string, quantity: number) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, put({ quantity }), token) }
+export function removeRecipeLine(token: string, productId: string, ingredientId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, { method: 'DELETE' }, token) }

@@ -60,6 +60,9 @@ public sealed class Product : BaseEntity
 
     public Guid? CreatedById { get; private set; }
 
+    /// <summary>A raw material or packaging item used in recipes. Never sold directly; its stock may go below zero (sell and flag).</summary>
+    public bool IsIngredient { get; private set; }
+
     public IReadOnlyCollection<StockMovement> Movements => _movements.AsReadOnly();
 
     public IReadOnlyCollection<ProductPriceHistory> PriceHistory => _priceHistory.AsReadOnly();
@@ -101,6 +104,44 @@ public sealed class Product : BaseEntity
         product.SalePrice = 0m;
         product.Status = ProductStatus.PendingPricing;
         return product;
+    }
+
+    /// <summary>An ingredient (milk, cup, straw...). Tracked in its own unit, priced by purchases, never sold on its own.</summary>
+    public static Product CreateIngredient(string name, string unit, Guid createdById)
+    {
+        var product = Build(name, null, null, "خامات", unit, createdById, null, null, true);
+        product.SalePrice = 0m;
+        product.Status = ProductStatus.PendingPricing;
+        product.IsIngredient = true;
+        return product;
+    }
+
+    /// <summary>Moves this product to another category (the category is plain text on the product).</summary>
+    public void MoveToCategory(string category)
+    {
+        Category = RequiredText(category, "Category", 100);
+        MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// Takes an ingredient out of stock because a drink that uses it was sold. The owner chose "sell and flag": this never refuses,
+    /// the balance may go below zero so the admin sees which ingredient to restock. Cost leaves at the current average.
+    /// </summary>
+    public StockMovement ConsumeForRecipe(decimal quantity, Guid userId, string reason, Guid? shiftId, string sourceType, Guid sourceId)
+    {
+        if (!IsIngredient)
+            throw new BusinessRuleValidationException("Only an ingredient can be used by a recipe.");
+        if (quantity <= 0 || decimal.Round(quantity, 3) != quantity)
+            throw new BusinessRuleValidationException(
+                "Quantity must be greater than zero with at most three decimal places.");
+
+        var newQuantity = StockQuantity - quantity;
+        var movement = StockMovement.Create(
+            Id, StockMovementType.RecipeConsumption, -quantity, AvgCost, newQuantity, shiftId, userId, sourceType, sourceId, reason);
+        StockQuantity = newQuantity;
+        _movements.Add(movement);
+        MarkAsUpdated();
+        return movement;
     }
 
     public bool IsSellable => Status == ProductStatus.Active;

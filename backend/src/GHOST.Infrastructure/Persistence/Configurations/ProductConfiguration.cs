@@ -11,7 +11,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         builder.ToTable("Products", table =>
         {
-            table.HasCheckConstraint("CK_Products_StockQuantity", "[StockQuantity] >= 0");
+            // Only an ingredient may go below zero (the owner chose sell-and-flag for recipe consumption).
+            table.HasCheckConstraint("CK_Products_StockQuantity", "[StockQuantity] >= 0 OR [IsIngredient] = 1");
             table.HasCheckConstraint("CK_Products_SalePrice", "[SalePrice] >= 0");
             table.HasCheckConstraint("CK_Products_Status", "[Status] IN (1, 2, 3)");
         });
@@ -36,6 +37,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Concurrency token: two simultaneous sales cannot both take the last unit (FR-37).
         builder.Property<byte[]>("RowVersion").IsRowVersion();
 
+        builder.Property(x => x.IsIngredient).HasDefaultValue(false);
         builder.Ignore(x => x.IsSellable);
         builder.Ignore(x => x.StockLevel);
 
@@ -79,7 +81,7 @@ public sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockM
         builder.ToTable("StockMovements", table =>
         {
             table.HasCheckConstraint("CK_StockMovements_QtyDelta", "[QtyDelta] <> 0");
-            table.HasCheckConstraint("CK_StockMovements_BalanceAfter", "[BalanceAfter] >= 0");
+            table.HasCheckConstraint("CK_StockMovements_BalanceAfter", "[BalanceAfter] >= 0 OR [Type] = 6");
         });
 
         builder.HasKey(x => x.Id);

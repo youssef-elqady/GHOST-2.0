@@ -1,0 +1,214 @@
+using System.Text.Json;
+using GHOST.Application.Abstractions.Auditing;
+using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Common.Exceptions;
+using GHOST.Application.Common.Result;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Exceptions;
+
+namespace GHOST.Application.Catalog;
+
+public sealed record CategoryDto(Guid Id, string Name, string IconKey, int SortOrder, bool IsHidden, string? BuiltInKey);
+public sealed record RecipeLineDto(Guid IngredientId, string IngredientName, string Unit, decimal Quantity, decimal UnitCost, decimal LineCost);
+public sealed record RecipeDto(Guid ProductId, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
+
+/// <summary>Storage for POS categories (tiles) and recipe lines.</summary>
+public interface ICatalogStore
+{
+    Task<IReadOnlyList<ProductCategory>> ListCategoriesAsync(CancellationToken cancellationToken = default);
+    Task<ProductCategory?> GetCategoryAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ProductCategory?> FindCategoryByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default);
+    Task AddCategoryAsync(ProductCategory category, CancellationToken cancellationToken = default);
+    void RemoveCategory(ProductCategory category);
+    /// <summary>Products (tracked) whose category text equals this name, ignoring spacing and Arabic letter variants.</summary>
+    Task<IReadOnlyList<Product>> ProductsInCategoryAsync(string name, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
+    Task AddRecipeLineAsync(RecipeLine line, CancellationToken cancellationToken = default);
+    void RemoveRecipeLine(RecipeLine line);
+}
+
+/// <summary>
+/// Admin tools for the POS tiles and for recipes. A drink's recipe lists ingredients with the quantity of one serving, in the
+/// ingredient's own unit. Recipes are what the sale reads to take ingredients out of stock.
+/// </summary>
+public sealed class CatalogHandler
+{
+    public const int MaxRecipeLines = 40;
+
+    private readonly ICatalogStore _store;
+    private readonly IProductRepository _products;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditTrail _audit;
+
+    public CatalogHandler(ICatalogStore store, IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit)
+    {
+        _store = store;
+        _products = products;
+        _unitOfWork = unitOfWork;
+        _audit = audit;
+    }
+
+    private static CategoryDto ToDto(ProductCategory c) => new(c.Id, c.Name, c.IconKey, c.SortOrder, c.IsHidden, c.BuiltInKey);
+
+    public async Task<IReadOnlyList<CategoryDto>> ListCategoriesAsync(CancellationToken cancellationToken = default)
+        => (await _store.ListCategoriesAsync(cancellationToken)).Select(ToDto).ToList();
+
+    public async Task<Result<CategoryDto>> CreateCategoryAsync(string? name, string? iconKey, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var all = await _store.ListCategoriesAsync(cancellationToken);
+            var category = ProductCategory.Create(name, iconKey, (all.Count == 0 ? 0 : all.Max(c => c.SortOrder)) + 1);
+            if (await _store.FindCategoryByNormalizedNameAsync(category.NormalizedName, cancellationToken) is not null)
+                return Result<CategoryDto>.Failure("A category with this name already exists.");
+            await _store.AddCategoryAsync(category, cancellationToken);
+            _audit.Record(actorUserId, "Category.Created", "Category", category.Id.ToString(), JsonSerializer.Serialize(new { category.Name, category.IconKey }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CategoryDto>.Success(ToDto(category));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<CategoryDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<CategoryDto>.Failure("A category with this name already exists."); }
+    }
+
+    /// <summary>Renames, changes the icon, hides or shows a category. A rename also moves the products that carried the old name.</summary>
+    public async Task<Result<CategoryDto>> UpdateCategoryAsync(Guid id, string? name, string? iconKey, bool? isHidden, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var category = await _store.GetCategoryAsync(id, cancellationToken);
+        if (category is null)
+            return Result<CategoryDto>.Failure("The category was not found.");
+        try
+        {
+            var oldName = category.Name;
+            if (name is not null && NameChanged(category, name))
+            {
+                var probe = ProductCategory.Create(name, null, 0);
+                var clash = await _store.FindCategoryByNormalizedNameAsync(probe.NormalizedName, cancellationToken);
+                if (clash is not null && clash.Id != category.Id)
+                    return Result<CategoryDto>.Failure("A category with this name already exists.");
+                var carried = await _store.ProductsInCategoryAsync(oldName, cancellationToken);
+                category.Rename(name);
+                foreach (var product in carried) product.MoveToCategory(category.Name);
+            }
+            if (iconKey is not null) category.SetIcon(iconKey);
+            if (isHidden is { } hidden) category.SetHidden(hidden);
+            _audit.Record(actorUserId, "Category.Updated", "Category", category.Id.ToString(),
+                JsonSerializer.Serialize(new { from = oldName, to = category.Name, category.IconKey, category.IsHidden }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CategoryDto>.Success(ToDto(category));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<CategoryDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<CategoryDto>.Failure("A category with this name already exists."); }
+    }
+
+    private static bool NameChanged(ProductCategory category, string name)
+        => GHOST.Domain.Common.NameNormalizer.Fold(name) != category.NormalizedName || GHOST.Domain.Common.NameNormalizer.Display(name) != category.Name;
+
+    /// <summary>Moves every product of one category into another, then the first can be deleted.</summary>
+    public async Task<Result<int>> MoveProductsAsync(Guid fromId, Guid toId, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (fromId == toId)
+            return Result<int>.Failure("Choose a different category to move the products to.");
+        var from = await _store.GetCategoryAsync(fromId, cancellationToken);
+        var to = await _store.GetCategoryAsync(toId, cancellationToken);
+        if (from is null || to is null)
+            return Result<int>.Failure("The category was not found.");
+        var moved = await _store.ProductsInCategoryAsync(from.Name, cancellationToken);
+        foreach (var product in moved) product.MoveToCategory(to.Name);
+        _audit.Record(actorUserId, "Category.ProductsMoved", "Category", from.Id.ToString(), JsonSerializer.Serialize(new { from = from.Name, to = to.Name, count = moved.Count }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<int>.Success(moved.Count);
+    }
+
+    /// <summary>Deletes a custom category only when no product is in it. The ten built-in tiles can be hidden or renamed, never deleted.</summary>
+    public async Task<Result<bool>> DeleteCategoryAsync(Guid id, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var category = await _store.GetCategoryAsync(id, cancellationToken);
+        if (category is null)
+            return Result<bool>.Failure("The category was not found.");
+        if (category.BuiltInKey is not null)
+            return Result<bool>.Failure("A built-in category cannot be deleted. Hide it instead.");
+        if ((await _store.ProductsInCategoryAsync(category.Name, cancellationToken)).Count > 0)
+            return Result<bool>.Failure("This category still has products. Move them to another category first.");
+        _store.RemoveCategory(category);
+        _audit.Record(actorUserId, "Category.Deleted", "Category", category.Id.ToString(), JsonSerializer.Serialize(new { category.Name }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<ProductDto2>> CreateIngredientAsync(string? name, string? unit, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var ingredient = Product.CreateIngredient(name ?? string.Empty, unit ?? string.Empty, actorUserId);
+            await _products.AddAsync(ingredient, cancellationToken);
+            _audit.Record(actorUserId, "Ingredient.Created", "Product", ingredient.Id.ToString(), JsonSerializer.Serialize(new { ingredient.Name, ingredient.Unit }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto2>.Success(new ProductDto2(ingredient.Id, ingredient.Name, ingredient.Unit));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<ProductDto2>.Failure(ex.Message); }
+    }
+
+    public async Task<Result<RecipeDto>> GetRecipeAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<RecipeDto>.Failure("The product was not found.");
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+    }
+
+    /// <summary>Adds an ingredient to a drink, or changes its quantity when it is already there.</summary>
+    public async Task<Result<RecipeDto>> SetRecipeLineAsync(Guid productId, Guid ingredientId, decimal quantity, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var drink = await _products.GetAsync(productId, cancellationToken);
+        if (drink is null)
+            return Result<RecipeDto>.Failure("The product was not found.");
+        if (drink.IsIngredient)
+            return Result<RecipeDto>.Failure("An ingredient cannot have a recipe.");
+        var ingredient = await _products.GetAsync(ingredientId, cancellationToken);
+        if (ingredient is null || !ingredient.IsIngredient)
+            return Result<RecipeDto>.Failure("The ingredient was not found.");
+        try
+        {
+            var lines = await _store.GetRecipeAsync(productId, cancellationToken);
+            var existing = lines.FirstOrDefault(l => l.IngredientId == ingredientId);
+            if (existing is null)
+            {
+                if (lines.Count >= MaxRecipeLines)
+                    return Result<RecipeDto>.Failure("A recipe cannot have more than 40 ingredients.");
+                await _store.AddRecipeLineAsync(RecipeLine.Create(productId, ingredientId, quantity), cancellationToken);
+            }
+            else existing.SetQuantity(quantity);
+            _audit.Record(actorUserId, "Recipe.LineSet", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredient = ingredient.Name, quantity }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<RecipeDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<RecipeDto>.Failure("The recipe changed meanwhile. Reload and try again."); }
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+    }
+
+    public async Task<Result<RecipeDto>> RemoveRecipeLineAsync(Guid productId, Guid ingredientId, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var line = (await _store.GetRecipeAsync(productId, cancellationToken)).FirstOrDefault(l => l.IngredientId == ingredientId);
+        if (line is null)
+            return Result<RecipeDto>.Failure("The ingredient is not in this recipe.");
+        _store.RemoveRecipeLine(line);
+        _audit.Record(actorUserId, "Recipe.LineRemoved", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredientId }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+    }
+
+    private async Task<RecipeDto> BuildRecipeAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var lines = await _store.GetRecipeAsync(productId, cancellationToken);
+        var ingredients = (await _products.GetManyAsync(lines.Select(l => l.IngredientId).ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        var dtos = lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Select(l =>
+        {
+            var i = ingredients[l.IngredientId];
+            return new RecipeLineDto(i.Id, i.Name, i.Unit, l.Quantity, i.AvgCost, decimal.Round(l.Quantity * i.AvgCost, 2, MidpointRounding.AwayFromZero));
+        }).OrderBy(d => d.IngredientName).ToList();
+        return new RecipeDto(productId, dtos, dtos.Sum(d => d.LineCost));
+    }
+}
+
+public sealed record ProductDto2(Guid Id, string Name, string Unit);

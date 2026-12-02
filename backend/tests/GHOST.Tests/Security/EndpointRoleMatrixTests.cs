@@ -32,6 +32,8 @@ public sealed class EndpointRoleMatrixTests
         ["ProductsController.Movements"] = S, ["ProductsController.AdjustStock"] = S, ["ProductsController.GenerateBarcode"] = S,
         // v2 actions, roles chosen by the user on 2026-12-02 (see docs/v2/ROLE_MATRIX_v2_proposal.md)
         ["CustomersController.List"] = S, ["CustomersController.Create"] = S,
+        ["CategoriesController.List"] = S, ["CategoriesController.Create"] = A, ["CategoriesController.Update"] = A, ["CategoriesController.MoveProducts"] = A, ["CategoriesController.Delete"] = A,
+        ["RecipesController.CreateIngredient"] = A, ["RecipesController.Get"] = A, ["RecipesController.SetLine"] = A, ["RecipesController.RemoveLine"] = A,
         ["StaffDebtsController.List"] = S, ["StaffDebtsController.RecordPayment"] = S,
         ["SpecialPricesController.List"] = A, ["SpecialPricesController.SetProduct"] = A, ["SpecialPricesController.SetRate"] = A, ["SpecialPricesController.Uses"] = A,
         ["WorkersController.List"] = S, ["WorkersController.Create"] = A, ["WorkersController.Withdraw"] = S, ["WorkersController.Reverse"] = A, ["WorkersController.Mine"] = S,

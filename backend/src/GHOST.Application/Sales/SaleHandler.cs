@@ -68,6 +68,7 @@ public sealed class SaleHandler
     private readonly ISessionItemRepository? _sessionItems;
     private readonly GHOST.Application.Customers.ICustomerStore? _customers;
     private readonly IWriteTransaction _tx;
+    private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
     public SaleHandler(
         ISaleRepository sales,
@@ -80,8 +81,10 @@ public sealed class SaleHandler
         ISettingsRepository? settings = null,
         ISessionItemRepository? sessionItems = null,
         GHOST.Application.Customers.ICustomerStore? customers = null,
-        IWriteTransaction? writeTransaction = null)
+        IWriteTransaction? writeTransaction = null,
+        GHOST.Application.Catalog.ICatalogStore? catalog = null)
     {
+        _catalog = catalog;
         _customers = customers;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _sessionItems = sessionItems;
@@ -225,7 +228,10 @@ public sealed class SaleHandler
         }
 
         var ids = saleLines.Select(l => l.ProductId).Distinct().ToList();
-        await _tx.LockProductsAsync(ids, cancellationToken);
+        // Recipe ingredients are locked in the same ordered pass as the sold products, so two sales that use the same
+        // ingredient queue instead of deadlocking or overwriting each other's stock balance.
+        IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes = _catalog is null ? Array.Empty<GHOST.Domain.Entities.RecipeLine>() : await _catalog.GetRecipesAsync(ids, cancellationToken);
+        await _tx.LockProductsAsync(ids.Concat(recipes.Select(r => r.IngredientId)).Distinct().ToList(), cancellationToken);
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<SaleDto>.Failure("A product on the invoice was not found.");
@@ -287,6 +293,7 @@ public sealed class SaleHandler
 
             sale.SetRequestFingerprint(Fingerprint(command));
             await _sales.AddAsync(sale, cancellationToken);
+            await ConsumeRecipesAsync(sale, saleLines, recipes, command, cancellationToken);
 
             _audit.Record(
                 command.ActorUserId,
@@ -352,6 +359,28 @@ public sealed class SaleHandler
             await RecordUnusedNumberAsync(command, invoiceNumber,
                 "The attempt failed after the number was taken and was rolled back (for example a deadlock, retried as a whole).", CancellationToken.None);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Takes the recipe ingredients out of stock for what was sold. One movement per ingredient per sale. An ingredient may go
+    /// below zero (sell and flag): the sale is never blocked because a bag was not counted. A drink with no recipe changes nothing.
+    /// </summary>
+    private async Task ConsumeRecipesAsync(Sale sale, IReadOnlyList<SaleLineInput> soldLines, IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes, CheckoutCommand command, CancellationToken cancellationToken)
+    {
+        // The ingredient rows were locked with the sold products (same ascending-Id statement list) before they are read here.
+        if (recipes.Count == 0 || soldLines.Count == 0)
+            return;
+        var needed = new Dictionary<Guid, decimal>();
+        foreach (var line in soldLines)
+            foreach (var recipe in recipes.Where(r => r.ProductId == line.ProductId))
+                needed[recipe.IngredientId] = needed.GetValueOrDefault(recipe.IngredientId) + decimal.Round(recipe.Quantity * line.Quantity, 3, MidpointRounding.AwayFromZero);
+        var ingredients = (await _products.GetManyAsync(needed.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        foreach (var (ingredientId, quantity) in needed)
+        {
+            if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient) || !ingredient.IsIngredient)
+                continue;
+            ingredient.ConsumeForRecipe(quantity, command.ActorUserId, $"Sale {sale.InvoiceNumber}", command.ShiftId, nameof(Sale), sale.Id);
         }
     }
 

@@ -39,7 +39,8 @@ public sealed record ProductDto(
     bool TrackStock,
     decimal? StaffPrice = null,
     Guid? CreatedById = null,
-    DateTimeOffset? CreatedAt = null)
+    DateTimeOffset? CreatedAt = null,
+    bool IsIngredient = false)
 {
     /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
     public ProductDto ForCaller(bool isAdmin) => isAdmin ? this : this with { AvgCost = 0m };
@@ -337,7 +338,7 @@ public sealed class InventoryHandler
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Name, p.Barcode, p.Sku, p.Category, p.Unit, p.SalePrice, p.AvgCost,
         p.StockQuantity, p.MinStock, p.WarningStock, p.Status.ToString(), p.StockLevel.ToString(),
-        p.TrackStock, p.StaffPrice, p.CreatedById, p.CreatedAt);
+        p.TrackStock, p.StaffPrice, p.CreatedById, p.CreatedAt, p.IsIngredient);
 
     private static StockMovementDto ToDto(StockMovement m) => new(
         m.Id, m.Type.ToString(), m.QtyDelta, m.UnitCost, m.BalanceAfter, m.ShiftId, m.UserId,

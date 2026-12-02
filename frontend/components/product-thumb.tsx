@@ -1,5 +1,14 @@
-import { Blend, Cake, Citrus, Coffee, Cookie, CupSoda, IceCreamCone, Martini, Package, Plus, Snowflake } from 'lucide-react'
+import { Apple, Beer, Blend, Cake, Candy, Cherry, Citrus, Coffee, Cookie, CupSoda, Droplet, Flame, IceCreamCone, Leaf, Martini, Milk, Package, Pizza, Plus, Popcorn, Sandwich, Snowflake, Soup, Sparkles, Wine } from 'lucide-react'
+import type { ComponentType } from 'react'
 import { sectionOf, type SectionId } from '@/lib/categories'
+
+type IconType = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>
+/** The icon whitelist the server accepts (ProductCategory.AllowedIcons). Unknown keys fall back to a box. */
+export const ICONS: Record<string, IconType> = {
+  citrus: Citrus, blend: Blend, martini: Martini, 'ice-cream': IceCreamCone, snowflake: Snowflake, coffee: Coffee, 'cup-soda': CupSoda, cake: Cake, cookie: Cookie, plus: Plus,
+  package: Package, wine: Wine, beer: Beer, candy: Candy, milk: Milk, sandwich: Sandwich, soup: Soup, leaf: Leaf, pizza: Pizza, sparkles: Sparkles, droplet: Droplet, flame: Flame, cherry: Cherry, apple: Apple, popcorn: Popcorn,
+}
+export function IconByKey({ iconKey, size = 20 }: { iconKey: string; size?: number }) { const I = ICONS[iconKey] ?? Package; return <I size={size} aria-hidden="true" /> }
 
 export function SectionIcon({ id, size = 18 }: { id: SectionId; size?: number }) {
   switch (id) {

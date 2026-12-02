@@ -1,0 +1,159 @@
+'use client'
+
+import { useState } from 'react'
+import { PageHeader } from '@/components/ui/page-header'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
+import { Status, useLoad } from '@/components/admin-common'
+import { ErrorDetails } from '@/components/error-details'
+import { useToast } from '@/components/toast'
+import { IconByKey, ICONS } from '@/components/product-thumb'
+import { formatCurrency, type DigitMode } from '@/lib/admin-format'
+import { createCategory, createIngredient, deleteCategory, getCategories, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
+import { createProduct, listAllProducts } from '@/lib/ghost-api'
+import { parseMoney } from '@/lib/money'
+import { rawErrorDetails } from '@/lib/error-details'
+
+type Props = { token: string; digits: DigitMode; timezone: string }
+const unitLabel: Record<string, string> = { kg: 'كيلو', g: 'جرام', l: 'لتر', ml: 'مل', piece: 'قطعة' }
+const units = Object.keys(unitLabel)
+
+/** Admin: POS categories (name, icon, hide, delete or move), new ingredients, and the recipe of each drink. Everything is collapsed to one row until opened. */
+export function AdminCatalog({ token, digits }: Props) {
+  const [tab, setTab] = useState<'cats' | 'ings' | 'recipes'>('cats')
+  const [tick, setTick] = useState(0)
+  const bump = () => setTick((t) => t + 1)
+  const err = useErr()
+  return <div className="admin-page-content">
+    <PageHeader title="الأقسام والخامات" description="الأقسام اللي بتظهر في الكاشير، الخامات، ومكونات كل مشروب. الخامة بتتخصم من المخزون مع كل بيع حسب الوصفة." />
+    <div className="section-tabs" role="tablist" aria-label="الأقسام والخامات">
+      {([['cats', 'الأقسام'], ['ings', 'الخامات'], ['recipes', 'مكونات المشروبات']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>{l}</button>)}
+    </div>
+    {err.node}
+    {tab === 'cats' && <Categories token={token} tick={tick} bump={bump} err={err} />}
+    {tab === 'ings' && <Ingredients token={token} digits={digits} tick={tick} bump={bump} err={err} />}
+    {tab === 'recipes' && <Recipes token={token} digits={digits} tick={tick} err={err} />}
+  </div>
+}
+
+type Err = { node: React.ReactNode; run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean> }
+function useErr(): Err {
+  const [error, setError] = useState(''); const [details, setDetails] = useState<string | undefined>(); const toast = useToast()
+  return {
+    node: error ? <p role="alert" className="admin-login-error">{error}<ErrorDetails text={details} /></p> : null,
+    run: async (fn, ok) => {
+      setError(''); setDetails(undefined)
+      try { await fn(); if (ok) toast.success(ok); return true } catch (e) { setError(e instanceof Error ? e.message : 'تعذر الحفظ.'); setDetails(rawErrorDetails(e)); return false }
+    },
+  }
+}
+
+function IconPicker({ value, onChange }: { value: string; onChange: (k: string) => void }) {
+  return <div className="catalog-icons" role="radiogroup" aria-label="الأيقونة" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+    {Object.keys(ICONS).map((k) => <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={k} className={`pos-tile ${value === k ? 'is-active' : ''}`} style={{ minHeight: 40, width: 44, padding: 6 }} onClick={() => onChange(k)}><IconByKey iconKey={k} size={20} /></button>)}
+  </div>
+}
+
+function Categories({ token, tick, bump, err }: { token: string; tick: number; bump: () => void; err: Err }) {
+  const cats = useLoad(() => getCategories(token), [tick, token])
+  const products = useLoad(() => listAllProducts(token), [tick, token])
+  const [open, setOpen] = useState<string | null>(null)
+  const [newName, setNewName] = useState(''); const [newIcon, setNewIcon] = useState('package')
+  const list = cats.data ?? []
+  return <>
+    <Status loading={cats.loading} error={cats.error} errorDetails={cats.errorDetails} />
+    {cats.data && <>
+      <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <input aria-label="اسم القسم الجديد" placeholder="اسم قسم جديد" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <IconPicker value={newIcon} onChange={setNewIcon} />
+        <Button size="sm" disabled={newName.trim() === ''} onClick={() => void err.run(() => createCategory(token, { name: newName, iconKey: newIcon }), 'أُضيف القسم').then((ok) => { if (ok) { setNewName(''); bump() } })}>إضافة قسم</Button>
+      </div>
+      {list.length === 0 ? <Empty title="لا توجد أقسام" description="أضف قسمًا." /> : list.map((c) => <CategoryRow key={c.id} c={c} all={list} token={token} err={err} bump={bump} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} products={(products.data ?? []).filter((p) => !p.isIngredient && p.category.trim() === c.name)} />)}
+    </>}
+  </>
+}
+
+function CategoryRow({ c, all, token, err, bump, open, onToggle, products }: { c: ApiCategory; all: ApiCategory[]; token: string; err: Err; bump: () => void; open: boolean; onToggle: () => void; products: { id: string; name: string }[] }) {
+  const [name, setName] = useState(c.name); const [icon, setIcon] = useState(c.iconKey)
+  const [moveTo, setMoveTo] = useState(''); const [drink, setDrink] = useState(''); const [price, setPrice] = useState('')
+  const others = all.filter((x) => x.id !== c.id)
+  return <div className="invoice-row" style={{ display: 'block' }} data-testid={`cat-${c.builtInKey ?? c.id}`}>
+    <button type="button" className="ui-button" onClick={onToggle} aria-expanded={open} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
+      <IconByKey iconKey={c.iconKey} size={20} /><strong>{c.name}</strong>{c.isHidden && <small>(مخفي)</small>}<small>{products.length} منتج</small><span aria-hidden="true">{open ? '▴' : '▾'}</span>
+    </button>
+    {open && <div style={{ display: 'grid', gap: 10, paddingTop: 10 }}>
+      <label>الاسم<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <IconPicker value={icon} onChange={setIcon} />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Button size="sm" disabled={name.trim() === '' || (name === c.name && icon === c.iconKey)} onClick={() => void err.run(() => updateCategory(token, c.id, { name, iconKey: icon }), 'اتحفظ القسم').then((ok) => ok && bump())}>حفظ</Button>
+        <Button size="sm" variant="secondary" onClick={() => void err.run(() => updateCategory(token, c.id, { isHidden: !c.isHidden }), c.isHidden ? 'ظهر القسم' : 'اتخفى القسم').then((ok) => ok && bump())}>{c.isHidden ? 'إظهار' : 'إخفاء'}</Button>
+        {c.builtInKey === null && <Button size="sm" variant="secondary" onClick={() => void err.run(() => deleteCategory(token, c.id), 'اتمسح القسم').then((ok) => ok && bump())}>مسح القسم (لو فاضي)</Button>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select aria-label="انقل منتجات هذا القسم إلى" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}><option value="">انقل كل المنتجات إلى…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        <Button size="sm" variant="secondary" disabled={!moveTo || products.length === 0} onClick={() => void err.run(() => moveCategoryProducts(token, c.id, moveTo), 'اتنقلت المنتجات').then((ok) => ok && bump())}>نقل</Button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <input aria-label="مشروب جديد في هذا القسم" placeholder="مشروب/منتج جديد في القسم" value={drink} onChange={(e) => setDrink(e.target.value)} />
+        <input aria-label="سعر البيع" inputMode="decimal" dir="ltr" placeholder="السعر" value={price} onChange={(e) => setPrice(e.target.value)} style={{ width: 90 }} />
+        <Button size="sm" disabled={drink.trim() === '' || !Number.isFinite(parseMoney(price)) || parseMoney(price) <= 0} onClick={() => void err.run(() => createProduct(token, { name: drink, category: c.name, unit: 'piece', salePrice: parseMoney(price), trackStock: false }), 'اتضاف المنتج').then((ok) => { if (ok) { setDrink(''); setPrice(''); bump() } })}>إضافة منتج</Button>
+      </div>
+    </div>}
+  </div>
+}
+
+function Ingredients({ token, digits, tick, bump, err }: { token: string; digits: DigitMode; tick: number; bump: () => void; err: Err }) {
+  const all = useLoad(() => listAllProducts(token), [tick, token])
+  const [name, setName] = useState(''); const [unit, setUnit] = useState('kg')
+  const [drinkId, setDrinkId] = useState(''); const [qty, setQty] = useState('')
+  const m = (v: number) => formatCurrency(v, digits)
+  const ings = (all.data ?? []).filter((p) => p.isIngredient)
+  const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
+  const qn = parseMoney(qty)
+  const needQty = drinkId !== ''
+  const valid = name.trim() !== '' && (!needQty || (Number.isFinite(qn) && qn > 0))
+  return <>
+    <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
+    <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <input aria-label="اسم الخامة" placeholder="اسم الخامة" value={name} onChange={(e) => setName(e.target.value)} />
+      <select aria-label="وحدة الخامة" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u} value={u}>{unitLabel[u]}</option>)}</select>
+      <select aria-label="داخلة في مشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">داخلة في مشروب (اختياري)</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      {needQty && <input aria-label="الكمية في المشروب الواحد" inputMode="decimal" dir="ltr" placeholder={`الكمية (${unitLabel[unit]})`} value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 120 }} />}
+      <Button size="sm" disabled={!valid} onClick={() => void err.run(async () => { const i = await createIngredient(token, { name, unit }); if (drinkId) await setRecipeLine(token, drinkId, i.id, qn) }, 'اتضافت الخامة').then((ok) => { if (ok) { setName(''); setQty(''); setDrinkId(''); bump() } })}>إضافة خامة</Button>
+    </div>
+    {ings.length === 0 && all.data ? <Empty title="لا توجد خامات" description="أضف خامة، وبعدها اشتريها من صفحة الخامات في المخزون." /> : ings.map((i) => <div key={i.id} className="invoice-row">
+      <strong>{i.name}</strong><span className="calm-device-rate">{unitLabel[i.unit] ?? i.unit}</span>
+      <span className="admin-mono" style={i.stockQuantity < 0 ? { color: 'var(--red, #c0392b)' } : undefined}>{i.stockQuantity}{i.stockQuantity < 0 ? ' (ناقص)' : ''}</span>
+      <span className="calm-device-rate">متوسط التكلفة {m(i.avgCost)}</span>
+    </div>)}
+  </>
+}
+
+function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMode; tick: number; err: Err }) {
+  const all = useLoad(() => listAllProducts(token), [tick, token])
+  const [drinkId, setDrinkId] = useState(''); const [rev, setRev] = useState(0)
+  const [ingId, setIngId] = useState(''); const [qty, setQty] = useState('')
+  const recipe = useLoad(() => (drinkId ? getRecipe(token, drinkId) : Promise.resolve(null)), [drinkId, rev, token])
+  const m = (v: number) => formatCurrency(v, digits)
+  const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
+  const ings = (all.data ?? []).filter((p) => p.isIngredient)
+  const qn = parseMoney(qty)
+  const price = drinks.find((d) => d.id === drinkId)?.salePrice ?? 0
+  return <>
+    <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
+    <select aria-label="المشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+    {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
+    {drinkId && recipe.data && <>
+      {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : recipe.data.lines.map((l) => <div key={l.ingredientId} className="invoice-row">
+        <strong>{l.ingredientName}</strong><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit}</span><span className="calm-device-rate">{m(l.lineCost)}</span>
+        <Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة').then((ok) => ok && setRev((r) => r + 1))}>حذف</Button>
+      </div>)}
+      <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
+      <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ings.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit})</option>)}</select>
+        <input aria-label="الكمية" inputMode="decimal" dir="ltr" placeholder="الكمية" value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 100 }} />
+        <Button size="sm" disabled={!ingId || !Number.isFinite(qn) || qn <= 0} onClick={() => void err.run(() => setRecipeLine(token, drinkId, ingId, qn), 'اتحفظ المكوّن').then((ok) => { if (ok) { setQty(''); setIngId(''); setRev((r) => r + 1) } })}>إضافة / تعديل</Button>
+      </div>
+    </>}
+  </>
+}

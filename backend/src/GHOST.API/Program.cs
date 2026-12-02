@@ -116,6 +116,8 @@ builder.Services.AddScoped<GHOST.Application.Debts.StaffDebtsHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.IStaffDebtStore, GHOST.Infrastructure.Persistence.Repositories.StaffDebtStore>();
 builder.Services.AddScoped<GHOST.Application.Customers.CustomersHandler>();
 builder.Services.AddScoped<GHOST.Application.Customers.ICustomerStore, GHOST.Infrastructure.Persistence.Repositories.CustomerStore>();
+builder.Services.AddScoped<GHOST.Application.Catalog.CatalogHandler>();
+builder.Services.AddScoped<GHOST.Application.Catalog.ICatalogStore, GHOST.Infrastructure.Persistence.Repositories.CatalogStore>();
 builder.Services.AddScoped<GHOST.Application.SpecialPrices.SpecialPricesHandler>();
 builder.Services.AddScoped<GHOST.Application.SpecialPrices.ISpecialPriceStore, GHOST.Infrastructure.Persistence.Repositories.SpecialPriceStore>();
 builder.Services.AddScoped<GHOST.Application.Workers.WorkersHandler>();

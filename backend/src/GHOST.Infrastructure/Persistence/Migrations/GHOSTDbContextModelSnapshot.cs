@@ -563,6 +563,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsIngredient")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal>("MinStock")
                         .HasColumnType("decimal(18,3)");
 
@@ -632,7 +637,172 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Products_Status", "[Status] IN (1, 2, 3)");
 
-                            t.HasCheckConstraint("CK_Products_StockQuantity", "[StockQuantity] >= 0");
+                            t.HasCheckConstraint("CK_Products_StockQuantity", "[StockQuantity] >= 0 OR [IsIngredient] = 1");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.ProductCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BuiltInKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<string>("IconKey")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuiltInKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProductCategories_BuiltInKey")
+                        .HasFilter("[BuiltInKey] IS NOT NULL");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProductCategories_NormalizedName");
+
+                    b.ToTable("ProductCategories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductCategories_Name", "LEN(LTRIM(RTRIM([Name]))) > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c4d298bf-a1ca-5188-83db-2f1466ffac39"),
+                            BuiltInKey = "fresh",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "citrus",
+                            IsHidden = false,
+                            Name = "فريش",
+                            NormalizedName = "فريش",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("779d9397-945a-5e0b-9650-8a2128bb3d57"),
+                            BuiltInKey = "smoothie",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "blend",
+                            IsHidden = false,
+                            Name = "سموزي",
+                            NormalizedName = "سموزي",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("9d154c2a-9f78-5a9f-b1a6-4355ee832857"),
+                            BuiltInKey = "mojito",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "martini",
+                            IsHidden = false,
+                            Name = "موهيتو",
+                            NormalizedName = "موهيتو",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("2352130f-62a5-57a2-bd47-bc20c3d992a2"),
+                            BuiltInKey = "shake",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "ice-cream",
+                            IsHidden = false,
+                            Name = "ميلك شيك",
+                            NormalizedName = "ميلك شيك",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("6e7cb8ec-7a95-5810-8806-cc9d8e278a1e"),
+                            BuiltInKey = "cold",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "snowflake",
+                            IsHidden = false,
+                            Name = "مشروبات باردة",
+                            NormalizedName = "مشروبات بارده",
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Id = new Guid("97a6c651-2c91-5a0f-90ef-5d81f45f2ecd"),
+                            BuiltInKey = "hot",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "coffee",
+                            IsHidden = false,
+                            Name = "مشروبات ساخنة",
+                            NormalizedName = "مشروبات ساخنه",
+                            SortOrder = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("69e7dea3-fc5f-55a4-bbe0-0cfdfa279276"),
+                            BuiltInKey = "ready",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "cup-soda",
+                            IsHidden = false,
+                            Name = "مشروبات جاهزة",
+                            NormalizedName = "مشروبات جاهزه",
+                            SortOrder = 7
+                        },
+                        new
+                        {
+                            Id = new Guid("60c7c767-1999-5db7-b9d9-67116d369387"),
+                            BuiltInKey = "sweets",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "cake",
+                            IsHidden = false,
+                            Name = "حلويات",
+                            NormalizedName = "حلويات",
+                            SortOrder = 8
+                        },
+                        new
+                        {
+                            Id = new Guid("9af60638-3be9-55ca-9522-1b19f93c70b7"),
+                            BuiltInKey = "snacks",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "cookie",
+                            IsHidden = false,
+                            Name = "سناكس",
+                            NormalizedName = "سناكس",
+                            SortOrder = 9
+                        },
+                        new
+                        {
+                            Id = new Guid("1230db8d-3435-516d-84dc-1a29c43ebf36"),
+                            BuiltInKey = "extras",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IconKey = "plus",
+                            IsHidden = false,
+                            Name = "إضافات",
+                            NormalizedName = "اضافات",
+                            SortOrder = 10
                         });
                 });
 
@@ -696,6 +866,40 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_ProductPriceHistory_ProductId_ChangedAt");
 
                     b.ToTable("ProductPriceHistory", (string)null);
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.RecipeLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId");
+
+                    b.HasIndex("ProductId", "IngredientId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RecipeLines_Product_Ingredient");
+
+                    b.ToTable("RecipeLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecipeLines_Quantity", "[Quantity] > 0");
+                        });
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.RefreshToken", b =>
@@ -1522,7 +1726,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.ToTable("StockMovements", null, t =>
                         {
-                            t.HasCheckConstraint("CK_StockMovements_BalanceAfter", "[BalanceAfter] >= 0");
+                            t.HasCheckConstraint("CK_StockMovements_BalanceAfter", "[BalanceAfter] >= 0 OR [Type] = 6");
 
                             t.HasCheckConstraint("CK_StockMovements_QtyDelta", "[QtyDelta] <> 0");
                         });
@@ -2403,6 +2607,21 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.HasOne("GHOST.Domain.Entities.Product", null)
                         .WithMany("PriceHistory")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.RecipeLine", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Product", null)
+                        .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
