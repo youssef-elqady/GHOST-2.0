@@ -22,10 +22,43 @@ public sealed class CustomersController : ControllerBase
     }
 
     public sealed record CreateCustomerRequest(string? Name, string? Phone);
+    public sealed record UpdateCustomerRequest(string? Name, string? Phone);
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string? search, CancellationToken ct)
-        => Ok(await _handler.ListAsync(search, ct));
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] bool includeInactive, CancellationToken ct)
+        => Ok(await _handler.ListAsync(search, includeInactive, ct));
+
+    /// <summary>Edit the name or phone. Admin only. The history stays attached.</summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateCustomerRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Unauthorized();
+        var result = await _handler.UpdateAsync(id, request.Name, request.Phone, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Hide the person from pickers. Nothing is deleted.</summary>
+    [HttpPost("{id:guid}/deactivate")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Unauthorized();
+        var result = await _handler.SetActiveAsync(id, false, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost("{id:guid}/reactivate")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Reactivate(Guid id, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return Unauthorized();
+        var result = await _handler.SetActiveAsync(id, true, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateCustomerRequest request, CancellationToken ct)

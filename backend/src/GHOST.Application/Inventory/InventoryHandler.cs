@@ -184,6 +184,24 @@ public sealed class InventoryHandler
         }
     }
 
+    public async Task<Result<ProductDto>> RenameProductAsync(Guid id, string? name, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<ProductDto>.Failure("The acting user is required.");
+        var product = await _products.GetAsync(id, cancellationToken);
+        if (product is null)
+            return Result<ProductDto>.Failure("The product was not found.");
+        try
+        {
+            product.Rename(name ?? string.Empty);
+            _audit.Record(actorUserId, "Product.Renamed", "Product", product.Id.ToString(), JsonSerializer.Serialize(new { product.Name }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto>.Success(ToDto(product));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<ProductDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException ex) { return Result<ProductDto>.Failure(ex.Message); }
+    }
+
     public async Task<Result<ProductDto>> SetPriceAsync(
         Guid productId,
         Guid actorUserId,

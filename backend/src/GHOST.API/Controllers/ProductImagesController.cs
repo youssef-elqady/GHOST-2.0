@@ -31,13 +31,13 @@ public sealed class ProductImagesController : ControllerBase
     /// <summary>Which products have a photo and its version, so the client downloads only what it needs.</summary>
     [HttpGet("images")]
     public async Task<IActionResult> List(CancellationToken ct)
-        => Ok((await _db.ProductImages.AsNoTracking().Select(i => new { i.ProductId, i.UpdatedAt }).ToListAsync(ct))
+        => Ok((await _db.ProductImages.AsNoTracking().Where(i => !i.IsHidden).Select(i => new { i.ProductId, i.UpdatedAt }).ToListAsync(ct))
             .Select(i => new ProductImageInfo(i.ProductId, i.UpdatedAt.UtcTicks)));
 
     [HttpGet("{id:guid}/image")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var image = await _db.ProductImages.AsNoTracking().FirstOrDefaultAsync(i => i.ProductId == id, ct);
+        var image = await _db.ProductImages.AsNoTracking().FirstOrDefaultAsync(i => i.ProductId == id && !i.IsHidden, ct);
         if (image is null) return NotFound();
         Response.Headers.CacheControl = "private, max-age=86400";
         return File(image.Data, image.ContentType);
@@ -74,8 +74,8 @@ public sealed class ProductImagesController : ControllerBase
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var existing = await _db.ProductImages.FirstOrDefaultAsync(i => i.ProductId == id, ct);
-        if (existing is null) return NoContent();
-        _db.ProductImages.Remove(existing);
+        if (existing is null || existing.IsHidden) return NoContent();
+        existing.Hide(userId);
         _audit.Record(userId, "Product.ImageRemoved", "Product", id.ToString());
         await _db.SaveChangesAsync(ct);
         return NoContent();

@@ -62,6 +62,24 @@ public sealed class WorkersHandler
         _audit = audit;
     }
 
+    public async Task<Result<WorkerDto>> RenameAsync(Guid workerId, string? name, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<WorkerDto>.Failure("The acting user is required.");
+        var worker = await _workers.GetAsync(workerId, cancellationToken);
+        if (worker is null)
+            return Result<WorkerDto>.Failure("The worker was not found.");
+        try
+        {
+            worker.Rename(name);
+            _audit.Record(actorUserId, "Worker.Renamed", "Worker", worker.Id.ToString(), JsonSerializer.Serialize(new { worker.Name }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<WorkerDto>.Success(new WorkerDto(worker.Id, worker.Name));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<WorkerDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException ex) { return Result<WorkerDto>.Failure(ex.Message); }
+    }
+
     public async Task<IReadOnlyList<WorkerDto>> ListAsync(CancellationToken cancellationToken = default)
         => (await _workers.ListActiveAsync(cancellationToken)).Select(w => new WorkerDto(w.Id, w.Name)).ToList();
 

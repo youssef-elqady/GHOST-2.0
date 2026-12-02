@@ -104,8 +104,10 @@ public sealed class StaffConsumptionHandlerTests
     {
         public List<RecipeLine> Lines = new();
         public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId)).ToList());
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId) && l.IsActive).ToList());
         public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId && l.IsActive).ToList());
+        public Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId).ToList());
         public Task<IReadOnlyList<ProductCategory>> ListCategoriesAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ProductCategory?> GetCategoryAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();

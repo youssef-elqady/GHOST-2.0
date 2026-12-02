@@ -42,6 +42,18 @@ public sealed class WorkersController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
+    public sealed record RenameWorkerRequest(string? Name);
+
+    /// <summary>Admin only. Fix a name. The history (wages, days, withdrawals) stays attached.</summary>
+    [HttpPut("api/workers/{workerId:guid}/name")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Rename(Guid workerId, [FromBody] RenameWorkerRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.RenameAsync(workerId, request.Name, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
     /// <summary>Admin only. Hides a person (a test entry, someone who left). Their history stays.</summary>
     [HttpPost("api/workers/{workerId:guid}/deactivate")]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]

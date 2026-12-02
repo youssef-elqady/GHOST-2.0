@@ -269,10 +269,11 @@ public sealed class DevicesController : ControllerBase
         if (device is null)
             return NotFound(new { error = "Device was not found." });
 
+        // Nothing is ever deleted: the device is deactivated and its history stays.
         try
         {
             device.EnsureNoOpenSession(await _deviceRepository.HasOpenSessionAsync(id, cancellationToken));
-            device.EnsureCanBeDeleted(await _deviceRepository.HasSessionHistoryAsync(id, cancellationToken));
+            device.Deactivate();
         }
         catch (BusinessRuleValidationException exception)
         {
@@ -280,10 +281,8 @@ public sealed class DevicesController : ControllerBase
         }
 
         if (_currentUser.UserId is { } actor)
-            _audit.Record(actor, "Device.Deleted", "Device", device.Id.ToString(),
+            _audit.Record(actor, "Device.Deactivated", "Device", device.Id.ToString(),
                 System.Text.Json.JsonSerializer.Serialize(new { device.Name, device.Category }));
-
-        _deviceRepository.Remove(device);
         try
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);

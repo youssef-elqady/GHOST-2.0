@@ -35,6 +35,18 @@ public sealed class Worker : BaseEntity
         return new Worker { Name = display, NormalizedName = folded, CreatedById = createdById, LinkedUserId = linkedUserId };
     }
 
+    public void Rename(string? name)
+    {
+        var display = NameNormalizer.Display(name);
+        if (display.Length == 0)
+            throw new BusinessRuleValidationException("The worker name is required.");
+        if (display.Length > MaxNameLength)
+            throw new BusinessRuleValidationException($"The worker name cannot exceed {MaxNameLength} characters.");
+        Name = display;
+        NormalizedName = NameNormalizer.Fold(display);
+        MarkAsUpdated();
+    }
+
     /// <summary>Hides the person from every list. Nothing is deleted: wages, days and withdrawals stay. A cashier account is not deactivated here.</summary>
     public void Deactivate()
     {

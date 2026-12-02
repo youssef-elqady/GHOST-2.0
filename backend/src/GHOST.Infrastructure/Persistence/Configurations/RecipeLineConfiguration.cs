@@ -12,6 +12,7 @@ public sealed class RecipeLineConfiguration : IEntityTypeConfiguration<RecipeLin
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Quantity).HasColumnType("decimal(18,3)");
+        builder.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
         builder.Property(x => x.CreatedAt).HasColumnType("datetimeoffset(7)");
         builder.Property(x => x.UpdatedAt).HasColumnType("datetimeoffset(7)");
         builder.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);

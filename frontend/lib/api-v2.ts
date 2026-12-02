@@ -9,8 +9,10 @@ const json = (v: unknown): RequestInit => ({ method: 'POST', body: JSON.stringif
 const put = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(v) })
 const enc = encodeURIComponent
 
-export type Customer = { id: string; name: string; phone?: string | null }
-export function listCustomers(token: string, search = '') { return apiRequest<Customer[]>(`/api/customers${search.trim() ? `?search=${enc(search.trim())}` : ''}`, undefined, token) }
+export type Customer = { id: string; name: string; phone?: string | null; isActive?: boolean }
+export function listCustomers(token: string, search = '', includeInactive = false) { const q = [search.trim() ? `search=${enc(search.trim())}` : '', includeInactive ? 'includeInactive=true' : ''].filter(Boolean).join('&'); return apiRequest<Customer[]>(`/api/customers${q ? `?${q}` : ''}`, undefined, token) }
+export function updateCustomer(token: string, id: string, input: { name: string; phone: string | null }) { return apiRequest<unknown>(`/api/customers/${enc(id)}`, { method: 'PUT', body: JSON.stringify(input) }, token) }
+export function setCustomerActive(token: string, id: string, active: boolean) { return apiRequest<unknown>(`/api/customers/${enc(id)}/${active ? 'reactivate' : 'deactivate'}`, { method: 'POST', body: JSON.stringify({}) }, token) }
 /** Same normalized name returns the existing customer instead of a duplicate. */
 export function createCustomer(token: string, input: { name: string; phone?: string }) { return apiRequest<Customer>('/api/customers', json(input), token) }
 
@@ -34,6 +36,8 @@ export type SpecialUsesDay = { date: string; items: SpecialUse[]; count: number;
 export function getSpecialUses(token: string, date: string) { return apiRequest<SpecialUsesDay>(`/api/special-prices/uses?date=${enc(date)}`, undefined, token) }
 
 export type Worker = { id: string; name: string }
+export function renameProduct(token: string, id: string, name: string) { return apiRequest<unknown>(`/api/products/${enc(id)}/name`, { method: 'PUT', body: JSON.stringify({ name }) }, token) }
+export function renameWorker(token: string, id: string, name: string) { return apiRequest<unknown>(`/api/workers/${enc(id)}/name`, { method: 'PUT', body: JSON.stringify({ name }) }, token) }
 export function listWorkers(token: string) { return apiRequest<Worker[]>('/api/workers', undefined, token) }
 /** Admin only. linkedUserId ties the person to a staff account (a cashier). Leave it out for a helper. */
 export function createWorker(token: string, input: { name: string; linkedUserId?: string }) { return apiRequest<Worker>('/api/workers', json(input), token) }

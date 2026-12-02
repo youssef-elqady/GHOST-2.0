@@ -12,7 +12,7 @@ import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
-import { getCategories, type ApiCategory } from '@/lib/api-v2'
+import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
@@ -33,6 +33,8 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [staffPriceFor, setStaffPriceFor] = useState<string | null>(null)
   const [staffPrice, setStaffPrice] = useState('')
   const [priceFor, setPriceFor] = useState<string | null>(null)
+  const [nameFor, setNameFor] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
@@ -97,10 +99,15 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <div><dt>سعر الستاف</dt><dd data-testid="product-staff-price" className={selected.staffPrice != null && selected.avgCost > 0 && selected.staffPrice < selected.avgCost ? 'calm-danger' : ''}>{selected.staffPrice != null ? formatCurrency(selected.staffPrice, digits) : '—'}</dd></div>
       </dl></DrawerMore>
       <div className="calm-device-fields">{[selected].map((p) => <div key={p.id}>
+          <Button variant="secondary" size="sm" onClick={() => { setNameFor(nameFor === p.id ? null : p.id); setNewName(p.name) }}>الاسم</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</Button>{' '}
           <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled' ? 'تفعيل هذا المنتج؟' : 'تعطيل هذا المنتج؟ لن يمكن بيعه.' })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</Button>
+          {nameFor === p.id && <div>
+            <label>الاسم الجديد <input value={newName} maxLength={150} onChange={(e) => setNewName(e.target.value)} aria-label={`اسم ${p.name} الجديد`} /></label>{' '}
+            <Button variant="secondary" size="sm" disabled={busy || newName.trim() === '' || newName.trim() === p.name} onClick={() => void run(() => renameProduct(token, p.id, newName.trim()), 'اتحفظ الاسم الجديد').then((ok) => { if (ok) setNameFor(null) })}>حفظ الاسم</Button>
+          </div>}
           {staffPriceFor === p.id && <div>
             <label>سعر الستاف <input inputMode="decimal" value={staffPrice} onChange={(e) => setStaffPrice(e.target.value)} aria-label={`سعر الستاف ${p.name}`} placeholder="فاضي يعني سعر البيع" /></label>{' '}
             <Button variant="secondary" size="sm" disabled={busy || (staffPrice.trim() !== '' && !(Number(staffPrice) >= 0))} onClick={() => void run(() => setProductStaffPrice(token, p.id, staffPrice.trim() === '' ? null : Number(staffPrice)), 'تم حفظ سعر الستاف.').then((ok) => { if (ok) setStaffPriceFor(null) })}>حفظ</Button>

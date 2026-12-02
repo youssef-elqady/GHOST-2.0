@@ -10,9 +10,9 @@ public sealed class CustomerStore : ICustomerStore
     private readonly GHOSTDbContext _db;
     public CustomerStore(GHOSTDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<Customer>> ListAsync(string? search, int take, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Customer>> ListAsync(string? search, int take, bool includeInactive, CancellationToken cancellationToken = default)
     {
-        var q = _db.Customers.AsNoTracking().Where(c => c.IsActive);
+        var q = _db.Customers.AsNoTracking().Where(c => includeInactive || c.IsActive);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var folded = NameNormalizer.Fold(search);

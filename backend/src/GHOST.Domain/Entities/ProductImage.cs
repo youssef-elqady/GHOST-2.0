@@ -14,6 +14,9 @@ public sealed class ProductImage
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>A hidden image never renders again, but the row stays so nothing is ever destroyed.</summary>
+    public bool IsHidden { get; private set; }
+
     private ProductImage()
     {
     }
@@ -24,8 +27,16 @@ public sealed class ProductImage
         Replace(contentType, data, updatedById);
     }
 
+    public void Hide(Guid updatedById)
+    {
+        IsHidden = true;
+        UpdatedById = updatedById;
+        UpdatedAt = GhostClock.UtcNow;
+    }
+
     public void Replace(string contentType, byte[] data, Guid updatedById)
     {
+        IsHidden = false;
         ContentType = contentType;
         Data = data;
         UpdatedById = updatedById;

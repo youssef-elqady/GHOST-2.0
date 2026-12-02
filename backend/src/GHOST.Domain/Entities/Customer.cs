@@ -36,4 +36,36 @@ public sealed class Customer : BaseEntity
             throw new BusinessRuleValidationException($"The phone cannot exceed {MaxPhoneLength} characters.");
         return new Customer { Name = display, NormalizedName = folded, Phone = tel, CreatedById = createdById };
     }
+
+    /// <summary>Edit the name or phone. The history (debts, payments, special prices) stays attached.</summary>
+    public void Update(string? name, string? phone)
+    {
+        var display = NameNormalizer.Display(name);
+        if (display.Length == 0)
+            throw new BusinessRuleValidationException("The customer name is required.");
+        if (display.Length > MaxNameLength)
+            throw new BusinessRuleValidationException($"The customer name cannot exceed {MaxNameLength} characters.");
+        var tel = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        if (tel is { Length: > MaxPhoneLength })
+            throw new BusinessRuleValidationException($"The phone cannot exceed {MaxPhoneLength} characters.");
+        Name = display;
+        NormalizedName = NameNormalizer.Fold(display);
+        Phone = tel;
+        MarkAsUpdated();
+    }
+
+    /// <summary>Hides the person from pickers. Nothing is deleted: debts and payments stay.</summary>
+    public void Deactivate()
+    {
+        if (!IsActive) return;
+        IsActive = false;
+        MarkAsUpdated();
+    }
+
+    public void Reactivate()
+    {
+        if (IsActive) return;
+        IsActive = true;
+        MarkAsUpdated();
+    }
 }

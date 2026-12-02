@@ -9,11 +9,11 @@ using GHOST.Domain.Exceptions;
 
 namespace GHOST.Application.Customers;
 
-public sealed record CustomerDto(Guid Id, string Name, string? Phone);
+public sealed record CustomerDto(Guid Id, string Name, string? Phone, bool IsActive = true);
 
 public interface ICustomerStore
 {
-    Task<IReadOnlyList<Customer>> ListAsync(string? search, int take, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Customer>> ListAsync(string? search, int take, bool includeInactive, CancellationToken cancellationToken = default);
     Task<Customer?> FindByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default);
     Task<Customer?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(Customer customer, CancellationToken cancellationToken = default);
@@ -36,8 +36,43 @@ public sealed class CustomersHandler
         _audit = audit;
     }
 
-    public async Task<IReadOnlyList<CustomerDto>> ListAsync(string? search, CancellationToken cancellationToken = default)
-        => (await _customers.ListAsync(search, 500, cancellationToken)).Select(c => new CustomerDto(c.Id, c.Name, c.Phone)).ToList();
+    public async Task<IReadOnlyList<CustomerDto>> ListAsync(string? search, bool includeInactive, CancellationToken cancellationToken = default)
+        => (await _customers.ListAsync(search, 500, includeInactive, cancellationToken)).Select(c => new CustomerDto(c.Id, c.Name, c.Phone, c.IsActive)).ToList();
+
+    public async Task<Result<CustomerDto>> UpdateAsync(Guid id, string? name, string? phone, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<CustomerDto>.Failure("The acting user is required.");
+        var customer = await _customers.GetAsync(id, cancellationToken);
+        if (customer is null)
+            return Result<CustomerDto>.Failure("Customer was not found.");
+        try
+        {
+            customer.Update(name, phone);
+            _audit.Record(actorUserId, "Customer.Updated", "Customer", customer.Id.ToString(), JsonSerializer.Serialize(new { customer.Name, customer.Phone }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CustomerDto>.Success(new CustomerDto(customer.Id, customer.Name, customer.Phone, customer.IsActive));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<CustomerDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException ex) { return Result<CustomerDto>.Failure(ex.Message); }
+    }
+
+    public async Task<Result<CustomerDto>> SetActiveAsync(Guid id, bool active, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<CustomerDto>.Failure("The acting user is required.");
+        var customer = await _customers.GetAsync(id, cancellationToken);
+        if (customer is null)
+            return Result<CustomerDto>.Failure("Customer was not found.");
+        try
+        {
+            if (active) customer.Reactivate(); else customer.Deactivate();
+            _audit.Record(actorUserId, active ? "Customer.Reactivated" : "Customer.Deactivated", "Customer", customer.Id.ToString(), JsonSerializer.Serialize(new { customer.Name }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CustomerDto>.Success(new CustomerDto(customer.Id, customer.Name, customer.Phone, customer.IsActive));
+        }
+        catch (PersistenceConflictException ex) { return Result<CustomerDto>.Failure(ex.Message); }
+    }
 
     public async Task<Result<CustomerDto>> CreateAsync(string? name, string? phone, Guid actorUserId, CancellationToken cancellationToken = default)
     {
@@ -48,7 +83,7 @@ public sealed class CustomersHandler
         catch (BusinessRuleValidationException ex) { return Result<CustomerDto>.Failure(ex.Message); }
 
         if (await _customers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } existing)
-            return Result<CustomerDto>.Success(new CustomerDto(existing.Id, existing.Name, existing.Phone));
+            return Result<CustomerDto>.Success(new CustomerDto(existing.Id, existing.Name, existing.Phone, existing.IsActive));
 
         try
         {
@@ -63,6 +98,6 @@ public sealed class CustomersHandler
                 return Result<CustomerDto>.Success(new CustomerDto(winner.Id, winner.Name, winner.Phone));
             return Result<CustomerDto>.Failure("The customer could not be saved. Try again.");
         }
-        return Result<CustomerDto>.Success(new CustomerDto(candidate.Id, candidate.Name, candidate.Phone));
+        return Result<CustomerDto>.Success(new CustomerDto(candidate.Id, candidate.Name, candidate.Phone, candidate.IsActive));
     }
 }

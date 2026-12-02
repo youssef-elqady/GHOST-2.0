@@ -25,6 +25,8 @@ public interface ICatalogStore
     /// <summary>Products (tracked) whose category text equals this name, ignoring spacing and Arabic letter variants.</summary>
     Task<IReadOnlyList<Product>> ProductsInCategoryAsync(string name, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken cancellationToken = default);
+    /// <summary>Active and inactive lines, so a re-added ingredient reactivates its old row instead of duplicating it.</summary>
+    Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
     Task AddRecipeLineAsync(RecipeLine line, CancellationToken cancellationToken = default);
     void RemoveRecipeLine(RecipeLine line);
@@ -122,18 +124,18 @@ public sealed class CatalogHandler
         return Result<int>.Success(moved.Count);
     }
 
-    /// <summary>Deletes a custom category only when no product is in it. The ten built-in tiles can be hidden or renamed, never deleted.</summary>
+    /// <summary>Nothing is ever deleted: the category is hidden. A category that still has products is refused; move them first.</summary>
     public async Task<Result<bool>> DeleteCategoryAsync(Guid id, Guid actorUserId, CancellationToken cancellationToken = default)
     {
         var category = await _store.GetCategoryAsync(id, cancellationToken);
         if (category is null)
             return Result<bool>.Failure("The category was not found.");
-        if (category.BuiltInKey is not null)
-            return Result<bool>.Failure("A built-in category cannot be deleted. Hide it instead.");
+        if (category.IsHidden)
+            return Result<bool>.Failure("This category is already hidden.");
         if ((await _store.ProductsInCategoryAsync(category.Name, cancellationToken)).Count > 0)
             return Result<bool>.Failure("This category still has products. Move them to another category first.");
-        _store.RemoveCategory(category);
-        _audit.Record(actorUserId, "Category.Deleted", "Category", category.Id.ToString(), JsonSerializer.Serialize(new { category.Name }));
+        category.SetHidden(true);
+        _audit.Record(actorUserId, "Category.Hidden", "Category", category.Id.ToString(), JsonSerializer.Serialize(new { category.Name }));
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<bool>.Success(true);
     }
@@ -176,9 +178,18 @@ public sealed class CatalogHandler
             var existing = lines.FirstOrDefault(l => l.IngredientId == ingredientId);
             if (existing is null)
             {
-                if (lines.Count >= MaxRecipeLines)
-                    return Result<RecipeDto>.Failure("A recipe cannot have more than 40 ingredients.");
-                await _store.AddRecipeLineAsync(RecipeLine.Create(productId, ingredientId, quantity), cancellationToken);
+                var removed = (await _store.GetRecipeIncludingInactiveAsync(productId, cancellationToken)).FirstOrDefault(l => l.IngredientId == ingredientId);
+                if (removed is not null)
+                {
+                    removed.Reactivate();
+                    removed.SetQuantity(quantity);
+                }
+                else
+                {
+                    if (lines.Count >= MaxRecipeLines)
+                        return Result<RecipeDto>.Failure("A recipe cannot have more than 40 ingredients.");
+                    await _store.AddRecipeLineAsync(RecipeLine.Create(productId, ingredientId, quantity), cancellationToken);
+                }
             }
             else existing.SetQuantity(quantity);
             _audit.Record(actorUserId, "Recipe.LineSet", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredient = ingredient.Name, quantity }));
@@ -194,7 +205,7 @@ public sealed class CatalogHandler
         var line = (await _store.GetRecipeAsync(productId, cancellationToken)).FirstOrDefault(l => l.IngredientId == ingredientId);
         if (line is null)
             return Result<RecipeDto>.Failure("The ingredient is not in this recipe.");
-        _store.RemoveRecipeLine(line);
+        line.Deactivate();
         _audit.Record(actorUserId, "Recipe.LineRemoved", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredientId }));
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));

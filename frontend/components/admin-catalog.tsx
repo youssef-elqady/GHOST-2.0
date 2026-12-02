@@ -90,7 +90,7 @@ function CategoryRow({ c, all, token, err, bump, open, onToggle, products }: { c
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Button size="sm" disabled={name.trim() === '' || (name === c.name && icon === c.iconKey)} onClick={() => void err.run(() => updateCategory(token, c.id, { name, iconKey: icon }), 'اتحفظ القسم').then((ok) => ok && bump())}>حفظ</Button>
         <Button size="sm" variant="secondary" onClick={() => void err.run(() => updateCategory(token, c.id, { isHidden: !c.isHidden }), c.isHidden ? 'ظهر القسم' : 'اتخفى القسم').then((ok) => ok && bump())}>{c.isHidden ? 'إظهار' : 'إخفاء'}</Button>
-        {c.builtInKey === null && <Button size="sm" variant="secondary" onClick={() => void err.run(() => deleteCategory(token, c.id), 'اتمسح القسم').then((ok) => ok && bump())}>مسح القسم (لو فاضي)</Button>}
+        {c.builtInKey === null && <Button size="sm" variant="secondary" onClick={() => void err.run(() => deleteCategory(token, c.id), 'اتخفى القسم').then((ok) => ok && bump())}>إخفاء القسم (لو فاضي)</Button>}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <select aria-label="انقل منتجات هذا القسم إلى" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}><option value="">انقل كل المنتجات إلى…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
@@ -155,7 +155,7 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
     {drinkId && recipe.data && <>
       {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : recipe.data.lines.map((l) => <div key={l.ingredientId} className="invoice-row">
         <strong>{l.ingredientName}</strong><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit}</span><span className="calm-device-rate">{m(l.lineCost)}</span>
-        <Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة').then((ok) => ok && setRev((r) => r + 1))}>حذف</Button>
+        <Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة من الوصفة').then((ok) => ok && setRev((r) => r + 1))}>إخراج</Button>
       </div>)}
       <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
       <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>

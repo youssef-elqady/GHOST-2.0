@@ -116,6 +116,12 @@ public sealed class Product : BaseEntity
         return product;
     }
 
+    public void Rename(string name)
+    {
+        Name = RequiredText(name, "Name", 150);
+        MarkAsUpdated();
+    }
+
     /// <summary>Moves this product to another category (the category is plain text on the product).</summary>
     public void MoveToCategory(string category)
     {

@@ -9,7 +9,7 @@ import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
-import { createWorker, deactivateWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
+import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
@@ -24,6 +24,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [month, setMonth] = useState(() => todayYmd(timezone).slice(0, 7))
   const [tick, setTick] = useState(0)
   const [wage, setWage] = useState<Record<string, string>>({})
+  const [names, setNames] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
   const [newUser, setNewUser] = useState('')
@@ -61,6 +62,12 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     if (!Number.isFinite(v) || v < 0) { setError('اكتب مرتبًا شهريًا صحيحًا.'); return }
     void run(id + 'w', `مرتب ${name} الشهري الآن ${m(v)}`, async () => { await setWorkerWage(token, id, { monthlySalary: v, effectiveFrom: todayYmd(timezone) }); setWage((d) => { const n = { ...d }; delete n[id]; return n }) })
   }
+  function saveName(id: string) {
+    const name = (names[id] ?? '').trim()
+    if (!name) return
+    void run(id + 'n', 'اتحفظ الاسم الجديد.', async () => { await renameWorker(token, id, name); setNames((d) => { const n = { ...d }; delete n[id]; return n }) })
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -93,13 +100,15 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       </dl>
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <ul className="calm-invoice-lines">{entries.map((x) => <li key={x.id}><strong className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</strong><p>{new Date(x.createdAt).toLocaleString('ar-EG')}{x.cashierName ? ` · الكاشير ${x.cashierName}` : ''}{x.note ? ` · ${x.note}` : ''}{x.reason ? ` · السبب: ${x.reason}` : ''}</p></li>)}</ul>)}
       <div className="worker-edit">
+        <input placeholder="اسم جديد" value={names[w.workerId] ?? ''} onChange={(e) => setNames((d) => ({ ...d, [w.workerId]: e.target.value }))} maxLength={100} aria-label={`اسم جديد لـ ${w.name}`} />
+        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>
         <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
         {!w.shiftsFromCashier && <>
         <input inputMode="numeric" dir="ltr" placeholder="أيام العمل في الشهر" value={days[w.workerId] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`أيام عمل ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
         </>}
-        {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'حذف', danger: true, confirmLabel: 'حذف', message: `حذف ${w.name} من القائمة؟` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
+        {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'إخفاء', danger: true, confirmLabel: 'إخفاء', message: `إخفاء ${w.name} من القائمة؟ سجلته وفلوسه محفوظة، ولو ضفت نفس الاسم تاني بيرجع بتاريخه.` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
       </div>
       </div>}
     </div>))}

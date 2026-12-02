@@ -69,3 +69,42 @@ public sealed class CategoriesRecipesDomainTests
         Assert.Throws<BusinessRuleValidationException>(() => p.MoveToCategory(" "));
     }
 }
+
+/// <summary>Nothing is ever deleted: a removed recipe line stays in the row set, inactive, and reads skip it.</summary>
+public sealed class RecipeSoftDeleteTests
+{
+    [Fact]
+    public void Deactivate_KeepsTheRow_ReactivateBringsItBack()
+    {
+        var product = Guid.NewGuid();
+        var ingredient = Guid.NewGuid();
+        var line = RecipeLine.Create(product, ingredient, 2m);
+
+        line.Deactivate();
+        Assert.False(line.IsActive);
+
+        line.Deactivate(); // idempotent
+        Assert.False(line.IsActive);
+
+        line.Reactivate();
+        Assert.True(line.IsActive);
+        line.SetQuantity(3m);
+        Assert.Equal(3m, line.Quantity);
+    }
+
+    [Fact]
+    public void Customer_UpdateKeepsHistory_DeactivateHidesWithoutDeleting()
+    {
+        var customer = Customer.Create("أحمد", "0100", Guid.NewGuid());
+        customer.Update("أحمد محمد", null);
+        Assert.Equal("أحمد محمد", customer.Name);
+        Assert.Null(customer.Phone);
+
+        customer.Deactivate();
+        Assert.False(customer.IsActive);
+        customer.Deactivate();
+        Assert.False(customer.IsActive);
+        customer.Reactivate();
+        Assert.True(customer.IsActive);
+    }
+}

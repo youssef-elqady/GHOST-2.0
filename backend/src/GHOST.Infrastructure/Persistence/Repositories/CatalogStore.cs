@@ -33,10 +33,13 @@ public sealed class CatalogStore : ICatalogStore
     }
 
     public async Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken cancellationToken = default)
+        => await _db.RecipeLines.Where(l => l.ProductId == productId && l.IsActive).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken cancellationToken = default)
         => await _db.RecipeLines.Where(l => l.ProductId == productId).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
-        => await _db.RecipeLines.AsNoTracking().Where(l => productIds.Contains(l.ProductId)).ToListAsync(cancellationToken);
+        => await _db.RecipeLines.AsNoTracking().Where(l => productIds.Contains(l.ProductId) && l.IsActive).ToListAsync(cancellationToken);
 
     public async Task AddRecipeLineAsync(RecipeLine line, CancellationToken cancellationToken = default)
         => await _db.RecipeLines.AddAsync(line, cancellationToken);

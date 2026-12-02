@@ -14,7 +14,7 @@ import { rawErrorDetails } from '@/lib/error-details'
 import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
-import { createDevice, deleteDevice, renameDevice, setDeviceActive, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
+import { createDevice, renameDevice, setDeviceActive, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 import { Drawer, DrawerMore } from '@/components/drawer'
 import { Button } from '@/components/ui/button'
@@ -180,23 +180,6 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     }
   }
 
-  async function remove(device: ApiDevice) {
-    if (!(await confirm({ title: 'حذف الجهاز', message: `حذف «${device.name}» نهائيًا؟ لا يمكن الرجوع في هذا الإجراء.`, confirmLabel: 'حذف', danger: true }))) return
-    setSaving(device.id)
-    setError(''); setErrorDetails(undefined)
-    onMessage('')
-    try {
-      await deleteDevice(device.id, token)
-      toast.success(`تم حذف «${device.name}».`)
-      setSelectedId(null)
-      onRefresh()
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'تعذر حذف الجهاز.'); setErrorDetails(rawErrorDetails(reason))
-    } finally {
-      setSaving(null)
-    }
-  }
-
   const requestError = result.status === 'error' ? result.message : ''
   return <section className="admin-device-manager" aria-label="إدارة الأجهزة">
     
@@ -243,7 +226,6 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         </div>
         <div className="calm-device-actions">
           <Button variant="secondary" onClick={() => void toggleActive(device)} disabled={saving !== null || Boolean(requestError)}>{device.isActive ? 'إيقاف الجهاز' : 'إرجاع الجهاز للكاشير'}</Button>
-          <Button variant="danger" onClick={() => void remove(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Trash2 aria-hidden="true" />}>حذف الجهاز</Button>
         </div>
         <DrawerMore><p>الفئة: {categoryLabel(device.category)}</p><p>أسعار الساعة محفوظة لكل نوع جلسة، ولا تتغير إلا بعد تأكيد الحفظ.</p><p>الجهاز اللي عليه جلسة مفتوحة لا يمكن تغيير اسمه أو حذفه. الجهاز اللي عليه جلسات قديمة يتوقف بدل الحذف حتى تبقى التقارير صحيحة.</p></DrawerMore>
       </Drawer>

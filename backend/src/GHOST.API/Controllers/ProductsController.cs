@@ -41,6 +41,8 @@ public sealed class ProductsController : ControllerBase
 
     public sealed record SetStaffPriceRequest(decimal? StaffPrice);
 
+    public sealed record RenameProductRequest(string? Name);
+
     public sealed record SetPriceRequest(decimal Price, string? Reason);
 
     public sealed record AdjustStockRequest(
@@ -107,6 +109,16 @@ public sealed class ProductsController : ControllerBase
     }
 
     /// <summary>The price staff are charged when they take this product (like wholesale). Null clears it.</summary>
+    [HttpPut("{id:guid}/name")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Rename(Guid id, [FromBody] RenameProductRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+        var result = await _handler.RenameProductAsync(id, request.Name, actorId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
     [HttpPut("{id:guid}/staff-price")]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> SetStaffPrice(Guid id, [FromBody] SetStaffPriceRequest request, CancellationToken cancellationToken)

@@ -1,5 +1,9 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^This category is already hidden/, 'هذه الفئة مخفية بالفعل.'],
+  [/^The worker was not found/, 'الشخص غير موجود.'],
+  [/^The product was not found/, 'المنتج غير موجود.'],
+  [/^Name is required|^The name is required/, 'الاسم مطلوب.'],
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح الشيفت أولًا.'],
   [/^The person's name is required/, 'اكتب اسم الشخص.'],
   [/^The name cannot exceed/, 'الاسم طويل جدًا.'],
