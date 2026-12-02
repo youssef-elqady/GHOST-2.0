@@ -114,6 +114,18 @@ public sealed class CreateDeviceHandlerTests
             Devices.Add(device);
             return Task.CompletedTask;
         }
+
+        public Task<bool> HasOpenSessionAsync(
+            Guid deviceId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<bool> HasSessionHistoryAsync(
+            Guid deviceId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public void Remove(Device device) => Devices.Remove(device);
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork

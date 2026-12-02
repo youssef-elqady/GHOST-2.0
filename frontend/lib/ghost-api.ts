@@ -132,6 +132,9 @@ export function getDevices(token?: string): Promise<ApiDevice[]> { return reques
 export function seedDefaultDevices(token?: string): Promise<{ added: number; message: string }> { return request('/api/devices/seed-defaults', { method: 'POST' }, token) }
 export function createDevice(token: string, payload: { name: string; category: string; rates: RateInput[] }) { return request<{ deviceId: string }>('/api/devices', { method: 'POST', body: JSON.stringify(payload) }, token) }
 export function updateDeviceRates(id: string, rates: RateInput[], token?: string): Promise<ApiDevice> { return request(`/api/devices/${encodeURIComponent(id)}/rates`, { method: 'PUT', body: JSON.stringify({ rates }) }, token) }
+export function renameDevice(id: string, name: string, token: string): Promise<ApiDevice> { return request(`/api/devices/${encodeURIComponent(id)}/name`, { method: 'PUT', body: JSON.stringify({ name }) }, token) }
+export function setDeviceActive(id: string, active: boolean, token: string): Promise<ApiDevice> { return request(`/api/devices/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }, token) }
+export function deleteDevice(id: string, token: string): Promise<void> { return request(`/api/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }, token) }
 
 // ---- Operations: business day, shifts, sessions, sales (server decides money, stock and permissions) ----
 export type PlayTypeName = 'Single' | 'Multi'

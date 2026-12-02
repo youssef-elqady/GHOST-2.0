@@ -363,10 +363,11 @@
 .admin-stock-row progress::-webkit-progress-value { border-radius:999px;background:var(--admin-green); }
 .admin-stock-row progress::-moz-progress-bar { border-radius:999px;background:var(--admin-green); }
 .admin-stock-row progress.is-low::-webkit-progress-value,.admin-stock-row progress.is-low::-moz-progress-bar { background:var(--admin-gold); }
-.admin-v2 .admin-device-search { display:flex;align-items:center;gap:8px;max-width:460px;min-height:38px;padding:0 10px;border:1px solid var(--admin-line);border-radius:8px;background:var(--admin-surface);color:var(--admin-muted); }
+.admin-v2 .admin-device-search { display:flex;flex-direction:row;align-items:center;gap:8px;max-width:460px;min-height:38px;padding:0 10px;border:1px solid var(--admin-line);border-radius:8px;background:var(--admin-surface);color:var(--admin-muted); }
 .admin-v2 .admin-device-search svg { width:15px;height:15px;flex:0 0 auto; }
 .admin-v2 .admin-device-search input { width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--admin-text);font:inherit;font-size:10px; }
 .admin-v2 .admin-device-rate-note { grid-column:1/-1;color:var(--admin-muted);font-size:9px; }
+.admin-v2 .calm-device-actions { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
 
 @media (max-width: 900px) {
   .admin-v2 .admin-sidebar-collapse { display: none; }

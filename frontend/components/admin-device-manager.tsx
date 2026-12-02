@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ArrowUpLeft, Check, Gamepad2, Plus, RefreshCw, Save, Search } from 'lucide-react'
+import { ArrowUpLeft, Check, Gamepad2, Pencil, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
@@ -14,7 +14,7 @@ import { rawErrorDetails } from '@/lib/error-details'
 import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { clearDeviceQueryCache, getDeviceQuery } from '@/lib/device-query'
-import { createDevice, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
+import { createDevice, deleteDevice, renameDevice, setDeviceActive, updateDeviceRates, type ApiDevice, type RateInput } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 import { Drawer, DrawerMore } from '@/components/drawer'
 import { Button } from '@/components/ui/button'
@@ -82,6 +82,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const toast = useToast()
   const [ratesDraft, setRatesDraft] = useState<Record<string, DraftRates>>(() => result.status === 'ready' ? draftsFromDevices(result.devices) : {})
+  const [nameDraft, setNameDraft] = useState<Record<string, string>>({})
   const form = useForm<DeviceFormValues>({ resolver: zodResolver(deviceSchema), defaultValues: { name: '', category: '', Single: '', Multi: '' } })
 
   async function create(values: DeviceFormValues) {
@@ -139,6 +140,59 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
     }
   }
 
+  async function rename(device: ApiDevice) {
+    const next = (nameDraft[device.id] ?? device.name).trim()
+    if (!next || next === device.name) return
+    if (!(await confirm({ title: 'تغيير اسم الجهاز', message: `تغيير اسم «${device.name}» إلى «${next}»؟`, confirmLabel: 'تغيير الاسم' }))) return
+    setSaving(device.id)
+    setError(''); setErrorDetails(undefined)
+    onMessage('')
+    try {
+      await renameDevice(device.id, next, token)
+      setNameDraft((current) => ({ ...current, [device.id]: next }))
+      toast.success(`تم تغيير اسم الجهاز إلى «${next}».`)
+      onRefresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تغيير اسم الجهاز.'); setErrorDetails(rawErrorDetails(reason))
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  async function toggleActive(device: ApiDevice) {
+    const next = !device.isActive
+    if (!(await confirm({ title: next ? 'إرجاع الجهاز' : 'إيقاف الجهاز', message: next ? `إرجاع «${device.name}» إلى الكاشير؟` : `إيقاف «${device.name}»؟ سيختفي من الكاشير ولا تُفتح عليه جلسات جديدة.`, confirmLabel: next ? 'إرجاع' : 'إيقاف' }))) return
+    setSaving(device.id)
+    setError(''); setErrorDetails(undefined)
+    onMessage('')
+    try {
+      await setDeviceActive(device.id, next, token)
+      toast.success(next ? `تم إرجاع «${device.name}» إلى الكاشير.` : `تم إيقاف «${device.name}».`)
+      onRefresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تغيير حالة الجهاز.'); setErrorDetails(rawErrorDetails(reason))
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  async function remove(device: ApiDevice) {
+    if (!(await confirm({ title: 'حذف الجهاز', message: `حذف «${device.name}» نهائيًا؟ لا يمكن الرجوع في هذا الإجراء.`, confirmLabel: 'حذف', danger: true }))) return
+    setSaving(device.id)
+    setError(''); setErrorDetails(undefined)
+    onMessage('')
+    try {
+      await deleteDevice(device.id, token)
+      toast.success(`تم حذف «${device.name}».`)
+      setSelectedId(null)
+      onRefresh()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر حذف الجهاز.'); setErrorDetails(rawErrorDetails(reason))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const requestError = result.status === 'error' ? result.message : ''
   return <section className="admin-device-manager" aria-label="إدارة الأجهزة">
     
@@ -177,7 +231,15 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
         <Button onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Save aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>
         </div>
-        <DrawerMore><p>الفئة: {categoryLabel(device.category)}</p><p>أسعار الساعة محفوظة لكل نوع جلسة، ولا تتغير إلا بعد تأكيد الحفظ.</p></DrawerMore>
+        <div className="calm-device-fields">
+          <label>اسم الجهاز<input value={nameDraft[device.id] ?? device.name} maxLength={100} onChange={(event) => setNameDraft((current) => ({ ...current, [device.id]: event.target.value }))} /></label>
+          <Button variant="secondary" onClick={() => void rename(device)} disabled={saving !== null || Boolean(requestError) || (nameDraft[device.id] ?? device.name).trim() === device.name || (nameDraft[device.id] ?? device.name).trim() === ''} leadingIcon={<Pencil aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الاسم'}</Button>
+        </div>
+        <div className="calm-device-actions">
+          <Button variant="secondary" onClick={() => void toggleActive(device)} disabled={saving !== null || Boolean(requestError)}>{device.isActive ? 'إيقاف الجهاز' : 'إرجاع الجهاز للكاشير'}</Button>
+          <Button variant="danger" onClick={() => void remove(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Trash2 aria-hidden="true" />}>حذف الجهاز</Button>
+        </div>
+        <DrawerMore><p>الفئة: {categoryLabel(device.category)}</p><p>أسعار الساعة محفوظة لكل نوع جلسة، ولا تتغير إلا بعد تأكيد الحفظ.</p><p>الجهاز اللي عليه جلسة مفتوحة لا يمكن تغيير اسمه أو حذفه. الجهاز اللي عليه جلسات قديمة يتوقف بدل الحذف حتى تبقى التقارير صحيحة.</p></DrawerMore>
       </Drawer>
     })()}
 

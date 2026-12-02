@@ -222,6 +222,26 @@ public sealed class Device : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>Renaming or deleting a device while a session is open on it would break that session.</summary>
+    public void EnsureNoOpenSession(bool hasOpenSession)
+    {
+        if (hasOpenSession)
+        {
+            throw new BusinessRuleValidationException(
+                "This device is in an open session. End the session first, then try again.");
+        }
+    }
+
+    /// <summary>A device that any session has used is kept for the reports; it is deactivated instead of deleted.</summary>
+    public void EnsureCanBeDeleted(bool hasSessionHistory)
+    {
+        if (hasSessionHistory)
+        {
+            throw new BusinessRuleValidationException(
+                "This device has recorded sessions and cannot be deleted. Deactivate it instead so it is hidden from the counter.");
+        }
+    }
+
     public void Reactivate()
     {
         if (IsActive)

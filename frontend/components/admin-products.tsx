@@ -4,7 +4,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { stockMovementLabel } from '@/lib/labels'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Drawer, DrawerMore } from '@/components/drawer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
+import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
@@ -55,6 +56,14 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     if (await run(() => createProduct(token, { name: np.name.trim(), barcode: np.barcode.trim() || undefined, category: np.category.trim(), unit: np.unit.trim(), salePrice: Number(np.price), minStock: Number(np.minStock), trackStock: true }), 'تمت إضافة المنتج.')) setNp({ ...np, name: '', barcode: '', price: '' })
   }
   const users = useLoad<Record<string, string>>(async () => { try { const r = await listUsers(token, { pageSize: 200 }); return Object.fromEntries(r.items.map((u) => [u.id, u.fullName || u.userName])) } catch { return {} } }, [token])
+  // The real category list from the catalog page, so a category the admin adds shows up here at once.
+  const cats = useLoad<ApiCategory[]>(async () => { try { return await getCategories(token) } catch { return [] } }, [token])
+  const categoryOptions = (cats.data ?? []).filter((c) => !c.isHidden).map((c) => c.name)
+  const categories = categoryOptions.length > 0 ? categoryOptions : ALL_CATEGORIES
+  useEffect(() => {
+    if (categoryOptions.length > 0 && !categoryOptions.includes(np.category)) setNp((current) => ({ ...current, category: categoryOptions[0] }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryOptions.join('|')])
   const items = state.data ?? []
   const selected = items.find((p) => p.id === selectedId)
   return <div className="admin-page-content">
@@ -64,7 +73,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       <h2>إضافة منتج</h2>
       <label>الاسم <input required maxLength={150} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /><small data-testid="name-counter">{np.name.length} / 150</small>{np.name.trim() !== '' && /^[0-9٠-٩\s.,-]+$/.test(np.name) && <small role="alert" className="calm-danger">الاسم أرقام فقط. تأكد أنه اسم المنتج.</small>}</label>
       <label>الباركود (اختياري) <input dir="ltr" maxLength={64} value={np.barcode} onChange={(e) => setNp({ ...np, barcode: e.target.value })} /></label>
-      <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+      <label>الفئة <select required value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
       <label>وحدة البيع <select required value={np.unit} onChange={(e) => setNp({ ...np, unit: e.target.value })}>{['قطعة', 'زجاجة', 'علبة', 'كوب', 'كيس', 'كرتونة'].map((u) => <option key={u} value={u}>{u}</option>)}</select><small>تُقاس بها الكمية، مثل قطعة أو زجاجة. عدد الوحدات يُسجَّل عند التوريد.</small></label>
       <label>سعر البيع (ج.م) <input required inputMode="decimal" dir="ltr" value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} />{np.price.trim() !== '' && !(Number(np.price) >= 0) && <small role="alert" className="calm-danger">اكتب سعرًا صحيحًا بالأرقام.</small>}</label>
       <label>حد التنبيه للمخزون <input inputMode="decimal" dir="ltr" value={np.minStock} onChange={(e) => setNp({ ...np, minStock: e.target.value })} />{!(Number(np.minStock) >= 0) && <small role="alert" className="calm-danger">اكتب عددًا صحيحًا لا يقل عن صفر.</small>}</label>

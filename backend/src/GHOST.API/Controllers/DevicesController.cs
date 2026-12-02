@@ -8,6 +8,7 @@ using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.API.Controllers;
 
@@ -45,6 +46,8 @@ public sealed class DevicesController : ControllerBase
 
     public sealed record UpdateDeviceRatesRequest(
         IReadOnlyCollection<DeviceRateRequest> Rates);
+
+    public sealed record RenameDeviceRequest(string Name);
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
@@ -166,6 +169,131 @@ public sealed class DevicesController : ControllerBase
         {
             return BadRequest(new { error = exception.Message });
         }
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [HttpPut("{id:guid}/name")]
+    public async Task<IActionResult> Rename(
+        Guid id,
+        [FromBody] RenameDeviceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var device = await _deviceRepository.GetByIdAsync(id, cancellationToken);
+        if (device is null)
+            return NotFound(new { error = "Device was not found." });
+
+        var oldName = device.Name;
+        try
+        {
+            device.EnsureNoOpenSession(await _deviceRepository.HasOpenSessionAsync(id, cancellationToken));
+            device.Rename(request.Name ?? string.Empty);
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+
+        var others = (await _deviceRepository.GetAllAsync(cancellationToken))
+            .Select(other => (other.Id, other.Name))
+            .ToList();
+        if (GHOST.Application.Devices.DeviceNameRules.IsTaken(device.Name, others, device.Id))
+            return BadRequest(new { error = "Another device already has this name. Choose a different name." });
+
+        if (string.Equals(oldName, device.Name, StringComparison.Ordinal))
+            return Ok(ToResponse(device));
+
+        if (_currentUser.UserId is { } actor)
+            _audit.Record(actor, "Device.Renamed", "Device", device.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new { from = oldName, to = device.Name }));
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { error = "This device was changed by someone else. Reload the page and try again." });
+        }
+
+        return Ok(ToResponse(device));
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [HttpPost("{id:guid}/deactivate")]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
+    {
+        var device = await _deviceRepository.GetByIdAsync(id, cancellationToken);
+        if (device is null)
+            return NotFound(new { error = "Device was not found." });
+
+        try
+        {
+            device.Deactivate();
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+
+        if (_currentUser.UserId is { } actor)
+            _audit.Record(actor, "Device.Deactivated", "Device", device.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new { device.Name }));
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Ok(ToResponse(device));
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [HttpPost("{id:guid}/activate")]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken cancellationToken)
+    {
+        var device = await _deviceRepository.GetByIdAsync(id, cancellationToken);
+        if (device is null)
+            return NotFound(new { error = "Device was not found." });
+
+        device.Reactivate();
+
+        if (_currentUser.UserId is { } actor)
+            _audit.Record(actor, "Device.Reactivated", "Device", device.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new { device.Name }));
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Ok(ToResponse(device));
+    }
+
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var device = await _deviceRepository.GetByIdAsync(id, cancellationToken);
+        if (device is null)
+            return NotFound(new { error = "Device was not found." });
+
+        try
+        {
+            device.EnsureNoOpenSession(await _deviceRepository.HasOpenSessionAsync(id, cancellationToken));
+            device.EnsureCanBeDeleted(await _deviceRepository.HasSessionHistoryAsync(id, cancellationToken));
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+
+        if (_currentUser.UserId is { } actor)
+            _audit.Record(actor, "Device.Deleted", "Device", device.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new { device.Name, device.Category }));
+
+        _deviceRepository.Remove(device);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { error = "This device was changed by someone else. Reload the page and try again." });
+        }
+
+        return NoContent();
     }
 
     private static object ToResponse(Device device) => new

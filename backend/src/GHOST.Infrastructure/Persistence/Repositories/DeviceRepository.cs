@@ -38,4 +38,27 @@ public sealed class DeviceRepository : IDeviceRepository
     {
         await _dbContext.Devices.AddAsync(device, cancellationToken);
     }
+
+    public Task<bool> HasOpenSessionAsync(
+        Guid deviceId,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.SessionSegments
+            .AsNoTracking()
+            .AnyAsync(segment => segment.DeviceId == deviceId && segment.EndedAt == null, cancellationToken);
+    }
+
+    public Task<bool> HasSessionHistoryAsync(
+        Guid deviceId,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.SessionSegments
+            .AsNoTracking()
+            .AnyAsync(segment => segment.DeviceId == deviceId, cancellationToken);
+    }
+
+    public void Remove(Device device)
+    {
+        _dbContext.Devices.Remove(device);
+    }
 }
