@@ -26,9 +26,14 @@ public sealed class Customer : BaseEntity
             throw new BusinessRuleValidationException("The customer name is required.");
         if (display.Length > MaxNameLength)
             throw new BusinessRuleValidationException($"The customer name cannot exceed {MaxNameLength} characters.");
+        var folded = NameNormalizer.Fold(display);
+        if (folded.Length == 0)
+            throw new BusinessRuleValidationException("The customer name is required.");
+        if (folded.Length > MaxNameLength)
+            throw new BusinessRuleValidationException($"The customer name cannot exceed {MaxNameLength} characters.");
         var tel = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         if (tel is { Length: > MaxPhoneLength })
             throw new BusinessRuleValidationException($"The phone cannot exceed {MaxPhoneLength} characters.");
-        return new Customer { Name = display, NormalizedName = NameNormalizer.Fold(display), Phone = tel, CreatedById = createdById };
+        return new Customer { Name = display, NormalizedName = folded, Phone = tel, CreatedById = createdById };
     }
 }

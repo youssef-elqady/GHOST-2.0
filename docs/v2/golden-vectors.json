@@ -1,0 +1,1094 @@
+{
+ "version": 1,
+ "generatedOn": "2026-12-02",
+ "notes": "Amounts are strings with exactly 2 decimals. Cairo time = IANA Africa/Cairo (DST in force: yes, 2023+ rules).",
+ "fold": [
+  {
+   "in": "محمد",
+   "out": "محمد"
+  },
+  {
+   "in": "  محمد   أحمد ",
+   "out": "محمد احمد"
+  },
+  {
+   "in": "محمد\tأحمد\n",
+   "out": "محمد احمد"
+  },
+  {
+   "in": "إبراهيم",
+   "out": "ابراهيم"
+  },
+  {
+   "in": "ابراهيم",
+   "out": "ابراهيم"
+  },
+  {
+   "in": "آمنة",
+   "out": "امنه"
+  },
+  {
+   "in": "امنه",
+   "out": "امنه"
+  },
+  {
+   "in": "فاطمة",
+   "out": "فاطمه"
+  },
+  {
+   "in": "فاطمه",
+   "out": "فاطمه"
+  },
+  {
+   "in": "علي",
+   "out": "علي"
+  },
+  {
+   "in": "على",
+   "out": "علي"
+  },
+  {
+   "in": "مُحَمَّد",
+   "out": "محمد"
+  },
+  {
+   "in": "مـــحمد",
+   "out": "محمد"
+  },
+  {
+   "in": "ٱلله",
+   "out": "الله"
+  },
+  {
+   "in": "أحمد١٢",
+   "out": "احمد12"
+  },
+  {
+   "in": "احمد۱۲",
+   "out": "احمد12"
+  },
+  {
+   "in": "Ahmed  ALI",
+   "out": "ahmed ali"
+  },
+  {
+   "in": "ahmed ali",
+   "out": "ahmed ali"
+  },
+  {
+   "in": "ﻻ",
+   "out": "لا"
+  },
+  {
+   "in": "لا",
+   "out": "لا"
+  },
+  {
+   "in": "أح‌مد",
+   "out": "احمد"
+  },
+  {
+   "in": "أحمد علي",
+   "out": "احمد علي"
+  },
+  {
+   "in": "يوسف  ‏",
+   "out": "يوسف"
+  },
+  {
+   "in": "هبة",
+   "out": "هبه"
+  },
+  {
+   "in": "هبه",
+   "out": "هبه"
+  },
+  {
+   "in": "عبدالله",
+   "out": "عبدالله"
+  },
+  {
+   "in": "عبد الله",
+   "out": "عبد الله"
+  },
+  {
+   "in": "منى",
+   "out": "مني"
+  },
+  {
+   "in": "منيٰ",
+   "out": "مني"
+  },
+  {
+   "in": "ﷲ",
+   "out": "الله"
+  },
+  {
+   "in": "مصطفى كمال",
+   "out": "مصطفي كمال"
+  },
+  {
+   "in": "مصطفي كمال",
+   "out": "مصطفي كمال"
+  },
+  {
+   "in": "  ",
+   "out": ""
+  },
+  {
+   "in": "ًـ",
+   "out": ""
+  },
+  {
+   "in": "ABC def",
+   "out": "abc def"
+  }
+ ],
+ "foldInvalid": [
+  "  ",
+  "ًـ"
+ ],
+ "specialPrice": [
+  {
+   "id": "mixed",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "كولا",
+     "qty": 2,
+     "normalUnit": "15.00",
+     "specialUnit": "12.00"
+    },
+    {
+     "name": "شاي",
+     "qty": 1,
+     "normalUnit": "10.00",
+     "specialUnit": null
+    },
+    {
+     "name": "عصير",
+     "qty": 1,
+     "normalUnit": "25.00",
+     "specialUnit": "20.00"
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "12.00",
+     "10.00",
+     "20.00"
+    ],
+    "normalTotal": "65.00",
+    "appliedTotal": "54.00",
+    "difference": "11.00",
+    "isSpecial": true
+   }
+  },
+  {
+   "id": "no_list_items",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "شاي",
+     "qty": 2,
+     "normalUnit": "10.00",
+     "specialUnit": null
+    },
+    {
+     "name": "قهوة",
+     "qty": 1,
+     "normalUnit": "20.00",
+     "specialUnit": null
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "10.00",
+     "20.00"
+    ],
+    "normalTotal": "40.00",
+    "appliedTotal": "40.00",
+    "difference": "0.00",
+    "isSpecial": false
+   }
+  },
+  {
+   "id": "special_equals_normal",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "كولا",
+     "qty": 3,
+     "normalUnit": "15.00",
+     "specialUnit": "15.00"
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "15.00"
+    ],
+    "normalTotal": "45.00",
+    "appliedTotal": "45.00",
+    "difference": "0.00",
+    "isSpecial": false
+   }
+  },
+  {
+   "id": "normal_lowered_below_special",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "كولا",
+     "qty": 2,
+     "normalUnit": "10.00",
+     "specialUnit": "12.00"
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "10.00"
+    ],
+    "normalTotal": "20.00",
+    "appliedTotal": "20.00",
+    "difference": "0.00",
+    "isSpecial": false
+   }
+  },
+  {
+   "id": "big_qty",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "مياه",
+     "qty": 24,
+     "normalUnit": "7.50",
+     "specialUnit": "6.25"
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "6.25"
+    ],
+    "normalTotal": "180.00",
+    "appliedTotal": "150.00",
+    "difference": "30.00",
+    "isSpecial": true
+   }
+  },
+  {
+   "id": "flag_off_ignores_list",
+   "specialMode": false,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "كولا",
+     "qty": 2,
+     "normalUnit": "15.00",
+     "specialUnit": "12.00"
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "15.00"
+    ],
+    "normalTotal": "30.00",
+    "appliedTotal": "30.00",
+    "difference": "0.00",
+    "isSpecial": false
+   }
+  },
+  {
+   "id": "flag_on_without_customer",
+   "specialMode": true,
+   "customerPresent": false,
+   "lines": [
+    {
+     "name": "كولا",
+     "qty": 1,
+     "normalUnit": "15.00",
+     "specialUnit": "12.00"
+    }
+   ],
+   "expectError": "CUSTOMER_REQUIRED_FOR_SPECIAL"
+  },
+  {
+   "id": "cents",
+   "specialMode": true,
+   "customerPresent": true,
+   "lines": [
+    {
+     "name": "سناكس",
+     "qty": 3,
+     "normalUnit": "12.35",
+     "specialUnit": "9.99"
+    },
+    {
+     "name": "شاي",
+     "qty": 1,
+     "normalUnit": "10.05",
+     "specialUnit": null
+    }
+   ],
+   "expect": {
+    "appliedUnits": [
+     "9.99",
+     "10.05"
+    ],
+    "normalTotal": "47.10",
+    "appliedTotal": "40.02",
+    "difference": "7.08",
+    "isSpecial": true
+   }
+  }
+ ],
+ "debtAllocation": [
+  {
+   "id": "partial_across_three",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "70.00",
+   "expect": {
+    "parts": [
+     {
+      "invoiceId": "A",
+      "amount": "40.00",
+      "keySuffix": ":1",
+      "remainingAfter": "0.00"
+     },
+     {
+      "invoiceId": "B",
+      "amount": "25.50",
+      "keySuffix": ":2",
+      "remainingAfter": "0.00"
+     },
+     {
+      "invoiceId": "C",
+      "amount": "4.50",
+      "keySuffix": ":3",
+      "remainingAfter": "95.50"
+     }
+    ],
+    "balanceBefore": "165.50",
+    "balanceAfter": "95.50",
+    "cashMovements": [
+     "70.00"
+    ]
+   }
+  },
+  {
+   "id": "exact_first_only",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "40.00",
+   "expect": {
+    "parts": [
+     {
+      "invoiceId": "A",
+      "amount": "40.00",
+      "keySuffix": ":1",
+      "remainingAfter": "0.00"
+     }
+    ],
+    "balanceBefore": "165.50",
+    "balanceAfter": "125.50",
+    "cashMovements": [
+     "40.00"
+    ]
+   }
+  },
+  {
+   "id": "pay_everything",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "165.50",
+   "expect": {
+    "parts": [
+     {
+      "invoiceId": "A",
+      "amount": "40.00",
+      "keySuffix": ":1",
+      "remainingAfter": "0.00"
+     },
+     {
+      "invoiceId": "B",
+      "amount": "25.50",
+      "keySuffix": ":2",
+      "remainingAfter": "0.00"
+     },
+     {
+      "invoiceId": "C",
+      "amount": "100.00",
+      "keySuffix": ":3",
+      "remainingAfter": "0.00"
+     }
+    ],
+    "balanceBefore": "165.50",
+    "balanceAfter": "0.00",
+    "cashMovements": [
+     "165.50"
+    ]
+   }
+  },
+  {
+   "id": "overpay",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "165.51",
+   "expect": {
+    "error": "DEBT_PAYMENT_EXCEEDS_BALANCE"
+   }
+  },
+  {
+   "id": "zero",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "0.00",
+   "expect": {
+    "error": "AMOUNT_MUST_BE_POSITIVE"
+   }
+  },
+  {
+   "id": "negative",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "-5.00",
+   "expect": {
+    "error": "AMOUNT_MUST_BE_POSITIVE"
+   }
+  },
+  {
+   "id": "three_decimals",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "10.005",
+   "expect": {
+    "error": "AMOUNT_MAX_2_DECIMALS"
+   }
+  },
+  {
+   "id": "tie_break_by_id",
+   "invoices": [
+    {
+     "id": "Y",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "10.00"
+    },
+    {
+     "id": "X",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "10.00"
+    }
+   ],
+   "pay": "15.00",
+   "expect": {
+    "parts": [
+     {
+      "invoiceId": "X",
+      "amount": "10.00",
+      "keySuffix": ":1",
+      "remainingAfter": "0.00"
+     },
+     {
+      "invoiceId": "Y",
+      "amount": "5.00",
+      "keySuffix": ":2",
+      "remainingAfter": "5.00"
+     }
+    ],
+    "balanceBefore": "20.00",
+    "balanceAfter": "5.00",
+    "cashMovements": [
+     "15.00"
+    ]
+   }
+  },
+  {
+   "id": "one_piaster",
+   "invoices": [
+    {
+     "id": "B",
+     "createdAt": "2026-11-02T10:00:00Z",
+     "remaining": "25.50"
+    },
+    {
+     "id": "A",
+     "createdAt": "2026-11-01T10:00:00Z",
+     "remaining": "40.00"
+    },
+    {
+     "id": "C",
+     "createdAt": "2026-11-03T10:00:00Z",
+     "remaining": "100.00"
+    }
+   ],
+   "pay": "0.01",
+   "expect": {
+    "parts": [
+     {
+      "invoiceId": "A",
+      "amount": "0.01",
+      "keySuffix": ":1",
+      "remainingAfter": "39.99"
+     }
+    ],
+    "balanceBefore": "165.50",
+    "balanceAfter": "165.49",
+    "cashMovements": [
+     "0.01"
+    ]
+   }
+  }
+ ],
+ "timezone": [
+  {
+   "utc": "2026-01-15T12:00:00Z",
+   "cairoMonth": "2026-01",
+   "cairoLocal": "2026-01-15T14:00:00+0200"
+  },
+  {
+   "utc": "2026-04-30T21:30:00Z",
+   "cairoMonth": "2026-05",
+   "cairoLocal": "2026-05-01T00:30:00+0300"
+  },
+  {
+   "utc": "2026-04-23T21:30:00Z",
+   "cairoMonth": "2026-04",
+   "cairoLocal": "2026-04-23T23:30:00+0200"
+  },
+  {
+   "utc": "2026-10-30T21:30:00Z",
+   "cairoMonth": "2026-10",
+   "cairoLocal": "2026-10-30T23:30:00+0200"
+  },
+  {
+   "utc": "2026-11-30T21:30:00Z",
+   "cairoMonth": "2026-11",
+   "cairoLocal": "2026-11-30T23:30:00+0200"
+  },
+  {
+   "utc": "2026-11-30T22:10:00Z",
+   "cairoMonth": "2026-12",
+   "cairoLocal": "2026-12-01T00:10:00+0200"
+  },
+  {
+   "utc": "2026-12-31T22:00:00Z",
+   "cairoMonth": "2027-01",
+   "cairoLocal": "2027-01-01T00:00:00+0200"
+  }
+ ],
+ "workerBalance": [
+  {
+   "id": "nov_with_midmonth_raise_and_cross_month_reversal",
+   "month": "2026-11",
+   "wages": [
+    {
+     "from": "2026-10-01",
+     "daily": "200.00"
+    },
+    {
+     "from": "2026-11-15",
+     "daily": "250.00"
+    }
+   ],
+   "daysWorked": "26.5",
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "wageInForce": "250.00",
+    "earned": "6625.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "5925.00",
+    "noWage": false
+   }
+  },
+  {
+   "id": "dec_reversal_not_counted_here",
+   "month": "2026-12",
+   "wages": [
+    {
+     "from": "2026-10-01",
+     "daily": "200.00"
+    },
+    {
+     "from": "2026-11-15",
+     "daily": "250.00"
+    }
+   ],
+   "daysWorked": "5.0",
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "wageInForce": "250.00",
+    "earned": "1250.00",
+    "withdrawnGross": "150.00",
+    "reversed": "0.00",
+    "withdrawnNet": "150.00",
+    "balance": "1100.00",
+    "noWage": false
+   }
+  },
+  {
+   "id": "no_wage_defined_balance_negative",
+   "month": "2026-11",
+   "wages": [],
+   "daysWorked": "20.0",
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "wageInForce": "0.00",
+    "earned": "0.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "-700.00",
+    "noWage": true
+   }
+  },
+  {
+   "id": "wage_effective_after_month_ignored",
+   "month": "2026-10",
+   "wages": [
+    {
+     "from": "2026-11-15",
+     "daily": "250.00"
+    }
+   ],
+   "daysWorked": "10.0",
+   "entries": [],
+   "expect": {
+    "wageInForce": "0.00",
+    "earned": "0.00",
+    "withdrawnGross": "0.00",
+    "reversed": "0.00",
+    "withdrawnNet": "0.00",
+    "balance": "0.00",
+    "noWage": true
+   }
+  },
+  {
+   "id": "dst_boundary_belongs_to_may_not_april",
+   "month": "2026-05",
+   "wages": [
+    {
+     "from": "2026-01-01",
+     "daily": "100.00"
+    }
+   ],
+   "daysWorked": "1.0",
+   "entries": [
+    {
+     "id": "d1",
+     "utc": "2026-04-30T21:30:00Z",
+     "amount": "100.00"
+    }
+   ],
+   "expect": {
+    "wageInForce": "100.00",
+    "earned": "100.00",
+    "withdrawnGross": "100.00",
+    "reversed": "0.00",
+    "withdrawnNet": "100.00",
+    "balance": "0.00",
+    "noWage": false
+   }
+  },
+  {
+   "id": "dst_boundary_april_is_empty",
+   "month": "2026-04",
+   "wages": [
+    {
+     "from": "2026-01-01",
+     "daily": "100.00"
+    }
+   ],
+   "daysWorked": "1.0",
+   "entries": [
+    {
+     "id": "d1",
+     "utc": "2026-04-30T21:30:00Z",
+     "amount": "100.00"
+    }
+   ],
+   "expect": {
+    "wageInForce": "100.00",
+    "earned": "100.00",
+    "withdrawnGross": "0.00",
+    "reversed": "0.00",
+    "withdrawnNet": "0.00",
+    "balance": "100.00",
+    "noWage": false
+   }
+  }
+ ],
+ "drawer": {
+  "steps": [
+   {
+    "op": "opening",
+    "amount": "1000.00",
+    "expectedAfter": "1000.00"
+   },
+   {
+    "op": "saleCash",
+    "amount": "450.00",
+    "expectedAfter": "1450.00"
+   },
+   {
+    "op": "debtPaymentCash",
+    "amount": "70.00",
+    "expectedAfter": "1520.00"
+   },
+   {
+    "op": "expense",
+    "amount": "-100.00",
+    "expectedAfter": "1420.00"
+   },
+   {
+    "op": "workerWithdrawal",
+    "amount": "-300.50",
+    "expectedAfter": "1119.50"
+   },
+   {
+    "op": "workerWithdrawalReversal",
+    "amount": "300.50",
+    "expectedAfter": "1420.00"
+   }
+  ],
+  "closeRule": [
+   {
+    "expected": "1119.50",
+    "actual": "1100.00",
+    "difference": "-19.50",
+    "reasonRequired": true
+   },
+   {
+    "expected": "1119.50",
+    "actual": "1119.50",
+    "difference": "0.00",
+    "reasonRequired": false
+   },
+   {
+    "expected": "1119.50",
+    "actual": "1130.00",
+    "difference": "10.50",
+    "reasonRequired": false
+   }
+  ],
+  "withdrawLimit": [
+   {
+    "drawerCash": "1420.00",
+    "amount": "1420.00",
+    "allowed": true
+   },
+   {
+    "drawerCash": "1420.00",
+    "amount": "1420.01",
+    "allowed": false
+   },
+   {
+    "drawerCash": "1420.00",
+    "amount": "0.01",
+    "allowed": true
+   },
+   {
+    "drawerCash": "1420.00",
+    "amount": "0.00",
+    "allowed": true
+   }
+  ]
+ },
+ "reversalRules": [
+  {
+   "id": "admin_with_reason_original_shift_open",
+   "role": "Admin",
+   "reason": "غلط في الاسم",
+   "originalShiftOpen": true,
+   "openShifts": 1,
+   "alreadyReversed": false,
+   "isReversalRow": false,
+   "expect": {
+    "ok": true,
+    "cashTo": "originalShift"
+   }
+  },
+  {
+   "id": "original_closed_one_open_shift",
+   "role": "Admin",
+   "reason": "مبلغ غلط",
+   "originalShiftOpen": false,
+   "openShifts": 1,
+   "alreadyReversed": false,
+   "isReversalRow": false,
+   "expect": {
+    "ok": true,
+    "cashTo": "currentOpenShift"
+   }
+  },
+  {
+   "id": "no_open_shift_refused",
+   "role": "Admin",
+   "reason": "مبلغ غلط",
+   "originalShiftOpen": false,
+   "openShifts": 0,
+   "alreadyReversed": false,
+   "isReversalRow": false,
+   "expect": {
+    "ok": false,
+    "error": "REVERSAL_NO_OPEN_SHIFT"
+   }
+  },
+  {
+   "id": "staff_forbidden",
+   "role": "Staff",
+   "reason": "مبلغ غلط",
+   "originalShiftOpen": true,
+   "openShifts": 1,
+   "alreadyReversed": false,
+   "isReversalRow": false,
+   "expect": {
+    "ok": false,
+    "error": "FORBIDDEN",
+    "http": 403
+   }
+  },
+  {
+   "id": "reason_too_short",
+   "role": "Admin",
+   "reason": " ab ",
+   "originalShiftOpen": true,
+   "openShifts": 1,
+   "alreadyReversed": false,
+   "isReversalRow": false,
+   "expect": {
+    "ok": false,
+    "error": "REASON_REQUIRED"
+   }
+  },
+  {
+   "id": "second_reversal_refused",
+   "role": "Admin",
+   "reason": "مرة تانية",
+   "originalShiftOpen": true,
+   "openShifts": 1,
+   "alreadyReversed": true,
+   "isReversalRow": false,
+   "expect": {
+    "ok": false,
+    "error": "ALREADY_REVERSED"
+   }
+  },
+  {
+   "id": "reverse_a_reversal_refused",
+   "role": "Admin",
+   "reason": "مش ينفع",
+   "originalShiftOpen": true,
+   "openShifts": 1,
+   "alreadyReversed": false,
+   "isReversalRow": true,
+   "expect": {
+    "ok": false,
+    "error": "CANNOT_REVERSE_A_REVERSAL"
+   }
+  }
+ ],
+ "propertyTest": {
+  "seeds": "1..200",
+  "operationsPerSeed": 60,
+  "invariants": [
+   "incrementalExpected == recomputedFromLedger",
+   "expected >= 0 after every accepted op",
+   "sum(DebtPayment parts) == payment",
+   "customer balance never negative",
+   "a refused op changes nothing"
+  ]
+ }
+}

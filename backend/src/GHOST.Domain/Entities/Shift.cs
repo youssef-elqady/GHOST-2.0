@@ -111,7 +111,7 @@ public sealed class Shift : BaseEntity
         var newExpected = ExpectedCash + entry.SignedAmount;
         if (newExpected < 0)
             throw new BusinessRuleValidationException(
-                $"The drawer does not hold enough cash for this movement (available: {ExpectedCash:N2}).");
+                "The drawer does not hold enough cash for this movement.");
 
         _cashTransactions.Add(entry);
         ExpectedCash = newExpected;

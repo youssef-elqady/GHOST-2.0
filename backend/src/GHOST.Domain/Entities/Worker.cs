@@ -27,6 +27,11 @@ public sealed class Worker : BaseEntity
             throw new BusinessRuleValidationException("The worker name is required.");
         if (display.Length > MaxNameLength)
             throw new BusinessRuleValidationException($"The worker name cannot exceed {MaxNameLength} characters.");
-        return new Worker { Name = display, NormalizedName = NameNormalizer.Fold(display), CreatedById = createdById, LinkedUserId = linkedUserId };
+        var folded = NameNormalizer.Fold(display);
+        if (folded.Length == 0)
+            throw new BusinessRuleValidationException("The worker name is required.");
+        if (folded.Length > MaxNameLength)
+            throw new BusinessRuleValidationException($"The worker name cannot exceed {MaxNameLength} characters.");
+        return new Worker { Name = display, NormalizedName = folded, CreatedById = createdById, LinkedUserId = linkedUserId };
     }
 }
