@@ -166,3 +166,12 @@ T5. Whether the menu import (menu-import-draft-v3) should create ingredient prod
 - Revenue and profit = cash actually collected (sale paid in cash/card, plus debt payments when collected). Discounted sale counts at the discounted price; special-price sale counts at the special price; debt counts when collected. Ingredient cost counts at the sale.
 - The report also shows: (1) uncollected debts, total still out; (2) for the chosen period, the number of discount operations and which cashier made each (Sale has DiscountAmount, DiscountReason, DiscountApprovedById; the cashier is the sale's staff user. Exists in data, not yet in any report).
 - Not built. The existing profit report keeps its current definition until he decides to change it.
+
+## 15. Admin: categories, products in a category, ingredients and recipes (his request Dec 2, design only, nothing built)
+Goal: simple. Admin creates a drink, adds its components from the ingredient list with quantity + unit, saves. From then on every sale deducts those components and the margin analytics use them.
+Screens (admin, collapsed rows with an expand arrow, desktop only):
+1. التصنيفات: list of the tiles (name, icon, product count). Add, rename, hide, delete (delete only when empty; a non-empty one asks to move or hide). Icon picked from a fixed set.
+2. Inside a category: "إضافة مشروب" form (name, price later by admin rule, category preselected).
+3. الخامات: add ingredient (name, unit: جم / مل / قطعة, opening quantity optional, reference price). Optional "داخلة في مشروب" picker right in the same form: choose a drink, quantity, unit; it creates the recipe line.
+4. Drink page, "المكونات": rows of ingredient + quantity (unit shown from the ingredient), add / remove, a live cost line (uses the weighted average cost). Save.
+Data needed (NOT existing today, needs migration approval per step): Categories (name, icon key, sort, hidden), Recipe lines (ProductId, IngredientId, quantity), and an ingredient flag on stock items. Stock deduction at sale uses the existing RecipeConsumption movement type. Sale.cs is the money path, so the deduction goes behind tests on SQL Server before he relies on it.
