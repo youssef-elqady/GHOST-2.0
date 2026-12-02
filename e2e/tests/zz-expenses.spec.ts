@@ -56,12 +56,14 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   const productName = (await page.getByTestId('consumption-product').locator('option').nth(1).textContent())?.trim() ?? ''
   expect(productName).not.toEqual('')
   await page.goto('/admin/products')
-  const productRow = page.locator('tr', { hasText: productName }).first()
-  await productRow.getByRole('button', { name: 'الستاف' }).click()
+  await page.locator('article', { hasText: productName }).first().getByRole('button', { name: 'تفاصيل' }).click()
+  const drawer = page.getByRole('dialog')
+  await drawer.getByRole('button', { name: 'الستاف' }).click()
   await page.getByLabel(`سعر الستاف ${productName}`).fill('7.5')
   await page.getByRole('button', { name: 'حفظ', exact: true }).click()
   await expect(page.getByText(/تم حفظ سعر الستاف/)).toBeVisible()
-  await expect(page.locator('tr', { hasText: productName }).first().getByTestId('product-staff-price')).toContainText('7.5')
+  await drawer.getByText('عرض المزيد').click()
+  await expect(drawer.getByTestId('product-staff-price')).toContainText('7.5')
   await page.screenshot({ path: 'test-results/zz-expenses-2b-staff-price.png', fullPage: true })
 
   await page.goto('/admin/expenses')

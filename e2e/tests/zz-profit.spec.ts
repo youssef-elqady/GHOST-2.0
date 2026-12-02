@@ -60,8 +60,11 @@ test('profit: cost and margin per item, income statement and category margins', 
   // 1) Products screen: selling price, cost, profit per piece, margin.
   const t0 = Date.now()
   await ap.goto('/admin/products')
-  const productRow = ap.getByRole('row', { name: /عصير مانجو/ })
-  await expect(productRow).toBeVisible({ timeout: 20_000 })
+  const productCard = ap.locator('article', { hasText: 'عصير مانجو' }).first()
+  await expect(productCard).toBeVisible({ timeout: 20_000 })
+  await productCard.getByRole('button', { name: 'تفاصيل' }).click()
+  const productRow = ap.getByRole('dialog')
+  await productRow.getByText('عرض المزيد').click()
   console.log(`PERF products page ready in ${Date.now() - t0} ms`)
   await expect(productRow).toContainText('20 ج.م')
   await expect(productRow).toContainText('8 ج.م')

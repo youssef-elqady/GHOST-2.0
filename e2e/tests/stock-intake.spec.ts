@@ -31,7 +31,7 @@ test('new product from stock intake, pending admin pricing', async ({ browser, r
   await ap.getByPlaceholder('اسم المستخدم').fill('e2e_admin'); await ap.getByPlaceholder('كلمة المرور').fill(pw)
   await ap.getByRole('button', { name: 'تسجيل الدخول' }).click(); await ap.waitForURL(/\/admin$/)
   await ap.goto('/admin/products'); await ap.waitForTimeout(1500)
-  await expect(ap.getByRole('row', { name: /شيبسي جديد/ })).toContainText('بانتظار التسعير')
+  await expect(ap.locator('article', { hasText: 'شيبسي جديد' }).first()).toContainText('بانتظار التسعير')
   await ap.screenshot({ path: 'test-results/intake-4-admin-products-pending.png', fullPage: true })
   expect(problems).toEqual([])
 })

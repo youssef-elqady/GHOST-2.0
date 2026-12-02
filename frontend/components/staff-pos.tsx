@@ -263,7 +263,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     {receipt && <InvoiceSheet sale={receipt} cashierName={cashierName} gaming={receiptGaming} />}
     <div className="pos-layout">
     <div className="pos-products">
-    <p className="pos-hints" data-testid="pos-hints"><span><kbd>F2</kbd> بحث</span><span><kbd>F9</kbd> الانتقال لزر التأكيد</span><span><kbd>Esc</kbd> مسح البحث</span></p>
+    <p className="pos-hints" data-testid="pos-hints"><span><kbd>F2</kbd> بحث</span><span><kbd>F9</kbd> الانتقال لزر التأكيد</span></p>
     <input ref={searchRef} className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && !error && searching && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
@@ -316,7 +316,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <label>المبلغ المستلم من العميل (ج.م)<input inputMode="decimal" dir="ltr" value={received} onChange={(e) => { setReceived(e.target.value); touchCheckout() }} placeholder="مثال: 200" /></label>
         {(() => { const r = changeFor(received, dueTotal); return r.kind === 'change' ? <p data-testid="pos-change-result">الباقي للعميل: <b>{money(r.amount)}</b></p> : r.kind === 'short' ? <p data-testid="pos-change-result" role="status">المتبقي على العميل: <b>{money(r.amount)}</b> <button type="button" className={`link-button ${allowDebt ? 'is-active' : ''}`} data-testid="pos-allow-debt" aria-pressed={allowDebt} disabled={busy} onClick={() => { setAllowDebt((v) => !v); touchCheckout() }}>{allowDebt ? '✓ دين' : 'دين'}</button></p> : null })()}
         <CustomerPicker token={token} value={customer} onChange={(c) => { setCustomer(c); touchCheckout() }} label="اسم العميل" required={shortPay || special} />
-        <label className="special-price-toggle"><input type="checkbox" checked={special} onChange={(e) => { setSpecial(e.target.checked); touchCheckout() }} /> سعر خاص للمقربين (يلزم اسم المستفيد)</label>
+        <label className="special-price-toggle"><input type="checkbox" checked={special} onChange={(e) => { setSpecial(e.target.checked); touchCheckout() }} /> سعر خاص للمقربين</label>
         {special && <small>يُطبَّق السعر الخاص على الأصناف المعتمدة فقط. الباقي بسعره العادي. السعر النهائي يظهر على الفاتورة بعد التأكيد.</small>}
         {sessionId && !quote && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
