@@ -31,7 +31,7 @@ try {
   if ([Environment]::OSVersion.Version.Major -lt 10) { Fail 'GHOST needs Windows 10 or newer.' }
   $drive = (Get-Item $InstallDir).PSDrive
   if ($drive.Free -lt 5GB) { Fail ("Less than 5 GB free on drive {0}:" -f $drive.Name) }
-  foreach ($f in 'api\GHOST.API.exe','frontend\node.exe','frontend\server.js','migrations\ghost-migrate.exe','bootstrap\GHOST.Bootstrap.exe') {
+  foreach ($f in 'api\GHOST.API.exe','frontend\node.exe','frontend\server.js','migrations\ghost-migrate.exe','bootstrap\GHOST.Bootstrap.exe','seed\GHOST.Seed.exe','seed\venue-seed.json') {
     if (-not (Test-Path (Join-Path $pkg $f))) { Fail "The package is incomplete: $f is missing. Copy the whole GHOST folder again." }
   }
   # Verify the package was not damaged in copying.
@@ -107,7 +107,7 @@ try {
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
   New-Item -ItemType Directory -Force $app | Out-Null
-  foreach ($d in 'api','frontend','bootstrap','migrations','installer') {
+  foreach ($d in 'api','frontend','bootstrap','migrations','installer','seed') {
     $dst = Join-Path $app $d
     if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
     Copy-Item (Join-Path $pkg $d) $dst -Recurse
@@ -184,7 +184,32 @@ try {
     if ($a -match '^(y|yes)$') {
       $env:GHOST_CONNECTION_STRING = $connStr
       & (Join-Path $app 'bootstrap\GHOST.Bootstrap.exe')
+      if ($LASTEXITCODE -eq 0) { $hasAdmin = $true }
       Remove-Item Env:\GHOST_CONNECTION_STRING -ErrorAction SilentlyContinue
+    }
+    # Starting data: devices and rates, menu, ingredients, recipes. Read from seed\venue-seed.json (ships empty).
+    $seedFile = Join-Path $app 'seed\venue-seed.json'
+    $seedExe = Join-Path $app 'seed\GHOST.Seed.exe'
+    if (-not (Test-Path $seedExe) -or -not (Test-Path $seedFile)) {
+      Write-Host 'The starting-data tool is not in this package. Nothing was loaded.' -ForegroundColor Yellow
+    } elseif (-not $hasAdmin) {
+      Write-Host 'Starting data was NOT loaded: it needs an Admin account first. When the Admin exists, run:' -ForegroundColor Yellow
+      Write-Host "  `"$seedExe`" `"$seedFile`" --apply --confirm-database $DatabaseName"
+    } else {
+      Write-Host ''
+      Write-Host 'Starting data (devices and prices, menu, ingredients, recipes) comes from seed\venue-seed.json.'
+      $s = Read-Host 'Load the starting data now? (y/N)'
+      if ($s -match '^(y|yes)$') {
+        $env:GHOST_CONNECTION_STRING = $connStr
+        & $seedExe $seedFile --apply --confirm-database $DatabaseName
+        $seedCode = $LASTEXITCODE
+        Remove-Item Env:\GHOST_CONNECTION_STRING -ErrorAction SilentlyContinue
+        if ($seedCode -eq 0) { Write-Host 'Starting data loaded.' -ForegroundColor Green }
+        else {
+          Write-Host "Starting data was NOT loaded (code $seedCode : 1 failed, 2 unsafe, 3 invalid file, 4 not ready). The program itself is installed and works." -ForegroundColor Yellow
+          Write-Host "Fix seed\venue-seed.json, then run: `"$seedExe`" `"$seedFile`" --apply --confirm-database $DatabaseName"
+        }
+      } else { Write-Host 'Starting data skipped. The app opens empty until you load it.' }
     }
   }
   Write-Host ''

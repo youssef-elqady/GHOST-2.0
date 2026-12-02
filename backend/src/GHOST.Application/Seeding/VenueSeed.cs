@@ -1,0 +1,119 @@
+using System.Text.Json;
+using GHOST.Domain.Common;
+
+namespace GHOST.Application.Seeding;
+
+public sealed record SeedDevice(string Name, string Category, decimal? SingleRate, decimal? MultiRate);
+public sealed record SeedIngredient(string Name, string Unit);
+public sealed record SeedProduct(string Name, string Category, string? Unit, decimal? Price, bool? TrackStock);
+public sealed record SeedRecipeLine(string Product, string Ingredient, decimal Quantity);
+
+/// <summary>The venue's starting data. It is a reviewed data file, never code: every price in it was chosen by the owner.</summary>
+public sealed record VenueSeed(
+    int Version,
+    List<SeedDevice>? Devices,
+    List<SeedIngredient>? Ingredients,
+    List<SeedProduct>? Products,
+    List<SeedRecipeLine>? Recipes);
+
+public sealed record SeedPlan(
+    IReadOnlyList<SeedDevice> NewDevices,
+    IReadOnlyList<SeedIngredient> NewIngredients,
+    IReadOnlyList<SeedProduct> NewProducts,
+    IReadOnlyList<SeedRecipeLine> NewRecipeLines,
+    IReadOnlyList<string> Skipped,
+    IReadOnlyList<string> Errors)
+{
+    public bool IsEmpty => NewDevices.Count + NewIngredients.Count + NewProducts.Count + NewRecipeLines.Count == 0;
+}
+
+/// <summary>
+/// Works out what a seed file would add to a database, without touching it. Matching is by folded name (spacing and Arabic letter
+/// variants ignored), so running the seed twice adds nothing the second time and never overwrites an existing price or rate.
+/// Any error in the file stops the whole run.
+/// </summary>
+public static class VenueSeedPlanner
+{
+    public const int SupportedVersion = 1;
+    public const int MaxQuantityDecimals = 3;
+
+    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    public static VenueSeed Parse(string json)
+        => JsonSerializer.Deserialize<VenueSeed>(json, Json) ?? throw new JsonException("The seed file is empty.");
+
+    public static SeedPlan Plan(
+        VenueSeed seed,
+        IReadOnlySet<string> existingDeviceNames,
+        IReadOnlySet<string> existingProductNames,
+        IReadOnlySet<string> categoryNames,
+        IReadOnlyCollection<(string Product, string Ingredient)> existingRecipeLines)
+    {
+        var errors = new List<string>();
+        var skipped = new List<string>();
+        if (seed.Version != SupportedVersion)
+            errors.Add($"Seed file version {seed.Version} is not supported (expected {SupportedVersion}).");
+
+        static string F(string? s) => NameNormalizer.Fold(s);
+        static bool Money(decimal v) => v >= 0 && decimal.Round(v, 2) == v;
+
+        var devices = new List<SeedDevice>();
+        var deviceKeys = new HashSet<string>(existingDeviceNames);
+        foreach (var d in seed.Devices ?? [])
+        {
+            var key = F(d.Name);
+            if (key.Length == 0 || F(d.Category).Length == 0) { errors.Add($"Device needs a name and a category: '{d.Name}'."); continue; }
+            if (d.SingleRate is { } s && !Money(s)) errors.Add($"Device '{d.Name}': Single rate must be zero or more with at most two decimals.");
+            if (d.MultiRate is { } m && !Money(m)) errors.Add($"Device '{d.Name}': Multi rate must be zero or more with at most two decimals.");
+            if (existingDeviceNames.Contains(key)) { skipped.Add($"device exists: {d.Name}"); continue; }
+            if (!deviceKeys.Add(key)) { errors.Add($"Device listed twice: '{d.Name}'."); continue; }
+            devices.Add(d);
+        }
+
+        var ingredients = new List<SeedIngredient>();
+        var ingredientKeys = new HashSet<string>();
+        foreach (var i in seed.Ingredients ?? [])
+        {
+            var key = F(i.Name);
+            if (key.Length == 0 || F(i.Unit).Length == 0) { errors.Add($"Ingredient needs a name and a unit: '{i.Name}'."); continue; }
+            if (!ingredientKeys.Add(key)) { errors.Add($"Ingredient listed twice: '{i.Name}'."); continue; }
+            if (existingProductNames.Contains(key)) { skipped.Add($"name already used by a product or ingredient: {i.Name}"); continue; }
+            ingredients.Add(i);
+        }
+
+        var products = new List<SeedProduct>();
+        var productKeys = new HashSet<string>();
+        foreach (var p in seed.Products ?? [])
+        {
+            var key = F(p.Name);
+            if (key.Length == 0) { errors.Add("A product has no name."); continue; }
+            if (!categoryNames.Contains(F(p.Category))) { errors.Add($"Product '{p.Name}': category '{p.Category}' is not one of the POS categories."); continue; }
+            if (p.Price is { } price && (price <= 0 || !Money(price))) errors.Add($"Product '{p.Name}': price must be above zero with at most two decimals, or left out (then it waits for pricing).");
+            if (!productKeys.Add(key) || ingredientKeys.Contains(key)) { errors.Add($"Product name listed twice: '{p.Name}'."); continue; }
+            if (existingProductNames.Contains(key)) { skipped.Add($"product exists: {p.Name}"); continue; }
+            products.Add(p);
+        }
+
+        var recipeLines = new List<SeedRecipeLine>();
+        var knownProducts = new HashSet<string>(existingProductNames);
+        foreach (var p in products) knownProducts.Add(F(p.Name));
+        var knownIngredients = new HashSet<string>(existingProductNames);
+        foreach (var i in ingredients) knownIngredients.Add(F(i.Name));
+        var existingLines = existingRecipeLines.Select(l => (F(l.Product), F(l.Ingredient))).ToHashSet();
+        var lineKeys = new HashSet<(string, string)>();
+        foreach (var r in seed.Recipes ?? [])
+        {
+            var pk = F(r.Product); var ik = F(r.Ingredient);
+            if (!knownProducts.Contains(pk)) { errors.Add($"Recipe: product '{r.Product}' is not in the data or the database."); continue; }
+            if (!knownIngredients.Contains(ik)) { errors.Add($"Recipe '{r.Product}': ingredient '{r.Ingredient}' is not in the data or the database."); continue; }
+            if (r.Quantity <= 0 || decimal.Round(r.Quantity, MaxQuantityDecimals) != r.Quantity) { errors.Add($"Recipe '{r.Product}' / '{r.Ingredient}': quantity must be above zero with at most three decimals."); continue; }
+            if (!lineKeys.Add((pk, ik))) { errors.Add($"Recipe line listed twice: '{r.Product}' / '{r.Ingredient}'."); continue; }
+            if (existingLines.Contains((pk, ik))) { skipped.Add($"recipe line exists: {r.Product} / {r.Ingredient}"); continue; }
+            // A recipe is only added for a product that is new in this run: an existing drink's recipe is the owner's, never overwritten.
+            if (!products.Any(p => F(p.Name) == pk)) { skipped.Add($"recipe not added, product already exists: {r.Product}"); continue; }
+            recipeLines.Add(r);
+        }
+
+        return new SeedPlan(devices, ingredients, products, recipeLines, skipped, errors);
+    }
+}

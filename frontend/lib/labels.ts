@@ -18,7 +18,7 @@ const AUDIT: Record<string, string> = {
   'Stock.AdjustRejected': 'رفض تعديل مخزون', 'Stock.Adjusted': 'تعديل مخزون', 'Stock.IntakeCorrected': 'تصحيح توريد', 'Stock.IntakeCorrectionRejected': 'رفض تصحيح توريد',
   'StockReceipt.Approved': 'اعتماد توريد', 'StockReceipt.Created': 'تسجيل توريد', 'StockReceipt.Rejected': 'رفض توريد',
   'Stocktake.Approved': 'اعتماد جرد', 'Stocktake.Counted': 'تسجيل عدّ الجرد', 'Stocktake.Rejected': 'رفض جرد', 'Stocktake.Started': 'بدء جرد', 'Stocktake.Submitted': 'إرسال الجرد للمراجعة',
-  'System.PowerOutageDetected': 'اكتشاف انقطاع كهرباء', 'User.Activated': 'تفعيل مستخدم', 'User.Deactivated': 'إيقاف مستخدم', 'User.PasswordReset': 'إعادة تعيين كلمة مرور', 'User.StaffCreated': 'إضافة موظف',
+  'System.PowerOutageDetected': 'اكتشاف انقطاع كهرباء', 'System.Seeded': 'تهيئة بيانات أولية', 'User.Activated': 'تفعيل مستخدم', 'User.Deactivated': 'إيقاف مستخدم', 'User.PasswordReset': 'إعادة تعيين كلمة مرور', 'User.StaffCreated': 'إضافة موظف',
 }
 const ENTITY: Record<string, string> = {
   Authentication: 'تسجيل الدخول', User: 'مستخدم', Sale: 'فاتورة', Session: 'جلسة', Shift: 'شيفت', Product: 'منتج', StockReceipt: 'توريد', Stocktake: 'جرد', Device: 'جهاز',

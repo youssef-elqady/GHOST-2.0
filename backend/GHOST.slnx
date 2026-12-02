@@ -5,6 +5,7 @@
     <Project Path="src/GHOST.Domain/GHOST.Domain.csproj" />
     <Project Path="src/GHOST.Infrastructure/GHOST.Infrastructure.csproj" />
     <Project Path="src/GHOST.Bootstrap/GHOST.Bootstrap.csproj" />
+    <Project Path="src/GHOST.Seed/GHOST.Seed.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GHOST.Tests/GHOST.Tests.csproj" />
