@@ -58,6 +58,11 @@ public sealed class SalesController : ControllerBase
         if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
             return Forbid();
 
+        // Every invoice needs an idempotency key: without one a repeated request (double tap, retry, second client) would
+        // be charged twice. The screen always sends one; this closes the same gap for any other caller.
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
+            return BadRequest(new { error = "An idempotency key is required to record an invoice. Reload the page and try again." });
+
         var command = new CheckoutCommand(
             request.ShiftId,
             actorId,

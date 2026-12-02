@@ -86,6 +86,8 @@ const RULES: [RegExp, string][] = [
   [/^The product was not found/, 'المنتج غير موجود.'],
   [/^The recipe quantity must be greater than zero/, 'كمية المكوّن لازم تكون أكبر من صفر (3 أرقام عشرية كحد أقصى).'],
   [/^A write transaction is already open/, 'حصل خطأ داخلي في حفظ العملية. جرّب تاني.'],
+  [/^An idempotency key is required/, 'تعذر تسجيل الفاتورة. حدّث الصفحة وأعد المحاولة.'],
+  [/^This shift has completed sessions that are not invoiced yet/, 'في جلسات منتهية لسه متفوترتش. سجّل فاتورة كل جلسة قبل ما تقفل الشيفت.'],
   [/^Another request with the same idempotency key is still running/, 'نفس العملية لسه شغالة. استنى لحظة وابعتها تاني بنفس المفتاح.'],
   [/^No write transaction is open/, 'حصل خطأ داخلي في حفظ العملية. جرّب تاني.'],
   [/^sp_getapplock failed with code/, 'تعذّر حجز العملية. جرّب تاني.'],

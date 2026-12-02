@@ -29,13 +29,16 @@ public sealed class CloseShiftHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail? _audit;
     private readonly ICurrentUser? _currentUser;
+    private readonly IUninvoicedSessionGuard? _uninvoiced;
 
     public CloseShiftHandler(
         IBusinessDayRepository businessDayRepository,
         IUnitOfWork unitOfWork,
         IAuditTrail? audit = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IUninvoicedSessionGuard? uninvoiced = null)
     {
+        _uninvoiced = uninvoiced;
         _businessDayRepository = businessDayRepository;
         _unitOfWork = unitOfWork;
         _audit = audit;
@@ -58,6 +61,16 @@ public sealed class CloseShiftHandler
         var shift = businessDay.Shifts.FirstOrDefault(item => item.Id == command.ShiftId);
         if (shift is null)
             return Result<ClosedShiftSnapshot>.Failure("Shift was not found in this business day.");
+
+        // A session that ended in this shift must be invoiced first, or its money would be lost when the drawer is counted.
+        // Running (active or paused) sessions are NOT checked: sessions may span a handover by design.
+        if (_uninvoiced is not null && shift.Status == ShiftStatus.Open)
+        {
+            var pending = await _uninvoiced.CountCompletedWithoutInvoiceAsync(shift.Id, cancellationToken);
+            if (pending > 0)
+                return Result<ClosedShiftSnapshot>.Failure(
+                    $"This shift has completed sessions that are not invoiced yet ({pending}). Invoice them before closing the shift.");
+        }
 
         try
         {

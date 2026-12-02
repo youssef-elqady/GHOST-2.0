@@ -95,6 +95,7 @@ builder.Services.AddScoped<OpenBusinessDayHandler>();
 builder.Services.AddScoped<GHOST.Application.BusinessDays.EnsureOpen.EnsureOpenBusinessDayHandler>();
 builder.Services.AddScoped<CreateDeviceHandler>();
 builder.Services.AddScoped<ISessionRepository, SessionRepository>();
+builder.Services.AddScoped<IUninvoicedSessionGuard, GHOST.Infrastructure.Persistence.Repositories.UninvoicedSessionGuard>();
 builder.Services.AddScoped<ISessionItemRepository, SessionItemRepository>();
 builder.Services.AddScoped<GHOST.Application.Sessions.SessionItemsHandler>();
 builder.Services.AddScoped<StartSessionHandler>();
