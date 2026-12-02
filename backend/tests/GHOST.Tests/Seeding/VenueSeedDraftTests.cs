@@ -33,7 +33,7 @@ public sealed class VenueSeedDraftTests
             new List<(string Product, string Ingredient)>());
 
         Assert.Empty(plan.Errors);
-        Assert.Equal(211, plan.NewProducts.Count);
+        Assert.Equal(195, plan.NewProducts.Count);
         Assert.All(plan.NewProducts, product => Assert.Null(product.Price));
     }
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "مسودة للأسعار والتأكيد فقط — مش بيانات تنصيب. السعر null يعني المنتج يتضاف بانتظار التسعير. مش كل صنف هنا متاح فعليًا؛ صاحب المكان يأكد اللي هيشتغل.",
+  "_note": "مسودة للأسعار والتأكيد فقط — مش بيانات تنصيب. السعر null يعني المنتج يتضاف بانتظار التسعير. قسم الإضافات اتشال بقرار صاحب المكان، والشاي المثلج اتشال لأنه مش موجود عندهم.",
   "devices": [],
   "ingredients": [],
   "products": [
@@ -1076,62 +1076,6 @@
       "trackStock": false
     },
     {
-      "name": "آيس تي كلاسيك",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي خوخ",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي فراولة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي بلو بيري",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي باشن",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي جرين أبل",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي ليمون",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس تي ريد بيري",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "price": null,
-      "trackStock": false
-    },
-    {
       "name": "تويست توت",
       "category": "مشروبات جاهزة",
       "unit": "زجاجة",
@@ -1398,86 +1342,30 @@
       "trackStock": false
     },
     {
-      "name": "سيرب إضافي",
-      "category": "إضافات",
-      "unit": "قطعة",
+      "name": "كوكتيل عصير",
+      "category": "فريش",
+      "unit": "كوب",
       "price": null,
       "trackStock": false
     },
     {
-      "name": "صوص شوكولاتة",
-      "category": "إضافات",
-      "unit": "قطعة",
+      "name": "أفوكادو موز",
+      "category": "فريش",
+      "unit": "كوب",
       "price": null,
       "trackStock": false
     },
     {
-      "name": "صوص كراميل",
-      "category": "إضافات",
-      "unit": "قطعة",
+      "name": "أفوكادو مانجو",
+      "category": "فريش",
+      "unit": "كوب",
       "price": null,
       "trackStock": false
     },
     {
-      "name": "نوتيلا",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "أوريو",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "لوتس",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "جوز هند",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "مكسرات",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "آيس كريم",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "قطع باشن فروت",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "نعناع طازج",
-      "category": "إضافات",
-      "unit": "قطعة",
-      "price": null,
-      "trackStock": false
-    },
-    {
-      "name": "شريحة ليمون",
-      "category": "إضافات",
-      "unit": "قطعة",
+      "name": "فراولة بحليب",
+      "category": "فريش",
+      "unit": "كوب",
       "price": null,
       "trackStock": false
     }
