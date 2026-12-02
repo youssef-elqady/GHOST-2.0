@@ -41,7 +41,8 @@ test('movie: switch play to movie, each part at its own rate, admin-only movie a
   expect(p.status()).toBeLessThan(300)
   const plainSession = (await p.json()).sessionId as string
   expect((await request.post(`${API}/api/sessions/${plainSession}/play-type`, { headers: S, data: { playType: 'Movie' } })).status()).toBe(400)
-  expect((await request.post(`${API}/api/sessions/${plainSession}/complete`, { headers: S, data: { endShiftId: shift.id } })).status()).toBeLessThan(300)
+  // Cancel it (free window): a completed-but-uninvoiced session would block closing the shared shift in later specs.
+  expect((await request.post(`${API}/api/sessions/${plainSession}/cancel`, { headers: S, data: { endShiftId: shift.id, reason: 1, details: 'اختبار رفض الفيلم' } })).status()).toBeLessThan(300)
 
   // Play for a few seconds, switch to movie, a few more, finish, bill
   const s = await request.post(`${API}/api/sessions`, { headers: S, data: { shiftId: shift.id, deviceId: room.id, playType: 'Single' } })
