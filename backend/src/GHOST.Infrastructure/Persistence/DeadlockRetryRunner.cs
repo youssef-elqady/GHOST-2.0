@@ -30,7 +30,7 @@ public sealed class DeadlockRetryRunner : IDeadlockRetryRunner
             operation,
             async (_, ct) =>
             {
-                using var scope = _scopes.CreateScope();
+                await using var scope = _scopes.CreateAsyncScope();
                 return await work(scope.ServiceProvider.GetRequiredService<THandler>(), ct);
             },
             evt => RecordRetryAsync(evt, idempotencyKey),
@@ -43,7 +43,7 @@ public sealed class DeadlockRetryRunner : IDeadlockRetryRunner
             evt.Operation, evt.Attempt, evt.MaxAttempts, evt.ErrorNumber, evt.WaitMilliseconds, idempotencyKey);
         try
         {
-            using var scope = _scopes.CreateScope();
+            await using var scope = _scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<GHOSTDbContext>();
             db.AuditLogs.Add(AuditLog.Create(
                 actorType: "System",
