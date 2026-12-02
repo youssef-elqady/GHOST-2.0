@@ -9,10 +9,17 @@ name: Release package (Windows)
 # Manual run only. Nothing is published and no database is touched.
 
 on:
-  # Runs only when this file itself changes on the work branch (a workflow that is not on the default branch cannot be started by hand).
+  # Runs when anything that goes into the package changes on the work branch, and when
+  # this file changes (a workflow that is not on the default branch cannot be started by hand).
   push:
     branches: [wip/v2-features]
-    paths: ['.github/workflows/release-package.yml']
+    paths:
+      - '.github/workflows/release-package.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'deploy/**'
+      - 'scripts/release/**'
   workflow_dispatch:
     inputs:
       version:
