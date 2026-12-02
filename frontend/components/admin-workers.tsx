@@ -7,8 +7,9 @@ import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
+import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
-import { createWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
+import { createWorker, deactivateWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
@@ -33,6 +34,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const toast = useToast()
+  const confirm = useConfirm()
   const list = useLoad(() => getWorkerBalances(token, month), [month, tick, token])
   const m = (v: number) => formatCurrency(v, digits)
   useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(r.items) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
@@ -97,6 +99,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <input inputMode="numeric" dir="ltr" placeholder="أيام العمل في الشهر" value={days[w.workerId] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`أيام عمل ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
         </>}
+        {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'حذف', danger: true, confirmLabel: 'حذف', message: `حذف ${w.name} من القائمة؟` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
       </div>
       </div>}
     </div>))}

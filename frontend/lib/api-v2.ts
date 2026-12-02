@@ -47,6 +47,7 @@ export type WorkerBalance = { workerId: string; name: string; monthlySalary: num
 /** Admin only. balance = earned (monthly salary / 30 x shifts; 1 shift = 12 open cashier hours) minus withdrawn in that month. */
 export function getWorkerBalances(token: string, month: string) { return apiRequest<WorkerBalance[]>(`/api/workers/balances?month=${enc(month)}`, undefined, token) }
 export function setWorkerWage(token: string, workerId: string, input: { monthlySalary: number; effectiveFrom: string }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/wage`, put(input), token) }
+export function deactivateWorker(token: string, workerId: string) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/deactivate`, { method: 'POST' }, token) }
 export function setWorkerDays(token: string, workerId: string, input: { month: string; daysWorked: number }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/days`, put(input), token) }
 
 /* POS categories (tiles), ingredients and recipes. Written against the V2C backend; never run against a real server yet. */

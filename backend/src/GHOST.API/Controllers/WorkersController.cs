@@ -42,6 +42,16 @@ public sealed class WorkersController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
+    /// <summary>Admin only. Hides a person (a test entry, someone who left). Their history stays.</summary>
+    [HttpPost("api/workers/{workerId:guid}/deactivate")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Deactivate(Guid workerId, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _handler.DeactivateAsync(workerId, adminId, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
+    }
+
     [HttpPost("api/worker-withdrawals")]
     [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
     public async Task<IActionResult> Withdraw([FromBody] WithdrawalRequest request, CancellationToken ct)

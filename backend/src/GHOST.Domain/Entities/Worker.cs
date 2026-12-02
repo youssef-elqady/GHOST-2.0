@@ -34,4 +34,22 @@ public sealed class Worker : BaseEntity
             throw new BusinessRuleValidationException($"The worker name cannot exceed {MaxNameLength} characters.");
         return new Worker { Name = display, NormalizedName = folded, CreatedById = createdById, LinkedUserId = linkedUserId };
     }
+
+    /// <summary>Hides the person from every list. Nothing is deleted: wages, days and withdrawals stay. A cashier account is not deactivated here.</summary>
+    public void Deactivate()
+    {
+        if (LinkedUserId is not null)
+            throw new BusinessRuleValidationException("A person linked to a staff account cannot be removed here.");
+        if (!IsActive) return;
+        IsActive = false;
+        MarkAsUpdated();
+    }
+
+    /// <summary>Adding the same name again brings the hidden person back with their history.</summary>
+    public void Reactivate()
+    {
+        if (IsActive) return;
+        IsActive = true;
+        MarkAsUpdated();
+    }
 }

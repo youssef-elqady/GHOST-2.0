@@ -80,7 +80,18 @@ public sealed class WorkersHandler
         try { candidate = Worker.Create(name, actorUserId, linkedUserId); }
         catch (BusinessRuleValidationException ex) { return Result<WorkerDto>.Failure(ex.Message); }
         if (await _workers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } existing)
-            return Result<WorkerDto>.Success(new WorkerDto(existing.Id, existing.Name));
+        {
+            if (existing.IsActive)
+                return Result<WorkerDto>.Success(new WorkerDto(existing.Id, existing.Name));
+            // The name is unique even for a hidden person, so the same name brings them back instead of failing.
+            var hidden = await _workers.GetAsync(existing.Id, cancellationToken);
+            if (hidden is null)
+                return Result<WorkerDto>.Failure("Worker was not found.");
+            hidden.Reactivate();
+            _audit.Record(actorUserId, "Worker.Reactivated", "Worker", hidden.Id.ToString(), JsonSerializer.Serialize(new { hidden.Name }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<WorkerDto>.Success(new WorkerDto(hidden.Id, hidden.Name));
+        }
         try
         {
             await _workers.AddAsync(candidate, cancellationToken);
@@ -94,6 +105,21 @@ public sealed class WorkersHandler
             return Result<WorkerDto>.Failure("The worker could not be saved. Try again.");
         }
         return Result<WorkerDto>.Success(new WorkerDto(candidate.Id, candidate.Name));
+    }
+
+    /// <summary>Admin only. Hides a person from every list and from new withdrawals. History is kept. Not allowed for a cashier account.</summary>
+    public async Task<Result<bool>> DeactivateAsync(Guid workerId, Guid adminUserId, CancellationToken cancellationToken = default)
+    {
+        if (adminUserId == Guid.Empty)
+            return Result<bool>.Failure("The acting user is required.");
+        var worker = await _workers.GetAsync(workerId, cancellationToken);
+        if (worker is null || !worker.IsActive)
+            return Result<bool>.Failure("Worker was not found.");
+        try { worker.Deactivate(); }
+        catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+        _audit.Record(adminUserId, "Worker.Deactivated", "Worker", worker.Id.ToString(), JsonSerializer.Serialize(new { worker.Name }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<bool>.Success(true);
     }
 
     public async Task<Result<MyWorkerWithdrawalDto>> RecordWithdrawalAsync(RecordWorkerWithdrawalCommand command, CancellationToken cancellationToken = default)
