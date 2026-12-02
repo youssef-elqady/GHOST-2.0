@@ -1,36 +1,45 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getShiftReport } from '@/lib/ghost-api'
-import { summarizeCollections } from '@/lib/collections'
+import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d }
+const monthsAgo = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setDate(1); return d }
+const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01` }
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
 
 const OUT_LABELS: Record<string, string> = { withdrawals: 'مسحوبات العاملين', expenses: 'مصروفات', supplierPayments: 'دفعات موردين', stockPurchases: 'مشتريات مخزون', refunds: 'مرتجعات' }
+const GRANULARITY_LABELS: { key: PeriodGranularity; label: string }[] = [{ key: 'month', label: 'شهري' }, { key: 'quarter', label: 'ربع سنوي' }, { key: 'half', label: 'نصف سنوي' }]
 
-/** What came into the drawers and what went out in a period, from the recorded shifts. Read only. */
-export function AdminCollections({ token, digits }: Props) {
-  const [from, setFrom] = useState(() => localDay(daysAgo(29)))
+/** What came into the drawers and what went out, per period, from the recorded shifts. Read only. */
+export function AdminCollections({ token, digits, timezone }: Props) {
+  const [from, setFrom] = useState(() => localDay(monthsAgo(5)))
   const [to, setTo] = useState(() => localDay(new Date()))
+  const [granularity, setGranularity] = useState<PeriodGranularity>('month')
   const valid = !!from && !!to && to >= from
-  const state = useLoad(async () => (valid ? summarizeCollections(await getShiftReport(token, dayStart(from), dayEnd(to))) : null), [token, from, to])
+  const state = useLoad(async () => (valid ? await getShiftReport(token, dayStart(from), dayEnd(to)) : null), [token, from, to])
   const m = (v: number) => formatCurrency(v, digits)
-  const s = state.data
+  const s = useMemo(() => (state.data ? summarizeCollections(state.data) : null), [state.data])
+  const periods = useMemo(() => (state.data ? summarizeByPeriod(state.data, granularity, timezone || 'Africa/Cairo') : []), [state.data, granularity, timezone])
 
   return <div className="admin-page-content">
-    <PageHeader title="التحصيل" />
+    <PageHeader title="التحصيل" description="الفلوس اللي دخلت واللي خرجت، كل فترة لوحدها ومقارنة باللي قبلها. رصيد أول الشيفت فلوس منقولة، مش دخل." />
     <div className="admin-table-tools no-print">
-      <label>من<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من" /></label>
-      <label>إلى<input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى" /></label>
+      <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" /></label>
+      <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" /></label>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(2))); setTo(localDay(new Date())) }}>آخر 3 شهور</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(5))); setTo(localDay(new Date())) }}>آخر 6 شهور</button>
+      {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
     </div>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {s && <>
@@ -45,6 +54,29 @@ export function AdminCollections({ token, digits }: Props) {
         {s.debtPayments > 0 && <li><strong className="admin-mono">{m(s.debtPayments)}</strong><p>سداد ديون</p></li>}
         {s.outs.filter((o) => o.amount > 0).map((o) => <li key={o.key}><strong className="admin-mono">−{m(o.amount)}</strong><p>{OUT_LABELS[o.key]}</p></li>)}
       </ul>
+
+      <div className="admin-table-tools no-print" role="group" aria-label="تقسيم الفترات">
+        {GRANULARITY_LABELS.map((g) => <button key={g.key} type="button" className={granularity === g.key ? 'admin-secondary-button selected' : 'admin-secondary-button'} aria-pressed={granularity === g.key} onClick={() => setGranularity(g.key)}>{g.label}</button>)}
+      </div>
+      {periods.length === 0 ? <p>لا توجد شيفتات مسجلة في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="collections-periods">
+        <thead><tr>
+          <th scope="col">الفترة</th><th scope="col">المحصّل</th><th scope="col">مصروفات</th><th scope="col">مسحوبات العاملين</th>
+          <th scope="col">دفعات موردين</th><th scope="col">مشتريات مخزون</th><th scope="col">مرتجعات</th>
+          <th scope="col">الصافي</th><th scope="col">عن الفترة اللي قبلها</th>
+        </tr></thead>
+        <tbody>{periods.map((p) => <tr key={p.key}>
+          <td><strong>{p.label}</strong></td>
+          <td className="admin-mono">{m(p.collected)}</td>
+          <td className="admin-mono">{m(p.expenses)}</td>
+          <td className="admin-mono">{m(p.withdrawals)}</td>
+          <td className="admin-mono">{m(p.supplierPayments)}</td>
+          <td className="admin-mono">{m(p.stockPurchases)}</td>
+          <td className="admin-mono">{m(p.refunds)}</td>
+          <td className="admin-mono"><strong>{m(p.net)}</strong></td>
+          <td className="admin-mono" data-testid={`delta-${p.key}`}>{p.deltaVsPrevious === null ? '—' : <span style={{ color: p.deltaVsPrevious >= 0 ? 'var(--admin-green)' : '#b44b4b' }}>{p.deltaVsPrevious >= 0 ? '+' : '−'}{m(Math.abs(p.deltaVsPrevious))}</span>}</td>
+        </tr>)}</tbody>
+      </table></div>}
+      <p className="subheading">الشيفت بيتحسب في الفترة اللي اتفتح فيها بتوقيت المحل. الأرقام نقدية فعلية من دفتر الشيفتات: الديون مش دخل غير لما تتسدد.</p>
     </>}
   </div>
 }

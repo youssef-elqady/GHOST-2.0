@@ -22,3 +22,37 @@ test('empty period is all zeros', () => {
   const r = summarizeCollections([])
   assert.deepEqual([r.collected, r.totalOut, r.net, r.openDrawers], [0, 0, 0, 0])
 })
+
+test('periods: each month standalone, delta vs the previous month, venue timezone bucketing', async () => {
+  const { summarizeByPeriod } = await import('../lib/collections.ts')
+  const rows = summarizeByPeriod([
+    { ...shift({ salesCash: 100, expenses: 20 }), openedAt: '2026-11-10T10:00:00Z' },
+    { ...shift({ salesCash: 50 }), openedAt: '2026-11-20T10:00:00Z' },
+    // 2026-11-30 23:30 UTC is already December 1 in Cairo
+    { ...shift({ salesCash: 200, withdrawals: 40 }), openedAt: '2026-11-30T23:30:00Z' },
+  ], 'month', 'Africa/Cairo')
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].label, 'نوفمبر 2026')
+  assert.equal(rows[0].collected, 150)
+  assert.equal(rows[0].net, 130)
+  assert.equal(rows[0].deltaVsPrevious, null)
+  assert.equal(rows[1].label, 'ديسمبر 2026')
+  assert.equal(rows[1].collected, 200)
+  assert.equal(rows[1].withdrawals, 40)
+  assert.equal(rows[1].net, 160)
+  assert.equal(rows[1].deltaVsPrevious, 30)
+})
+
+test('periods: quarter and half-year buckets', async () => {
+  const { summarizeByPeriod, periodKeyOf } = await import('../lib/collections.ts')
+  assert.equal(periodKeyOf('2026-02-10T10:00:00Z', 'quarter', 'Africa/Cairo'), '2026-Q1')
+  assert.equal(periodKeyOf('2026-07-01T00:30:00Z', 'half', 'Africa/Cairo'), '2026-H2')
+  const rows = summarizeByPeriod([
+    { ...shift({ salesCash: 10 }), openedAt: '2026-01-15T10:00:00Z' },
+    { ...shift({ salesCash: 20 }), openedAt: '2026-03-15T10:00:00Z' },
+    { ...shift({ salesCash: 40 }), openedAt: '2026-05-15T10:00:00Z' },
+  ], 'quarter', 'Africa/Cairo')
+  assert.deepEqual(rows.map((r) => r.label), ['الربع 1 · 2026', 'الربع 2 · 2026'])
+  assert.equal(rows[0].collected, 30)
+  assert.equal(rows[1].deltaVsPrevious, 10)
+})

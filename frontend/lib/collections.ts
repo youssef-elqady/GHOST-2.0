@@ -41,3 +41,75 @@ export function summarizeCollections(shifts: CollectionShift[]): CollectionSumma
   const open = shifts.filter((s) => s.status === 'Open')
   return { collected, salesCash, debtPayments, outs, totalOut, net: sumMoney([collected, -totalOut]), openDrawers: sumMoney(open.map((s) => s.expectedCash)), openCount: open.length }
 }
+
+export type PeriodGranularity = 'month' | 'quarter' | 'half'
+
+export type CollectionPeriod = {
+  key: string
+  label: string
+  collected: number
+  expenses: number
+  withdrawals: number
+  supplierPayments: number
+  stockPurchases: number
+  refunds: number
+  net: number
+  deltaVsPrevious: number | null
+}
+
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+/** Which bucket a shift belongs to, in the venue's timezone: 2026-11, 2026-Q4 or 2026-H2. */
+export function periodKeyOf(openedAt: string, granularity: PeriodGranularity, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(new Date(openedAt))
+  const year = parts.find((p) => p.type === 'year')!.value
+  const month = Number(parts.find((p) => p.type === 'month')!.value)
+  if (granularity === 'quarter') return `${year}-Q${Math.floor((month - 1) / 3) + 1}`
+  if (granularity === 'half') return `${year}-H${month <= 6 ? 1 : 2}`
+  return `${year}-${String(month).padStart(2, '0')}`
+}
+
+function periodLabel(key: string): string {
+  const q = key.match(/^(\d{4})-Q([1-4])$/)
+  if (q) return `الربع ${q[2]} · ${q[1]}`
+  const h = key.match(/^(\d{4})-H([12])$/)
+  if (h) return `النصف ${h[2] === '1' ? 'الأول' : 'الثاني'} · ${h[1]}`
+  const m = key.match(/^(\d{4})-(\d{2})$/)
+  if (m) return `${MONTHS_AR[Number(m[2]) - 1]} ${m[1]}`
+  return key
+}
+
+/**
+ * The period record he asked for: each month (or quarter / half-year) standalone with what came in,
+ * each kind of out, the net, and how much the net moved against the period before it.
+ * A shift is counted in the period it opened (venue timezone). Opening cash is carried money, never income.
+ */
+export function summarizeByPeriod(
+  shifts: (CollectionShift & { openedAt: string })[],
+  granularity: PeriodGranularity,
+  timeZone: string
+): CollectionPeriod[] {
+  const buckets = new Map<string, CollectionShift[]>()
+  for (const s of shifts) {
+    const key = periodKeyOf(s.openedAt, granularity, timeZone)
+    buckets.set(key, [...(buckets.get(key) ?? []), s])
+  }
+  const periods = [...buckets.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, list]) => {
+    const c = summarizeCollections(list)
+    const out = (k: string) => c.outs.find((o) => o.key === k)?.amount ?? 0
+    return {
+      key,
+      label: periodLabel(key),
+      collected: c.collected,
+      expenses: out('expenses'),
+      withdrawals: out('withdrawals'),
+      supplierPayments: out('supplierPayments'),
+      stockPurchases: out('stockPurchases'),
+      refunds: out('refunds'),
+      net: c.net,
+      deltaVsPrevious: null as number | null,
+    }
+  })
+  for (let i = 1; i < periods.length; i++) periods[i].deltaVsPrevious = sumMoney([periods[i].net, -periods[i - 1].net])
+  return periods
+}
