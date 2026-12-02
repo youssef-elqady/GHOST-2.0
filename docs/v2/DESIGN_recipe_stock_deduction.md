@@ -160,3 +160,4 @@ T5. Whether the menu import (menu-import-draft-v3) should create ingredient prod
 - نقدي: comes out of the drawer (exists in code for Admin only). For staff it needs a decision: today the API forces credit for staff. Not changed without his OK.
 - Stock alerts: one small list, shown only when something is below zero: ingredient name, balance, one button "وارد" that opens the purchase form for that ingredient. Collapsed row, expand arrow, desktop only. Hidden when empty.
 - Mis-recorded expense: Admin reverses the expense (exists), then records the intake.
+- Ingredient price display (his Q1/Q7, Dec 2): on each ingredient row the admin sees BOTH the weighted-average cost and the last purchase price side by side (not only in the margin report). Admin-only edits the reference price. Needs a "last purchase price" value, taken from the latest stock receipt line (not stored on the product today: new read, design only).
