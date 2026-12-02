@@ -109,6 +109,8 @@ builder.Services.AddScoped<SessionLifecycleHandler>();
 builder.Services.AddScoped<TransferSessionHandler>();
 builder.Services.AddScoped<ChangePlayTypeHandler>();
 builder.Services.AddScoped<IShiftRepository, ShiftRepository>();
+builder.Services.AddScoped<ITreasuryRepository, TreasuryRepository>();
+builder.Services.AddScoped<TreasuryHandler>();
 builder.Services.AddScoped<ShiftCashHandler>();
 builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>();
 builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();

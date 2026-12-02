@@ -1,5 +1,11 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^The treasury does not hold enough cash/, 'الخزنة لا تحتوي على هذا المبلغ.'],
+  [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
+  [/^The collecting user is required/, 'البيانات ناقصة. أعد المحاولة.'],
+  [/^Collected amount must be greater than zero/, 'المبلغ يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
+  [/^A reason is required for OwnerCollection/, 'اكتب سبب التحصيل.'],
+  [/^This idempotency key was already used for a different cash movement/, 'تعذر تسجيل الحركة: أعد المحاولة من جديد.'],
   [/^A debt payment goes into your drawer/, 'سداد الدين يدخل درجك ويحتاج شيفتًا واحدًا مفتوحًا باسمك. افتح شيفتك أولًا.'],
   [/^A withdrawal comes out of your drawer/, 'السحب يخرج من درجك ويحتاج شيفتًا واحدًا مفتوحًا باسمك. افتح شيفتك أولًا.'],
   [/^A reversal cannot be reversed/, 'لا يمكن إلغاء إلغاء سابق.'],

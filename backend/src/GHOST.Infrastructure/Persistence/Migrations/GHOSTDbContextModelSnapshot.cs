@@ -2047,6 +2047,77 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.ToTable("SystemSettings", (string)null);
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.TreasuryDraw", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CollectedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectedById");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TreasuryDraws_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.ToTable("TreasuryDraws", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TreasuryDraws_Amount", "[Amount] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.TreasuryDrawPart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("DrawId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ShiftWasOpen")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DrawId");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("IX_TreasuryDrawParts_ShiftId");
+
+                    b.ToTable("TreasuryDrawParts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TreasuryDrawParts_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2972,6 +3043,30 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.TreasuryDraw", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CollectedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.TreasuryDrawPart", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.TreasuryDraw", null)
+                        .WithMany("Parts")
+                        .HasForeignKey("DrawId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Shift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -3147,6 +3242,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("GHOST.Domain.Entities.Stocktake", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.TreasuryDraw", b =>
+                {
+                    b.Navigation("Parts");
                 });
 #pragma warning restore 612, 618
         }
