@@ -161,3 +161,8 @@ T5. Whether the menu import (menu-import-draft-v3) should create ingredient prod
 - Stock alerts: one small list, shown only when something is below zero: ingredient name, balance, one button "وارد" that opens the purchase form for that ingredient. Collapsed row, expand arrow, desktop only. Hidden when empty.
 - Mis-recorded expense: Admin reverses the expense (exists), then records the intake.
 - Ingredient price display (his Q1/Q7, Dec 2): on each ingredient row the admin sees BOTH the weighted-average cost and the last purchase price side by side (not only in the margin report). Admin-only edits the reference price. Needs a "last purchase price" value, taken from the latest stock receipt line (not stored on the product today: new read, design only).
+
+## 14. Drink-margin report: revenue basis (his decision, Dec 2, design only)
+- Revenue and profit = cash actually collected (sale paid in cash/card, plus debt payments when collected). Discounted sale counts at the discounted price; special-price sale counts at the special price; debt counts when collected. Ingredient cost counts at the sale.
+- The report also shows: (1) uncollected debts, total still out; (2) for the chosen period, the number of discount operations and which cashier made each (Sale has DiscountAmount, DiscountReason, DiscountApprovedById; the cashier is the sale's staff user. Exists in data, not yet in any report).
+- Not built. The existing profit report keeps its current definition until he decides to change it.

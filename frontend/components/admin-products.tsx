@@ -14,7 +14,7 @@ import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -54,6 +54,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     if (!validNew) return
     if (await run(() => createProduct(token, { name: np.name.trim(), barcode: np.barcode.trim() || undefined, category: np.category.trim(), unit: np.unit.trim(), salePrice: Number(np.price), minStock: Number(np.minStock), trackStock: true }), 'تمت إضافة المنتج.')) setNp({ ...np, name: '', barcode: '', price: '' })
   }
+  const users = useLoad<Record<string, string>>(async () => { try { const r = await listUsers(token, { pageSize: 200 }); return Object.fromEntries(r.items.map((u) => [u.id, u.fullName || u.userName])) } catch { return {} } }, [token])
   const items = state.data ?? []
   const selected = items.find((p) => p.id === selectedId)
   return <div className="admin-page-content">
@@ -81,7 +82,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     {selected && <Drawer title={selected.name} onClose={() => { setSelectedId(null); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd>{formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}</dd></div></dl>
-      <DrawerMore><dl className="calm-detail-list"><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
+      <DrawerMore><dl className="calm-detail-list"><div><dt>أضافه</dt><dd data-testid="product-created-by">{selected.createdById ? (users.data?.[selected.createdById] ?? '—') : '—'}</dd></div><div><dt>تاريخ الإضافة</dt><dd data-testid="product-created-at">{selected.createdAt ? when(selected.createdAt, timezone) : '—'}</dd></div><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
         <div><dt>ربح القطعة</dt><dd data-testid="product-profit" className={selected.avgCost > 0 && selected.salePrice > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? formatCurrency(selected.salePrice - selected.avgCost, digits) : '—'}</dd></div>
         <div><dt>الهامش</dt><dd data-testid="product-margin" className={selected.avgCost > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? `${formatDigits(String(Math.round(((selected.salePrice - selected.avgCost) / selected.salePrice) * 10000) / 100), digits)}%` : '—'}</dd></div>
         <div><dt>سعر الستاف</dt><dd data-testid="product-staff-price" className={selected.staffPrice != null && selected.avgCost > 0 && selected.staffPrice < selected.avgCost ? 'calm-danger' : ''}>{selected.staffPrice != null ? formatCurrency(selected.staffPrice, digits) : '—'}</dd></div>

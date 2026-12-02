@@ -37,7 +37,9 @@ public sealed record ProductDto(
     string Status,
     string StockLevel,
     bool TrackStock,
-    decimal? StaffPrice = null)
+    decimal? StaffPrice = null,
+    Guid? CreatedById = null,
+    DateTimeOffset? CreatedAt = null)
 {
     /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
     public ProductDto ForCaller(bool isAdmin) => isAdmin ? this : this with { AvgCost = 0m };
@@ -131,7 +133,11 @@ public sealed class InventoryHandler
                 "Product.Created",
                 "Product",
                 product.Id.ToString(),
-                JsonSerializer.Serialize(new { product.Name, product.Barcode, status = product.Status.ToString() }));
+                JsonSerializer.Serialize(new
+                {
+                    product.Name, product.Barcode, status = product.Status.ToString(),
+                    product.Category, product.Unit, product.TrackStock, price = product.SalePrice
+                }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<ProductDto>.Success(ToDto(product));
@@ -331,7 +337,7 @@ public sealed class InventoryHandler
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Name, p.Barcode, p.Sku, p.Category, p.Unit, p.SalePrice, p.AvgCost,
         p.StockQuantity, p.MinStock, p.WarningStock, p.Status.ToString(), p.StockLevel.ToString(),
-        p.TrackStock, p.StaffPrice);
+        p.TrackStock, p.StaffPrice, p.CreatedById, p.CreatedAt);
 
     private static StockMovementDto ToDto(StockMovement m) => new(
         m.Id, m.Type.ToString(), m.QtyDelta, m.UnitCost, m.BalanceAfter, m.ShiftId, m.UserId,
