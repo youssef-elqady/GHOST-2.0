@@ -359,11 +359,21 @@ function cascadeFromOtherRole(bounds) {
   if (!other) return bounds
   const area = screen.getPrimaryDisplay().workArea
   const step = 34
-  return {
-    ...bounds,
-    x: Math.min(bounds.x + step, area.x + area.width - bounds.width),
-    y: Math.min(bounds.y + step, area.y + area.height - bounds.height)
+  const right = area.x + area.width
+  const bottom = area.y + area.height
+  let { x, y, width, height } = { ...bounds, x: bounds.x + step, y: bounds.y + step }
+  // A full-size window on a small screen leaves no room for the offset, so both
+  // windows would land on top of each other. Give back exactly the room the
+  // offset needs instead, and drop the offset when that would go too small.
+  if (x + width > right) {
+    if (right - x >= 1024) width = right - x
+    else x = Math.max(area.x, right - width)
   }
+  if (y + height > bottom) {
+    if (bottom - y >= 680) height = bottom - y
+    else y = Math.max(area.y, bottom - height)
+  }
+  return { ...bounds, x, y, width, height }
 }
 
 function createRoleWindow(role) {
