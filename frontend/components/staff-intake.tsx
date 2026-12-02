@@ -93,6 +93,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       setError(`تكلفة الوحدة (${money(c)}) أعلى من أو تساوي سعر البيع (${money(picked.salePrice)}). راجع الرقم، وإن كان صحيحًا اضغط تسجيل مرة ثانية.`)
       return
     }
+    if (payMode === 'credit' && !supplier.trim()) { setError('اكتب اسم المورد للشراء الآجل (إجباري).'); return }
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {
@@ -150,7 +151,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
         <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
         <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option></select></label>
-        <label>اسم المورد (اختياري)<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
+        <label>{payMode === 'credit' ? 'اسم المورد (إجباري)' : 'اسم المورد (اختياري)'}<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
           <datalist id="intake-supplier-names">{supplierNames.map((name) => <option key={name} value={name} />)}</datalist>
           <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ، اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>
         </label>

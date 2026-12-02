@@ -45,11 +45,15 @@ public sealed class StockReceiptsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
             return BadRequest(new { error = "An idempotency key is required for a stock receipt." });
 
+        // A credit purchase is owed to a named supplier: no blank name, no placeholder.
+        var onCredit = request.OnCredit ?? !_currentUser.IsAdmin;
+        if (onCredit && string.IsNullOrWhiteSpace(request.SupplierName))
+            return BadRequest(new { error = "A credit purchase needs a supplier name." });
+
         var command = new CreateReceiptCommand(
                 request.ShiftId,
                 actorId,
-                // A payable needs a supplier name to appear on a supplier's account.
-                !_currentUser.IsAdmin && string.IsNullOrWhiteSpace(request.SupplierName) ? "بدون مورد" : request.SupplierName,
+                request.SupplierName,
                 (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate)).ToList(),
                 request.InvoiceReference,
                 request.Notes,
@@ -57,7 +61,7 @@ public sealed class StockReceiptsController : ControllerBase
                 // Payment mode is explicit. A client that sends nothing keeps the old behaviour: staff on credit (owed on the
                 // supplier's account, nothing leaves the drawer), admin paid in cash. Staff may choose cash from the drawer
                 // (decision 2 Dec); the item is always a chosen product, never a free-text expense.
-                request.OnCredit ?? !_currentUser.IsAdmin);
+                onCredit);
 
         GHOST.Application.Common.Result.Result<ReceiptDto> result;
         try

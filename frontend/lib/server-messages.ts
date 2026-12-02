@@ -76,6 +76,7 @@ const RULES: [RegExp, string][] = [
   [/^Quantity must be/, 'الكمية يجب أن تكون عددًا صحيحًا بين 1 و1000.'],
   [/^An invoice needs at least one item/, 'أضف منتجًا واحدًا على الأقل للفاتورة.'],
   [/^Each product can appear only once/, 'كل منتج يظهر مرة واحدة فقط. زد الكمية بدل تكراره.'],
+  [/^A credit purchase needs a supplier name/, 'الشراء الآجل لازم له اسم مورد.'],
   [/^A receipt needs at least one item/, 'أضف منتجًا واحدًا على الأقل للتوريد.'],
   [/^A reason is required|^A correction reason is required|^A refund reason is required|^A rejection reason is required|^A discount reason is required|^Cancellation reason is required/, 'اكتب السبب أولًا.'],
   [/^Only an Admin can/, 'هذا الإجراء للمدير فقط.'],
