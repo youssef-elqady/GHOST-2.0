@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { reconciliation } from '@/lib/reconciliation'
-import { cashCategoryLabel, cashDirectionLabel, cashTypeLabel } from '@/lib/labels'
+import { cashCategoryLabel, cashReasonLabel, cashDirectionLabel, cashTypeLabel } from '@/lib/labels'
 import { PageHeader } from '@/components/ui/page-header'
 import { formatCurrency, formatDigits, zonedMidnight, type DigitMode } from '@/lib/admin-format'
 import { getAttendanceShifts } from '@/lib/api-attendance'
@@ -119,7 +119,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
       <h2>حركات الخزينة</h2>
       {cash.entries.length === 0 ? <p>لا توجد حركات على الخزينة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الاتجاه</th><th scope="col">المبلغ</th><th scope="col">التصنيف</th><th scope="col">السبب</th></tr></thead>
-        <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{cashTypeLabel(e.type)}</td><td>{cashDirectionLabel(e.direction)}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{cashCategoryLabel(e.category)}</td><td>{e.reason ?? '—'}</td></tr>)}</tbody>
+        <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{cashTypeLabel(e.type)}</td><td>{cashDirectionLabel(e.direction)}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{cashCategoryLabel(e.category)}</td><td>{cashReasonLabel(e.reason)}</td></tr>)}</tbody>
       </table></div>}
     </>}
   </div>

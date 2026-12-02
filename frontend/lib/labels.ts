@@ -38,7 +38,7 @@ export const categoryLabel = (category: string) => category.split(/\s+/).map((w)
 export const ALL_AUDIT_KEYS = Object.keys(AUDIT)
 const CASH_TYPE: Record<string, string> = { OpeningBalance: 'رصيد افتتاحي', SaleCash: 'بيع نقدي', Expense: 'مصروف', Withdrawal: 'سحب من الدرج', StockPurchase: 'شراء مخزون', StockPurchaseReversal: 'عكس شراء مخزون', HandoverOut: 'تسليم شيفت', HandoverIn: 'استلام شيفت', Refund: 'استرداد', Adjustment: 'تسوية', SupplierPayment: 'دفعة مورد', DebtPayment: 'سداد دين' }
 const CASH_DIRECTION: Record<string, string> = { In: 'داخل', Out: 'خارج' }
-const CASH_CATEGORY: Record<string, string> = { Advance: 'سلفة', Other: 'أخرى' }
+const CASH_CATEGORY: Record<string, string> = { Advance: 'سلفة', Other: 'أخرى', Debt: 'سداد دين', Refund: 'استرداد', Sale: 'بيع', StockPurchase: 'شراء مخزون', StockPurchaseReversal: 'عكس شراء مخزون', WorkerWithdrawal: 'سحب عامل', WorkerWithdrawalReversal: 'عكس سحب عامل' }
 export const cashTypeLabel = (t: string) => CASH_TYPE[t] ?? t
 export const cashDirectionLabel = (d: string) => CASH_DIRECTION[d] ?? d
 export const cashCategoryLabel = (c: string | null | undefined) => (c ? (CASH_CATEGORY[c] ?? c) : '—')
@@ -55,3 +55,16 @@ const MOVEMENT_AR: Record<string, string> = {
   PurchaseReversal: 'عكس توريد', IntakeCorrection: 'تصحيح توريد', StaffConsumption: 'استهلاك موظف', StaffConsumptionReversal: 'عكس استهلاك موظف',
 }
 export const stockMovementLabel = (type: string) => MOVEMENT_AR[type] ?? 'حركة مخزون'
+
+/** Cash-entry reason: the server writes a few English phrases; invoice numbers and typed Arabic text pass through. */
+export const cashReasonLabel = (r: string | null | undefined) => {
+  if (!r) return '—'
+  if (r === 'Stock receipt') return 'إيصال مخزون'
+  let m = /^Sale (.+)$/.exec(r)
+  if (m) return `بيع ${m[1]}`
+  m = /^Receipt rejected: (.*)$/.exec(r)
+  if (m) return `رفض إيصال: ${m[1]}`
+  m = /^Refund of (\S+): (.*)$/.exec(r)
+  if (m) return `استرداد ${m[1]}: ${m[2]}`
+  return r
+}
