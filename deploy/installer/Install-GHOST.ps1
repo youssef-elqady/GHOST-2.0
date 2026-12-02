@@ -1,7 +1,7 @@
-<#
+﻿<#
  GHOST production installer for ONE Windows PC (localhost only). Run via Install-GHOST.cmd (right click, Run as administrator).
  Safe by design:
-   * never touches an existing database: if the database name already exists it stops (see -UseExistingDatabase)
+   * never touches an existing database: an upgrade reuses it read-only, and a database that is not part of an existing GHOST install stops the installer (see -UseExistingDatabase)
    * creates a NEW empty database only after you type the confirmation phrase
    * never opens a network port: API and screen listen on this PC only
  Re-running is safe: files and services are refreshed, secrets and data are kept.
@@ -34,6 +34,9 @@ try {
   foreach ($f in 'api\GHOST.API.exe','frontend\node.exe','frontend\server.js','migrations\ghost-migrate.exe','bootstrap\GHOST.Bootstrap.exe','seed\GHOST.Seed.exe','seed\venue-seed.json') {
     if (-not (Test-Path (Join-Path $pkg $f))) { Fail "The package is incomplete: $f is missing. Copy the whole GHOST folder again." }
   }
+  # The desktop app is optional so an older package still installs (it then opens in the browser).
+  $hasDesktop = Test-Path (Join-Path $pkg 'desktop\GHOST.exe')
+  if (-not $hasDesktop) { Write-Host 'WARNING: desktop\GHOST.exe is not in this package. GHOST will open in Chrome or Edge instead of the desktop app.' -ForegroundColor Yellow }
   # Verify the package was not damaged in copying.
   $sums = Join-Path $pkg 'SHA256SUMS.txt'
   if (Test-Path $sums) {
@@ -77,9 +80,9 @@ try {
   $server = if ($SqlInstance -eq 'MSSQLSERVER') { '(local)' } else { "(local)\$SqlInstance" }
   Write-Host "Using SQL Server: $server"
 
-  function Invoke-Sql([string]$db, [string]$sql, [switch]$Scalar) {
+  function Invoke-Sql([string]$db, [string]$sql, [switch]$Scalar, [int]$TimeoutSeconds = 300) {
     $cn = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Database=$db;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15"
-    $cn.Open(); try { $cmd = $cn.CreateCommand(); $cmd.CommandText = $sql; $cmd.CommandTimeout = 300; if ($Scalar) { $cmd.ExecuteScalar() } else { [void]$cmd.ExecuteNonQuery() } } finally { $cn.Close() }
+    $cn.Open(); try { $cmd = $cn.CreateCommand(); $cmd.CommandText = $sql; $cmd.CommandTimeout = $TimeoutSeconds; if ($Scalar) { $cmd.ExecuteScalar() } else { [void]$cmd.ExecuteNonQuery() } } finally { $cn.Close() }
   }
   try { $edition = Invoke-Sql 'master' "SELECT CAST(SERVERPROPERTY('Edition') AS nvarchar(200))" -Scalar } catch { Fail "Cannot connect to $server as the current Windows user: $($_.Exception.Message)" }
   Write-Host "SQL Server edition: $edition"
@@ -88,7 +91,19 @@ try {
   if ($DatabaseName -notmatch '^[A-Za-z0-9_]{1,40}$') { Fail 'Database name may contain only letters, digits and underscore.' }
   $exists = [int](Invoke-Sql 'master' "SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'" -Scalar) -gt 0
   $connStr = "Server=$server;Database=$DatabaseName;Integrated Security=True;TrustServerCertificate=True"
-  if ($exists -and -not $UseExistingDatabase) { Fail "Database '$DatabaseName' already exists. The installer will NOT touch an existing database. If it is the right one and already prepared, run again with -UseExistingDatabase. Otherwise choose another -DatabaseName." }
+  # An upgrade is an existing GHOST install on this PC pointing at this database: replace the program, keep everything else.
+  $isUpgrade = $exists -and (Test-Path (Join-Path (Join-Path $InstallDir 'app') 'api\GHOST.API.exe'))
+  $freshInstall = $false
+  if ($exists -and -not $UseExistingDatabase) {
+    if ($isUpgrade) {
+      Write-Host "Found an existing GHOST installation in $InstallDir using the database '$DatabaseName'."
+      Write-Host 'UPGRADE: the program files are replaced. The database, its data, the users and the backups are NOT touched.'
+      Write-Host 'No schema change and no starting data are applied by an upgrade.'
+      $UseExistingDatabase = $true
+    } else {
+      Fail "Database '$DatabaseName' already exists and there is no GHOST installation in $InstallDir using it. The installer will NOT touch an existing database. If it is the right one and already prepared, run again with -UseExistingDatabase. Otherwise choose another -DatabaseName."
+    }
+  }
   if (-not $exists) {
     if ($UseExistingDatabase) { Fail "-UseExistingDatabase was given but '$DatabaseName' does not exist." }
     Write-Host "A NEW empty database named '$DatabaseName' will be created on $server."
@@ -98,16 +113,47 @@ try {
     Write-Host 'Database created. Applying the GHOST schema...'
     & (Join-Path $pkg 'migrations\ghost-migrate.exe') --connection $connStr
     if ($LASTEXITCODE -ne 0) { Fail 'Schema setup failed. The new empty database was left in place for inspection (it holds no business data).' }
+    $freshInstall = $true
   } else { Write-Host "Using the existing database '$DatabaseName' as is. No schema change is made. If /health/ready says migrations are pending, apply them yourself after your approval." }
+
+  # Safety copy of the database BEFORE anything is stopped or replaced. If it cannot be made and verified, the installer stops and nothing has changed.
+  # Written to the SQL Server default backup folder: the SQL Server service account is always allowed to write there.
+  if ($exists -and -not $freshInstall) {
+    Step '3b/9 Safety backup of the database (before any change)'
+    try {
+      $bakDir = [string](Invoke-Sql 'master' "SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(500))" -Scalar)
+      if ([string]::IsNullOrWhiteSpace($bakDir)) { Fail 'Could not find the SQL Server backup folder, so no safety backup was made. Nothing was changed.' }
+      $bakFile = Join-Path $bakDir ("{0}_before-upgrade_{1}.bak" -f $DatabaseName, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+      Write-Host "Backing up '$DatabaseName' to $bakFile (this can take a few minutes)..."
+      Invoke-Sql 'master' "BACKUP DATABASE [$DatabaseName] TO DISK = N'$($bakFile.Replace("'","''"))' WITH CHECKSUM, INIT, STATS = 10" -TimeoutSeconds 3600
+      Invoke-Sql 'master' "RESTORE VERIFYONLY FROM DISK = N'$($bakFile.Replace("'","''"))' WITH CHECKSUM" -TimeoutSeconds 3600
+      Write-Host "Safety backup made and verified: $bakFile" -ForegroundColor Green
+    } catch {
+      Fail "The safety backup of '$DatabaseName' FAILED, so the installer stopped before changing anything. Reason: $($_.Exception.Message)"
+    }
+  }
 
   Step '4/9 Copying program files'
   $app = Join-Path $InstallDir 'app'
   foreach ($s in 'GHOST API','GHOST Frontend') { if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue } }
   Stop-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
+  if ($isUpgrade -and (Test-Path $app)) {
+    $prev = Join-Path $InstallDir 'app-previous'
+    try {
+      if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
+      Rename-Item $app $prev
+      Write-Host "The previous version was kept in $prev (delete it once the upgrade is checked)."
+    } catch {
+      Write-Host "Could not keep the previous version ($($_.Exception.Message)). The program files are replaced in place." -ForegroundColor Yellow
+    }
+  }
   New-Item -ItemType Directory -Force $app | Out-Null
-  foreach ($d in 'api','frontend','bootstrap','migrations','installer','seed') {
+  $dirs = @('api','frontend','bootstrap','migrations','installer','seed')
+  if ($hasDesktop) { $dirs += 'desktop' }
+  foreach ($d in $dirs) {
     $dst = Join-Path $app $d
     if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
     Copy-Item (Join-Path $pkg $d) $dst -Recurse
@@ -137,7 +183,7 @@ try {
   $envList = @('ASPNETCORE_ENVIRONMENT=Production','ASPNETCORE_URLS=http://localhost:5153',
     "ConnectionStrings__DefaultConnection=$connStr",
     'Authentication__Jwt__Issuer=ghost-local','Authentication__Jwt__Audience=ghost-local',"Authentication__Jwt__SigningKey=$jwtKey",'Authentication__Jwt__AccessTokenLifetimeMinutes=10',
-    'Authentication__RefreshToken__AllowedOrigins__0=http://localhost:3000',
+    'Authentication__RefreshToken__AllowedOrigins__0=http://localhost:3000','Authentication__RefreshToken__AllowedOrigins__1=http://127.0.0.1:3000',
     "Logging__File__Directory=$logDir",
     'Backup__Enabled=true',"Backup__Directory=$DataBackupDir",'Backup__RetentionCount=7','Backup__DailyAt=03:00','Backup__BackupOnShiftClose=true')
   if ($ExternalBackupDir) { $envList += "Backup__ExternalDirectory=$ExternalBackupDir", "Backup__ExternalDriveMarker=$((Split-Path -Qualifier $ExternalBackupDir) + '\.ghost-backup-drive')" }
@@ -154,16 +200,27 @@ try {
   Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
 
   Step '8/9 Desktop shortcut'
-  $browser = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-  if (-not $browser) { Write-Host 'WARNING: Edge or Chrome was not found. GHOST needs Chrome or Edge.' -ForegroundColor Yellow }
+  if ($hasDesktop) {
+    $exe = Join-Path $app 'desktop\GHOST.exe'
+    $target = $exe; $arguments = ''; $workdir = (Join-Path $app 'desktop'); $icon = "$exe,0"
+  } else {
+    $browser = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $browser) { Write-Host 'WARNING: Edge or Chrome was not found. GHOST needs Chrome or Edge.' -ForegroundColor Yellow }
+    $target = 'powershell.exe'; $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Open-GHOST.ps1`""; $workdir = $app; $icon = ''
+  }
   $wsh = New-Object -ComObject WScript.Shell
   $lnk = $wsh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'GHOST.lnk'))
-  $lnk.TargetPath = 'powershell.exe'
-  $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Open-GHOST.ps1`""
-  $lnk.WorkingDirectory = $app; $lnk.Description = 'Open GHOST'; $lnk.Save()
+  $lnk.TargetPath = $target
+  $lnk.Arguments = $arguments
+  $lnk.WorkingDirectory = $workdir
+  $lnk.Description = 'Open GHOST'
+  if ($icon) { $lnk.IconLocation = $icon }
+  $lnk.Save()
   if (-not $NoAutoOpen) {
     $startup = Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk'
-    $l2 = $wsh.CreateShortcut($startup); $l2.TargetPath = 'powershell.exe'; $l2.Arguments = $lnk.Arguments; $l2.Save()
+    $l2 = $wsh.CreateShortcut($startup); $l2.TargetPath = $target; $l2.Arguments = $arguments; $l2.WorkingDirectory = $workdir
+    if ($icon) { $l2.IconLocation = $icon }
+    $l2.Save()
   }
 
   Step '9/9 Starting and checking'
@@ -174,10 +231,17 @@ try {
     try { $r = Invoke-RestMethod -Uri 'http://localhost:5153/health/ready' -TimeoutSec 5; if ($r.status -eq 'Ready') { $ready = $true; break } } catch { }
     Start-Sleep 3
   }
-  if ($ready) { Write-Host 'API is READY (database reachable, schema up to date).' -ForegroundColor Green }
-  else { Write-Host 'API is NOT ready. Run Check-GHOST.ps1 and read the log in C:\GHOST\logs.' -ForegroundColor Yellow }
+  if ($ready) {
+    Write-Host 'API is READY (database reachable, schema up to date).' -ForegroundColor Green
+    if ($isUpgrade) { Write-Host 'Upgrade finished. The database, its data, the users and the backups were not changed.' -ForegroundColor Green }
+  } else {
+    Write-Host 'API is NOT ready. Run Check-GHOST.ps1 and read the log in C:\GHOST\logs.' -ForegroundColor Yellow
+    if ($isUpgrade) {
+      Write-Host 'An upgrade never applies schema changes by itself. Open http://localhost:5153/health/ready: if it reports pending migrations, they stay unapplied until the owner approves applying them.' -ForegroundColor Yellow
+    }
+  }
 
-  if ($ready -and -not $UseExistingDatabase) {
+  if ($ready -and $freshInstall) {
     $hasAdmin = $false
     Write-Host ''
     $a = Read-Host 'Create the first Admin account now? (y/N)'
@@ -213,6 +277,7 @@ try {
     }
   }
   Write-Host ''
-  Write-Host 'Done. Use the GHOST icon on the Desktop (Chrome or Edge). Logs: C:\GHOST\logs. Backups: ' $DataBackupDir -ForegroundColor Green
+  $how = if ($hasDesktop) { 'the GHOST app' } else { 'Chrome or Edge' }
+  Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: C:\GHOST\logs. Backups: $DataBackupDir" -ForegroundColor Green
 } catch { Write-Host ("STOPPED: " + $_.Exception.Message) -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
 try { Stop-Transcript | Out-Null } catch {}

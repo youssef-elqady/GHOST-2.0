@@ -7,6 +7,7 @@ Stop-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName 'GHOST Frontend' -Confirm:$false -ErrorAction SilentlyContinue
 if (Get-Service 'GHOST API' -ErrorAction SilentlyContinue) { Stop-Service 'GHOST API' -Force; & sc.exe delete 'GHOST API' | Out-Null }
 Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
+Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
 Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'GHOST.lnk') -ErrorAction SilentlyContinue
 Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonStartup')) 'GHOST.lnk') -ErrorAction SilentlyContinue
 Write-Host 'Services, task and shortcuts removed.'

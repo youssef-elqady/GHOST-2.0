@@ -8,6 +8,9 @@ Line 'Screen startup task' ($null -ne $t) ($t.State)
 try { $l = Invoke-RestMethod 'http://localhost:5153/health/live' -TimeoutSec 5; Line 'API alive' $true '' } catch { Line 'API alive' $false $_.Exception.Message }
 try { $r = Invoke-RestMethod 'http://localhost:5153/health/ready' -TimeoutSec 5; Line 'Database and schema ready' ($r.status -eq 'Ready') ($r | ConvertTo-Json -Compress) } catch { Line 'Database and schema ready' $false 'not ready (database down or schema not current)' }
 try { Invoke-WebRequest 'http://localhost:3000' -UseBasicParsing -TimeoutSec 5 | Out-Null; Line 'Screen answers' $true '' } catch { Line 'Screen answers' $false $_.Exception.Message }
+$desktopExe = 'C:\GHOST\app\desktop\GHOST.exe'
+$hasDesktop = Test-Path $desktopExe
+Line 'Desktop app' $hasDesktop $(if ($hasDesktop) { 'GHOST.exe' } else { 'not installed (browser version)' })
 $listen = Get-NetTCPConnection -State Listen -LocalPort 5153,3000 -ErrorAction SilentlyContinue
 $wide = $listen | Where-Object { $_.LocalAddress -notin '127.0.0.1','::1' }
 Line 'Listening on this PC only' (-not $wide) (($listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) -join ', ')

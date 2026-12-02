@@ -1,0 +1,99 @@
+name: Release package (Windows)
+
+# Builds the whole offline GHOST package in one artifact:
+#   api (self-contained win-x64) + bootstrap + migration bundle +
+#   frontend (Next standalone + node.exe) + desktop app (Electron window) +
+#   installer scripts + docs + SHA256SUMS
+# Manual run only. Nothing is published and no database is touched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version label (default: date + short SHA)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop app (Electron, Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Build the desktop app (unpacked, for the installer)
+        run: npx electron-builder --win --x64 --dir --config electron-builder.yml
+        env:
+          EP_GH_IGNORE_TIME: 'true'
+      - name: Check the exe exists
+        run: |
+          if (-not (Test-Path 'dist/win-unpacked/GHOST.exe')) { throw 'GHOST.exe was not built' }
+          Get-ChildItem dist/win-unpacked | Select-Object Name, Length | Format-Table
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghost-desktop-unpacked
+          path: desktop/dist/win-unpacked
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    name: Release package
+    needs: desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Tools
+        run: |
+          dotnet tool install --global dotnet-ef
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-desktop-unpacked
+          path: desktop/dist/win-unpacked
+
+      - name: Build the package
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then VERSION="$(date +%Y%m%d)-${GITHUB_SHA::7}"; fi
+          echo "Building GHOST-Release-$VERSION"
+          bash scripts/release/build-release.sh "$VERSION"
+
+      - name: Show the package
+        run: |
+          ls -lh dist/*.zip
+          unzip -l dist/GHOST-Release-*.zip | grep -E 'desktop/GHOST.exe|installer/Install-GHOST.cmd|frontend/server.js|api/GHOST.API.exe|migrations/ghost-migrate.exe' || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOST-Release
+          path: dist/GHOST-Release-*.zip
+          if-no-files-found: error
+          retention-days: 14

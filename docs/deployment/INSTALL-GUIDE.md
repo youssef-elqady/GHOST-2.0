@@ -4,7 +4,7 @@
 STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) but the install, restart, power-cut and restore steps must pass the clean-machine checklist (CLEAN-MACHINE-TEST-CHECKLIST.md) before GHOST is used for real work.
 
 ## Before you start
-- Windows 10 or 11, 64-bit, 5 GB free, administrator rights, Edge or Chrome installed.
+- Windows 10 or 11, 64-bit, 5 GB free, administrator rights. Edge or Chrome is only needed if the package has no desktop app (the package now installs GHOST as a Windows app and opens it directly).
 - The GHOST release folder (copied to the PC; do not move files out of it).
 - If the PC has no SQL Server: the Microsoft SQL Server Express installer (SQLEXPR_x64_ENU.exe), copied into the `prereq` folder of the release. No internet is needed on the PC after that.
 - Optional: the external backup drive.
@@ -15,7 +15,14 @@ STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) 
    - With a backup drive: open PowerShell as administrator in the `installer` folder and run `.\Install-GHOST.ps1 -ExternalBackupDir E:\GhostBackups -ExternalDriveId <id>`.
 3. The installer checks the PC, verifies the files, installs SQL Server Express if needed (10 to 20 minutes), then asks you to type `CREATE GHOST` to make a NEW empty database. If a database named GHOST already exists it stops and changes nothing.
 4. When it says the API is READY, answer `y` to create the first Admin account and follow the prompts (it asks you to type a confirmation phrase and a password).
-5. Use the GHOST icon on the Desktop. GHOST also opens by itself when a user signs in to Windows.
+5. Use the GHOST icon on the Desktop: it opens the GHOST window (Staff or Admin). GHOST also opens by itself when a user signs in to Windows.
+
+## Upgrade (a newer package on a PC that already runs GHOST)
+1. Copy the new release folder to the PC (anywhere; do not move files out of it).
+2. Right click `installer\Install-GHOST.cmd`, Run as administrator. It finds the existing installation and its database and prints UPGRADE.
+3. It stops the services, moves the old program to `C:\GHOST\app-previous`, copies the new files and starts the services. The database, its data, the users and the backups are not touched: no database question, no schema change, no starting data.
+4. Run `Check-GHOST.ps1`. If `/health/ready` reports pending migrations, apply them only with the owner's written approval.
+5. Once the upgrade is checked, delete `C:\GHOST\app-previous`.
 
 ## Check
 Run `installer\Check-GHOST.ps1` in PowerShell: every line must say OK, including "Listening on this PC only".
