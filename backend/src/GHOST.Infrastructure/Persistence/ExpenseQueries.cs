@@ -113,9 +113,10 @@ public sealed class ExpenseQueries : IExpenseQueries
             r.Quantity,
             r.UnitPrice,
             r.IsReversal ? -r.Amount : r.Amount,
-            r.IsReversal)).ToList();
+            r.IsReversal,
+            r.IsReversal ? -r.Cost : r.Cost)).ToList();
 
-        return new ConsumptionPage(items, items.Sum(i => i.Amount));
+        return new ConsumptionPage(items, items.Sum(i => i.Amount), items.Sum(i => i.Cost));
     }
 
     public async Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)

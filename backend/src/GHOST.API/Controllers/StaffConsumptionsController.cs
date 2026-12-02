@@ -43,8 +43,9 @@ public sealed class StaffConsumptionsController : ControllerBase
             new RecordConsumptionCommand(actorId, staffUserId, request.ProductId, request.Quantity, null, request.Note),
             cancellationToken);
 
+        // The shop's cost is for the Admin only.
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
+            ? StatusCode(StatusCodes.Status201Created, _currentUser.IsAdmin ? result.Value : result.Value! with { Cost = 0m })
             : BadRequest(new { error = result.Error });
     }
 
@@ -60,7 +61,11 @@ public sealed class StaffConsumptionsController : ControllerBase
         if (end <= start)
             return BadRequest(new { error = "The end of the range must be after its start." });
 
-        return Ok(await _queries.GetConsumptionsAsync(start, end, _currentUser.IsAdmin ? null : actorId, cancellationToken));
+        var page = await _queries.GetConsumptionsAsync(start, end, _currentUser.IsAdmin ? null : actorId, cancellationToken);
+        // The shop's cost is for the Admin only: staff get the same list with the cost blanked.
+        if (!_currentUser.IsAdmin)
+            page = new GHOST.Application.Expenses.ConsumptionPage(page.Items.Select(i => i with { Cost = 0m }).ToList(), page.Total, 0m);
+        return Ok(page);
     }
 
     [HttpPost("{id:guid}/reverse")]

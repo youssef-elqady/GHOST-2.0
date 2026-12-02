@@ -280,7 +280,7 @@ export function AdminExpenses({ token, digits }: Props) {
       {(d?.taken.items.length ?? 0) === 0 ? <p>لم يأخذ أحد شيئاً في هذه الفترة.</p> : (
         <div className="admin-table-scroll">
           <table className="admin-data-table" data-testid="consumption-rows">
-            <thead><tr><th scope="col">التاريخ</th><th scope="col">الموظف</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المبلغ</th><th scope="col" /></tr></thead>
+            <thead><tr><th scope="col">التاريخ</th><th scope="col">الموظف</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المبلغ</th><th scope="col">التكلفة علينا</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.taken.items.map((row) => <tr key={row.id}>
                 <td>{new Date(row.takenAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
@@ -289,13 +289,14 @@ export function AdminExpenses({ token, digits }: Props) {
                 <td className="admin-mono">{n(row.quantity)}</td>
                 <td className="admin-mono">{m(row.unitPrice)}</td>
                 <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
+                <td className="admin-mono" style={row.cost < 0 ? { color: '#b44b4b' } : undefined}>{m(row.cost)}</td>
                 <td>{row.isReversal ? 'عكس' : <button type="button" onClick={async () => { const done = await run(() => reverseConsumption(token, row.id, 'عكس من الإدارة'), 'تم عكس الاستهلاك.'); if (done) setReload((x) => x + 1) }}>عكس</button>}</td>
               </tr>)}
             </tbody>
           </table>
         </div>
       )}
-      <p className="admin-mono">إجمالي ما أخذه الموظفون: {m(d?.taken.total ?? 0)}</p>
+      <p className="admin-mono">إجمالي ما أخذه الموظفون: {m(d?.taken.total ?? 0)}، وتكلفته علينا: {m(d?.taken.totalCost ?? 0)}</p>
     </div>
   )
 }

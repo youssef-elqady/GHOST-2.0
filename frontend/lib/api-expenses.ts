@@ -92,9 +92,11 @@ export type ConsumptionRow = {
   unitPrice: number
   amount: number
   isReversal: boolean
+  /** What the drink cost the shop for the whole line (Admin only). No per-ingredient detail. */
+  cost: number
 }
 
-export type ConsumptionPage = { items: ConsumptionRow[]; total: number }
+export type ConsumptionPage = { items: ConsumptionRow[]; total: number; totalCost: number }
 
 export function getConsumptions(token: string, from: string, to: string) {
   return apiRequest<ConsumptionPage>(`/api/staff-consumptions?${range(from, to)}`, undefined, token)

@@ -55,6 +55,8 @@ public sealed record ConsumptionRow(
     decimal Quantity,
     decimal UnitPrice,
     decimal Amount,
-    bool IsReversal);
+    bool IsReversal,
+    decimal Cost = 0m);
 
-public sealed record ConsumptionPage(IReadOnlyList<ConsumptionRow> Items, decimal Total);
+/// <summary>Cost is what the drink cost the shop (drink level, whole line). It is for the Admin only; there is no per-ingredient detail here.</summary>
+public sealed record ConsumptionPage(IReadOnlyList<ConsumptionRow> Items, decimal Total, decimal TotalCost = 0m);
