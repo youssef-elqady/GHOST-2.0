@@ -163,6 +163,56 @@ public sealed class SaleHandlerIdempotencyTests
             new[] { new SaleLineInput(Cola.Id, 3) }, null, discount, key);
     }
 
+    private sealed class RecipeCatalog : GHOST.Application.Catalog.ICatalogStore
+    {
+        public List<RecipeLine> Lines = new();
+        public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId)).ToList());
+        public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId).ToList());
+        public Task<IReadOnlyList<ProductCategory>> ListCategoriesAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ProductCategory?> GetCategoryAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ProductCategory?> FindCategoryByNormalizedNameAsync(string n, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddCategoryAsync(ProductCategory c, CancellationToken ct = default) => throw new NotSupportedException();
+        public void RemoveCategory(ProductCategory c) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Product>> ProductsInCategoryAsync(string n, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddRecipeLineAsync(RecipeLine l, CancellationToken ct = default) => throw new NotSupportedException();
+        public void RemoveRecipeLine(RecipeLine l) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task Checkout_OfARecipeDrink_SnapshotsTheIngredientCost_SoProfitIsNotOverstated()
+    {
+        var w = new World();
+        var beans = Product.CreateIngredient("Beans", "g", Admin);
+        beans.ApplyMovement(StockMovementType.Purchase, 1000, Admin, "seed", unitCost: 0.5m);
+        var milk = Product.CreateIngredient("Milk", "ml", Admin);
+        milk.ApplyMovement(StockMovementType.Purchase, 5000, Admin, "seed", unitCost: 0.04m);
+        var cup = Product.CreateIngredient("Cup", "pc", Admin);
+        cup.ApplyMovement(StockMovementType.Purchase, 100, Admin, "seed", unitCost: 2m);
+        var coffee = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin, trackStock: false);
+        foreach (var p in new[] { beans, milk, cup, coffee }) w.Products.Map[p.Id] = p;
+        var catalog = new RecipeCatalog();
+        catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
+        catalog.Lines.Add(RecipeLine.Create(coffee.Id, milk.Id, 120m));
+        catalog.Lines.Add(RecipeLine.Create(coffee.Id, cup.Id, 1m));
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+
+        var result = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2), new SaleLineInput(w.Cola.Id, 1) }, null, null, "recipe-cost-1"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        var items = w.Sales.Rows.Single().Items;
+        // 10 g x 0.5 + 120 ml x 0.04 + 1 cup x 2 = 5 + 4.8 + 2 = 11.8 per drink.
+        Assert.Equal(11.8m, items.Single(i => i.ProductId == coffee.Id).UnitCostSnapshot);
+        // A product with no recipe keeps its own purchase cost.
+        Assert.Equal(12m, items.Single(i => i.ProductId == w.Cola.Id).UnitCostSnapshot);
+        // The ingredients really left stock.
+        Assert.Equal(980m, beans.StockQuantity);
+        Assert.Equal(4760m, milk.StockQuantity);
+        Assert.Equal(98m, cup.StockQuantity);
+    }
+
     [Fact]
     public async Task Checkout_takes_locks_in_the_fixed_order_and_commits_only_after_saving()
     {

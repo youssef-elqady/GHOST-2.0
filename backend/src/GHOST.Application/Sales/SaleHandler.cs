@@ -257,6 +257,7 @@ public sealed class SaleHandler
         try
         {
             invoiceNumber = await _sales.NextInvoiceNumberAsync(GhostClock.UtcNow, cancellationToken);
+            var recipeCosts = await ComputeRecipeCostsAsync(recipes, cancellationToken);
 
             var discount = command.Discount is { Type: not DiscountType.None } d
                 ? new Sale.DiscountInput(d.Type, d.Value, d.Reason, command.ActorUserId,
@@ -269,7 +270,7 @@ public sealed class SaleHandler
                 shift,
                 command.ActorUserId,
                 invoiceNumber,
-                saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity)).ToList(),
+                saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity, recipeCosts.TryGetValue(l.ProductId, out var recipeCost) ? recipeCost : (decimal?)null)).ToList(),
                 gaming,
                 discount,
                 command.IdempotencyKey,
@@ -366,6 +367,24 @@ public sealed class SaleHandler
     /// Takes the recipe ingredients out of stock for what was sold. One movement per ingredient per sale. An ingredient may go
     /// below zero (sell and flag): the sale is never blocked because a bag was not counted. A drink with no recipe changes nothing.
     /// </summary>
+    /// <summary>
+    /// Cost of one serving of every sold product that has a recipe: the sum of quantity x the ingredient's average cost right now.
+    /// Read after the ingredient rows are locked and before they are consumed, so the snapshot is the cost the shop really paid.
+    /// A product with no recipe is absent from the result and keeps its own average cost.
+    /// </summary>
+    private async Task<Dictionary<Guid, decimal>> ComputeRecipeCostsAsync(IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes, CancellationToken cancellationToken)
+    {
+        var costs = new Dictionary<Guid, decimal>();
+        if (recipes.Count == 0)
+            return costs;
+        var ingredients = (await _products.GetManyAsync(recipes.Select(r => r.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        foreach (var group in recipes.GroupBy(r => r.ProductId))
+            costs[group.Key] = decimal.Round(
+                group.Sum(r => ingredients.TryGetValue(r.IngredientId, out var ingredient) ? r.Quantity * ingredient.AvgCost : 0m),
+                4, MidpointRounding.AwayFromZero);
+        return costs;
+    }
+
     private async Task ConsumeRecipesAsync(Sale sale, IReadOnlyList<SaleLineInput> soldLines, IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes, CheckoutCommand command, CancellationToken cancellationToken)
     {
         // The ingredient rows were locked with the sold products (same ascending-Id statement list) before they are read here.

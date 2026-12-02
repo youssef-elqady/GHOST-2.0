@@ -26,7 +26,7 @@ public sealed class SaleItem
     {
     }
 
-    internal static SaleItem ForProduct(Guid saleId, Product product, decimal quantity, decimal? specialUnitPrice = null)
+    internal static SaleItem ForProduct(Guid saleId, Product product, decimal quantity, decimal? specialUnitPrice = null, decimal? recipeUnitCost = null)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -37,7 +37,7 @@ public sealed class SaleItem
             Quantity = quantity,
             UnitPrice = specialUnitPrice ?? product.SalePrice,
             NormalUnitPrice = specialUnitPrice is null ? null : product.SalePrice,
-            UnitCostSnapshot = product.AvgCost,
+            UnitCostSnapshot = recipeUnitCost ?? product.AvgCost,
             LineTotal = decimal.Round(quantity * (specialUnitPrice ?? product.SalePrice), 2, MidpointRounding.AwayFromZero)
         };
 
@@ -209,7 +209,8 @@ public sealed class Sale : BaseEntity
     {
     }
 
-    public sealed record ProductLine(Product Product, decimal Quantity);
+    /// <param name="RecipeUnitCost">Cost of one serving built from the recipe ingredients at their average cost now. Null for a product with no recipe, which keeps its own average cost.</param>
+    public sealed record ProductLine(Product Product, decimal Quantity, decimal? RecipeUnitCost = null);
 
     /// <summary>
 /// A discount request plus the policy it must respect. The defaults are strict on purpose: an invoice with a zero total
@@ -278,7 +279,7 @@ public sealed record DiscountInput(
             // Freeze price and cost before the stock movement can change the average cost.
             // Special price: only products the admin put on the list. Everything else keeps its normal price.
             var special = specialPrice ? line.Product.SpecialPrice : null;
-            sale._items.Add(SaleItem.ForProduct(sale.Id, line.Product, line.Quantity, special));
+            sale._items.Add(SaleItem.ForProduct(sale.Id, line.Product, line.Quantity, special, line.RecipeUnitCost));
         }
 
         if (customerId is { } owner)
