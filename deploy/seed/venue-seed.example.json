@@ -4,5 +4,17 @@
   "devices": [],
   "ingredients": [],
   "products": [],
-  "recipes": []
+  "recipes": [],
+  "staff": [
+    {
+      "userName": "mohamed",
+      "fullName": "محمد روبي",
+      "welcomeName": "جحا"
+    },
+    {
+      "userName": "ziad",
+      "fullName": "ذياد",
+      "welcomeName": "زوكش"
+    }
+  ]
 }

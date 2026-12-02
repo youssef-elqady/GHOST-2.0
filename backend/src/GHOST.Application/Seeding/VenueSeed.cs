@@ -7,6 +7,8 @@ public sealed record SeedDevice(string Name, string Category, decimal? SingleRat
 public sealed record SeedIngredient(string Name, string Unit);
 public sealed record SeedProduct(string Name, string Category, string? Unit, decimal? Price, bool? TrackStock);
 public sealed record SeedRecipeLine(string Product, string Ingredient, decimal Quantity);
+/// <summary>A Staff account the venue starts with. No password is ever in the file: the account is created with a random password nobody knows, and the admin sets the real one from the users screen.</summary>
+public sealed record SeedStaff(string UserName, string FullName, string? WelcomeName);
 
 /// <summary>The venue's starting data. It is a reviewed data file, never code: every price in it was chosen by the owner.</summary>
 public sealed record VenueSeed(
@@ -14,7 +16,8 @@ public sealed record VenueSeed(
     List<SeedDevice>? Devices,
     List<SeedIngredient>? Ingredients,
     List<SeedProduct>? Products,
-    List<SeedRecipeLine>? Recipes);
+    List<SeedRecipeLine>? Recipes,
+    List<SeedStaff>? Staff = null);
 
 public sealed record SeedPlan(
     IReadOnlyList<SeedDevice> NewDevices,
@@ -22,9 +25,11 @@ public sealed record SeedPlan(
     IReadOnlyList<SeedProduct> NewProducts,
     IReadOnlyList<SeedRecipeLine> NewRecipeLines,
     IReadOnlyList<string> Skipped,
-    IReadOnlyList<string> Errors)
+    IReadOnlyList<string> Errors,
+    IReadOnlyList<SeedStaff>? NewStaff = null,
+    IReadOnlyList<SeedStaff>? WelcomeNameFills = null)
 {
-    public bool IsEmpty => NewDevices.Count + NewIngredients.Count + NewProducts.Count + NewRecipeLines.Count == 0;
+    public bool IsEmpty => NewDevices.Count + NewIngredients.Count + NewProducts.Count + NewRecipeLines.Count + (NewStaff?.Count ?? 0) + (WelcomeNameFills?.Count ?? 0) == 0;
 }
 
 /// <summary>
@@ -36,6 +41,9 @@ public static class VenueSeedPlanner
 {
     public const int SupportedVersion = 1;
     public const int MaxQuantityDecimals = 3;
+    public const int MaxUserNameLength = 64;
+    public const int MaxFullNameLength = 128;
+    public const int MaxWelcomeNameLength = 60;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -47,7 +55,8 @@ public static class VenueSeedPlanner
         IReadOnlySet<string> existingDeviceNames,
         IReadOnlySet<string> existingProductNames,
         IReadOnlySet<string> categoryNames,
-        IReadOnlyCollection<(string Product, string Ingredient)> existingRecipeLines)
+        IReadOnlyCollection<(string Product, string Ingredient)> existingRecipeLines,
+        IReadOnlyDictionary<string, string?>? existingStaff = null)
     {
         var errors = new List<string>();
         var skipped = new List<string>();
@@ -114,6 +123,29 @@ public static class VenueSeedPlanner
             recipeLines.Add(r);
         }
 
-        return new SeedPlan(devices, ingredients, products, recipeLines, skipped, errors);
+        // Staff: a new user name is created. An existing one is never changed, except an EMPTY welcome name is filled in.
+        var newStaff = new List<SeedStaff>();
+        var fills = new List<SeedStaff>();
+        var staffKeys = new HashSet<string>();
+        foreach (var s in seed.Staff ?? [])
+        {
+            var userName = (s.UserName ?? string.Empty).Trim();
+            var fullName = (s.FullName ?? string.Empty).Trim();
+            var welcome = string.IsNullOrWhiteSpace(s.WelcomeName) ? null : s.WelcomeName.Trim();
+            if (userName.Length == 0 || userName.Length > MaxUserNameLength || fullName.Length == 0 || fullName.Length > MaxFullNameLength) { errors.Add($"Staff needs a user name (up to {MaxUserNameLength}) and a full name (up to {MaxFullNameLength}): '{s.UserName}'."); continue; }
+            if (welcome is { Length: > MaxWelcomeNameLength }) { errors.Add($"Staff '{userName}': welcome name is longer than {MaxWelcomeNameLength} characters."); continue; }
+            var key = userName.ToUpperInvariant();
+            if (!staffKeys.Add(key)) { errors.Add($"Staff user name listed twice: '{userName}'."); continue; }
+            var clean = new SeedStaff(userName, fullName, welcome);
+            if (existingStaff is not null && existingStaff.TryGetValue(key, out var currentWelcome))
+            {
+                if (string.IsNullOrWhiteSpace(currentWelcome) && welcome is not null) fills.Add(clean);
+                else skipped.Add($"staff exists: {userName}");
+                continue;
+            }
+            newStaff.Add(clean);
+        }
+
+        return new SeedPlan(devices, ingredients, products, recipeLines, skipped, errors, newStaff, fills);
     }
 }

@@ -5,6 +5,8 @@ using GHOST.Domain.Common;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Persistence;
+using GHOST.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -85,9 +87,10 @@ var plan = VenueSeedPlanner.Plan(
     devices.Select(d => NameNormalizer.Fold(d.Name)).ToHashSet(),
     products.Select(p => NameNormalizer.Fold(p.Name)).ToHashSet(),
     categories.Select(c => c.NormalizedName).ToHashSet(),
-    lines.Where(l => byId.ContainsKey(l.ProductId) && byId.ContainsKey(l.IngredientId)).Select(l => (byId[l.ProductId].Name, byId[l.IngredientId].Name)).ToList());
+    lines.Where(l => byId.ContainsKey(l.ProductId) && byId.ContainsKey(l.IngredientId)).Select(l => (byId[l.ProductId].Name, byId[l.IngredientId].Name)).ToList(),
+    await db.Users.AsNoTracking().Where(u => u.NormalizedUserName != null).ToDictionaryAsync(u => u.NormalizedUserName!, u => u.WelcomeName));
 
-Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines.");
+Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines, {plan.NewStaff?.Count ?? 0} staff accounts, {plan.WelcomeNameFills?.Count ?? 0} empty welcome names to fill.");
 foreach (var s in plan.Skipped) Console.WriteLine($"  skip: {s}");
 if (plan.Errors.Count > 0)
 {
@@ -167,8 +170,40 @@ try
     foreach (var r in plan.NewRecipeLines)
         db.RecipeLines.Add(RecipeLine.Create(all[NameNormalizer.Fold(r.Product)].Id, all[NameNormalizer.Fold(r.Ingredient)].Id, r.Quantity));
 
+    // Staff accounts: created with a random password nobody sees (it is not printed, logged or stored anywhere else). They cannot be
+    // used until the admin sets a real password from the users screen, which also forces a change at first login.
+    if ((plan.NewStaff?.Count ?? 0) > 0)
+    {
+        var staffRoleId = await db.Roles.Where(r => r.Name == "Staff").Select(r => (Guid?)r.Id).FirstOrDefaultAsync();
+        if (staffRoleId is null) throw new InvalidOperationException("The Staff role does not exist. Run the bootstrap first.");
+        var hasher = new PasswordHasher<ApplicationUser>();
+        foreach (var s in plan.NewStaff!)
+        {
+            var user = new ApplicationUser
+            {
+                UserName = s.UserName,
+                NormalizedUserName = s.UserName.ToUpperInvariant(),
+                FullName = s.FullName,
+                WelcomeName = s.WelcomeName,
+                IsActive = true,
+                MustChangePassword = true,
+                CreatedByAdminId = admin,
+            };
+            user.PasswordHash = hasher.HashPassword(user, Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) + "aA1!");
+            db.Users.Add(user);
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = staffRoleId.Value });
+            db.AuditLogs.Add(AuditLog.Create("System", null, "User.StaffCreated", "User", user.Id.ToString("D"), null,
+                JsonSerializer.Serialize(new { user.UserName, user.FullName, Role = "Staff", user.MustChangePassword, source = "seed" })));
+        }
+    }
+    foreach (var f in plan.WelcomeNameFills ?? [])
+    {
+        var user = await db.Users.FirstAsync(u => u.NormalizedUserName == f.UserName.ToUpperInvariant());
+        user.WelcomeName = f.WelcomeName;
+    }
+
     db.AuditLogs.Add(AuditLog.Create("System", null, "System.Seeded", "Seed", null, null,
-        JsonSerializer.Serialize(new { file = Path.GetFileName(file), devices = plan.NewDevices.Count, ingredients = plan.NewIngredients.Count, products = plan.NewProducts.Count, recipeLines = plan.NewRecipeLines.Count })));
+        JsonSerializer.Serialize(new { file = Path.GetFileName(file), devices = plan.NewDevices.Count, ingredients = plan.NewIngredients.Count, products = plan.NewProducts.Count, recipeLines = plan.NewRecipeLines.Count, staff = plan.NewStaff?.Count ?? 0, welcomeFills = plan.WelcomeNameFills?.Count ?? 0 })));
     await db.SaveChangesAsync();
     await tx.CommitAsync();
     Console.WriteLine("Seed applied in one transaction.");
