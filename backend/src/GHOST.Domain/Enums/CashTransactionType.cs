@@ -17,5 +17,8 @@ public enum CashTransactionType
     SupplierPayment = 11,
 
     /// <summary>An Admin received money from a customer who owed the venue for an unpaid part of an invoice.</summary>
-    DebtPayment = 12
+    DebtPayment = 12,
+
+    /// <summary>The owner took cash out of the venue's treasury. Out only, reason required.</summary>
+    OwnerCollection = 13
 }
