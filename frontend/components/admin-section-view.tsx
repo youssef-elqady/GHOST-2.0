@@ -20,6 +20,7 @@ import { AdminSpecialPrices } from '@/components/admin-special-prices'
 import { AdminWorkers } from '@/components/admin-workers'
 import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
 import { AdminProfit } from '@/components/admin-profit'
+import { AdminCollections } from '@/components/admin-collections'
 import { AdminExpenses } from '@/components/admin-expenses'
 import { slugToSupplierName } from '@/lib/api-suppliers'
 import { AdminSaleDetail, AdminSaleList } from '@/components/admin-sales'
@@ -63,6 +64,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'products': return <AdminProducts {...common} />
     case 'inventory': return <AdminInventory {...common} />
     case 'suppliers': return recordId ? <AdminSupplierDetail {...common} name={slugToSupplierName(recordId)} /> : <AdminSuppliers {...common} />
+    case 'collections': return <AdminCollections {...common} />
     case 'profit': return <AdminProfit {...common} />
     case 'expenses': return <AdminExpenses {...common} />
     case 'reports': return <AdminReports {...common} />
