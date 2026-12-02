@@ -127,3 +127,41 @@ public sealed class MovieSessionTests
         public Task AddAsync(Session s, CancellationToken ct = default) => Task.CompletedTask;
     }
 }
+
+public sealed class SwitchSingleMultiTests
+{
+    [Fact]
+    public async Task ChangePlayType_SingleToMulti_SameDevice_EachPartAtItsOwnRate()
+    {
+        var device = new Device("R1", "Room");
+        device.SetRate(PlayType.Single, 40m);
+        device.SetRate(PlayType.Multi, 70m);
+        device.MarkAsRunning(PlayType.Single);
+        var session = new Session(Guid.NewGuid(), device.Id, PlayType.Single, 40m);
+        var handler = new ChangePlayTypeHandler(new Repo(session, device), new Uow());
+
+        var result = await handler.HandleAsync(new ChangePlayTypeCommand(session.Id, PlayType.Multi));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(new[] { 40m, 70m }, session.Segments.Select(s => s.AppliedHourlyRate).ToArray());
+        Assert.Equal(new[] { PlayType.Single, PlayType.Multi }, session.Segments.Select(s => s.PlayType).ToArray());
+        Assert.All(session.Segments, s => Assert.Equal(device.Id, s.DeviceId));
+        Assert.Single(session.Segments, s => s.IsActive);
+    }
+
+    private sealed class Uow : IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
+    }
+
+    private sealed class Repo : ISessionRepository
+    {
+        private readonly Session _s; private readonly Dictionary<Guid, Device> _d;
+        public Repo(Session s, params Device[] d) { _s = s; _d = d.ToDictionary(x => x.Id); }
+        public Task<Session?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<Session?>(id == _s.Id ? _s : null);
+        public Task<Session?> GetActiveByDeviceAsync(Guid id, CancellationToken ct = default) => Task.FromResult<Session?>(_s.GetActiveSegment()?.DeviceId == id ? _s : null);
+        public Task<Device?> GetDeviceForStartAsync(Guid id, CancellationToken ct = default) => Task.FromResult(_d.GetValueOrDefault(id));
+        public Task<Shift?> GetShiftAsync(Guid id, CancellationToken ct = default) => Task.FromResult<Shift?>(null);
+        public Task AddAsync(Session s, CancellationToken ct = default) => Task.CompletedTask;
+    }
+}

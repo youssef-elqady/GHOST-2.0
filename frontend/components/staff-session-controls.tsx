@@ -14,8 +14,8 @@ export type ControlDevice = { id: string; name: string; apiStatus: string }
 export type TransferTarget = { id: string; name: string }
 
 /** Actions on a running session. The server enforces every rule (state, shift, rates); the UI shows its Arabic error. */
-export function SessionControls({ token, device, sessionId, shiftId, targets, hasMovie, onClose, onDone, onBill, onOpenProducts }: {
-  hasMovie?: boolean;
+export function SessionControls({ token, device, sessionId, shiftId, targets, types, onClose, onDone, onBill, onOpenProducts }: {
+  types?: PlayTypeName[];
   onBill?: (sessionId: string) => void;
   onOpenProducts?: (sessionId: string) => void;
   token: string; device: ControlDevice; sessionId: string | null; shiftId: string | null
@@ -64,8 +64,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ha
           : <button disabled={busy} onClick={() => run(() => pauseSession(token, sessionId))}><Pause size={18} /><strong>إيقاف مؤقت</strong></button>}
         <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={async () => { if (!(await confirm({ title: 'إنهاء الجلسة', danger: true, confirmLabel: 'نعم، أنهِ الجلسة', message: `إنهاء جلسة ${device.name} الآن؟ سيتوقف الوقت ويُحسب المبلغ.` }))) return; void run(async () => { await completeSession(token, sessionId, shiftId!); setEndedAt(Date.now()) }, true) }}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
       </div>
-      {(hasMovie || currentType === 'Movie') && <div className="mode-buttons">
-        <button disabled={busy || paused || currentType === undefined} data-testid="toggle-movie" onClick={() => run(() => changePlayType(token, sessionId, currentType === 'Movie' ? 'Single' : 'Movie'))}><strong>{currentType === 'Movie' ? 'تحويل إلى لعب' : 'تحويل إلى فيلم'}</strong></button>
+      {currentType && (types ?? []).filter((t) => t !== currentType).length > 0 && <div className="mode-buttons">
+        {(types ?? []).filter((t) => t !== currentType).map((t) => <button key={t} disabled={busy || paused} data-testid={`switch-${t.toLowerCase()}`} onClick={() => run(() => changePlayType(token, sessionId, t))}><strong>{t === 'Movie' ? 'تحويل إلى فيلم' : t === 'Multi' ? 'تحويل إلى متعددة' : 'تحويل إلى فردية'}</strong></button>)}
       </div>}
       <div className="form-grid">
         <div><label>نقل إلى جهاز متاح</label>
