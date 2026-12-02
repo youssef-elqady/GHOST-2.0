@@ -48,7 +48,8 @@ public sealed class AuthController : ControllerBase
         Guid Id,
         string Username,
         string FullName,
-        IReadOnlyCollection<string> Roles);
+        IReadOnlyCollection<string> Roles,
+        string? WelcomeName = null);
 
     public sealed record AuthenticatedResponse(
         string Status,
@@ -173,7 +174,8 @@ public sealed class AuthController : ControllerBase
                 user.Id,
                 user.UserName ?? string.Empty,
                 user.FullName,
-                roles.ToArray())));
+                roles.ToArray(),
+                user.WelcomeName)));
     }
 
     [Authorize(Policy = "PasswordChangeOnly")]
@@ -282,7 +284,8 @@ public sealed class AuthController : ControllerBase
                 user.Id,
                 user.UserName ?? string.Empty,
                 user.FullName,
-                roles.ToArray())));
+                roles.ToArray(),
+                user.WelcomeName)));
     }
 
     [AllowAnonymous]
@@ -351,7 +354,8 @@ public sealed class AuthController : ControllerBase
                 user.Id,
                 user.UserName ?? string.Empty,
                 user.FullName,
-                roles.ToArray())));
+                roles.ToArray(),
+                user.WelcomeName)));
     }
 
     [AllowAnonymous]

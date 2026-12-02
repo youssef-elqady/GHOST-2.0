@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { clearDeviceQueryCache } from '@/lib/device-query'
 import { clearRefreshUncertainty, RefreshUnavailableError, configureApiAuth, logoutRequest, refreshAccessToken, type AuthResponse } from '@/lib/ghost-api'
 
-export type AdminUser = { id: string; username: string; fullName: string; roles: string[] }
+export type AdminUser = { id: string; username: string; fullName: string; roles: string[]; welcomeName?: string | null }
 type AuthValue = { token: string | null; restoring: boolean; user: AdminUser | null; setSession: (token: string, user: AdminUser, expiresAtUtc: string) => void; clearSession: () => void; logout: () => Promise<void> }
 const AuthContext = createContext<AuthValue | null>(null)
 

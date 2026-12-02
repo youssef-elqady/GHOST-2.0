@@ -106,6 +106,9 @@ public sealed class GHOSTDbContext
                 .HasMaxLength(150)
                 .IsRequired();
 
+            entity.Property(user => user.WelcomeName)
+                .HasMaxLength(60);
+
             entity.Property(user => user.IsActive)
                 .IsRequired();
 

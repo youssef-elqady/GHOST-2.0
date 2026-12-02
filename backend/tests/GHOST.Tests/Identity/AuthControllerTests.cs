@@ -47,6 +47,24 @@ public sealed class AuthControllerTests
     }
 
     [Fact]
+    public async Task Login_ReturnsTheWelcomeNameSetByTheAdmin_AndNullWhenNoneIsSet()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+
+        var before = Assert.IsType<AuthController.AuthenticatedResponse>(Assert.IsType<OkObjectResult>(await fixture.Controller.Login(
+            new AuthController.LoginRequest(user.UserName, InitialPassword), CancellationToken.None)).Value);
+        Assert.Null(before.User.WelcomeName);
+
+        user.WelcomeName = "زوكش";
+        Assert.True((await fixture.UserManager.UpdateAsync(user)).Succeeded);
+
+        var after = Assert.IsType<AuthController.AuthenticatedResponse>(Assert.IsType<OkObjectResult>(await fixture.Controller.Login(
+            new AuthController.LoginRequest(user.UserName, InitialPassword), CancellationToken.None)).Value);
+        Assert.Equal("زوكش", after.User.WelcomeName);
+    }
+
+    [Fact]
     public async Task Login_ReturnsRestrictedPasswordChangeTokenWhenRequired()
     {
         await using var fixture = await IdentityFixture.CreateAsync();

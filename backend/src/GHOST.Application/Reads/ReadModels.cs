@@ -32,7 +32,7 @@ public sealed record AuditLogDto(
 
 public sealed record UserDto(
     Guid Id, string UserName, string FullName, string? Email, string? Role, bool IsActive,
-    bool MustChangePassword, DateTimeOffset CreatedAt);
+    bool MustChangePassword, DateTimeOffset CreatedAt, string? WelcomeName = null);
 
 public sealed record ShiftFilter(DateTimeOffset? From, DateTimeOffset? To, Guid? StaffUserId, ShiftStatus? Status);
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { greetingText } from '@/lib/greeting'
 import { Drawer, DrawerMore } from '@/components/drawer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -77,7 +78,7 @@ function mapApiDevice(device: ApiDevice): Device {
 const HISTORY_LIMIT = 20
 const devicesCount = (n: number) => n === 1 ? 'جهاز واحد' : n === 2 ? 'جهازان' : n <= 10 ? `${n} أجهزة` : `${n} جهازًا`
 
-export function StaffDashboard({ token, userId, userName, isAdmin = false, onLogout }: { token: string; userId: string; userName: string; isAdmin?: boolean; onLogout: () => void }) {
+export function StaffDashboard({ token, userId, userName, welcomeName = null, isAdmin = false, onLogout }: { token: string; userId: string; userName: string; welcomeName?: string | null; isAdmin?: boolean; onLogout: () => void }) {
   const [devices, setDevices] = useState<Device[]>([])
   const [devicesLoading, setDevicesLoading] = useState(true)
   const [devicesError, setDevicesError] = useState<string | null>(null)
@@ -200,7 +201,7 @@ export function StaffDashboard({ token, userId, userName, isAdmin = false, onLog
 
         {activeNav === 'overview' && <>
           <StaffTasks token={token} />
-          <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>{(userName ?? '').trim() ? `أهلاً ${userName!.trim()}` : 'أهلاً بك في GHOST'}</h1><p className="subheading">أنت على الشيفت الآن. هذه نظرة سريعة على ما يحتاج انتباهك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'غير مفتوحة'}</strong></div><ArrowLeftRight size={17} /></div></div>
+          <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>{greetingText({ fullName: userName, welcomeName })}</h1><p className="subheading">أنت على الشيفت الآن. هذه نظرة سريعة على ما يحتاج انتباهك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'غير مفتوحة'}</strong></div><ArrowLeftRight size={17} /></div></div>
           <div className="section-header"><div><h2>الأجهزة والجلسات</h2><p>إدارة سريعة لحالة الأجهزة في مساحتك</p></div><div className="legend"><span><i className="dot green" /> متاح <b>{devices.filter((d) => d.status === 'available').length}</b></span><span><i className="dot amber" /> قيد التشغيل <b>{devices.filter((d) => d.status === 'playing').length}</b></span><span><i className="dot red" /> صيانة <b>{devices.filter((d) => d.status === 'maintenance').length}</b></span></div></div>
           {devicesLoading && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>جاري تحميل الأجهزة</strong><p>يرجى الانتظار.</p></div></div>}{devicesError && <div className="notice-bar"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر تحميل الأجهزة</strong><p>{devicesError}</p></div></div>}{!devicesLoading && !devicesError && devices.length === 0 && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>أضف الأجهزة من النظام ثم أعد تحميل الصفحة.</p></div></div>}<div className="device-groups">{Object.entries(grouped).map(([room, roomDevices]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{devicesCount(roomDevices.length)} · <b>{roomDevices.filter(d => d.status === 'available').length} متاحة الآن</b></span></div></div><div className="device-grid">{roomDevices.map((device) => <button className={`device-card ${device.status}`} key={device.id} onClick={() => device.status !== 'maintenance' && setSelectedDevice(device)} disabled={device.status === 'maintenance'}><div className="device-card-top"><span className={`status-label ${status[device.status].cls}`}><i />{deviceLabel(device)}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'playing' && <div className="session-info"><span><Clock3 size={14} /> قيد التشغيل</span></div>}{device.status === 'playing' && <span className="start-hint">فتح الجلسة الجارية <Zap size={14} /></span>}{device.status === 'available' && <span className="start-hint">عرض إعدادات الجلسة <Zap size={14} /></span>}{device.status === 'maintenance' && <span className="maintenance-note">غير متاح مؤقتاً</span>}</button>)}</div></section>)}</div>
           

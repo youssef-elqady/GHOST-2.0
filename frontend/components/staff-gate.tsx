@@ -18,5 +18,5 @@ export function StaffGate() {
   if (restoring) return <main className="admin-boot" aria-live="polite" dir="rtl">جارٍ التحقق من الجلسة…</main>
   if (!token || !user) return <AdminLogin redirectTo="/" audience="staff" />
   if (isAdmin) return <main className="admin-boot" aria-live="polite" dir="rtl">جارٍ فتح لوحة الإدارة…</main>
-  return <StaffDashboard token={token} userId={user.id} userName={user.fullName} isAdmin={user.roles.includes('Admin')} onLogout={() => void logout()} />
+  return <StaffDashboard token={token} userId={user.id} userName={user.fullName} welcomeName={user.welcomeName ?? null} isAdmin={user.roles.includes('Admin')} onLogout={() => void logout()} />
 }

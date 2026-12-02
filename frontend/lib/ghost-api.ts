@@ -3,7 +3,7 @@ import { translateServerMessage } from './server-messages.ts'
 export type ApiDeviceRate = { id: string; playType: 'Single' | 'Multi' | string; hourlyRate: number }
 export type ApiDevice = { id: string; name: string; category: string; status: string; isActive: boolean; rates: ApiDeviceRate[] }
 export type RateInput = { playType: 'Single' | 'Multi'; hourlyRate: number }
-export type AuthenticatedUser = { id: string; username: string; fullName: string; roles: string[] }
+export type AuthenticatedUser = { id: string; username: string; fullName: string; roles: string[]; welcomeName?: string | null }
 export type AuthResponse = { status: 'authenticated'; tokenType: 'Bearer'; accessToken: string; expiresAtUtc: string; user: AuthenticatedUser }
 export type PasswordChangeRequired = { status: 'password_change_required'; tokenType: 'Bearer'; passwordChangeToken: string; expiresAtUtc: string }
 const API_BASE_URL = (process.env.NEXT_PUBLIC_GHOST_API_BASE_URL ?? 'http://localhost:5153').replace(/\/$/, '')
@@ -112,7 +112,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     const messages: Record<string, string> = {
       invalid_credentials: 'اسم المستخدم أو كلمة المرور غير صحيحة.', account_locked: 'تم إيقاف الحساب مؤقتًا بعد محاولات فاشلة.',
       authentication_unavailable: 'خدمة تسجيل الدخول غير متاحة حاليًا.', password_change_rejected: 'تعذر تغيير كلمة المرور. تحقق من المتطلبات وحاول مجددًا.',
-      invalid_request: 'راجع الحقول المدخلة وحاول مرة أخرى.', username_taken: 'اسم المستخدم مستخدم بالفعل.', staff_user_not_found: 'حساب الموظف غير موجود.', password_rejected: 'كلمة المرور لا تحقق المتطلبات.', password_or_user_rejected: 'تعذر إنشاء الحساب. تحقق من اسم المستخدم وكلمة المرور.',
+      invalid_request: 'راجع الحقول المدخلة وحاول مرة أخرى.', username_taken: 'اسم المستخدم مستخدم بالفعل.', staff_user_not_found: 'حساب الموظف غير موجود.', user_not_found: 'الحساب غير موجود.', welcome_name_too_long: 'اسم الترحيب أطول من 60 حرفًا.', password_rejected: 'كلمة المرور لا تحقق المتطلبات.', password_or_user_rejected: 'تعذر إنشاء الحساب. تحقق من اسم المستخدم وكلمة المرور.',
     }
     const passwordCodes = payload?.codes?.map((code) => ({ PasswordTooShort: 'كلمة المرور أقصر من 8 أحرف.', PasswordRequiresDigit: 'أضف رقمًا واحدًا على الأقل.', PasswordRequiresLower: 'أضف حرفًا صغيرًا واحدًا على الأقل.', PasswordRequiresUpper: 'أضف حرفًا كبيرًا واحدًا على الأقل.', PasswordRequiresLetter: 'أضف حرفًا واحدًا على الأقل.', PasswordMismatch: 'كلمة المرور الحالية غير صحيحة.' }[code])).filter(Boolean)
     const known = (error && messages[error]) || passwordCodes?.join(' ') || translateServerMessage(error)
@@ -225,12 +225,13 @@ export function listAuditLogs(token: string, query: { action?: string; entityTyp
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiAuditLog>>(`/api/audit-logs${qs ? `?${qs}` : ''}`, undefined, token)
 }
-export type ApiUser = { id: string; userName: string; fullName: string; email: string | null; role: string | null; isActive: boolean; mustChangePassword: boolean; createdAt: string }
+export type ApiUser = { id: string; userName: string; fullName: string; email: string | null; role: string | null; isActive: boolean; mustChangePassword: boolean; createdAt: string; welcomeName?: string | null }
 export function listUsers(token: string, query: { role?: string; isActive?: boolean; page?: number; pageSize?: number } = {}) {
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiUser>>(`/api/users${qs ? `?${qs}` : ''}`, undefined, token)
 }
-export function createStaffUser(token: string, input: { userName: string; fullName: string; initialPassword: string }) { return request<{ id: string }>('/api/users/staff', { method: 'POST', body: JSON.stringify(input) }, token) }
+export function setWelcomeName(token: string, id: string, welcomeName: string) { return request<void>(`/api/users/${enc(id)}/welcome-name`, { method: 'PUT', body: JSON.stringify({ welcomeName }) }, token) }
+export function createStaffUser(token: string, input: { userName: string; fullName: string; initialPassword: string; welcomeName?: string }) { return request<{ id: string }>('/api/users/staff', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function resetStaffPassword(token: string, id: string, newPassword: string) { return request<void>(`/api/users/${enc(id)}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }, token) }
 export function setStaffActive(token: string, id: string, active: boolean) { return request<void>(`/api/users/${enc(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }, token) }
 export function listAllProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products${search ? `?search=${enc(search)}` : ''}`, undefined, token) }

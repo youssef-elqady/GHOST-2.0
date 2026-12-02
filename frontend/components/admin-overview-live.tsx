@@ -1,5 +1,7 @@
 'use client'
 
+import { greetingText } from '@/lib/greeting'
+import { useAdminAuth } from '@/lib/admin-auth'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -66,6 +68,7 @@ function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
 type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; alerts: ApiAlert[] }
 
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
+  const me = useAdminAuth().user
   const [period, setPeriod] = useState<Period>('day')
   const state = useLiveLoad<Data>(async () => {
     const z = zonedYmd(new Date(), timezone)
@@ -95,7 +98,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
 
   return <div className="admin-page-content ov">
-    <PageHeader eyebrow="أهلاً بإدارة GHOST" title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
+    <PageHeader eyebrow={me ? greetingText(me) : 'أهلاً بإدارة GHOST'} title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
     <div className="page-freshness" role="status"><span className={state.error ? 'is-stale' : ''}>{state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span><button type="button" className="admin-secondary-button" disabled={state.refreshing} onClick={state.refresh}>تحديث الآن</button></div>
     <Status loading={state.loading} error={state.error} />
     {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}

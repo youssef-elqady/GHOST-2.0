@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { type DigitMode } from '@/lib/admin-format'
-import { createStaffUser, listUsers, resetStaffPassword, setStaffActive, type ApiPaged, type ApiUser } from '@/lib/ghost-api'
+import { createStaffUser, listUsers, setWelcomeName, resetStaffPassword, setStaffActive, type ApiPaged, type ApiUser } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -27,6 +27,8 @@ export function AdminUsers({ token, timezone }: Props) {
   const [busy, setBusy] = useState(false)
   const [resetFor, setResetFor] = useState<string | null>(null)
   const [resetPassword, setResetPasswordValue] = useState('')
+  const [welcomeFor, setWelcomeFor] = useState<string | null>(null)
+  const [welcomeDraft, setWelcomeDraft] = useState('')
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true); setError(''); setErrorDetails(undefined)
@@ -56,10 +58,12 @@ export function AdminUsers({ token, timezone }: Props) {
     {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
-      <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">اسم الترحيب</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.map((u) => <tr key={u.id}>
-        <td className="admin-mono">{u.userName}</td><td>{u.fullName}</td><td>{roleLabel(u.role)}</td><td>{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
-        <td>{u.role === 'Staff' && <>
+        <td className="admin-mono">{u.userName}</td><td>{u.fullName}</td><td>{u.welcomeName ? `مرحبا يا ${u.welcomeName}` : '—'}</td><td>{roleLabel(u.role)}</td><td>{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
+        <td><button type="button" disabled={busy} onClick={() => { setWelcomeFor(welcomeFor === u.id ? null : u.id); setWelcomeDraft(u.welcomeName ?? '') }}>اسم الترحيب</button>{' '}
+          {welcomeFor === u.id && <div><label>اسم الترحيب <input maxLength={60} value={welcomeDraft} onChange={(e) => setWelcomeDraft(e.target.value)} aria-label={`اسم الترحيب لـ ${u.userName}`} /></label> <button type="button" disabled={busy} onClick={async () => { if (await run(() => setWelcomeName(token, u.id, welcomeDraft.trim()), welcomeDraft.trim() ? 'تم حفظ اسم الترحيب.' : 'تم مسح اسم الترحيب.')) setWelcomeFor(null) }}>حفظ</button> <small>سيبه فاضي لو عايز الترحيب بالاسم الكامل.</small></div>}
+          {u.role === 'Staff' && <>
           <button type="button" disabled={busy} onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPasswordValue('') }}>تغيير كلمة المرور</button>{' '}
           <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: u.isActive ? 'إيقاف حساب' : 'تفعيل حساب', danger: u.isActive, confirmLabel: u.isActive ? 'إيقاف' : 'تفعيل', message: u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟' })) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
           {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" minLength={8} maxLength={128} value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}

@@ -39,7 +39,9 @@ public sealed class UserManagementController : ControllerBase
         _db = db;
     }
 
-    public sealed record CreateStaffRequest(string? UserName, string? FullName, string? InitialPassword);
+    public sealed record CreateStaffRequest(string? UserName, string? FullName, string? InitialPassword, string? WelcomeName = null);
+    public sealed record SetWelcomeNameRequest(string? WelcomeName);
+    public const int MaxWelcomeNameLength = 60;
     public sealed record ResetPasswordRequest(string? NewPassword);
 
     [HttpPost("staff")]
@@ -52,6 +54,9 @@ public sealed class UserManagementController : ControllerBase
         if (string.IsNullOrWhiteSpace(userName) || userName.Length > 64 || string.IsNullOrWhiteSpace(fullName) ||
             fullName.Length > 128 || string.IsNullOrEmpty(request?.InitialPassword) || request.InitialPassword.Length > 128)
             return BadRequest(new { error = "invalid_request" });
+        var welcome = NormalizeWelcomeName(request.WelcomeName);
+        if (welcome is { Length: > MaxWelcomeNameLength })
+            return BadRequest(new { error = "welcome_name_too_long" });
         if (await _users.FindByNameAsync(userName) is not null)
             return Conflict(new { error = "username_taken" });
 
@@ -59,6 +64,7 @@ public sealed class UserManagementController : ControllerBase
         {
             UserName = userName,
             FullName = fullName,
+            WelcomeName = welcome,
             IsActive = true,
             MustChangePassword = true,
             CreatedByAdminId = adminId,
@@ -76,6 +82,33 @@ public sealed class UserManagementController : ControllerBase
         await AuditAsync(adminId, "User.StaffCreated", user.Id, new { user.UserName, user.FullName, Role = "Staff", user.MustChangePassword }, ct);
         return StatusCode(StatusCodes.Status201Created, new { id = user.Id });
     }
+
+    /// <summary>Sets or clears the greeting name of any account (Staff or Admin). An empty value clears it, so the greeting falls back to the full name.</summary>
+    [HttpPut("{id:guid}/welcome-name")]
+    public async Task<IActionResult> SetWelcomeName(Guid id, [FromBody] SetWelcomeNameRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId)
+            return Unauthorized();
+        var welcome = NormalizeWelcomeName(request?.WelcomeName);
+        if (welcome is { Length: > MaxWelcomeNameLength })
+            return BadRequest(new { error = "welcome_name_too_long" });
+        var user = await _users.FindByIdAsync(id.ToString("D"));
+        if (user is null)
+            return NotFound(new { error = "user_not_found" });
+        if (string.Equals(user.WelcomeName, welcome, StringComparison.Ordinal))
+            return NoContent();
+
+        var before = user.WelcomeName;
+        user.WelcomeName = welcome;
+        user.UpdatedAt = GhostClock.UtcNow;
+        var updated = await _users.UpdateAsync(user);
+        if (!updated.Succeeded)
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "update_failed" });
+        await AuditAsync(adminId, "User.WelcomeNameChanged", user.Id, new { user.UserName, Before = before, After = welcome }, ct);
+        return NoContent();
+    }
+
+    private static string? NormalizeWelcomeName(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     [HttpPost("{id:guid}/reset-password")]
     public async Task<IActionResult> ResetPassword(Guid id, [FromBody] ResetPasswordRequest request, CancellationToken ct)

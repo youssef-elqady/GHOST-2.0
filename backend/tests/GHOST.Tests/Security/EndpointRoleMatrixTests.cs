@@ -69,7 +69,7 @@ public sealed class EndpointRoleMatrixTests
         ["SessionReadsController.List"] = S, ["SessionReadsController.Get"] = S,
         ["AuditLogsController.List"] = A, ["UsersController.List"] = A,
         ["AttendanceController.Timeline"] = A, ["AttendanceController.Staff"] = A, ["AttendanceController.Shifts"] = A,
-        ["UserManagementController.CreateStaff"] = A, ["UserManagementController.ResetPassword"] = A, ["UserManagementController.Deactivate"] = A, ["UserManagementController.Activate"] = A,
+        ["UserManagementController.CreateStaff"] = A, ["UserManagementController.ResetPassword"] = A, ["UserManagementController.Deactivate"] = A, ["UserManagementController.Activate"] = A, ["UserManagementController.SetWelcomeName"] = A,
         ["AuthController.ChangePassword"] = "P", // restricted password-change token, checked separately
     };
 

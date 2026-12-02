@@ -15,6 +15,9 @@ public sealed class ApplicationUser : IdentityUser<Guid>
 
     public string FullName { get; set; } = string.Empty;
 
+    /// <summary>The name the greeting uses ("مرحبا يا ..."). Set by the admin; empty means the greeting falls back to FullName.</summary>
+    public string? WelcomeName { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public bool MustChangePassword { get; set; }

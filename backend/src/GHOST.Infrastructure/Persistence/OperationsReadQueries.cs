@@ -134,7 +134,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
         var items = await withRole.OrderBy(x => x.User.FullName).ThenBy(x => x.User.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new UserDto(x.User.Id, x.User.UserName!, x.User.FullName, x.User.Email, x.Role,
-                x.User.IsActive, x.User.MustChangePassword, x.User.CreatedAt))
+                x.User.IsActive, x.User.MustChangePassword, x.User.CreatedAt, x.User.WelcomeName))
             .ToListAsync(ct);
         return new PagedResult<UserDto>(items, page, pageSize, total);
     }
