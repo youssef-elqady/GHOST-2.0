@@ -1,5 +1,6 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^The time limit must be between/, 'مدة الجلسة لازم تكون بين 5 دقائق و12 ساعة.'],
   [/^This category is already hidden/, 'هذه الفئة مخفية بالفعل.'],
   [/^The worker was not found/, 'الشخص غير موجود.'],
   [/^The product was not found/, 'المنتج غير موجود.'],

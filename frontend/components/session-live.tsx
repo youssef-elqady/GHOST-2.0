@@ -51,5 +51,15 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false }:
   }, [paused])
   if (!detail) return null
   const { seconds, cost } = computeUsage(detail, now)
-  return <span className={`live-timer ${compact ? 'is-compact' : ''}`} dir="ltr"><b>{formatElapsed(seconds)}</b><small>{formatMoney(cost)}{paused ? ' · متوقفة' : ''}</small></span>
+  const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null
+  const remaining = limitSeconds !== null ? limitSeconds - seconds : null
+  return (
+    <span className={`live-timer ${compact ? 'is-compact' : ''}`} dir="ltr">
+      <b>{formatElapsed(seconds)}</b>
+      <small>{formatMoney(cost)}{paused ? ' · متوقفة' : ''}</small>
+      {remaining !== null && remaining > 600 && <small dir="rtl">المتبقي {formatElapsed(remaining)}</small>}
+      {remaining !== null && remaining > 0 && remaining <= 600 && <small dir="rtl" style={{ color: '#b45309' }}>قرب يخلص: المتبقي {formatElapsed(remaining)}</small>}
+      {remaining !== null && remaining <= 0 && <small dir="rtl" style={{ color: '#dc2626' }}>خلص الوقت — الوقت الزيادة بيتحسب بالسعر العادي</small>}
+    </span>
+  )
 }

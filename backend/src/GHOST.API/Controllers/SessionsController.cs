@@ -46,7 +46,8 @@ public sealed class SessionsController : ControllerBase
         Guid ShiftId,
         Guid DeviceId,
         PlayType PlayType,
-        Guid? SpecialCustomerId = null);
+        Guid? SpecialCustomerId = null,
+        int? TimeLimitMinutes = null);
 
     public sealed record CompleteSessionRequest(Guid EndShiftId);
 
@@ -72,7 +73,8 @@ public sealed class SessionsController : ControllerBase
                 request.ShiftId,
                 request.DeviceId,
                 request.PlayType,
-                request.SpecialCustomerId),
+                request.SpecialCustomerId,
+                request.TimeLimitMinutes),
             cancellationToken);
 
         if (!result.IsSuccess)

@@ -6,4 +6,5 @@ public sealed record StartSessionCommand(
     Guid ShiftId,
     Guid DeviceId,
     PlayType PlayType,
-    Guid? SpecialCustomerId = null);
+    Guid? SpecialCustomerId = null,
+    int? TimeLimitMinutes = null);

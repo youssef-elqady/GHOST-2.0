@@ -78,8 +78,19 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
                 s.Status == SessionStatus.Active ? null : s.Segments.Select(g => g.EndedAt).Max(),
                 _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => (Guid?)x.Id).FirstOrDefault(),
                 _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => x.InvoiceNumber).FirstOrDefault(),
-                _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => (decimal?)x.Total).FirstOrDefault()))
+                _db.Sales.Where(x => x.SessionId == s.Id && x.Status != SaleStatus.Voided).Select(x => (decimal?)x.Total).FirstOrDefault(),
+                s.TimeLimitMinutes,
+                null))
             .ToListAsync(ct);
+
+        // Timed sessions carry their billable seconds so the countdown staff see pauses exactly when billing pauses.
+        var timedIds = items.Where(i => i.TimeLimitMinutes is not null && i.Status == SessionStatus.Active).Select(i => i.Id).ToList();
+        if (timedIds.Count > 0)
+        {
+            var timed = await _db.Sessions.Include(s => s.Segments).ThenInclude(g => g.Pauses).Where(s => timedIds.Contains(s.Id)).ToListAsync(ct);
+            var byId = timed.ToDictionary(s => s.Id, s => (long?)s.GetTotalBillableDuration().TotalSeconds);
+            items = items.Select(i => byId.TryGetValue(i.Id, out var seconds) ? i with { BillableSeconds = seconds } : i).ToList();
+        }
         return new PagedResult<SessionSummaryDto>(items, page, pageSize, total);
     }
 
@@ -94,7 +105,7 @@ public sealed class OperationsReadQueries : IOperationsReadQueries
             g.Id, g.DeviceId, g.PlayType, g.AppliedHourlyRate, g.StartedAt, g.EndedAt,
             g.Pauses.OrderBy(p => p.StartedAt).Select(p => new PauseDto(p.StartedAt, p.EndedAt, p.Reason)).ToList())).ToList();
         return new SessionDetailDto(s.Id, s.StartShiftId, s.EndShiftId, s.Status, s.CreatedAt, s.CancelledAt,
-            s.CancellationReason, s.IsVoided, segments);
+            s.CancellationReason, s.IsVoided, segments, s.TimeLimitMinutes);
     }
 
     public async Task<PagedResult<AuditLogDto>> ListAuditLogsAsync(AuditLogFilter f, int page, int pageSize, CancellationToken ct)

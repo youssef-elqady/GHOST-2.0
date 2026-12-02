@@ -38,6 +38,9 @@ public sealed class Session : BaseEntity
     public DateTimeOffset StartedAt => CreatedAt;
 
     /// <summary>True when the session started at the special hourly rate. Decided once at start and never changed afterwards.</summary>
+    /// <summary>Chosen time limit in minutes. Null means untimed. Billing is unchanged: extra time bills at the normal rate.</summary>
+    public int? TimeLimitMinutes { get; private set; }
+
     public bool UsesSpecialPrice { get; private set; }
 
     /// <summary>The person the special rate was given to. Required when UsesSpecialPrice.</summary>
@@ -64,13 +67,18 @@ public sealed class Session : BaseEntity
         Guid startShiftId,
         Guid initialDeviceId,
         PlayType playType,
-        decimal appliedHourlyRate)
+        decimal appliedHourlyRate,
+        int? timeLimitMinutes = null)
     {
         if (startShiftId == Guid.Empty)
             throw new BusinessRuleValidationException("StartShiftId cannot be empty.");
 
+        if (timeLimitMinutes is < 5 or > 720)
+            throw new BusinessRuleValidationException("The time limit must be between 5 and 720 minutes.");
+
         StartShiftId = startShiftId;
         Status = SessionStatus.Active;
+        TimeLimitMinutes = timeLimitMinutes;
 
         var firstSegment = new SessionSegment(Id, initialDeviceId, playType, appliedHourlyRate);
         _segments.Add(firstSegment);

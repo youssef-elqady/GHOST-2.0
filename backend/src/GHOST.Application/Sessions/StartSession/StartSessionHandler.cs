@@ -102,14 +102,15 @@ public sealed class StartSessionHandler
                 command.ShiftId,
                 command.DeviceId,
                 command.PlayType,
-                appliedHourlyRate);
+                appliedHourlyRate,
+                command.TimeLimitMinutes);
 
             if (command.SpecialCustomerId is { } special)
                 session.MarkSpecialAtStart(special);
 
             await _sessionRepository.AddAsync(session, cancellationToken);
             OperationAudit.Record(_audit, _currentUser, "Session.Started", "Session", session.Id,
-                new { command.ShiftId, command.DeviceId, playType = command.PlayType.ToString(), hourlyRate = appliedHourlyRate, special = session.UsesSpecialPrice, specialCustomerId = session.SpecialCustomerId });
+                new { command.ShiftId, command.DeviceId, playType = command.PlayType.ToString(), hourlyRate = appliedHourlyRate, special = session.UsesSpecialPrice, specialCustomerId = session.SpecialCustomerId, timeLimitMinutes = session.TimeLimitMinutes });
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<Guid>.Success(session.Id);

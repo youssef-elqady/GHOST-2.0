@@ -141,8 +141,9 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
     setStartBusy(true)
     setStartError('')
     try {
-      const started = await startSession(token, shift.id, selectedDevice.id, mode === 'single' ? 'Single' : mode === 'movie' ? 'Movie' : 'Multi', specialOn && specialCustomer ? specialCustomer.id : undefined)
       const planned = parseAlarmMinutes(alarmMin)
+      const timeLimit = planned !== null && planned >= 5 && planned <= 720 ? planned : undefined
+      const started = await startSession(token, shift.id, selectedDevice.id, mode === 'single' ? 'Single' : mode === 'movie' ? 'Movie' : 'Multi', specialOn && specialCustomer ? specialCustomer.id : undefined, timeLimit)
       if (planned && started?.sessionId) registerAlarm(started.sessionId, planned, selectedDevice.name)
       setAlarmMin(''); setSpecialOn(false); setSpecialCustomer(null)
       setSelectedDevice(null)
