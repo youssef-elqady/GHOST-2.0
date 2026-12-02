@@ -610,7 +610,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pos-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .pos-foot strong{white-space:nowrap}
 .pos-stock{font-size:11px;background:var(--brand-green-soft);color:var(--brand-green);padding:2px 8px;border-radius:999px;white-space:nowrap}.pos-stock.is-zero{background:#fceaea;color:#b42f2f}
-.pos-cart{position:sticky;top:12px}
+.pos-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 24px);overflow:auto}
+.pos-cart{position:static}
+.pos-pay .primary-button{width:100%}
 .pos-line{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--brand-line)}
 .pos-line-name{display:grid;font-size:14px}.pos-line-name small{color:var(--muted);font-size:11px}
 .pos-qty{display:inline-flex;align-items:center;gap:6px}.pos-qty button,.pos-del{border:1px solid var(--brand-line);background:transparent;border-radius:8px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;color:inherit}

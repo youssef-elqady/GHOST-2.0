@@ -280,6 +280,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       </button>
     })}</div>
     </div>
+    <div className="pos-side">
     <section ref={cartRef} className="panel pos-cart" aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" disabled={busy} onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
@@ -300,7 +301,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
       {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
       {runningId && sessionItems.length > 0 && <p className="pos-total"><span>إجمالي منتجات الجلسة</span><b>{money(sessionItemsTotal)}</b></p>}
-      {!runningId && <>
+    </section>
+    {!runningId && <section className="panel pos-pay" aria-label="الدفع" data-testid="pos-pay">
+      <div className="panel-heading"><div><h2>الدفع</h2></div></div>
       {isAdmin && <div className="form-grid">
         <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
@@ -321,8 +324,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {sessionId && !quote && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
       <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid || (shortPay && !allowDebt)} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
-      </>}
-    </section>
+    </section>}
+    </div>
     </div>
     {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : dueTotal)}</b></button>}
   </div>
