@@ -52,6 +52,7 @@ jobs:
       - name: Check the exe exists
         run: |
           if (-not (Test-Path 'dist/win-unpacked/GHOST.exe')) { throw 'GHOST.exe was not built' }
+          foreach ($i in 'icon-staff.ico','icon-admin.ico') { if (-not (Test-Path "dist/win-unpacked/build/$i")) { throw "$i is missing next to GHOST.exe" } }
           Get-ChildItem dist/win-unpacked | Select-Object Name, Length | Format-Table
         shell: pwsh
       - uses: actions/upload-artifact@v4
