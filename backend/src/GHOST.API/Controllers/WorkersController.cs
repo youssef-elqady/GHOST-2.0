@@ -24,7 +24,7 @@ public sealed class WorkersController : ControllerBase
 
     public sealed record CreateWorkerRequest(string? Name, Guid? LinkedUserId = null);
     public sealed record WithdrawalRequest(Guid WorkerId, decimal Amount, string? Note, string? IdempotencyKey);
-    public sealed record WageRequest(decimal DailyWage, string? EffectiveFrom);
+    public sealed record WageRequest(decimal MonthlySalary, string? EffectiveFrom);
     public sealed record ReverseRequest(string? Reason);
     public sealed record DaysRequest(string? Month, decimal DaysWorked);
 
@@ -89,7 +89,7 @@ public sealed class WorkersController : ControllerBase
     public async Task<IActionResult> SetWage(Guid workerId, [FromBody] WageRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } adminId) return Unauthorized();
-        var result = await _handler.SetWageAsync(workerId, request.DailyWage, request.EffectiveFrom, adminId, ct);
+        var result = await _handler.SetWageAsync(workerId, request.MonthlySalary, request.EffectiveFrom, adminId, ct);
         return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
     }
 

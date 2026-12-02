@@ -77,11 +77,11 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   expect((await request.post(`${API}/api/worker-withdrawals`, { headers: S, data: { workerId: worker.id, amount: 30, idempotencyKey: wKey } })).status()).toBeLessThan(300)
   expect(await cashOf()).toBe(cash0 - 30)
   expect((await request.get(`${API}/api/workers/balances`, { headers: S })).status()).toBe(403)
-  expect((await request.put(`${API}/api/workers/${worker.id}/wage`, { headers: A, data: { dailyWage: 150, effectiveFrom: '2020-01-01' } })).status()).toBe(200)
+  expect((await request.put(`${API}/api/workers/${worker.id}/wage`, { headers: A, data: { monthlySalary: 4500, effectiveFrom: '2020-01-01' } })).status()).toBe(200)
   const month = new Date().toISOString().slice(0, 7)
   expect((await request.put(`${API}/api/workers/${worker.id}/days`, { headers: A, data: { month, daysWorked: 10 } })).status()).toBe(200)
   const bal = (await (await request.get(`${API}/api/workers/balances?month=${month}`, { headers: A })).json()).find((b: { workerId: string }) => b.workerId === worker.id)
-  expect(bal.earned).toBe(1500)
+  expect(bal.earned).toBe(1500) // helper without account: 10 admin-entered days = 10 shifts, 4500/30 x 10
   expect(bal.withdrawn).toBe(30)
   expect(bal.balance).toBe(1470)
   expect((await request.post(`${API}/api/worker-withdrawals/${wRow.id}/reverse`, { headers: S, data: { reason: 'x' } })).status()).toBe(403)

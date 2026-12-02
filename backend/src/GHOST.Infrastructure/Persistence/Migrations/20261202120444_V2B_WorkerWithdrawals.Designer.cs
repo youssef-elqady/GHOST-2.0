@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GHOST.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(GHOSTDbContext))]
-    [Migration("20261202115904_V2B_WorkerWithdrawals")]
+    [Migration("20261202120444_V2B_WorkerWithdrawals")]
     partial class V2B_WorkerWithdrawals
     {
         /// <inheritdoc />
@@ -1945,11 +1945,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedById")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<decimal>("DailyWage")
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<DateOnly>("EffectiveFrom")
                         .HasColumnType("date");
+
+                    b.Property<decimal>("MonthlySalary")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -1967,7 +1967,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WorkerWages", null, t =>
                         {
-                            t.HasCheckConstraint("CK_WorkerWages_Wage", "[DailyWage] >= 0");
+                            t.HasCheckConstraint("CK_WorkerWages_Wage", "[MonthlySalary] >= 0");
                         });
                 });
 

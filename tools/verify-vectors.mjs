@@ -38,18 +38,23 @@ for (const v of V.debtAllocation) {
     { parts: v.expect.parts, before: v.expect.balanceBefore, after: v.expect.balanceAfter, cash: v.expect.cashMovements })
 }
 const cairoMonth = (utc) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(new Date(utc)).slice(0, 7)
-for (const v of V.workerBalance) {
-  const wage = [...v.wages].filter((w) => w.from.slice(0, 10) <= v.month + '-31').sort((a, b) => a.from.localeCompare(b.from)).pop()
-  const inForce = wage ? P(wage.daily) : 0n
-  const earned = (inForce * BigInt(Math.round(parseFloat(v.daysWorked) * 10))) / 10n
+// workerBalance: the expert's original section is SUPERSEDED (daily wage model). Salary rule v2 lives in golden-vectors-salary.json.
+const S = JSON.parse(readFileSync(new URL('../docs/v2/golden-vectors-salary.json', import.meta.url), 'utf8'))
+const half = (num, den) => { const n = num * 2n + den; return n / (den * 2n) } // round half up for non-negative num/den
+for (const v of S.workerBalance) {
+  const mins = BigInt(v.openMinutes)
+  const hours = half(mins * 100n, 60n) // hundredths
+  const shifts = half(mins * 100n, 720n) // hundredths
+  const salary = v.monthlySalary == null ? 0n : P(v.monthlySalary)
+  const earned = half(salary * shifts, 3000n) // salary/30 x shifts/100
   const byId = Object.fromEntries(v.entries.map((e) => [e.id, e]))
   let gross = 0n, reversed = 0n
   for (const e of v.entries) {
     if (e.reversalOf) { if (cairoMonth(byId[e.reversalOf].utc) === v.month) reversed += P(e.amount) } // a reversal cancels the ORIGINAL's month
     else if (cairoMonth(e.utc) === v.month) gross += P(e.amount)
   }
-  check('workerBalance ' + v.id, { wage: F(inForce), earned: F(earned), gross: F(gross), reversed: F(reversed), net: F(gross - reversed), balance: F(earned - (gross - reversed)), noWage: !wage },
-    { wage: v.expect.wageInForce, earned: v.expect.earned, gross: v.expect.withdrawnGross, reversed: v.expect.reversed, net: v.expect.withdrawnNet, balance: v.expect.balance, noWage: v.expect.noWage })
+  check('workerBalance(salary-v2) ' + v.id, { hours: F(hours), shifts: F(shifts), earned: F(earned), gross: F(gross), reversed: F(reversed), net: F(gross - reversed), balance: F(earned - (gross - reversed)), noSalary: v.monthlySalary == null },
+    { hours: v.expect.hoursOpen, shifts: v.expect.shifts, earned: v.expect.earned, gross: v.expect.withdrawnGross, reversed: v.expect.reversed, net: v.expect.withdrawnNet, balance: v.expect.balance, noSalary: v.expect.noSalary })
 }
 for (const v of V.reversalRules) {
   let r

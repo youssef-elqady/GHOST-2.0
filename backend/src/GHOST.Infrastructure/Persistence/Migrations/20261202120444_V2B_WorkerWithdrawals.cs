@@ -78,7 +78,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     WorkerId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    DailyWage = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    MonthlySalary = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     EffectiveFrom = table.Column<DateOnly>(type: "date", nullable: false),
                     CreatedById = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -87,7 +87,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_WorkerWages", x => x.Id);
-                    table.CheckConstraint("CK_WorkerWages_Wage", "[DailyWage] >= 0");
+                    table.CheckConstraint("CK_WorkerWages_Wage", "[MonthlySalary] >= 0");
                     table.ForeignKey(
                         name: "FK_WorkerWages_Users_CreatedById",
                         column: x => x.CreatedById,

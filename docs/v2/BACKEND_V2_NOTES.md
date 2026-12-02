@@ -55,3 +55,10 @@ Rule from the user: the admin alone adds people. A withdrawal is recorded agains
 - Not done: a person cannot be deactivated or renamed yet (IsActive column exists, no endpoint). The admin form relies on the server to refuse a staff account that is already linked.
 - SQL draft updated (LinkedUserId, FK, unique filtered index). Still unapplied. EF migration/snapshot still held and must be regenerated to include the column.
 - Evidence: backend UNBUILT (exists in code). Frontend: tsc, eslint, node tests (67), next build ok; screenshots from a mocked API only.
+
+## UPDATE Dec 2 (builds and tests now run; dotnet 10.0.404 available)
+- Salary model replaced (user decision, Dec 2): monthly salary set by admin. earned = monthlySalary / 30 x shifts; shifts = open cashier hours / 12 (staff accounts, from their shifts opened in the Cairo month; an open shift counts up to now), helpers without an account use the admin-entered days as shifts. Rounding is an assumption: shifts and earned to 2 decimals, half away from zero. Salary in force on the month's last day applies to the whole month (still an unconfirmed assumption). No cap above 30 shifts.
+- Column renamed WorkerWages.DailyWage -> MonthlySalary. API: PUT /api/workers/{id}/wage body is now { monthlySalary, effectiveFrom }. Balances DTO: monthlySalary, hoursOpen, shifts, shiftsFromCashier.
+- Migrations V2A_CustomersSpecialPrices + V2B_WorkerWithdrawals exist (never applied to any DB). V2B was regenerated once (never applied) to carry MonthlySalary. Idempotent scripts: docs/v2/generated/V2A.sql, V2B.sql.
+- Golden vectors: docs/v2/golden-vectors.json is the expert's file, unchanged. Its workerBalance section is SUPERSEDED by docs/v2/golden-vectors-salary.json.
+- DRAFT_*.sql are superseded and defective; do not run. No backfill (no real data).

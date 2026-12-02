@@ -1,0 +1,366 @@
+{
+ "version": "salary-v2",
+ "note": "Replaces the workerBalance section of golden-vectors.json (expert file left byte-identical). Rule confirmed by the user Dec 2 2026: earned = monthlySalary / 30 x shifts; 1 shift = 12 open cashier hours. Rounding (shifts to 2 decimals, earned to 2 decimals, half away from zero) is an ASSUMPTION. Expected values computed independently with Python Decimal.",
+ "workerBalance": [
+  {
+   "id": "user_example_6000_20_shifts",
+   "note": "The user's own example: salary 6000, 20 shifts = 4000.00",
+   "month": "2026-11",
+   "monthlySalary": "6000.00",
+   "openMinutes": 14400,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "240.00",
+    "shifts": "20.00",
+    "earned": "4000.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "3300.00",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "ten_hours",
+   "note": "10 h = 0.83 shifts (0.8333 rounded)",
+   "month": "2026-11",
+   "monthlySalary": "6000.00",
+   "openMinutes": 600,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "10.00",
+    "shifts": "0.83",
+    "earned": "166.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "-534.00",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "half_cent_rounding",
+   "note": "25.5 h = 2.125 shifts, rounds half away from zero to 2.13",
+   "month": "2026-11",
+   "monthlySalary": "6000.00",
+   "openMinutes": 1530,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "25.50",
+    "shifts": "2.13",
+    "earned": "426.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "-274.00",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "full_month_30_shifts",
+   "note": "30 shifts = the whole salary",
+   "month": "2026-11",
+   "monthlySalary": "9000.00",
+   "openMinutes": 21600,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "360.00",
+    "shifts": "30.00",
+    "earned": "9000.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "8300.00",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "more_than_30_shifts",
+   "note": "33 shifts earns more than the salary (no cap is defined; the user has not said)",
+   "month": "2026-11",
+   "monthlySalary": "3000.00",
+   "openMinutes": 23760,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "396.00",
+    "shifts": "33.00",
+    "earned": "3300.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "2600.00",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "no_salary_set",
+   "note": "no salary: earned 0, balance negative",
+   "month": "2026-11",
+   "monthlySalary": null,
+   "openMinutes": 3600,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "60.00",
+    "shifts": "5.00",
+    "earned": "0.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "-700.00",
+    "noSalary": true
+   }
+  },
+  {
+   "id": "december_after_boundary",
+   "note": "Dec: only w4 (Cairo Dec 1 00:10) counts; reversal of a Nov entry does not count in Dec",
+   "month": "2026-12",
+   "monthlySalary": "4500.00",
+   "openMinutes": 2250,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "37.50",
+    "shifts": "3.13",
+    "earned": "469.50",
+    "withdrawnGross": "150.00",
+    "reversed": "0.00",
+    "withdrawnNet": "150.00",
+    "balance": "319.50",
+    "noSalary": false
+   }
+  },
+  {
+   "id": "zero_hours",
+   "note": "no shifts",
+   "month": "2026-11",
+   "monthlySalary": "6000.00",
+   "openMinutes": 0,
+   "entries": [
+    {
+     "id": "w1",
+     "utc": "2026-11-03T08:00:00Z",
+     "amount": "500.00"
+    },
+    {
+     "id": "w2",
+     "utc": "2026-11-20T10:00:00Z",
+     "amount": "300.50"
+    },
+    {
+     "id": "w3",
+     "utc": "2026-11-30T21:30:00Z",
+     "amount": "200.00"
+    },
+    {
+     "id": "w4",
+     "utc": "2026-11-30T22:10:00Z",
+     "amount": "150.00"
+    },
+    {
+     "id": "r1",
+     "utc": "2026-12-02T09:00:00Z",
+     "amount": "300.50",
+     "reversalOf": "w2"
+    }
+   ],
+   "expect": {
+    "hoursOpen": "0.00",
+    "shifts": "0.00",
+    "earned": "0.00",
+    "withdrawnGross": "1000.50",
+    "reversed": "300.50",
+    "withdrawnNet": "700.00",
+    "balance": "-700.00",
+    "noSalary": false
+   }
+  }
+ ]
+}

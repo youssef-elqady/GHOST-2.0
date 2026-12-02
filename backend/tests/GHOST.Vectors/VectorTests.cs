@@ -130,4 +130,19 @@ public class VectorTests
         var shift = NewShift(1420m);
         Assert.ThrowsAny<Exception>(() => shift.RecordCash(CashTransactionType.Withdrawal, CashDirection.Out, 0m, Guid.NewGuid(), "test"));
     }
+
+    private static readonly JsonElement Salary = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden-vectors-salary.json"))).RootElement;
+
+    public static IEnumerable<object[]> SalaryCases() =>
+        Salary.GetProperty("workerBalance").EnumerateArray().Select(e => new object[] { e.GetProperty("id").GetString()!, e.GetProperty("monthlySalary").ValueKind == JsonValueKind.Null ? "" : e.GetProperty("monthlySalary").GetString()!, e.GetProperty("openMinutes").GetInt32(), e.GetProperty("expect").GetProperty("hoursOpen").GetString()!, e.GetProperty("expect").GetProperty("shifts").GetString()!, e.GetProperty("expect").GetProperty("earned").GetString()! });
+
+    [Theory]
+    [MemberData(nameof(SalaryCases))]
+    public void Salary_vector_hours_shifts_earned(string id, string salary, int minutes, string hours, string shifts, string earned)
+    {
+        // Real WorkerPay code. Withdrawals/month boundary part of these vectors is checked in tools/verify-vectors.mjs only.
+        Assert.Equal(M(hours), WorkerPay.Hours(minutes));
+        Assert.Equal(M(shifts), WorkerPay.Shifts(minutes));
+        Assert.Equal(M(earned), WorkerPay.Earned(salary == "" ? 0m : M(salary), WorkerPay.Shifts(minutes)));
+    }
 }

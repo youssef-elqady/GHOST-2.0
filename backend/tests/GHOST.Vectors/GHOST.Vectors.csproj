@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\GHOST.Domain\GHOST.Domain.csproj" />
     <None Include="..\..\..\docs\v2\golden-vectors.json" Link="golden-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\docs\v2\golden-vectors-salary.json" Link="golden-vectors-salary.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

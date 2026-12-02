@@ -11,7 +11,7 @@ const RULES: [RegExp, string][] = [
   [/^Device rate was not found/, 'سعر الجهاز غير موجود.'],
   [/^The customer could not be saved|^The worker could not be saved/, 'تعذر الحفظ. أعد المحاولة.'],
   [/^The customer name is required|^The worker name is required/, 'الاسم مطلوب.'],
-  [/^The daily wage must be zero or more/, 'المرتب اليومي يجب أن يكون صفرًا أو أكثر بحد أقصى خانتين عشريتين.'],
+  [/^The monthly salary must be zero or more/, 'المرتب الشهري يجب أن يكون صفرًا أو أكثر بحد أقصى خانتين عشريتين.'],
   [/^The date must look like|^The month must look like/, 'صيغة التاريخ غير صحيحة.'],
   [/^The days changed meanwhile|^The product changed meanwhile|^The rate changed meanwhile|^This withdrawal conflicts|^This withdrawal was already reversed or the drawer changed/, 'تغيّرت البيانات أثناء الحفظ. حدّث الصفحة وأعد المحاولة.'],
   [/^The original shift is closed/, 'الشيفت الأصلي مغلق ولا يوجد شيفت مفتوح واحد يستلم النقدية. افتح شيفتًا أولًا.'],

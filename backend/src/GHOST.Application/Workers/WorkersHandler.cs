@@ -12,7 +12,7 @@ namespace GHOST.Application.Workers;
 
 public sealed record WorkerDto(Guid Id, string Name);
 public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal Amount, string? Note, DateTimeOffset CreatedAt);
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? DailyWage, decimal DaysWorked, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false);
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false);
 public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
@@ -37,11 +37,13 @@ public interface IWorkerStore
     Task AddDaysAsync(WorkerMonthDays days, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly month, CancellationToken cancellationToken = default);
+    /// <summary>Open minutes of every user's shifts opened in the range (an open shift counts up to now).</summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset fromInclusive, DateTimeOffset toExclusive, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
 /// Workers who take cash from the drawer (cleaners). Staff record a withdrawal and it leaves the staff member's own open shift drawer.
-/// Only the admin sees wages, days and balances. Balance = daily wage x days worked in the month - cash withdrawn in the month.
+/// Only the admin sees wages, days and balances. Balance = earned - cash withdrawn in the month. Earned = monthly salary / 30 x shifts; a shift = 12 open cashier hours (staff accounts), or the admin-entered days for helpers without an account.
 /// </summary>
 public sealed class WorkersHandler
 {
@@ -221,15 +223,18 @@ public sealed class WorkersHandler
         var to = new DateTimeOffset(next.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(next.ToDateTime(TimeOnly.MinValue)));
         var withdrawn = await _workers.WithdrawnByWorkerAsync(from, to, cancellationToken);
         var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
+        var minutes = await _workers.ShiftMinutesByUserAsync(from, to, now, cancellationToken);
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
-            // ASSUMPTION: the wage in force on the last day of the month applies to the whole month.
+            // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
             var wage = await _workers.GetWageInForceAsync(w.Id, next.AddDays(-1), cancellationToken);
-            var d = days.GetValueOrDefault(w.Id);
-            var earned = (wage?.DailyWage ?? 0m) * d;
+            var fromCashier = w.LinkedUserId is not null;
+            var mins = fromCashier ? minutes.GetValueOrDefault(w.LinkedUserId!.Value) : 0m;
+            var shifts = fromCashier ? WorkerPay.Shifts(mins) : days.GetValueOrDefault(w.Id); // helpers: admin-entered days count as shifts
+            var earned = WorkerPay.Earned(wage?.MonthlySalary ?? 0m, shifts);
             var taken = withdrawn.GetValueOrDefault(w.Id);
-            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.DailyWage, d, earned, taken, earned - taken, w.LinkedUserId is not null));
+            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);
     }
@@ -248,7 +253,7 @@ public sealed class WorkersHandler
         return Result<IReadOnlyList<WorkerWithdrawalRowDto>>.Success(await _workers.ListForWorkerAsync(workerId, from, to, cancellationToken));
     }
 
-    public async Task<Result<bool>> SetWageAsync(Guid workerId, decimal dailyWage, string? effectiveFrom, Guid adminUserId, CancellationToken cancellationToken = default)
+    public async Task<Result<bool>> SetWageAsync(Guid workerId, decimal monthlySalary, string? effectiveFrom, Guid adminUserId, CancellationToken cancellationToken = default)
     {
         if (!DateOnly.TryParseExact(effectiveFrom?.Trim(), "yyyy-MM-dd", out var from))
             return Result<bool>.Failure("The date must look like 2026-12-01.");
@@ -259,8 +264,8 @@ public sealed class WorkersHandler
             return Result<bool>.Failure("A wage already starts on that date. Pick a later date; history is never rewritten.");
         try
         {
-            await _workers.AddWageAsync(WorkerWage.Set(workerId, dailyWage, from, adminUserId), cancellationToken);
-            _audit.Record(adminUserId, "Worker.WageSet", "Worker", workerId.ToString(), JsonSerializer.Serialize(new { dailyWage, effectiveFrom = from.ToString("yyyy-MM-dd") }));
+            await _workers.AddWageAsync(WorkerWage.Set(workerId, monthlySalary, from, adminUserId), cancellationToken);
+            _audit.Record(adminUserId, "Worker.WageSet", "Worker", workerId.ToString(), JsonSerializer.Serialize(new { monthlySalary, effectiveFrom = from.ToString("yyyy-MM-dd") }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }

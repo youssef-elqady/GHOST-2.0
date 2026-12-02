@@ -1,3 +1,4 @@
+-- SUPERSEDED by EF migrations V2A/V2B (docs/v2/generated). DEFECTIVE: do not run. Known defect (customers draft): the backfill CTEs are syntactically broken (unclosed parenthesis, no alias, no FROM). The user has no real data, so no backfill is planned.
 /*
   GHOST DRAFT MIGRATION, FOR REVIEW ONLY. NOT EXECUTED. NOT RUN ON ANY DATABASE.
   Written by hand against the entity configurations in the repo (table names and types copied from the

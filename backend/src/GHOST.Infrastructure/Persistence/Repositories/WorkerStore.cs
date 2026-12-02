@@ -81,4 +81,13 @@ public sealed class WorkerStore : IWorkerStore
 
     public async Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly month, CancellationToken cancellationToken = default)
         => await _db.WorkerMonthDays.AsNoTracking().Where(d => d.Month == month).ToDictionaryAsync(d => d.WorkerId, d => d.DaysWorked, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset fromInclusive, DateTimeOffset toExclusive, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // A shift belongs to the month it was opened in. An open shift counts up to now.
+        var rows = await _db.Shifts.AsNoTracking().Where(s => s.OpenedAt >= fromInclusive && s.OpenedAt < toExclusive)
+            .Select(s => new { s.StaffUserId, s.OpenedAt, s.ClosedAt }).ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.StaffUserId).ToDictionary(g => g.Key,
+            g => g.Sum(r => Math.Max(0m, (decimal)((r.ClosedAt ?? now) - r.OpenedAt).TotalMinutes)));
+    }
 }

@@ -26,10 +26,10 @@ public sealed class WorkerWageConfiguration : IEntityTypeConfiguration<WorkerWag
 {
     public void Configure(EntityTypeBuilder<WorkerWage> builder)
     {
-        builder.ToTable("WorkerWages", table => table.HasCheckConstraint("CK_WorkerWages_Wage", "[DailyWage] >= 0"));
+        builder.ToTable("WorkerWages", table => table.HasCheckConstraint("CK_WorkerWages_Wage", "[MonthlySalary] >= 0"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property(x => x.DailyWage).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.MonthlySalary).HasColumnType("decimal(18,2)");
         builder.Property(x => x.EffectiveFrom).HasColumnType("date");
         builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
