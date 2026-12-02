@@ -255,6 +255,53 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Customers_NormalizedName");
+
+                    b.ToTable("Customers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Customers_Name", "LEN(LTRIM(RTRIM([Name]))) > 0");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.DebtPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -366,6 +413,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PlayType")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("SpecialHourlyRate")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -532,6 +582,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<string>("Sku")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal?>("SpecialPrice")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("StaffPrice")
                         .HasColumnType("decimal(18,2)");
@@ -761,6 +814,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedById")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("DebtAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -797,6 +853,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<bool>("IsSpecialPrice")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("PaidAt")
                         .HasColumnType("datetimeoffset");
 
@@ -821,6 +880,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ShiftId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("SpecialPriceDifference")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -836,6 +898,10 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("IX_Sales_CustomerId")
+                        .HasFilter("[CustomerId] IS NOT NULL");
 
                     b.HasIndex("DiscountApprovedById");
 
@@ -884,6 +950,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("LineTotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("NormalUnitPrice")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid?>("ProductId")
@@ -967,6 +1036,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid?>("SpecialCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("StartShiftId")
                         .HasColumnType("uniqueidentifier");
 
@@ -975,6 +1047,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("UsesSpecialPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 
@@ -988,11 +1065,16 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Sessions_NeedsReview")
                         .HasFilter("[NeedsReview] = 1");
 
+                    b.HasIndex("SpecialCustomerId");
+
                     b.HasIndex("StartShiftId");
 
                     b.HasIndex("Status");
 
-                    b.ToTable("Sessions", (string)null);
+                    b.ToTable("Sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Sessions_Special_Beneficiary", "[UsesSpecialPrice] = 0 OR [SpecialCustomerId] IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.SessionItem", b =>
@@ -1761,6 +1843,199 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.ToTable("SystemSettings", (string)null);
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<Guid?>("LinkedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LinkedUserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Workers_LinkedUserId")
+                        .HasFilter("[LinkedUserId] IS NOT NULL");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Workers_NormalizedName");
+
+                    b.ToTable("Workers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Workers_Name", "LEN(LTRIM(RTRIM([Name]))) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerMonthDays", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("DaysWorked")
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("WorkerId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerMonthDays_Worker_Month");
+
+                    b.ToTable("WorkerMonthDays", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerMonthDays_Days", "[DaysWorked] >= 0 AND [DaysWorked] <= 31");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerWage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DailyWage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("WorkerId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerWages_Worker_From");
+
+                    b.ToTable("WorkerWages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerWages_Wage", "[DailyWage] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerWithdrawal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CashTransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("ReversalOfId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerWithdrawals_Cash");
+
+                    b.HasIndex("ReversalOfId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerWithdrawals_Reversal")
+                        .HasFilter("[ReversalOfId] IS NOT NULL");
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("CreatedById", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerWithdrawals_Key")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("WorkerId", "CreatedAt")
+                        .HasDatabaseName("IX_WorkerWithdrawals_Worker_CreatedAt");
+
+                    b.ToTable("WorkerWithdrawals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerWithdrawals_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2018,6 +2293,14 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.Customer", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.DebtPayment", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -2163,6 +2446,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GHOST.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("DiscountApprovedById")
@@ -2204,6 +2492,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.HasOne("GHOST.Domain.Entities.Shift", null)
                         .WithMany()
                         .HasForeignKey("EndShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHOST.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("SpecialCustomerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GHOST.Domain.Entities.Shift", null)
@@ -2452,6 +2745,81 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerMonthDays", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerWage", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.WorkerWithdrawal", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.CashTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("CashTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.WorkerWithdrawal", null)
+                        .WithMany()
+                        .HasForeignKey("ReversalOfId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHOST.Domain.Entities.Shift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
