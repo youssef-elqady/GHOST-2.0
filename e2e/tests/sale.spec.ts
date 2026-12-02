@@ -54,8 +54,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await expect(form.getByLabel('وحدة البيع')).toHaveValue('قطعة')
   await shot(ap, '01-admin-add-product-form')
   await form.getByRole('button', { name: 'إضافة' }).click()
-  await expect(ap.getByRole('status')).toContainText('تمت إضافة المنتج')
-  await expect(ap.getByRole('row', { name: new RegExp(name) })).toBeVisible()
+  await expect(ap.getByTestId('toast-region')).toContainText('تمت إضافة المنتج')
+  await expect(ap.locator('article', { hasText: name }).first()).toBeVisible()
   await shot(ap, '02-admin-products-with-item')
 
   // 2. Staff records a stock receipt (cost 10 x 10 from the open drawer) through the API
@@ -70,7 +70,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await shot(ap, '03-admin-inventory-pending')
   await ap.getByRole('button', { name: 'اعتماد' }).first().click()
   await ap.getByTestId('confirm-yes').click() // in-app confirmation replaced the browser's native box
-  await expect(ap.getByRole('status')).toContainText('تم اعتماد الاستلام')
+  await expect(ap.getByText(/تم اعتماد الاستلام/).first()).toBeVisible()
   await shot(ap, '04-admin-inventory-approved')
 
   // 4. Staff sells it for cash in the UI
