@@ -874,3 +874,9 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .pos-tile-icon{display:inline-flex}
 .pos-tile-count{font-size:12px;font-weight:400;color:var(--muted)}
 .pos-tile.is-active .pos-tile-count{color:#e3f3ea}
+
+/* Settings table: the long description wraps and the value box is narrow, so value, limits and the save button fit a 1366px laptop without sideways scrolling. */
+.admin-page-content .admin-settings-table{table-layout:auto}
+.admin-page-content .admin-settings-table td:nth-child(2){white-space:normal;min-width:200px;max-width:420px;line-height:1.7}
+.admin-page-content .admin-settings-table td:nth-child(4){white-space:normal;min-width:120px}
+.admin-page-content .admin-settings-table td input{width:96px}
