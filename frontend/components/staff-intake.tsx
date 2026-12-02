@@ -29,6 +29,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [supplier, setSupplier] = useState('')
   const [supplierNames, setSupplierNames] = useState<string[]>([])
   const [invoiceRef, setInvoiceRef] = useState('')
+  const [payMode, setPayMode] = useState<'credit' | 'cash'>('credit')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
@@ -95,9 +96,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {
-      const signature = JSON.stringify([shiftId, supplier.trim(), invoiceRef.trim(), notes.trim(), productId, q, c])
+      const signature = JSON.stringify([shiftId, payMode, supplier.trim(), invoiceRef.trim(), notes.trim(), productId, q, c])
       if (receiptKeyRef.current?.signature !== signature) receiptKeyRef.current = { signature, key: newIdempotencyKey() }
-      const r = await createStockReceipt(token, { shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c }] })
+      const r = await createStockReceipt(token, { onCredit: payMode === 'credit', shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c }] })
       receiptKeyRef.current = null
       const added = products.find((x) => x.id === productId)
       toast.success(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار موافقة الأدمن', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
@@ -148,6 +149,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         </select></label>
         <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
         <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
+        <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option></select></label>
         <label>اسم المورد (اختياري)<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
           <datalist id="intake-supplier-names">{supplierNames.map((name) => <option key={name} value={name} />)}</datalist>
           <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ، اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>

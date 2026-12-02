@@ -28,7 +28,7 @@ public sealed class StockReceiptsController : ControllerBase
 
     public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate);
 
-    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool OnCredit = false);
+    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null);
 
     public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome Outcome, Guid? CashReturnShiftId);
 
@@ -54,9 +54,10 @@ public sealed class StockReceiptsController : ControllerBase
                 request.InvoiceReference,
                 request.Notes,
                 request.IdempotencyKey,
-                // Staff record what arrived. It never takes cash from the drawer or blocks on an empty one: it is owed on
-                // the supplier's account and the Admin settles it later. Admin entries keep the choice they make.
-                _currentUser.IsAdmin ? request.OnCredit : true);
+                // Payment mode is explicit. A client that sends nothing keeps the old behaviour: staff on credit (owed on the
+                // supplier's account, nothing leaves the drawer), admin paid in cash. Staff may choose cash from the drawer
+                // (decision 2 Dec); the item is always a chosen product, never a free-text expense.
+                request.OnCredit ?? !_currentUser.IsAdmin);
 
         GHOST.Application.Common.Result.Result<ReceiptDto> result;
         try
