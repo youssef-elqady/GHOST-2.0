@@ -46,6 +46,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // 1. Admin adds a product in the UI
   await signIn(ap, '/admin/login', 'e2e_admin'); await ap.waitForURL(/\/admin$/)
   await ap.goto('/admin/products'); await ap.waitForTimeout(1500)
+  await ap.getByRole('button', { name: 'إضافة منتج', exact: true }).click() // the add form is collapsed by design
   const form = ap.getByRole('form', { name: 'إضافة منتج' })
   await form.getByLabel('الاسم').fill(name)
   await form.getByLabel('سعر البيع (ج.م)').fill('20')

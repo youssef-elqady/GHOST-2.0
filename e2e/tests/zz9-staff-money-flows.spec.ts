@@ -46,18 +46,18 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   const pr = await request.post(`${API}/api/products`, { headers: S, data: { name: 'منتج توريد على الحساب', category: 'مشروبات', unit: 'قطعة', salePrice: 9, minStock: 0, trackStock: true } })
   expect(pr.status()).toBe(201)
   const productId = (await pr.json()).id as string
-  const rc = await request.post(`${API}/api/stock-receipts`, { headers: S, data: { shiftId: shift.id, supplierName: '', invoiceReference: 'ZZ9-1', idempotencyKey: key(), items: [{ productId, quantity: 4, unitCost: 25 }] } })
+  const rc = await request.post(`${API}/api/stock-receipts`, { headers: S, data: { shiftId: shift.id, supplierName: 'مورد الحساب', invoiceReference: 'ZZ9-1', idempotencyKey: key(), items: [{ productId, quantity: 4, unitCost: 25 }] } })
   expect(rc.status(), 'staff receipt').toBeLessThan(300)
   const receipt = await rc.json()
   expect(receipt.paymentTerms).toBe('OnCredit')
-  expect(receipt.supplierName).toBe('بدون مورد')
+  expect(receipt.supplierName).toBe('مورد الحساب')
   expect(await expected(), 'drawer untouched by a staff receipt').toBe(before)
   const bal0 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
-  const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === 'بدون مورد')?.balance ?? 0
+  const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
   const ap = await request.post(`${API}/api/stock-receipts/${receipt.id}/approve`, { headers: A })
   expect(ap.status(), 'admin approves').toBeLessThan(300)
   const bal1 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
-  const owed1 = (bal1.items as { name: string; balance: number }[]).find((r) => r.name === 'بدون مورد')?.balance ?? 0
+  const owed1 = (bal1.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
   expect(owed1 - owed0, 'approved staff receipt is owed on the supplier account').toBe(100)
   expect(await expected(), 'still untouched after approval').toBe(before)
 
@@ -73,6 +73,6 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   await s.page.screenshot({ path: 'test-results/zz9-staff-intake-list.png', fullPage: true })
   const a = await adminPage(browser)
   await a.page.goto('/admin/suppliers'); await settle(a.page)
-  await expect(a.page.getByText('بدون مورد').first()).toBeVisible()
+  await expect(a.page.getByText('مورد الحساب').first()).toBeVisible()
   await a.page.screenshot({ path: 'test-results/zz9-admin-supplier-owed.png', fullPage: true })
 })

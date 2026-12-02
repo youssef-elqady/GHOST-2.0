@@ -13,6 +13,7 @@ test('from a clean state: admin adds a device with rates, staff is told why, sta
   const card = page.getByTestId('business-day')
   // device created through the Devices form, with a rate
   await page.goto('/admin/devices')
+  await page.getByRole('button', { name: 'إضافة جهاز', exact: true }).click() // the add form is collapsed by design
   await page.getByLabel('اسم الجهاز').fill('جهاز 3'); await page.getByLabel('الفئة').fill('عادي')
   await page.getByLabel('سعر الساعة الفردية (ج.م)').first().fill('30'); await page.getByLabel('سعر الساعة المتعددة (ج.م)').first().fill('40')
   await page.getByRole('button', { name: 'إنشاء الجهاز' }).click()

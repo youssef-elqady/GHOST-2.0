@@ -53,14 +53,14 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   expect(debtSale.status()).toBe(201)
   const list = await (await request.get(`${API}/api/staff/debts`, { headers: S })).json()
   const mine = list.items.find((d: { customerId: string }) => d.customerId === c1.id)
-  expect(mine.remaining).toBe(100)
+  expect(mine.remaining).toBe(60) // 100 invoice - 40 received
   expect(Object.keys(mine).sort()).toEqual(['customerId', 'customerName', 'remaining'])
   const before = await cashOf()
-  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 101, idempotencyKey: 'zz14-p0-' + unique } })).status()).toBe(400)
+  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 61, idempotencyKey: 'zz14-p0-' + unique } })).status()).toBe(400)
   const payKey = 'zz14-p1-' + unique
-  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 100, idempotencyKey: payKey } })).status()).toBe(201)
-  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 100, idempotencyKey: payKey } })).status()).toBeLessThan(300)
-  expect(await cashOf()).toBe(before + 100)
+  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 60, idempotencyKey: payKey } })).status()).toBe(201)
+  expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 60, idempotencyKey: payKey } })).status()).toBeLessThan(300)
+  expect(await cashOf()).toBe(before + 60)
   const after = await (await request.get(`${API}/api/staff/debts`, { headers: S })).json()
   expect(after.items.some((d: { customerId: string }) => d.customerId === c1.id)).toBe(false) // settled customers are hidden
 
