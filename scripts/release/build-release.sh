@@ -30,6 +30,7 @@ mkdir -p "$OUT/frontend/.next"; cp -r .next/static "$OUT/frontend/.next/static"
 [ -d public ] && cp -r public "$OUT/frontend/public"
 rm -f tsconfig.tsbuildinfo next-env.d.ts
 echo "5/8 Seed tool (loads the venue's starting data at install)"
+cd "$ROOT/backend"   # step 4 left us in frontend/
 dotnet publish src/GHOST.Seed/GHOST.Seed.csproj -c Release -r win-x64 --self-contained true -o "$OUT/seed" --nologo
 SEED_SRC="$ROOT/deploy/seed/venue-seed.json"
 [ -f "$SEED_SRC" ] || SEED_SRC="$ROOT/deploy/seed/venue-seed.example.json"

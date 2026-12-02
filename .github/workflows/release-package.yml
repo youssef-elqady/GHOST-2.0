@@ -1,5 +1,7 @@
 name: Release package (Windows)
 
+# (rev 3: build script returns to backend/ before the seed tool step)
+
 # Builds the whole offline GHOST package in one artifact:
 #   api (self-contained win-x64) + bootstrap + migration bundle +
 #   frontend (Next standalone + node.exe) + desktop app (Electron window) +
