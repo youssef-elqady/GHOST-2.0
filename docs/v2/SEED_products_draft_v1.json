@@ -1,0 +1,1486 @@
+{
+  "version": 1,
+  "_note": "مسودة للأسعار والتأكيد فقط — مش بيانات تنصيب. السعر null يعني المنتج يتضاف بانتظار التسعير. مش كل صنف هنا متاح فعليًا؛ صاحب المكان يأكد اللي هيشتغل.",
+  "devices": [],
+  "ingredients": [],
+  "products": [
+    {
+      "name": "قهوة تركي سادة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي على الريحة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي مظبوط",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي زيادة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي محوج",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي بندق",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة تركي دبل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي بندق",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي فانيليا",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي كراميل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي شوكولاتة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة فرنساوي جوز هند",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة بنكهة البندق",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة بنكهة الفانيليا",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة بنكهة الكراميل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قهوة بنكهة الشوكولاتة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "إسبريسو سنجل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "إسبريسو دابل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نسكافيه كلاسيك",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نسكافيه بالحليب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نسكافيه بندق",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نسكافيه فانيليا",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نسكافيه كراميل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوفي ميكس",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي فتلة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي سايب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي مظبوط",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي زيادة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي أخضر",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي نعناع",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شاي بحليب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "يانسون فتلة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "يانسون سايب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قرفة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قرفة بحليب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "زنجبيل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كركديه ساخن",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مشروب أعشاب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "حلبة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ليمون ساخن",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قرفة بالزنجبيل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت شوكليت",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت فانيليا",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت كراميل",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت بندق",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت جوز هند",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شوب حليب",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سحلب سادة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سحلب مكسرات",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سحلب جوز هند",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سحلب شوكولاتة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "هوت سيدر تفاح وقرفة",
+      "category": "مشروبات ساخنة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو فريش",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة فريش",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "جوافة فريش",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "برتقال فريش",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ليمون",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ليمون نعناع",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "موز",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو كيوي",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أفوكادو",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "موز بحليب",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو فراولة",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو موز",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة موز",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوكتيل فواكه",
+      "category": "فريش",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أناناس سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باشن فروت سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو فراولة سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو كيوي سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة موز سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "تروبيكال سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بيري ميكس سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "GHOST سموذي",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كلاسيك موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "جرين أبل موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باشن موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أناناس موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد بيري موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شيري موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوكونت موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "تروبيكال موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو باشن موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "GHOST موهيتو",
+      "category": "موهيتو",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "GHOST تروبيكال",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بيري ستورم",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شيري كوكونت",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ بارادايس",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري كيس",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد سانست",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيلاند ميكس",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي باشن",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ بيري",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كلاسيك ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باشن ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "جرين أبل ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد بيري ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أناناس ليمونادة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "جرين أبل صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باشن صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أناناس صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بطيخ صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد بيري صودا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شيري كولا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فانيليا ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شوكولاتة ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مانجو ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فراولة ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بلو بيري ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كيوي ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "خوخ ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أناناس ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باشن ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوكونت ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد بيري ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أوريو ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "لوتس ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كراميل ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "موز ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "GHOST تروبيكال ميلك شيك",
+      "category": "ميلك شيك",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس شوكولاتة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس كوفي",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس نسكافيه",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس فانيليا",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس كراميل بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس فراولة بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس مانجو بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس كوكونت بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس خوخ بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس بلو بيري بالحليب",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي كلاسيك",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي خوخ",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي فراولة",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي بلو بيري",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي باشن",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي جرين أبل",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي ليمون",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس تي ريد بيري",
+      "category": "مشروبات باردة",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "تويست توت",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "تويست كلاسيك",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "تويست فراولة",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "في كولا",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "في كولا بلو بيري",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "في كولا كريمة",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "في كولا فراولة",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ستينج",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "الهضبة بيبسي",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "الهضبة ميرندا",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "الهضبة سفن",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "راني خوخ",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "راني كوكتيل",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "راني مانجا",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "عصير ERC مانجا",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "عصير ERC برتقال",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مونستر كلاسيك",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مونستر فراولة",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مونستر بطيخ",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مونستر مانجا",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ريد بُل",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فيوري",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "باور هورس",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بيبسي",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بيبسي زيرو",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سفن أب",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ميرندا برتقال",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "ميرندا جرين أبل",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شويبس",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "فيروز",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "بيريل",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "صودا ووتر",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مياه معدنية",
+      "category": "مشروبات جاهزة",
+      "unit": "زجاجة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نوتيلا كاسرول",
+      "category": "حلويات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أوريو ديزرت",
+      "category": "حلويات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "لوتس ديزرت",
+      "category": "حلويات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوب شوكولاتة ديزرت",
+      "category": "حلويات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "كوب آيس كريم",
+      "category": "حلويات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "سيرب إضافي",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "صوص شوكولاتة",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "صوص كراميل",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نوتيلا",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "أوريو",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "لوتس",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "جوز هند",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "مكسرات",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "آيس كريم",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "قطع باشن فروت",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "نعناع طازج",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "شريحة ليمون",
+      "category": "إضافات",
+      "unit": "قطعة",
+      "price": null,
+      "trackStock": false
+    }
+  ],
+  "recipes": []
+}
