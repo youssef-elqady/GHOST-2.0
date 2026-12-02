@@ -28,6 +28,12 @@ public static class AlertTypes
 
     /// <summary>A gaming-session invoice was refunded. The session is not invoiced again; the Admin sees it here. Always shown.</summary>
     public const string RefundedSessionInvoice = "RefundedSessionInvoice";
+
+    /// <summary>
+    /// A cashier took back their own product invoice (the quick refund, within 5 minutes). Always names who, what and why.
+    /// Detail = invoice number, then the items, then the reason, separated by the line character U+2502.
+    /// </summary>
+    public const string StaffRefund = "StaffRefund";
 }
 
 /// <summary>

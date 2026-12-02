@@ -424,9 +424,10 @@ public sealed class SaleHandler
         string reason,
         bool returnToStock,
         Guid? cashShiftId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool actorIsAdmin = true)
     {
-        var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, cancellationToken);
+        var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, actorIsAdmin, cancellationToken);
         if (!result.IsSuccess)
             if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
         return result;
@@ -438,6 +439,7 @@ public sealed class SaleHandler
         string reason,
         bool returnToStock,
         Guid? requestedShiftId,
+        bool actorIsAdmin,
         CancellationToken cancellationToken)
     {
         var sale = await _sales.GetAsync(saleId, cancellationToken);
@@ -460,6 +462,15 @@ public sealed class SaleHandler
         if (requestedShiftId is { } requested && requested != shift.Id)
             return Result<SaleDto>.Failure("That shift is not allowed for this refund. Refunds post to the shift that is open now.");
 
+        // A cashier takes back only an immediate mistake: the rules are checked here, before anything changes.
+        // Stock always goes back (the goods were never used); the cashier cannot choose otherwise.
+        if (!actorIsAdmin)
+        {
+            try { sale.EnsureStaffRefundAllowed(adminUserId, shift, GhostClock.UtcNow); }
+            catch (BusinessRuleValidationException exception) { return Result<SaleDto>.Failure(exception.Message); }
+            returnToStock = true;
+        }
+
         var ids = sale.Items.Where(i => i.ProductId is not null).Select(i => i.ProductId!.Value).Distinct().ToList();
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
 
@@ -469,7 +480,7 @@ public sealed class SaleHandler
 
             _audit.Record(
                 adminUserId,
-                "Sale.Refunded",
+                actorIsAdmin ? "Sale.Refunded" : "Sale.RefundedByStaff",
                 "Sale",
                 sale.Id.ToString(),
                 JsonSerializer.Serialize(new { sale.InvoiceNumber, amount = sale.PaidTotal, returnToStock, reason, cashShiftId = shift.Id }));

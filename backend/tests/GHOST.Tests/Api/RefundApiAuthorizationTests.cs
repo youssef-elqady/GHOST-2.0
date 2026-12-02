@@ -138,12 +138,25 @@ public sealed class RefundApiAuthorizationTests : IClassFixture<RefundApiFactory
     }
 
     [Fact]
-    public async Task Staff_gets_403_and_nothing_changes()
+    public async Task Staff_quick_refund_of_own_fresh_product_invoice_returns_stock_and_cash_even_if_stock_choice_is_false()
+    {
+        // Changed from Staff_gets_403_and_nothing_changes: the cashier now has the quick refund (own invoice, own open shift, products, 5 minutes).
+        var s = await SeedAsync();
+        var response = await RefundAsync(s.SaleId, s.Staff.Token, new { reason = "customer changed mind", returnToStock = false });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var state = await StateAsync(s);
+        Assert.Equal(SaleStatus.Refunded, state.Status);
+        Assert.Equal(10m, state.Stock);        // the cashier path always returns the goods
+        Assert.Equal(100m, state.StaffCash);   // 100 + 60 sale - 60 refund
+    }
+
+    [Fact]
+    public async Task Staff_quick_refund_without_a_reason_is_refused_and_nothing_changes()
     {
         var s = await SeedAsync();
         var before = await StateAsync(s);
-        var response = await RefundAsync(s.SaleId, s.Staff.Token, new { reason = "staff tries", returnToStock = true });
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var response = await RefundAsync(s.SaleId, s.Staff.Token, new { reason = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(before, await StateAsync(s));
     }
 

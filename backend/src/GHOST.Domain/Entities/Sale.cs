@@ -358,6 +358,25 @@ public sealed record DiscountInput(
     /// Full refund by an Admin (FR-55). Cash goes out of the given open shift. Items that are
     /// returned to stock add inventory back; others (for example spoiled goods) do not.
     /// </summary>
+    /// <summary>How long after the sale a cashier may still take it back. Longer than this is an Admin decision.</summary>
+    public static readonly TimeSpan StaffRefundWindow = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// The cashier quick refund: for an immediate mistake only. Own invoice, own open shift, products only, within 5 minutes of the sale.
+    /// Throws before anything changes. The Admin path does not call this.
+    /// </summary>
+    public void EnsureStaffRefundAllowed(Guid staffUserId, Shift openShift, DateTimeOffset now)
+    {
+        if (CreatedById != staffUserId)
+            throw new BusinessRuleValidationException("You can refund only your own invoices.");
+        if (openShift.StaffUserId != staffUserId || openShift.Id != ShiftId)
+            throw new BusinessRuleValidationException("You can refund only invoices of your own open shift.");
+        if (_items.Any(i => i.ItemType != SaleItemType.Product))
+            throw new BusinessRuleValidationException("Only product invoices can be refunded by the cashier. Ask the Admin.");
+        if (now - (PaidAt ?? CreatedAt) > StaffRefundWindow)
+            throw new BusinessRuleValidationException("The 5 minute refund window has passed. Ask the Admin.");
+    }
+
     public void RefundAll(
         Guid adminId,
         string reason,

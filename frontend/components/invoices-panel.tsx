@@ -49,10 +49,11 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
     const reason = (reasons[sale.id] ?? '').trim()
     if (!openShiftId) { setError('افتح شيفت أولًا. الاسترداد يخرج من الشيفت المفتوحة.'); return }
     if (reason.length < 3) { setError('اكتب سبب الاسترداد (إجباري).'); return }
-    if (!(await confirm({ title: 'استرداد فاتورة', danger: true, confirmLabel: 'استرداد', message: `استرداد الفاتورة ${sale.invoiceNumber} كاملة بمبلغ ${money(sale.total)} نقدًا من الدرج؟ الاسترداد للفاتورة بالكامل وليس جزئيًا.${toStock[sale.id] ? '\nسيتم إرجاع الأصناف للمخزون بناءً على تأكيدك أنها استُلمت وصالحة للبيع.' : '\nلن يتم إرجاع شيء للمخزون.'}` }))) return
+    if (!isAdmin) { if (!(await confirm({ title: 'مرتجع', danger: true, confirmLabel: 'مرتجع', message: `مرتجع الفاتورة ${sale.invoiceNumber} كاملة؟ الأصناف ترجع للمخزون.` }))) return }
+    else if (!(await confirm({ title: 'استرداد فاتورة', danger: true, confirmLabel: 'استرداد', message: `استرداد الفاتورة ${sale.invoiceNumber} كاملة بمبلغ ${money(sale.total)} نقدًا من الدرج؟ الاسترداد للفاتورة بالكامل وليس جزئيًا.${toStock[sale.id] ? '\nسيتم إرجاع الأصناف للمخزون بناءً على تأكيدك أنها استُلمت وصالحة للبيع.' : '\nلن يتم إرجاع شيء للمخزون.'}` }))) return
     setBusy(sale.id)
     try {
-      await refundSale(token, sale.id, { reason, returnToStock: toStock[sale.id] === true })
+      await refundSale(token, sale.id, { reason, returnToStock: isAdmin ? toStock[sale.id] === true : true })
       toast.success(`تم استرداد الفاتورة ${sale.invoiceNumber}.`)
       setKey((k) => k + 1)
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر الاسترداد.'); setErrorDetails(rawErrorDetails(e)) }
@@ -99,6 +100,10 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
             <label><input type="checkbox" checked={toStock[selected.id] === true} onChange={(e) => setToStock((p) => ({ ...p, [selected.id]: e.target.checked }))} /> تم استلام البضاعة فعليًا وهي صالحة للبيع، أرجعها للمخزون</label>
             <p className="subheading">الاسترداد للفاتورة كاملة وليس جزئيًا لكل منتج. الافتراضي: لا يرجع شيء للمخزون.</p>
             <Button variant="danger" disabled={busy === selected.id} onClick={() => void refund(selected)}>استرداد</Button>
+          </div>}
+          {!isAdmin && selected.status === 'Paid' && selected.items.every((i) => i.itemType === 'Product') && Date.now() - new Date(selected.createdAt).getTime() <= 5 * 60_000 && <div className="calm-device-fields">
+            <label>سبب المرتجع (إجباري)<input value={reasons[selected.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [selected.id]: e.target.value }))} maxLength={300} aria-label="سبب المرتجع" /></label>
+            <Button variant="danger" disabled={busy === selected.id} onClick={() => void refund(selected)}>مرتجع</Button>
           </div>}
         </DrawerMore>
       </Drawer>}

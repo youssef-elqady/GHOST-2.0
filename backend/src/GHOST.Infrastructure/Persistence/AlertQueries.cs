@@ -233,6 +233,27 @@ public sealed class AlertQueries : IAlertQueries
             AlertTypes.RefundedSessionInvoice, "Warning", r.CreatedAt, "Session", r.SessionId, r.ApprovedById,
             null, r.Amount, 0, null)));
 
+        // 9b. Cashier quick refunds: a refund approved by the same person who made the sale (the Admin path refunds other
+        // people's invoices). Shown for the range so the Admin sees who refunded, what, and why.
+        var refundedSales = await _db.Sales.AsNoTracking()
+            .Include(s => s.Refunds).Include(s => s.Items)
+            .Where(s => s.Status == SaleStatus.Refunded
+                        && s.Refunds.Any(r => r.ApprovedById == s.CreatedById && r.CreatedAt >= rangeFrom && r.CreatedAt < rangeTo))
+            .ToListAsync(cancellationToken);
+        var staffRefunds = refundedSales
+            .SelectMany(s => s.Refunds
+                .Where(r => r.ApprovedById == s.CreatedById && r.CreatedAt >= rangeFrom && r.CreatedAt < rangeTo)
+                .Select(r => new
+                {
+                    s.Id, s.InvoiceNumber, r.Amount, r.Reason, r.ApprovedById, r.CreatedAt,
+                    Items = s.Items.Where(i => i.ItemType == SaleItemType.Product).Select(i => new { Description = i.DescriptionSnapshot, i.Quantity }).ToList()
+                }))
+            .OrderByDescending(r => r.CreatedAt).Take(MaxPerRule)
+            .ToList();
+        alerts.AddRange(staffRefunds.Select(r => new AlertDto(
+            AlertTypes.StaffRefund, "Warning", r.CreatedAt, "Sale", r.Id, r.ApprovedById, null, r.Amount, 0,
+            string.Join('\u2502', new[] { r.InvoiceNumber, string.Join('\u060C', r.Items.Select(i => $"{i.Description} ×{i.Quantity:0.##}")), r.Reason }))));
+
         // 10. Debts created by staff. Defaults (not settings yet): one debt of 200 or more, or more than 3 debts in one shift.
         var debts = await _db.Sales.AsNoTracking()
             .Where(s => s.DebtAmount > 0 && s.PaidAt != null && s.PaidAt >= rangeFrom && s.PaidAt < rangeTo)

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GHOST.API.Controllers;
 
 /// <summary>
-/// Point of sale. Staff sell on their own open shift; discounts and refunds are Admin only.
+/// Point of sale. Staff sell on their own open shift; discounts are Admin only. A refund is Admin only, except the cashier quick refund (own product invoice, own open shift, within 5 minutes).
 /// The acting user always comes from the token.
 /// </summary>
 [ApiController]
@@ -157,14 +157,14 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/refund")]
-    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
     public async Task<IActionResult> Refund(Guid id, [FromBody] RefundRequest request, CancellationToken cancellationToken)
     {
         if (_currentUser.UserId is not { } adminId)
             return Unauthorized();
 
         var result = await _handler.RefundAsync(
-            id, adminId, request.Reason ?? string.Empty, request.ReturnToStock, request.CashShiftId, cancellationToken);
+            id, adminId, request.Reason ?? string.Empty, request.ReturnToStock, request.CashShiftId, cancellationToken, _currentUser.IsAdmin);
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
