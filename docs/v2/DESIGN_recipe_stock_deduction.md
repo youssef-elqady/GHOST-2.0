@@ -115,7 +115,8 @@ Query shape: sums over `SaleItemConsumption` grouped by (BusinessDate, Ingredien
 | Behaviour: cancel/refund without double deduct | section 6 |
 
 ## 12. Permissions (consistent with v2)
-- Admin only: create/edit/approve/suspend recipes, add ingredients and add-ons, enter purchase prices, see costs and reports. Product creation is admin only (his 2:31 decision). This REMOVES the staff add-product box in "توريد المخزون" and changes `POST /api/products` from staff-or-admin to admin only. It is a permission change and goes into `ROLE_MATRIX_v2_proposal.md` (see that file; it must be reviewed with the other 17 actions).
+- Admin only: create/edit/approve/suspend recipes, add ingredients and add-ons, enter purchase prices, see costs and reports.
+- Product creation stays Staff + Admin (his decision of 2 Dec 3:03 PM, reversing the 2:31 PM admin-only idea; matches the current code, `ProductsController.Create = S`). Because staff can add products, the admin must see who added each one, when, and with what quantity and price (audit gap check in progress). Drinks/menu products are separate from supply/invoice stock-in lines.
 - Staff: see approved recipe steps and quantities for a drink (no cost), record sales. Everything else unchanged.
 
 ## 13. Tests required before anything is called done

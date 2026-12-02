@@ -30,6 +30,12 @@ public sealed class EndpointRoleMatrixTests
         ["ProductsController.List"] = S, ["ProductsController.GetByBarcode"] = S, ["ProductsController.Create"] = S,
         ["ProductsController.SetPrice"] = A, ["ProductsController.SetStaffPrice"] = A, ["ProductsController.Enable"] = A, ["ProductsController.Disable"] = A,
         ["ProductsController.Movements"] = S, ["ProductsController.AdjustStock"] = S, ["ProductsController.GenerateBarcode"] = S,
+        // v2 actions, roles chosen by the user on 2026-12-02 (see docs/v2/ROLE_MATRIX_v2_proposal.md)
+        ["CustomersController.List"] = S, ["CustomersController.Create"] = S,
+        ["StaffDebtsController.List"] = S, ["StaffDebtsController.RecordPayment"] = S,
+        ["SpecialPricesController.List"] = A, ["SpecialPricesController.SetProduct"] = A, ["SpecialPricesController.SetRate"] = A, ["SpecialPricesController.Uses"] = A,
+        ["WorkersController.List"] = S, ["WorkersController.Create"] = A, ["WorkersController.Withdraw"] = S, ["WorkersController.Reverse"] = A, ["WorkersController.Mine"] = S,
+        ["WorkersController.Balances"] = A, ["WorkersController.Entries"] = A, ["WorkersController.SetWage"] = A, ["WorkersController.SetDays"] = A,
         ["ReportsController.Dashboard"] = A, ["ReportsController.Daily"] = A, ["ReportsController.Shifts"] = A,
         ["ReportsController.Employees"] = A, ["ReportsController.Devices"] = A, ["ReportsController.InvoiceNumberGaps"] = A,
         ["ReportsController.Profit"] = A, ["ReportsController.Margins"] = A,
