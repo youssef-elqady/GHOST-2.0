@@ -13,7 +13,8 @@ import type { Customer } from '@/lib/api-v2'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { groupProducts } from '@/lib/categories'
 import { SectionIcon } from '@/components/product-thumb'
-import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
+import { PosCategoryTiles } from '@/components/pos-category-tiles'
+import type { SectionId } from '@/lib/categories'
 import { addSessionItem, removeSessionItem, checkout, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 
@@ -115,9 +116,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const total = sumMoney(lines.map((l) => l.product.salePrice * l.quantity))
   // What the customer is asked to pay, summed in integer piasters: cart lines plus session items.
   const dueTotal = sumMoney([total, sessionItemsTotal])
-  const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
+  const [tile, setTile] = useState<SectionId | null>(null)
   const shown = products.filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.barcode === search.trim())
-  const groups = groupProducts(shown, sectionFilter)
+  // A search looks across every category; otherwise only the tapped tile's products show.
+  const searching = search.trim() !== ''
+  const groups = groupProducts(shown, searching ? 'all' : (tile ?? 'none'))
 
   const discountNumber = parseMoney(discountValue)
   const discountValid = discountType === 'None' || (Number.isFinite(discountNumber) && discountNumber > 0 && (discountType === 'Fixed' || discountNumber <= 100) && discountReason.trim().length > 0)
@@ -237,8 +240,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <p className="pos-hints" data-testid="pos-hints"><span><kbd>F2</kbd> بحث</span><span><kbd>F9</kbd> الانتقال لزر التأكيد</span><span><kbd>Esc</kbd> مسح البحث</span></p>
     <input ref={searchRef} className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
-    {!loading && !error && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
-    <SectionTabs products={products} value={sectionFilter} onChange={setSectionFilter} />
+    {!loading && !error && searching && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
+    <PosCategoryTiles products={products} value={tile} onChange={setTile} />
+    {!loading && !error && !searching && tile === null && <p className="ov-empty" data-testid="pos-pick-category">اختر تصنيفًا أو ابحث باسم المنتج.</p>}
     <div className="pos-grid">{groups.flatMap((g) => g.categories.flatMap((c) => c.items.map((p) => ({ p, g })))).map(({ p, g }) => {
       const out = p.trackStock && p.stockQuantity <= inCart(p.id)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''

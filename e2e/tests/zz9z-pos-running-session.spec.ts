@@ -26,6 +26,7 @@ test('POS adds products to a running session, then bills it after it ends', asyn
     await select.selectOption(`run:${sessionId}`)
     await expect(page.getByTestId('running-session-note')).toBeVisible()
     await expect(page.getByRole('button', { name: 'تأكيد البيع نقدًا' }), 'no payment while the session runs').toHaveCount(0)
+    await page.locator('[data-testid^="pos-tile-"]:not([disabled])').first().click() // the POS opens on category tiles
     await page.locator('button.pos-card:not([disabled])').first().click()
     await expect(page.getByTestId('running-item-row')).toHaveCount(1, { timeout: 15_000 })
     const items = await (await request.get(`${API}/api/sessions/${sessionId}/items`, { headers: S })).json() as unknown[]

@@ -76,6 +76,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await signIn(sp, '/', 'e2e_staff'); await expect(sp.getByText('E2E Staff').first()).toBeVisible()
   await sp.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
   await sp.waitForTimeout(1500)
+  await sp.getByLabel('بحث عن منتج أو باركود').fill(name) // the POS opens on category tiles; search spans every category
   await sp.getByRole('button', { name: new RegExp(name) }).click()
   await sp.getByRole('button', { name: 'زيادة' }).click()
   await shot(sp, '05-staff-pos-cart')
