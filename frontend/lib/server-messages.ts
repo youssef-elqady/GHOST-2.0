@@ -137,6 +137,7 @@ const RULES: [RegExp, string][] = [
   [/^A payment needs a supplier|^An expense category is required|^An expense needs a heading|^An expense heading cannot exceed/, 'راجع بيانات الدفعة: المورد أو البند مطلوب.'],
   [/^This expense is already reversed|^This payment is already reversed|^This entry is already reversed/, 'تم عكس هذه العملية بالفعل.'],
   [/^Expense not found|^Payment not found/, 'العملية غير موجودة.'],
+  [/^The Staff role does not exist/, 'دور الموظف غير موجود. شغّل أداة إنشاء المدير أولاً.'],
   [/^The drawer that paid this is closed|^Reversing the cash needs an open shift|^Choose the open shift that receives/, 'يلزم شيفت مفتوح لإرجاع المبلغ إلى الدرج.'],
   [/^That shift is not allowed for this refund/, 'يُسجّل الاسترجاع على الشيفت المفتوح حاليًا فقط.'],
   [/^A reason is required for every stock movement|^A reason is required to set the real end time/, 'اكتب السبب أولًا.'],
