@@ -53,7 +53,10 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   await page.screenshot({ path: 'test-results/zz-expenses-2-salaries.png', fullPage: true })
 
   // 3) staff consumption at a real staff price: set 7.5 on the product, take 2, expect 15 charged and deducted
-  const productName = (await page.getByTestId('consumption-product').locator('option').nth(1).textContent())?.trim() ?? ''
+  // pick the product the sale spec stocked (it has stock); fall back to the first listed product
+  const options = page.getByTestId('consumption-product').locator('option')
+  const stocked = options.filter({ hasText: 'كولا اختبار' })
+  const productName = ((await stocked.count()) > 0 ? await stocked.first().textContent() : await options.nth(1).textContent())?.trim() ?? ''
   expect(productName).not.toEqual('')
   await page.goto('/admin/products')
   await page.locator('article', { hasText: productName }).first().getByRole('button', { name: 'تفاصيل' }).click()
