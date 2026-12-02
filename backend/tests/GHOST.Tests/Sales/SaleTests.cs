@@ -130,6 +130,25 @@ public sealed class SaleTests
     }
 
     [Fact]
+    public void Refund_DoesNotReturnRecipeIngredientsToStock()
+    {
+        // The owner's rule: a refunded drink is waste, so the milk and the cup stay consumed.
+        var shift = OpenShift();
+        var milk = Product.CreateIngredient("Milk", "l", Admin);
+        milk.ApplyMovement(StockMovementType.Purchase, 5m, Admin, "seed", unitCost: 30m);
+        var drink = Stocked("Nescafe", 20m, 10, 12m);
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-1", new[] { Line(drink, 2) }, null, null, null);
+        var products = new Dictionary<Guid, Product> { [drink.Id] = drink, [milk.Id] = milk };
+
+        sale.RefundAll(Admin, "customer returned", true, shift, products);
+
+        Assert.Equal(SaleStatus.Refunded, sale.Status);
+        Assert.Equal(5m, milk.StockQuantity);
+        Assert.DoesNotContain(milk.Movements, movement => movement.Type == StockMovementType.SaleReturn);
+        Assert.Equal(10m, drink.StockQuantity);
+    }
+
+    [Fact]
     public void Refund_AfterOriginalShiftClosed_PostsCashOnTheOpenShift_AndKeepsInvoiceReference()
     {
         var shiftA = OpenShift();
