@@ -58,15 +58,18 @@ function Categories({ token, tick, bump, err }: { token: string; tick: number; b
   const cats = useLoad(() => getCategories(token), [tick, token])
   const products = useLoad(() => listAllProducts(token), [tick, token])
   const [open, setOpen] = useState<string | null>(null)
-  const [newName, setNewName] = useState(''); const [newIcon, setNewIcon] = useState('package')
+  const [newName, setNewName] = useState(''); const [newIcon, setNewIcon] = useState('package'); const [adding, setAdding] = useState(false)
   const list = cats.data ?? []
   return <>
     <Status loading={cats.loading} error={cats.error} errorDetails={cats.errorDetails} />
     {cats.data && <>
-      <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <input aria-label="اسم القسم الجديد" placeholder="اسم قسم جديد" value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <IconPicker value={newIcon} onChange={setNewIcon} />
-        <Button size="sm" disabled={newName.trim() === ''} onClick={() => void err.run(() => createCategory(token, { name: newName, iconKey: newIcon }), 'أُضيف القسم').then((ok) => { if (ok) { setNewName(''); bump() } })}>إضافة قسم</Button>
+      <div className="invoice-row" style={{ display: 'block' }}>
+        <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}><strong>+ قسم جديد</strong><span aria-hidden="true">{adding ? '▴' : '▾'}</span></button>
+        {adding && <div style={{ display: 'grid', gap: 8, paddingTop: 10 }}>
+          <input aria-label="اسم القسم الجديد" placeholder="اسم القسم" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <IconPicker value={newIcon} onChange={setNewIcon} />
+          <div><Button size="sm" disabled={newName.trim() === ''} onClick={() => void err.run(() => createCategory(token, { name: newName, iconKey: newIcon }), 'أُضيف القسم').then((ok) => { if (ok) { setNewName(''); setAdding(false); bump() } })}>إضافة قسم</Button></div>
+        </div>}
       </div>
       {list.length === 0 ? <Empty title="لا توجد أقسام" description="أضف قسمًا." /> : list.map((c) => <CategoryRow key={c.id} c={c} all={list} token={token} err={err} bump={bump} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} products={(products.data ?? []).filter((p) => !p.isIngredient && p.category.trim() === c.name)} />)}
     </>}
@@ -105,7 +108,7 @@ function CategoryRow({ c, all, token, err, bump, open, onToggle, products }: { c
 function Ingredients({ token, digits, tick, bump, err }: { token: string; digits: DigitMode; tick: number; bump: () => void; err: Err }) {
   const all = useLoad(() => listAllProducts(token), [tick, token])
   const [name, setName] = useState(''); const [unit, setUnit] = useState('kg')
-  const [drinkId, setDrinkId] = useState(''); const [qty, setQty] = useState('')
+  const [drinkId, setDrinkId] = useState(''); const [qty, setQty] = useState(''); const [adding, setAdding] = useState(false)
   const m = (v: number) => formatCurrency(v, digits)
   const ings = (all.data ?? []).filter((p) => p.isIngredient)
   const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
@@ -114,12 +117,17 @@ function Ingredients({ token, digits, tick, bump, err }: { token: string; digits
   const valid = name.trim() !== '' && (!needQty || (Number.isFinite(qn) && qn > 0))
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
-    <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+    <div className="invoice-row" style={{ display: 'block' }}>
+      <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}><strong>+ خامة جديدة</strong><span aria-hidden="true">{adding ? '▴' : '▾'}</span></button>
+      {adding && (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 10 }}>
       <input aria-label="اسم الخامة" placeholder="اسم الخامة" value={name} onChange={(e) => setName(e.target.value)} />
       <select aria-label="وحدة الخامة" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u} value={u}>{unitLabel[u]}</option>)}</select>
       <select aria-label="داخلة في مشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">داخلة في مشروب (اختياري)</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
       {needQty && <input aria-label="الكمية في المشروب الواحد" inputMode="decimal" dir="ltr" placeholder={`الكمية (${unitLabel[unit]})`} value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 120 }} />}
-      <Button size="sm" disabled={!valid} onClick={() => void err.run(async () => { const i = await createIngredient(token, { name, unit }); if (drinkId) await setRecipeLine(token, drinkId, i.id, qn) }, 'اتضافت الخامة').then((ok) => { if (ok) { setName(''); setQty(''); setDrinkId(''); bump() } })}>إضافة خامة</Button>
+      <Button size="sm" disabled={!valid} onClick={() => void err.run(async () => { const i = await createIngredient(token, { name, unit }); if (drinkId) await setRecipeLine(token, drinkId, i.id, qn) }, 'اتضافت الخامة').then((ok) => { if (ok) { setName(''); setQty(''); setDrinkId(''); setAdding(false); bump() } })}>إضافة خامة</Button>
+    </div>
+      )}
     </div>
     {ings.length === 0 && all.data ? <Empty title="لا توجد خامات" description="أضف خامة، وبعدها اشتريها من صفحة الخامات في المخزون." /> : ings.map((i) => <div key={i.id} className="invoice-row">
       <strong>{i.name}</strong><span className="calm-device-rate">{unitLabel[i.unit] ?? i.unit}</span>
