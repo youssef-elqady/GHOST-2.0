@@ -11,6 +11,7 @@ import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
 import { CustomerPicker } from '@/components/customer-picker'
 import { StaffDebts } from '@/components/staff-debts'
+import { StaffDrinks } from '@/components/staff-drinks'
 import { StaffWorkerWithdrawals } from '@/components/staff-worker-withdrawals'
 import type { Customer } from '@/lib/api-v2'
 import { SessionAlarmHost, registerAlarm } from '@/components/session-alarm-host'
@@ -168,6 +169,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
     { id: 'payments', label: 'الفواتير والمدفوعات', icon: WalletCards },
     { id: 'debts', label: 'الديون', icon: Receipt },
     { id: 'worker-withdrawals', label: 'مسحوبات العاملين', icon: Banknote },
+    { id: 'drinks', label: 'مشروباتي', icon: Zap },
     { id: 'shift', label: 'شيفتي', icon: ClipboardCheck },
     { id: 'history', label: 'سجل نشاطي', icon: History },
   ]
@@ -212,6 +214,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
         {activeNav === 'intake' && <div className="inner-page"><StaffIntake token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'payments' && <div className="inner-page"><InvoicesPanel token={token} isAdmin={isAdmin} /></div>}
         {activeNav === 'debts' && <div className="inner-page"><StaffDebts token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
+        {activeNav === 'drinks' && <div className="inner-page"><StaffDrinks token={token} /></div>}
         {activeNav === 'worker-withdrawals' && <div className="inner-page"><StaffWorkerWithdrawals token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'shift' && <StaffShiftView token={token} userId={userId} onChanged={refresh} onBack={() => setActiveNav('overview')} />}
         {activeNav === 'history' && <HistoryView token={token} />}
