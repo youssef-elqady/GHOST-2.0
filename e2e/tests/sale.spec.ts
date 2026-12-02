@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { latinWords } from './support/helpers'
 
 // Seeded flow on real data: Admin adds a product in the UI, Staff receives stock, Admin approves it,
 // Staff sells it for cash and starts a session in the UI, Admin sees the results. Real API, throwaway DB (CI only).
@@ -187,6 +188,8 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
     await shot(ap, n)
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
+    const latin = latinWords(t)
+    if (latin.length) console.log(`LATIN LEAK on populated page /admin${r}: ${latin.join(', ')}`)
     if (r === '/products') expect.soft(t, 'stock after the sale (10 received, 2 sold, 1 added to the session)').toMatch(/كولا اختبار\s+—\s+مشروبات[\s\S]*?20 ج.م[\s\S]*?\s7\s+نشط/)
   }
   // dashboard cards lead to the page that owns them
