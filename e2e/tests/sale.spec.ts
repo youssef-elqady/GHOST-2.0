@@ -205,6 +205,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   // the invoice details link must open a real page, not a 404
   await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
   await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
+  await ap.getByRole('dialog').getByText('عرض المزيد').click()
   await ap.getByRole('link', { name: 'سجل الفاتورة والطباعة' }).click()
   await ap.waitForURL(/\/admin\/sales\/[0-9a-f-]{36}$/)
   await expect(ap.getByText('تفاصيل الفاتورة').first()).toBeVisible({ timeout: 15_000 })
