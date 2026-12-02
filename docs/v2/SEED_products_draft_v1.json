@@ -1368,6 +1368,20 @@
       "unit": "كوب",
       "price": null,
       "trackStock": false
+    },
+    {
+      "name": "زبادي خلاط",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
+    },
+    {
+      "name": "زبادي فواكه",
+      "category": "سموزي",
+      "unit": "كوب",
+      "price": null,
+      "trackStock": false
     }
   ],
   "recipes": []
