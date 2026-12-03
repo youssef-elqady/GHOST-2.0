@@ -16,7 +16,7 @@ async function signIn(page: Page, start: string, user: string) {
   await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
 }
 
-test('product, receipt, approval, cash sale, session, admin views', async ({ browser, request }) => {
+test('product, recorded receipt, cash sale, session, admin views', async ({ browser, request }) => {
   test.setTimeout(240_000)
 
   const problems: string[] = []
@@ -199,8 +199,9 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   await expect(ap.getByTestId('stat-today')).toContainText('وقت اللعب')
   await shot(ap, '16a-admin-dashboard-links')
   await ap.getByTestId('stat-today').click(); await ap.waitForURL(/\/admin\/sales$/)
-  await ap.goto('/admin'); await expect(ap.getByTestId('go-receipts')).toBeVisible({ timeout: 20_000 })
-  await ap.getByTestId('go-receipts').click(); await ap.waitForURL(/\/admin\/inventory$/)
+  await ap.goto('/admin'); await expect(ap.getByTestId('go-pricing')).toBeVisible({ timeout: 20_000 })
+  // the receipts panel link is gone: a receipt is recorded, not queued for approval (3 Dec 2026)
+  await ap.goto('/admin/inventory'); await ap.waitForURL(/\/admin\/inventory$/)
   // the invoice details link must open a real page, not a 404
   await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
   await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
