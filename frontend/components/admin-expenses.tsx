@@ -52,7 +52,7 @@ export function AdminExpenses({ token, digits }: Props) {
   const [month, setMonth] = useState(() => currentMonth())
   const valid = !!from && !!to && to >= from
 
-  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: localDay(new Date()), source: 'Outside' as MoneySource, staffUserId: '', note: '' })
+  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: localDay(new Date()), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
   const [salaryForm, setSalaryForm] = useState({ staffUserId: '', amount: '' })
   const [takeForm, setTakeForm] = useState({ staffUserId: '', productId: '', quantity: '1' })
   const [busy, setBusy] = useState(false)
@@ -114,6 +114,7 @@ export function AdminExpenses({ token, digits }: Props) {
       source: form.source,
       staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,
+      coveredMonths: Math.min(36, Math.max(1, Math.floor(Number(form.coveredMonths)) || 1)),
     }), 'تم تسجيل المصروف.')
     if (done) setForm({ ...form, amount: '', note: '' })
   }
@@ -174,6 +175,9 @@ export function AdminExpenses({ token, digits }: Props) {
               <option value="Drawer">من درج الشيفت المفتوح</option>
               <option value="Treasury">من الخزنة المحصّلة</option>
             </select>
+          </label>
+          <label>يغطي كام شهر؟ (للفواتير زي الكهرباء)
+            <input inputMode="numeric" value={form.coveredMonths} onChange={(e) => setForm({ ...form, coveredMonths: e.target.value })} placeholder="1" />
           </label>
           <label>الموظف (للمرتبات والسلف)
             <select value={form.staffUserId} onChange={(e) => setForm({ ...form, staffUserId: e.target.value })}>

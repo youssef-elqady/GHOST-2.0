@@ -18,6 +18,7 @@ const RULES: [RegExp, string][] = [
   [/^The treasury does not hold enough cash/, 'الخزنة لا تحتوي على هذا المبلغ.'],
   [/^Treasury payments are not available/, 'الدفع من الخزنة غير متاح حاليًا.'],
   [/^The settlement source is required/, 'البيانات ناقصة. أعد المحاولة.'],
+  [/^Covered months must be between/, 'عدد الشهور لازم يكون بين 1 و 36.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
   [/^The collecting user is required/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^Collected amount must be greater than zero/, 'المبلغ يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],

@@ -41,6 +41,9 @@ public sealed class ExpenseEntry : BaseEntity
 
     public string? IdempotencyKey { get; private set; }
 
+    /// <summary>How many months this bill covers (electricity, internet). 1 = a one-off. Used only for the approximate spread view; never changes cash or invoices.</summary>
+    public int CoveredMonths { get; private set; } = 1;
+
     private ExpenseEntry()
     {
     }
@@ -57,7 +60,8 @@ public sealed class ExpenseEntry : BaseEntity
         Guid? staffUserId = null,
         Guid? cashTransactionId = null,
         string? note = null,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        int coveredMonths = 1)
     {
         var heading = (category ?? string.Empty).Trim();
         if (heading.Length == 0)
@@ -76,6 +80,8 @@ public sealed class ExpenseEntry : BaseEntity
         var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
         if (key is { Length: > MaxIdempotencyKeyLength })
             throw new BusinessRuleValidationException($"Idempotency key cannot exceed {MaxIdempotencyKeyLength} characters.");
+        if (coveredMonths < 1 || coveredMonths > 36)
+            throw new BusinessRuleValidationException("Covered months must be between 1 and 36.");
 
         return new ExpenseEntry
         {
@@ -88,7 +94,8 @@ public sealed class ExpenseEntry : BaseEntity
             CashTransactionId = cashTransactionId,
             Note = trimmedNote,
             CreatedById = createdById,
-            IdempotencyKey = key
+            IdempotencyKey = key,
+            CoveredMonths = coveredMonths
         };
     }
 
@@ -116,7 +123,8 @@ public sealed class ExpenseEntry : BaseEntity
             CashTransactionId = cashTransactionId,
             Note = string.IsNullOrWhiteSpace(reason) ? $"عكس مصروف {original.Id}" : reason.Trim(),
             CreatedById = createdById,
-            ReversalOfId = original.Id
+            ReversalOfId = original.Id,
+            CoveredMonths = original.CoveredMonths
         };
     }
 }

@@ -20,7 +20,11 @@ export type ProfitStatement = {
 
 export type ExpenseCategoryRow = { category: string; count: number; amount: number }
 
-export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[] }
+export type SpreadCategoryRow = { category: string; totalAmount: number; months: number; perMonth: number }
+
+export type ProfitSpread = { categories: SpreadCategoryRow[]; allocatedForPeriod: number; spreadBillsCountedInPeriod: number; adjustedNetApprox: number }
+
+export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[]; spread?: ProfitSpread | null }
 
 export type MarginRow = {
   productId: string

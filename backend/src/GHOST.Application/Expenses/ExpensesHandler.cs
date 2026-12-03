@@ -14,7 +14,8 @@ public sealed record RecordExpenseEntryCommand(
     MoneySource Source,
     Guid? StaffUserId,
     string? Note,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    int CoveredMonths = 1);
 
 public sealed record ReverseExpenseEntryCommand(Guid ActorUserId, Guid ExpenseId, string? Reason);
 
@@ -86,7 +87,8 @@ public sealed class ExpensesHandler
                 shiftId: shift?.Id,
                 staffUserId: command.StaffUserId,
                 note: command.Note,
-                idempotencyKey: command.IdempotencyKey);
+                idempotencyKey: command.IdempotencyKey,
+                coveredMonths: command.CoveredMonths);
 
             if (entry.Source == MoneySource.Treasury)
             {

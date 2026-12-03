@@ -127,8 +127,12 @@ public sealed class ReportQueries : IReportQueries
 
         // Money paid from outside the drawer (rent, salaries, repairs) is an expense of the month even though no shift saw
         // it. Expenses paid from the drawer are already in the cash ledger, so only the outside ones are added here.
+        // A treasury settlement with no open shift moves no cash either, so it joins this list; one that rode an open
+        // shift wrote its cash entry (CashTransactionId set) and is already counted above.
         var outside = await _db.ExpenseEntries.AsNoTracking()
-            .Where(e => e.PaidAt >= from && e.PaidAt < to && e.Source == MoneySource.Outside)
+            .Where(e => e.PaidAt >= from && e.PaidAt < to
+                        && (e.Source == MoneySource.Outside
+                            || (e.Source == MoneySource.Treasury && e.CashTransactionId == null)))
             .GroupBy(e => e.Category)
             .Select(g => new
             {
@@ -163,6 +167,30 @@ public sealed class ReportQueries : IReportQueries
             staff.Sum(x => x.Amount),
             staff.Sum(x => x.Cost)));
 
+        // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
+        var spreadRows = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.CoveredMonths > 1 && e.PaidAt < to && e.PaidAt >= from.AddMonths(-36))
+            .Select(e => new { e.Category, Amount = e.ReversalOfId == null ? e.Amount : -e.Amount, e.PaidAt, e.CoveredMonths })
+            .ToListAsync(cancellationToken);
+        var spreadInputs = spreadRows
+            .Select(e => new GHOST.Application.Reports.SpreadExpenseInput(
+                e.Category,
+                e.Amount,
+                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.PaidAt, GHOST.Application.Common.VenueClock.Zone).DateTime),
+                e.CoveredMonths))
+            .ToList();
+        var fromDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(from, GHOST.Application.Common.VenueClock.Zone).DateTime);
+        var toDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(to, GHOST.Application.Common.VenueClock.Zone).DateTime);
+        var allocated = GHOST.Application.Reports.ExpenseSpread.AllocatedForPeriod(spreadInputs, fromDate, toDate);
+        var countedInPeriod = decimal.Round(spreadInputs
+            .Where(e => e.FirstMonth >= fromDate && e.FirstMonth <= toDate)
+            .Sum(e => e.Amount), 2);
+        var spread = new ProfitSpreadReport(
+            GHOST.Application.Reports.ExpenseSpread.PerCategory(spreadInputs),
+            allocated,
+            countedInPeriod,
+            decimal.Round(statement.NetProfit - countedInPeriod + allocated, 2));
+
         return new ProfitReport(
             from,
             to,
@@ -173,7 +201,8 @@ public sealed class ReportQueries : IReportQueries
                 .GroupBy(e => e.Category)
                 .Select(g => new ExpenseCategoryRow(g.Key, g.Sum(x => x.Count), g.Sum(x => x.Amount)))
                 .OrderByDescending(e => e.Amount)
-                .ToList());
+                .ToList(),
+            spread);
     }
 
     public async Task<IReadOnlyList<ActivityProfitRow>> GetProfitByActivityAsync(

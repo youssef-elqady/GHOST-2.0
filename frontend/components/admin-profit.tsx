@@ -173,6 +173,18 @@ export function AdminProfit({ token, digits }: Props) {
           </tr>)}</tbody>
         </table></div>}
 
+      {d.profit.spread && d.profit.spread.categories.length > 0 && <details className="ov-more" data-testid="expense-spread">
+        <summary>توزيع الفواتير على شهورها (تقريبي)</summary>
+        <p className="modal-note">فواتير بتغطي أكتر من شهر (زي الكهرباء والنت) متقسمة على شهورها عشان تشوف تكلفة الشهر تقريبًا. الأرقام دي للاطّلاع بس: لا بتغيّر فاتورة ولا سعر ولا نقدية.</p>
+        <div className="admin-table-scroll"><table className="admin-data-table">
+          <thead><tr><th scope="col">البند</th><th scope="col">إجمالي الفواتير</th><th scope="col">الشهور</th><th scope="col">شهريًا تقريبي</th></tr></thead>
+          <tbody>{d.profit.spread.categories.map((c) => <tr key={c.category}>
+            <td>{c.category}</td><td className="admin-mono">{m(c.totalAmount)}</td><td className="admin-mono">{n(c.months)}</td><td className="admin-mono">{m(c.perMonth)}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="modal-note">حصة هذه الفترة من الفواتير الموزعة: <strong className="admin-mono">{m(d.profit.spread.allocatedForPeriod)}</strong> — صافي الفترة بعد التوزيع (تقريبي): <strong className="admin-mono">{m(d.profit.spread.adjustedNetApprox)}</strong></p>
+      </details>}
+
       <h2>الهامش حسب الفئة</h2>
       {byCategory.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="category-margins">
         <thead><tr><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>

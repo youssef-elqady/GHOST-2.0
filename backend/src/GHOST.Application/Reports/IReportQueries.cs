@@ -68,12 +68,20 @@ public sealed record DeviceReportRow(
 /// <summary>Operating expenses for the period, grouped by the category typed when they were recorded.</summary>
 public sealed record ExpenseCategoryRow(string Category, int Count, decimal Amount);
 
+/// <summary>Approximate monthly cost of multi-month bills and the net after spreading them. APPROXIMATE: for the owner's visibility only, never an invoice or a price.</summary>
+public sealed record ProfitSpreadReport(
+    IReadOnlyList<SpreadCategoryRow> Categories,
+    decimal AllocatedForPeriod,
+    decimal SpreadBillsCountedInPeriod,
+    decimal AdjustedNetApprox);
+
 /// <summary>Profit statement for a period, with the expenses behind the net figure broken out.</summary>
 public sealed record ProfitReport(
     DateTimeOffset From,
     DateTimeOffset To,
     ProfitStatement Statement,
-    IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory);
+    IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory,
+    ProfitSpreadReport? Spread = null);
 
 /// <summary>How one product sold and what it earned: units, revenue, the frozen cost, and the profit.</summary>
 public sealed record MarginRow(

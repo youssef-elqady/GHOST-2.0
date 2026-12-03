@@ -444,6 +444,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int>("CoveredMonths")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -498,7 +503,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ExpenseEntries_Amount", "[Amount] > 0");
 
-                            t.HasCheckConstraint("CK_ExpenseEntries_Source", "[Source] IN (1, 2)");
+                            t.HasCheckConstraint("CK_ExpenseEntries_CoveredMonths", "[CoveredMonths] BETWEEN 1 AND 36");
+
+                            t.HasCheckConstraint("CK_ExpenseEntries_Source", "[Source] IN (1, 2, 3)");
                         });
                 });
 

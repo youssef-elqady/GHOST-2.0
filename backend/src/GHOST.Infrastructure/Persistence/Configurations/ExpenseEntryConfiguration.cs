@@ -12,7 +12,8 @@ public sealed class ExpenseEntryConfiguration : IEntityTypeConfiguration<Expense
         builder.ToTable("ExpenseEntries", table =>
         {
             table.HasCheckConstraint("CK_ExpenseEntries_Amount", "[Amount] > 0");
-            table.HasCheckConstraint("CK_ExpenseEntries_Source", "[Source] IN (1, 2)");
+            table.HasCheckConstraint("CK_ExpenseEntries_Source", "[Source] IN (1, 2, 3)");
+            table.HasCheckConstraint("CK_ExpenseEntries_CoveredMonths", "[CoveredMonths] BETWEEN 1 AND 36");
         });
 
         builder.HasKey(x => x.Id);
@@ -20,6 +21,7 @@ public sealed class ExpenseEntryConfiguration : IEntityTypeConfiguration<Expense
         builder.Property(x => x.Category).HasMaxLength(ExpenseEntry.MaxCategoryLength).IsRequired();
         builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Note).HasMaxLength(ExpenseEntry.MaxNoteLength);
+        builder.Property(x => x.CoveredMonths).HasDefaultValue(1);
         builder.Property(x => x.IdempotencyKey).HasMaxLength(ExpenseEntry.MaxIdempotencyKeyLength);
 
         builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);

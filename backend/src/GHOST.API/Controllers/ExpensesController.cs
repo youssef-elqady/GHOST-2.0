@@ -34,7 +34,8 @@ public sealed class ExpensesController : ControllerBase
         MoneySource Source,
         Guid? StaffUserId,
         string? Note,
-        string? IdempotencyKey);
+        string? IdempotencyKey,
+        int CoveredMonths = 1);
 
     public sealed record ReverseExpenseRequest(string? Reason);
 
@@ -71,7 +72,8 @@ public sealed class ExpensesController : ControllerBase
                 request.Source,
                 request.StaffUserId,
                 request.Note,
-                request.IdempotencyKey),
+                request.IdempotencyKey,
+                request.CoveredMonths),
             cancellationToken);
 
         return result.IsSuccess
