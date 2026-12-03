@@ -28,7 +28,7 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   const marker = `E2E-${Date.now()}`
   await page.getByLabel('البند').selectOption({ label: 'كهرباء ومياه' })
   await page.getByLabel('المبلغ (ج.م)').fill('37.5')
-  await page.getByLabel('مصدر الدفع').selectOption({ label: 'من برة الخزينة' })
+  await page.getByLabel('مصدر الدفع').selectOption('Outside')
   await page.getByLabel('ملاحظة').fill(marker)
   await page.getByRole('button', { name: /تسجيل المصروف/ }).click()
   await expect(page.getByText(/تم تسجيل المصروف/)).toBeVisible()
