@@ -5,10 +5,13 @@
  * class, so the receipt swaps the page size at print time: this adds `@page { size: 80mm 297mm; margin: 0 }` after the
  * global A4 rule (the later rule wins), prints, then removes it so reports stay A4.
  */
+import { applyReceiptProfile } from '@/lib/print-profile'
+
 export const RECEIPT_PAGE_STYLE_ID = 'ghost-receipt-page-size'
 
 export function useReceiptPageSize() {
   if (typeof document === 'undefined') return () => undefined
+  applyReceiptProfile(document.querySelector<HTMLElement>('.invoice-sheet'))
   document.getElementById(RECEIPT_PAGE_STYLE_ID)?.remove()
   const style = document.createElement('style')
   style.id = RECEIPT_PAGE_STYLE_ID

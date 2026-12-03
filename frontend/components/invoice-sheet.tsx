@@ -20,10 +20,11 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
   const productsTotal = products.reduce((sum, i) => sum + i.lineTotal, 0)
   const segments = gaming?.segments ?? []
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
-    <style>{'@media print{@page{size:80mm auto;margin:0}}'}</style>
+    <style>{'@media print{@page{size:80mm 297mm;margin:0}}'}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={52} /></span>
+      <span className="invoice-mark" aria-hidden="true"><BrandLogo size={46} /></span>
       <strong>GHOST</strong>
+      <span className="invoice-ar">جوست</span>
     </header>
     <div className="invoice-id">
       <span>فاتورة <b dir="ltr">{sale.invoiceNumber}</b></span>
