@@ -38,6 +38,10 @@ for (const size of sizes) {
       await expect(total).toContainText('25')
       const totalBox = await total.boundingBox()
       expect((totalBox?.y ?? 1e9) + (totalBox?.height ?? 0), 'the total is inside the screen').toBeLessThanOrEqual(size.height)
+      // The column has the width I chose: 400px on the bigger laptop, 360px on the smaller one (3 Dec 23:25).
+      const cartWidth = (await page.locator('.pos-cart').first().boundingBox())?.width ?? 0
+      expect(cartWidth, `the cart column is ${size.width >= 1280 ? 400 : 360}px wide`).toBeGreaterThanOrEqual(size.width >= 1280 ? 395 : 355)
+      expect(cartWidth, 'the cart column is not wider than the plan').toBeLessThanOrEqual(size.width >= 1280 ? 405 : 365)
       await expect(payButton).toBeVisible()
       const buttonBox = await payButton.boundingBox()
       expect((buttonBox?.y ?? 1e9) + (buttonBox?.height ?? 0), 'the pay button is inside the screen').toBeLessThanOrEqual(size.height)
