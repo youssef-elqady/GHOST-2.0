@@ -11,7 +11,8 @@ test('the drink card uses the screen, does not scroll sideways and numbers the s
   const ing = await (await request.post(`${API}/api/ingredients`, { headers: admin, data: { name: 'خامة بطاقة الاختبار', unit: 'مل' } })).json()
   const drink = await (await request.post(`${API}/api/products`, { headers: admin, data: { name: 'مشروب بطاقة الاختبار', category: 'مشروبات', unit: 'كوب', salePrice: 25 } })).json()
   await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: admin, data: { quantity: 150 } })
-  await request.put(`${API}/api/products/${drink.id}/prep-steps`, { headers: admin, data: { prepSteps: 'الخطوات:\n1. حط ١٥٠ مل لبن في الخلاط.\n2. ضيف ١٠ جم سكر حسب الرغبة.\n3. اضرب وقدّم في كوب بلاستيك.' } })
+  // The shape every product now has (owner, 4 Dec 2026): quantities, serving kit, then numbered steps.
+  await request.put(`${API}/api/products/${drink.id}/prep-steps`, { headers: admin, data: { prepSteps: 'المقادير لكوب واحد:\n- 150 مل خامة بطاقة الاختبار\n- 10 جم سكر\nالتقديم: كوب بلاستيك بارد، غطاء كوب، شاليمو\n\nالخطوات:\n1. حط 150 مل خامة بطاقة الاختبار في الخلاط.\n2. ضيف 10 جم سكر حسب الرغبة.\n3. اضرب وقدّم في كوب بلاستيك.' } })
 
   const { ctx, page } = await staffPage(browser) as { ctx: { close: () => Promise<void> }; page: import('@playwright/test').Page }
   try {
@@ -25,6 +26,12 @@ test('the drink card uses the screen, does not scroll sideways and numbers the s
     // Numbered steps, one action per step.
     const steps = page.getByTestId('prep-steps').locator('li')
     await expect(steps).toHaveCount(3)
+    // Three sections, quantities scannable, serving kit quiet (owner, 4 Dec 00:22).
+    await expect(page.getByTestId('prep-ingredients').locator('li')).toHaveCount(2)
+    await expect(page.getByTestId('prep-ingredients')).toContainText('150 مل')
+    await expect(page.getByTestId('prep-serving').locator('li')).toHaveCount(3)
+    const ingredientBox = await page.getByTestId('prep-ingredients').boundingBox()
+    expect(ingredientBox?.height ?? 0, 'the ingredients read as a tidy block, not a wall of text').toBeLessThan(160)
     // Most of the screen, and no sideways scrolling anywhere inside the dialog.
     const box = await dialog.boundingBox()
     expect(box?.width ?? 0, 'the card is wide').toBeGreaterThan(700)
