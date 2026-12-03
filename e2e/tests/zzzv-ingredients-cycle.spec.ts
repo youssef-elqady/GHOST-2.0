@@ -1,0 +1,109 @@
+import { expect, test } from '@playwright/test'
+import { API, adminPage, openShiftWithDrawer, pw, settle } from './support/helpers'
+
+// The owner's question of 3 Dec 22:39: does selling a drink really take its raw ingredients out of stock, and is the
+// whole cycle visible? This walks it in one run and leaves a screenshot at every stage:
+// ingredient created, delivery into its stock, recipe set, drink sold, ingredient stock down, movement in the ledger,
+// cost on the drink list. Data is asserted through the API; the screenshots are the proof a person can read.
+test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', async ({ browser, request }) => {
+  test.setTimeout(240_000)
+  const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
+  const A = { Authorization: `Bearer ${await login('e2e_admin')}`, 'X-GHOST-Request': '1' }
+  const S = { Authorization: `Bearer ${await login('e2e_staff')}`, 'X-GHOST-Request': '1' }
+
+  await request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: A })
+  await openShiftWithDrawer(request, S, A)
+  const shiftId = (await (await request.get(`${API}/api/shifts/current`, { headers: S })).json()).id as string
+
+  const stamp = Date.now().toString().slice(-6)
+  const ingredientName = `خامة دورة ${stamp}`
+  const drinkName = `مشروب دورة ${stamp}`
+
+  // 1. An ingredient (raw material) and a drink that will be made from it.
+  const ing = await (await request.post(`${API}/api/ingredients`, { headers: A, data: { name: ingredientName, unit: 'كجم' } })).json()
+  expect(ing.id, 'the ingredient was created').toBeTruthy()
+  const drink = await (await request.post(`${API}/api/products`, { headers: A, data: { name: drinkName, category: 'مشروبات', unit: 'كوب', salePrice: 40, trackStock: false } })).json()
+  expect(drink.id, 'the drink was created').toBeTruthy()
+
+  // 2. The recipe: a quarter kilo of the ingredient per cup.
+  expect((await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: A, data: { quantity: 0.25 } })).status(), 'recipe line').toBeLessThan(300)
+
+  const stockOf = async (id: string): Promise<number> => {
+    const body = await (await request.get(`${API}/api/products?search=${encodeURIComponent(ingredientName)}`, { headers: A })).json() as { items?: { id: string; stockQuantity: number }[] } | { id: string; stockQuantity: number }[]
+    const rows = Array.isArray(body) ? body : body.items ?? []
+    return rows.find((p) => p.id === id)?.stockQuantity ?? Number.NaN
+  }
+
+  // 3. A delivery of the ingredient, recorded by staff on their open shift, lands in its own stock.
+  const receipt = await request.post(`${API}/api/stock-receipts`, {
+    headers: S,
+    data: { shiftId, supplierName: `مورد دورة ${stamp}`, idempotencyKey: `ing-cycle-${stamp}`, items: [{ productId: ing.id, quantity: 5, unitCost: 20 }] },
+  })
+  expect(receipt.status(), 'the delivery was recorded').toBeLessThan(300)
+  expect(await stockOf(ing.id), 'the delivery put five kilos in the ingredient stock').toBe(5)
+
+  const { ctx, page } = await adminPage(browser)
+  try {
+    // Stage 1: the ingredient exists as a raw material, not as something on sale.
+    await page.goto('/admin/catalog')
+    await settle(page)
+    await page.getByRole('tab', { name: 'الخامات' }).click()
+    await settle(page)
+    await page.screenshot({ path: 'test-results/cycle-1-ingredient-in-catalog.png', fullPage: true })
+
+    // Stage 2: its stock after the delivery, read off the product's own drawer.
+    const openIngredient = async () => {
+      await page.goto('/admin/products')
+      await settle(page)
+      await page.getByPlaceholder(/بحث/).first().fill(ingredientName)
+      await settle(page)
+      const row = page.locator('article.calm-device-row', { hasText: ingredientName }).first()
+      await expect(row, 'the ingredient is on the products list, with its own stock').toBeVisible()
+      await row.getByRole('button', { name: 'تفاصيل' }).click()
+      await settle(page)
+    }
+    await openIngredient()
+    await expect(page.locator('.calm-detail-list').getByText('المخزون')).toBeVisible()
+    await page.screenshot({ path: 'test-results/cycle-2-stock-after-delivery.png', fullPage: true })
+
+    // Stage 3: the drink's recipe, as the admin sees it.
+    await page.goto('/admin/catalog')
+    await settle(page)
+    await page.getByRole('tab', { name: 'مكونات المشروبات' }).click()
+    await settle(page)
+    await page.getByPlaceholder(/بحث/).first().fill(drinkName).catch(() => undefined)
+    await settle(page)
+    await page.screenshot({ path: 'test-results/cycle-3-recipe.png', fullPage: true })
+
+    // 4. Selling one cup takes the recipe quantity out of the ingredient stock, at checkout.
+    const sale = await request.post(`${API}/api/sales/checkout`, {
+      headers: S,
+      data: { shiftId, items: [{ productId: drink.id, quantity: 1 }], idempotencyKey: `ing-cycle-sale-${stamp}` },
+    })
+    expect(sale.status(), 'the drink was sold').toBeLessThan(300)
+    expect(await stockOf(ing.id), 'one cup took exactly a quarter kilo out of the ingredient stock').toBe(4.75)
+
+    // Stage 4 and 5: the stock after the sale, and the movement that took it, in the same drawer.
+    await openIngredient()
+    await page.screenshot({ path: 'test-results/cycle-4-stock-after-sale.png', fullPage: true })
+    await page.getByRole('button', { name: 'حركات' }).first().click()
+    await settle(page)
+
+    const movements = await (await request.get(`${API}/api/products/${ing.id}/movements?take=50`, { headers: A })).json() as { type: string; qtyDelta: number; reason: string }[]
+    const used = movements.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
+    expect(used, 'the sale left a consumption row on the ingredient').toBeTruthy()
+    expect(Math.abs(used!.qtyDelta), 'the consumption is the recipe quantity').toBe(0.25)
+    await expect(page.getByText(used!.reason, { exact: false }).first(), 'the ledger shows the sale row by name').toBeVisible()
+    await page.screenshot({ path: 'test-results/cycle-5-movements.png', fullPage: true })
+
+    // Stage 6: the cost of the drink, from the ingredient's purchase price.
+    const costs = await (await request.get(`${API}/api/recipes/costs`, { headers: A })).json() as { productId?: string; id?: string; name?: string; cost?: number }[]
+    const drinkCost = costs.find((c) => (c.productId ?? c.id) === drink.id)
+    expect(drinkCost, 'the drink is on the cost list because it has a recipe').toBeTruthy()
+    await page.goto('/admin/profit')
+    await settle(page)
+    await page.screenshot({ path: 'test-results/cycle-6-cost-and-margin.png', fullPage: true })
+  } finally {
+    await ctx.close()
+  }
+})
