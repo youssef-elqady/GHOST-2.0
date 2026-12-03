@@ -910,3 +910,15 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .intake-options>button{display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;background:transparent;color:inherit;font:inherit;text-align:start;padding:9px 10px;border-radius:7px;cursor:pointer}
 .intake-options>button:hover,.intake-options>button[aria-selected='true']{background:var(--gold-soft)}
 .intake-options small{color:var(--muted);font-size:11px}
+
+/* The drink card behind the counter: most of the screen, no sideways scrolling, steps numbered */
+.product-card-sheet{width:min(1080px,96vw);max-height:92vh;overflow-y:auto;overflow-x:hidden}
+.product-card-sheet .admin-table-scroll{overflow:visible}
+.product-card-sheet .product-card-table{overflow:visible;margin-top:10px}
+.product-card-sheet .admin-data-table{min-width:0;width:100%;table-layout:fixed}
+.product-card-sheet .admin-data-table th,.product-card-sheet .admin-data-table td{white-space:normal;font-size:12px;padding:9px 10px}
+.product-card-sheet .admin-data-table th:first-child,.product-card-sheet .admin-data-table td:first-child{width:56%}
+.product-card-prep h3{display:flex;align-items:center;gap:6px;font-size:13px;margin:16px 0 8px}
+.prep-steps{margin:0;padding:0 0 0 0;list-style:none;display:grid;gap:8px;counter-reset:prepstep}
+.prep-steps li{counter-increment:prepstep;display:grid;grid-template-columns:26px 1fr;align-items:start;gap:8px;background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 24%,transparent);border-radius:9px;padding:9px 11px;font-size:13px;line-height:1.7}
+.prep-steps li:before{content:counter(prepstep);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1e170b;font-weight:700;font-size:12px}

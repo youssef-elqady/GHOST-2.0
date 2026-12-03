@@ -5,6 +5,7 @@ import { ChefHat, X } from 'lucide-react'
 import { StaffDialog } from '@/components/staff-dialog'
 import { getProductCard, type ApiProduct, type ApiProductCard } from '@/lib/ghost-api'
 import { formatMoney as money } from '@/lib/money'
+import { prepSteps } from '@/lib/prep-steps'
 
 /**
  * The staff card for one product: what goes into a serving and how it is made.
@@ -24,7 +25,8 @@ export function ProductCardSheet({ token, product, onClose }: { token: string; p
 
   // Read-only multiplier: it only scales what is shown, it never changes stock, cost or the invoice.
   const quantity = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value * cups)
-  return <StaffDialog label={`بطاقة ${product.name}`} onClose={onClose}>
+  const steps = prepSteps(card?.prepSteps)
+  return <StaffDialog label={`بطاقة ${product.name}`} onClose={onClose} className="product-card-sheet">
     <div className="panel-heading"><div><h2>{product.name}</h2><p className="ov-empty">{product.category || 'بدون تصنيف'} · {money(product.salePrice)}</p></div><button type="button" aria-label="إغلاق" className="pos-del" onClick={onClose}><X size={16} /></button></div>
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     {!card && !error && <p aria-live="polite">جاري تحميل البطاقة…</p>}
@@ -37,10 +39,11 @@ export function ProductCardSheet({ token, product, onClose }: { token: string; p
         <span className="ov-empty">{cups === 1 ? 'مقادير كوب واحد' : `مقادير ${cups} أكواب مجمّعة`}</span>
       </div>}
       {card.ingredients.length > 0
-        ? <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-card-ingredients"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية</th><th scope="col">الوحدة</th></tr></thead>
+        ? <div className="admin-table-scroll product-card-table"><table className="admin-data-table" data-testid="product-card-ingredients"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية</th><th scope="col">الوحدة</th></tr></thead>
           <tbody>{card.ingredients.map((i, n) => <tr key={n}><td>{i.name}</td><td>{quantity(i.quantity)}</td><td>{i.unit}</td></tr>)}</tbody></table></div>
         : <p className="ov-empty">لا توجد مكوّنات مسجلة لهذا الصنف.</p>}
-      {card.prepSteps && <div className="product-card-prep" data-testid="product-card-prep"><h3><ChefHat size={15} /> طريقة التحضير</h3><p>{card.prepSteps}</p></div>}
+      {steps.length > 0 && <div className="product-card-prep" data-testid="product-card-prep"><h3><ChefHat size={15} /> طريقة التحضير</h3>
+        <ol className="prep-steps" data-testid="prep-steps">{steps.map((step, i) => <li key={i}><span>{step}</span></li>)}</ol></div>}
     </>}
     <button type="button" className="primary-button" onClick={onClose}>تم</button>
   </StaffDialog>
