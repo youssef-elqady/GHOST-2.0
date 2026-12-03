@@ -994,21 +994,19 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
   .drawer-body h3{margin:4px 0 0;font-size:14px}
 }
 
-/* The owner's standing rule (3 Dec 23:44), for every screen: a panel, drawer, dialog or page uses the whole screen so
-   everything is visible at once, with no scrolling, at the venue's 1366x768. At that height the chrome gets compact
-   instead of the content getting cut. */
-@media(min-width:981px) and (max-height:820px){
-  .page-heading{padding:20px 32px 16px}
-  .page-heading h1{font-size:22px}
-  .inner-page{padding:0 32px 24px}
-  .notice-bar{margin:0 32px 16px}
-  .panel{padding:14px}
-  .admin-page-content{padding-top:12px}
-  .session-modal{max-height:none;overflow:visible;padding:16px 18px}
-  .modal-backdrop{padding:12px}
-  .modal-header h2{font-size:18px}
-  .mode-select{margin-top:14px}
-  .form-grid{margin-top:12px;gap:7px}
-  .modal-note{margin:10px 0;padding:8px}
-  .admin-data-table th,.admin-data-table td{padding-top:6px;padding-bottom:6px}
+
+/* His rule of 23:46: no side panels and no drawers that slide in sideways. Anything that used to open as a side panel or
+   a small dialog is a full page now: the whole screen, a header with the way back, and ordinary page scrolling. Tabs
+   separate the sections inside it. Sideways scrolling is never allowed, and a panel never scrolls inside itself. */
+.drawer-backdrop{background:var(--background);padding:0;display:block}
+.drawer{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;animation:none}
+.drawer-header{position:sticky;top:0;z-index:2;background:var(--card);padding:16px 28px;border-bottom:1px solid var(--line)}
+.drawer-header h2{font-size:22px}
+.drawer-body{padding:20px 28px 40px;overflow-y:visible;gap:16px;max-width:1200px;width:100%}
+.modal-backdrop{background:var(--background);padding:0;display:block}
+.session-modal{width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;padding:20px 28px 40px;overflow-y:visible}
+.session-modal>.modal-header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+@media(min-width:981px){
+  .drawer-body>.calm-detail-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .session-modal{max-width:1200px}
 }

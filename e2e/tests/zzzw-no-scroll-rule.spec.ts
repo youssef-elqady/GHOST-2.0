@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { API, pw } from './support/helpers'
 
-// The owner's standing rule (3 Dec 23:44): every panel, drawer, dialog and page uses the whole screen so everything is
-// visible at once with no scrolling, at the venue's 1366x768. This walks the admin screens and the screens with dialogs
-// and fails on a scrollbar that hides content.
+// The owner's rule (3 Dec 23:46): a full screen with tabs, ordinary page scrolling allowed, but never sideways scrolling
+// and never content hidden inside a panel that scrolls inside itself. No side panels or drawers: a detail view is a page.
 const size = { width: 1366, height: 768 }
 const adminRoutes = [
   '/admin', '/admin/sessions', '/admin/devices', '/admin/products', '/admin/catalog', '/admin/ingredients',
@@ -32,11 +31,15 @@ test('no admin screen hides content behind a scrollbar at 1366x768', async ({ pa
     // Sideways scrolling is never allowed anywhere.
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     if (sideways > 2) findings.push(`${route}: ${sideways}px sideways`)
-    // A form or a single card must fit on the screen. A long list may scroll as a document, so only the form cards are
-    // measured here: if the card itself scrolls, content is hidden inside a panel, which is the defect he photographed.
+    // Ordinary page scrolling is expected (his 23:46 clarification). What is not allowed: content hidden inside a small
+    // panel that scrolls inside itself, so every card and panel must show all of its content.
     const scrollingCards = await page.evaluate(() => {
       const cards = Array.from(document.querySelectorAll('.panel, .ui-card')) as HTMLElement[]
-      return cards.filter((c) => c.scrollHeight - c.clientHeight > 4).length
+      return cards.filter((c) => {
+        const style = getComputedStyle(c)
+        const scrollsInside = style.overflowY === 'auto' || style.overflowY === 'scroll'
+        return scrollsInside && c.scrollHeight - c.clientHeight > 4
+      }).length
     })
     if (scrollingCards > 0) findings.push(`${route}: ${scrollingCards} card(s) scroll inside`)
   }
@@ -63,7 +66,10 @@ test('dialogs and drawers fit the screen at 1366x768', async ({ page, request })
     await detail.click()
     const drawerBody = page.locator('.drawer-body').first()
     await expect(drawerBody).toBeVisible()
-    expect(await drawerBody.evaluate((el) => el.scrollHeight - el.clientHeight), 'the debt drawer does not scroll inside').toBeLessThanOrEqual(2)
+    // A detail view is a full page now, not a narrow side panel: it uses the whole screen and the page scrolls normally.
+    const drawerBox = await page.locator('.drawer').first().boundingBox()
+    expect(drawerBox?.width ?? 0, 'the detail view uses the whole screen').toBeGreaterThanOrEqual(1200)
+    expect(await drawerBody.evaluate((el) => el.scrollHeight - el.clientHeight), 'the detail view does not scroll inside itself').toBeLessThanOrEqual(2)
     await page.keyboard.press('Escape')
   }
 
@@ -72,6 +78,7 @@ test('dialogs and drawers fit the screen at 1366x768', async ({ page, request })
   await page.waitForLoadState('networkidle')
   const modal = page.locator('.session-modal').first()
   if (await modal.count() > 0) {
-    expect(await modal.evaluate((el) => el.scrollHeight - el.clientHeight), 'the device dialog does not scroll inside').toBeLessThanOrEqual(2)
+    const box = await modal.boundingBox()
+    expect(box?.width ?? 0, 'the dialog is a full page, not a small box').toBeGreaterThanOrEqual(900)
   }
 })
