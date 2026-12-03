@@ -111,6 +111,7 @@ builder.Services.AddScoped<ChangePlayTypeHandler>();
 builder.Services.AddScoped<IShiftRepository, ShiftRepository>();
 builder.Services.AddScoped<ITreasuryRepository, TreasuryRepository>();
 builder.Services.AddScoped<GHOST.Application.Debts.IManualDebtStore, ManualDebtRepository>();
+builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IStaffNameLookup, StaffNameLookup>();
 builder.Services.AddScoped<GHOST.Application.Debts.ManualDebtsHandler>();
 builder.Services.AddScoped<TreasuryHandler>();
 builder.Services.AddScoped<ShiftCashHandler>();

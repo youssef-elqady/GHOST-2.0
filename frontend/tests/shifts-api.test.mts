@@ -19,3 +19,14 @@ test('shift detail and cash use the id-scoped endpoints', async () => {
   assert.match(urls[0], /\/api\/shifts\/a%2Fb$/)
   assert.match(urls[1], /\/api\/shifts\/abc\/cash$/)
 })
+
+test('closeShift sends the deficit-on-me flag only when chosen', async () => {
+  const bodies: string[] = []
+  const prev = globalThis.fetch
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => { bodies.push(String(init?.body)); return Response.json({}) }) as typeof fetch
+  await api.closeShift('T', 'd', 's', 100, 'سبب', true)
+  await api.closeShift('T', 'd', 's', 100)
+  globalThis.fetch = prev
+  assert.equal(JSON.parse(bodies[0]).deficitAsStaffDebt, true)
+  assert.equal(JSON.parse(bodies[1]).deficitAsStaffDebt, false)
+})

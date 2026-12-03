@@ -45,7 +45,7 @@ public sealed class BusinessDaysController : ControllerBase
     }
 
     public sealed record OpenShiftRequest(Guid StaffUserId, decimal OpeningCash);
-    public sealed record CloseShiftRequest(decimal ActualCash, string? ClosingReason);
+    public sealed record CloseShiftRequest(decimal ActualCash, string? ClosingReason, bool DeficitAsStaffDebt = false);
 
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     [HttpPost]
@@ -86,7 +86,8 @@ public sealed class BusinessDaysController : ControllerBase
                 businessDayId,
                 shiftId,
                 request.ActualCash,
-                request.ClosingReason),
+                request.ClosingReason,
+                request.DeficitAsStaffDebt),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -113,7 +114,8 @@ public sealed class BusinessDaysController : ControllerBase
                 shiftId = closed.ShiftId,
                 status = closed.Status,
                 closingReason = closed.ClosingReason,
-                belowRequired = closed.CashDifference < 0
+                belowRequired = closed.CashDifference < 0,
+                staffDebtRecorded = closed.StaffDebtId is not null
             });
         }
 

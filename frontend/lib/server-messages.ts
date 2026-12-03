@@ -41,6 +41,8 @@ const RULES: [RegExp, string][] = [
   [/^The phone cannot exceed|^The worker name cannot exceed/, 'النص طويل جدًا.'],
   [/^The reason cannot exceed/, 'السبب طويل جدًا.'],
   [/^The shift and the acting user are required|^The worker and the acting user are required|^The worker, the shift and the acting user are required/, 'البيانات ناقصة. أعد المحاولة.'],
+  [/^Deficit debts are not available/, 'تسجيل العجز كدين غير متاح حاليًا.'],
+  [/^The acting user is required to record the deficit as a debt/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^The special price cannot be above the normal price|^The special rate cannot be above the normal rate/, 'السعر الخاص لا يمكن أن يزيد عن السعر العادي.'],
   [/^The special price difference cannot be negative|^The special price must be zero or more|^The special rate must be zero or more/, 'السعر الخاص يجب أن يكون صفرًا أو أكثر بحد أقصى خانتين عشريتين.'],
   [/^The special rate can only be set when the session starts/, 'السعر الخاص للجلسة يُحدد عند بدء الجلسة فقط.'],

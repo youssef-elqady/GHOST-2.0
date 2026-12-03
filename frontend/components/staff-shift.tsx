@@ -19,6 +19,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   const [error, setError] = useState('')
   const [closed, setClosed] = useState(false)
   const [closedShort, setClosedShort] = useState(false)
+  const [closedDebt, setClosedDebt] = useState(false)
+  const [deficitOnMe, setDeficitOnMe] = useState(false)
 
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
@@ -46,11 +48,13 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
         await openShift(token, dayId, userId, amount)
         setCash('')
       } else {
-        const result = await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined) as { belowRequired?: boolean } | null
+        const result = await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined, deficitOnMe) as { belowRequired?: boolean; staffDebtRecorded?: boolean } | null
         setClosedShort(result?.belowRequired === true)
+        setClosedDebt(result?.staffDebtRecorded === true)
         setClosed(true)
         setCash('')
         setReason('')
+        setDeficitOnMe(false)
       }
       onChanged?.()
       setReloadKey((k) => k + 1)
@@ -65,7 +69,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     <div className="page-heading compact"><div><p className="eyebrow">الشيفتات والخزينة</p><h1>الشيفت الحالي</h1><p className="subheading">افتح الشيفت برصيد الخزينة، وأغلقه بعد عدّ النقدية. النظام يحسب المتوقع والفرق.</p></div></div>
     {loading && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>جاري التحميل</strong><p>يرجى الانتظار.</p></div></div>}
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
-    {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>{closedShort ? 'تم تسجيل النقدية المعدودة وسبب الفرق. النقدية أقل من المطلوب وتم إبلاغ الأدمن.' : 'تم تسجيل النقدية المعدودة.'}</p></div></div>}
+    {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>{closedDebt ? 'تم تسجيل النقدية المعدودة، والعجز اتسجل كدين عليك عند الأدمن.' : closedShort ? 'تم تسجيل النقدية المعدودة وسبب الفرق. النقدية أقل من المطلوب وتم إبلاغ الأدمن.' : 'تم تسجيل النقدية المعدودة.'}</p></div></div>}
     {!loading && shift && <section className="panel" aria-label="الشيفت المفتوح">
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
       <p className="subheading">عُدّ النقدية في الدرج وأدخل المبلغ عند إغلاق الشيفت.</p>
@@ -76,6 +80,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      {shift && <label className="modal-note"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /> عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين</label>}
       <button type="submit" disabled={busy || !validAmount}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}
   </div>

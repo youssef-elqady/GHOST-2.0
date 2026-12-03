@@ -13,7 +13,8 @@ public sealed record CloseShiftCommand(
     Guid BusinessDayId,
     Guid ShiftId,
     decimal ActualCash,
-    string? ClosingReason);
+    string? ClosingReason,
+    bool DeficitAsStaffDebt = false);
 
 public sealed record ClosedShiftSnapshot(
     Guid ShiftId,
@@ -21,7 +22,8 @@ public sealed record ClosedShiftSnapshot(
     decimal ExpectedCash,
     decimal ActualCash,
     decimal CashDifference,
-    string? ClosingReason);
+    string? ClosingReason,
+    Guid? StaffDebtId = null);
 
 public sealed class CloseShiftHandler
 {
@@ -30,19 +32,25 @@ public sealed class CloseShiftHandler
     private readonly IAuditTrail? _audit;
     private readonly ICurrentUser? _currentUser;
     private readonly IUninvoicedSessionGuard? _uninvoiced;
+    private readonly GHOST.Application.Debts.IManualDebtStore? _debts;
+    private readonly IStaffNameLookup? _names;
 
     public CloseShiftHandler(
         IBusinessDayRepository businessDayRepository,
         IUnitOfWork unitOfWork,
         IAuditTrail? audit = null,
         ICurrentUser? currentUser = null,
-        IUninvoicedSessionGuard? uninvoiced = null)
+        IUninvoicedSessionGuard? uninvoiced = null,
+        GHOST.Application.Debts.IManualDebtStore? debts = null,
+        IStaffNameLookup? names = null)
     {
         _uninvoiced = uninvoiced;
         _businessDayRepository = businessDayRepository;
         _unitOfWork = unitOfWork;
         _audit = audit;
         _currentUser = currentUser;
+        _debts = debts;
+        _names = names;
     }
 
     public async Task<Result<ClosedShiftSnapshot>> HandleAsync(
@@ -77,6 +85,36 @@ public sealed class CloseShiftHandler
             shift.Close(command.ActualCash, command.ClosingReason);
             OperationAudit.Record(_audit, _currentUser, "Shift.Closed", "Shift", shift.Id,
                 new { command.BusinessDayId, expectedCash = shift.ExpectedCash, actualCash = shift.ActualCash, difference = shift.CashDifference, reason = shift.ClosingReason });
+
+            // "عليا": the cashier chooses to carry the shortage as a personal debt instead of the house
+            // absorbing it. Ledger-only: no cash moves; settlement later brings the money in.
+            Guid? staffDebtId = null;
+            if (command.DeficitAsStaffDebt && shift.CashDifference < 0)
+            {
+                if (_debts is null)
+                    return Result<ClosedShiftSnapshot>.Failure("Deficit debts are not available in this setup.");
+                var actor = _currentUser?.UserId ?? Guid.Empty;
+                if (actor == Guid.Empty)
+                    return Result<ClosedShiftSnapshot>.Failure("The acting user is required to record the deficit as a debt.");
+
+                var name = _names is null ? null : await _names.GetNameAsync(shift.StaffUserId, cancellationToken);
+                var reason = $"عجز عند إغلاق الشيفت ({shift.OpenedAt:yyyy-MM-dd})";
+                if (!string.IsNullOrWhiteSpace(shift.ClosingReason))
+                    reason += $" — {shift.ClosingReason}";
+
+                var debt = ManualDebt.Create(
+                    string.IsNullOrWhiteSpace(name) ? "الموظف" : name,
+                    customerId: null,
+                    workerId: null,
+                    amount: -shift.CashDifference!.Value,
+                    reason: reason,
+                    recordedById: actor);
+                await _debts.AddAsync(debt, cancellationToken);
+                OperationAudit.Record(_audit, _currentUser, "ManualDebt.Recorded", "ManualDebt", debt.Id,
+                    new { debt.DebtorName, debt.Amount, source = "ShiftCloseDeficit", shiftId = shift.Id });
+                staffDebtId = debt.Id;
+            }
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<ClosedShiftSnapshot>.Success(new ClosedShiftSnapshot(
@@ -85,7 +123,8 @@ public sealed class CloseShiftHandler
                 shift.ExpectedCash,
                 shift.ActualCash!.Value,
                 shift.CashDifference!.Value,
-                shift.ClosingReason));
+                shift.ClosingReason,
+                staffDebtId));
         }
         catch (BusinessRuleValidationException exception)
         {

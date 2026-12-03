@@ -85,6 +85,113 @@ public sealed class CloseShiftHandlerTests
         Assert.Equal(0, unitOfWork.SaveCalls);
     }
 
+    [Fact]
+    public async Task HandleAsync_DeficitAsStaffDebt_RecordsDebtOnTheShiftStaff()
+    {
+        var day = new BusinessDay(new DateOnly(2026, 10, 19));
+        var shift = day.OpenShift(Guid.NewGuid(), 250m);
+        var repository = new FakeBusinessDayRepository(day);
+        var unitOfWork = new FakeUnitOfWork();
+        var debts = new FakeManualDebtStore();
+        var names = new FakeStaffNameLookup("كاشير تجريبي");
+        var currentUser = new FakeCurrentUser(Guid.NewGuid());
+        var handler = new CloseShiftHandler(repository, unitOfWork, currentUser: currentUser, debts: debts, names: names);
+
+        var result = await handler.HandleAsync(new CloseShiftCommand(
+            day.Id, shift.Id, 200m, "نقص عند العد", DeficitAsStaffDebt: true));
+
+        Assert.True(result.IsSuccess, result.Error);
+        var debt = Assert.Single(debts.Added);
+        Assert.Equal(50m, debt.Amount);
+        Assert.Equal("كاشير تجريبي", debt.DebtorName);
+        Assert.Equal(ManualDebtStatus.Open, debt.Status);
+        Assert.Contains("عجز", debt.Reason);
+        Assert.Equal(currentUser.UserId!.Value, debt.RecordedById);
+        Assert.Equal(debt.Id, result.Value!.StaffDebtId);
+        Assert.Equal(1, unitOfWork.SaveCalls);
+    }
+
+    [Fact]
+    public async Task HandleAsync_DeficitFlagWithoutDebt_RecordsNothing()
+    {
+        var day = new BusinessDay(new DateOnly(2026, 10, 19));
+        var shift = day.OpenShift(Guid.NewGuid(), 250m);
+        var repository = new FakeBusinessDayRepository(day);
+        var unitOfWork = new FakeUnitOfWork();
+        var debts = new FakeManualDebtStore();
+        var names = new FakeStaffNameLookup("كاشير تجريبي");
+        var handler = new CloseShiftHandler(repository, unitOfWork, debts: debts, names: names);
+
+        var result = await handler.HandleAsync(new CloseShiftCommand(
+            day.Id, shift.Id, 200m, "نقص عند العد"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Empty(debts.Added);
+        Assert.Null(result.Value!.StaffDebtId);
+    }
+
+    [Fact]
+    public async Task HandleAsync_DeficitFlagWithSurplus_RecordsNoDebt()
+    {
+        var day = new BusinessDay(new DateOnly(2026, 10, 19));
+        var shift = day.OpenShift(Guid.NewGuid(), 250m);
+        var repository = new FakeBusinessDayRepository(day);
+        var unitOfWork = new FakeUnitOfWork();
+        var debts = new FakeManualDebtStore();
+        var names = new FakeStaffNameLookup("كاشير تجريبي");
+        var currentUser = new FakeCurrentUser(Guid.NewGuid());
+        var handler = new CloseShiftHandler(repository, unitOfWork, currentUser: currentUser, debts: debts, names: names);
+
+        var result = await handler.HandleAsync(new CloseShiftCommand(
+            day.Id, shift.Id, 300m, null, DeficitAsStaffDebt: true));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(50m, result.Value!.CashDifference);
+        Assert.Empty(debts.Added);
+        Assert.Null(result.Value!.StaffDebtId);
+    }
+
+    private sealed class FakeManualDebtStore : GHOST.Application.Debts.IManualDebtStore
+    {
+        public List<ManualDebt> Added { get; } = new();
+
+        public Task<ManualDebt?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(Added.FirstOrDefault(d => d.Id == id));
+
+        public Task<IReadOnlyList<ManualDebt>> ListAsync(bool includeHidden, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ManualDebt>>(Added);
+
+        public Task AddAsync(ManualDebt debt, CancellationToken cancellationToken = default)
+        {
+            Added.Add(debt);
+            return Task.CompletedTask;
+        }
+
+        public Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default)
+            => Task.FromResult<ManualDebtSettlement?>(null);
+    }
+
+    private sealed class FakeStaffNameLookup : IStaffNameLookup
+    {
+        private readonly string? _name;
+
+        public FakeStaffNameLookup(string? name) => _name = name;
+
+        public Task<string?> GetNameAsync(Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult(_name);
+    }
+
+    private sealed class FakeCurrentUser : GHOST.Application.Abstractions.CurrentUser.ICurrentUser
+    {
+        public FakeCurrentUser(Guid userId) => UserId = userId;
+
+        public Guid? UserId { get; }
+        public bool IsAuthenticated => true;
+        public bool IsAdmin => false;
+        public bool IsStaff => true;
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+    }
+
     private sealed class FakeBusinessDayRepository : IBusinessDayRepository
     {
         private readonly BusinessDay _day;
