@@ -510,6 +510,26 @@ public sealed class ReportQueries : IReportQueries
             .ToList();
     }
 
+    public async Task<IReadOnlyList<WithdrawalCategoryTotalRow>> GetWithdrawalsByCategoryAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        // Grouped in memory: a month holds few withdrawals, and the label may be an admin-defined name rather than the
+        // fixed "Advance"/"Other" pair, so the grouping key is whatever the row carries.
+        var rows = await _db.CashTransactions.AsNoTracking()
+            .Where(t => t.Type == CashTransactionType.Withdrawal && t.CreatedAt >= from && t.CreatedAt < to)
+            .Select(t => new { t.Category, t.Amount })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => string.IsNullOrWhiteSpace(r.Category) ? "Other" : r.Category!)
+            .Select(g => new WithdrawalCategoryTotalRow(g.Key, g.Count(), g.Sum(x => x.Amount)))
+            .OrderByDescending(r => r.Total)
+            .ThenBy(r => r.Category, StringComparer.Ordinal)
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<SessionCancellationRow>> GetSessionCancellationsAsync(
         DateTimeOffset from,
         DateTimeOffset to,

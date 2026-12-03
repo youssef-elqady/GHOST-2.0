@@ -124,6 +124,19 @@ public sealed class ReportsController : ControllerBase
             : Ok(rows);
     }
 
+    /// <summary>Money taken out of the drawer, totalled per admin-defined label for the range (a month, usually).</summary>
+    [HttpGet("withdrawals-by-category")]
+    public async Task<IActionResult> WithdrawalsByCategory(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryRange(from, to, out var start, out var end, out var error))
+            return BadRequest(new { error });
+
+        return Ok(await _queries.GetWithdrawalsByCategoryAsync(start, end, cancellationToken));
+    }
+
     /// <summary>Cancelled and voided sessions: who cancelled, when, why, and the play time given away.</summary>
     [HttpGet("session-cancellations")]
     public async Task<IActionResult> SessionCancellations(

@@ -5,10 +5,10 @@ import { parseMoney, formatMoney as money } from '@/lib/money'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
-import { listMyWithdrawals, recordAdvance, recordVenuePurchase, type ApiDrawerWithdrawal } from '@/lib/ghost-api'
+import { listMyWithdrawals, listWithdrawalCategories, recordAdvance, recordLabeledWithdrawal, recordVenuePurchase, type ApiDrawerWithdrawal, type ApiWithdrawalCategory } from '@/lib/ghost-api'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
-const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? (e.category === 'Other' ? 'سحب آخر' : 'سلفة') : 'مشتريات للمكان'
+const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? (e.category === 'Other' ? 'سحب آخر' : e.category === 'Advance' ? 'سلفة' : (e.category ?? 'سحب')) : 'مشتريات للمكان'
 
 /**
  * Cash taken from the drawer during the open shift: an advance for the staff member, or a purchase for the venue with a note.
@@ -16,7 +16,9 @@ const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? (e.categ
  * shows the drawer balance or any total, only what this person entered.
  */
 export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shiftId: string }) {
-  const [kind, setKind] = useState<'advance' | 'purchase'>('purchase')
+  const [kind, setKind] = useState<'advance' | 'purchase' | 'labeled'>('purchase')
+  const [labels, setLabels] = useState<ApiWithdrawalCategory[]>([])
+  const [label, setLabel] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,6 +30,8 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
   const value = parseMoney(amount)
   const valid = amount.trim() !== '' && Number.isFinite(value) && value > 0
   const needsNote = kind === 'purchase'
+  const needsLabel = kind === 'labeled'
+  useEffect(() => { listWithdrawalCategories(token).then((rows) => { setLabels(rows); setLabel((current) => current || rows[0]?.name || '') }, () => setLabels([])) }, [token])
 
   const load = useCallback(() => { listMyWithdrawals(token, shiftId).then(setEntries, () => setEntries([])) }, [token, shiftId])
   useEffect(() => { load() }, [load])
@@ -36,12 +40,14 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
     event.preventDefault()
     if (busy || !valid) return
     if (needsNote && note.trim() === '') { setError('اكتب ما الذي تم شراؤه.'); return }
+    if (needsLabel && label === '') { setError('اختر البند.'); return }
     setBusy(true); setError(''); setErrorDetails(undefined)
     try {
       if (kind === 'advance') await recordAdvance(token, shiftId, value, note.trim() || 'سلفة', keyRef.current)
+      else if (kind === 'labeled') await recordLabeledWithdrawal(token, shiftId, value, label, note.trim(), keyRef.current)
       else await recordVenuePurchase(token, shiftId, value, note.trim(), keyRef.current)
       keyRef.current = crypto.randomUUID()
-      toast.success(kind === 'advance' ? 'تم تسجيل السلفة.' : 'تم تسجيل المشتريات.')
+      toast.success(kind === 'advance' ? 'تم تسجيل السلفة.' : kind === 'labeled' ? 'تم تسجيل السحب.' : 'تم تسجيل المشتريات.')
       setAmount(''); setNote('')
       load()
     } catch (e) {
@@ -52,10 +58,11 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
   return <section className="panel" aria-label="سحب من الدرج" data-testid="drawer-withdrawals">
     <div className="panel-heading"><div><h2>سحب من الدرج</h2><p>سجّل أي مبلغ أخذته من الدرج أثناء الشيفت، سلفة لك أو مشتريات للمكان. يُحسب عند إغلاق الشيفت.</p></div></div>
     <form onSubmit={submit}>
-      <label>النوع<select value={kind} onChange={(e) => { setKind(e.target.value as 'advance' | 'purchase'); setError('') }} aria-label="نوع السحب"><option value="purchase">مشتريات للمكان</option><option value="advance">سلفة لي</option></select></label>
+      <label>النوع<select value={kind} onChange={(e) => { setKind(e.target.value as 'advance' | 'purchase' | 'labeled'); setError('') }} aria-label="نوع السحب"><option value="purchase">مشتريات للمكان</option><option value="advance">سلفة لي</option>{labels.length > 0 && <option value="labeled">سحب ببند</option>}</select></label>
+      {needsLabel && <label>البند<select value={label} onChange={(e) => setLabel(e.target.value)} aria-label="بند السحب">{labels.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}</select></label>}
       <label>المبلغ (ج.م)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" aria-label="مبلغ السحب" /></label>
       {amount.trim() !== '' && !valid && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
-      <label>{needsNote ? 'ما الذي تم شراؤه؟' : 'ملاحظة (اختياري)'}<input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السحب" /></label>
+      <label>{needsNote ? 'ما الذي تم شراؤه؟' : needsLabel ? 'ملاحظة (اختياري)' : 'ملاحظة (اختياري)'}<input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السحب" /></label>
       <button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
     </form>
     {error && <p role="alert" className="subheading">{error}<ErrorDetails text={errorDetails} /></p>}

@@ -43,7 +43,8 @@ public sealed class ShiftCashController : ControllerBase
         WithdrawalCategory Category,
         string? Reason,
         Guid? BeneficiaryUserId,
-        string? IdempotencyKey);
+        string? IdempotencyKey,
+        string? CategoryName = null);
 
     public sealed record AcknowledgeHandoverRequest(
         Guid FromShiftId,
@@ -180,7 +181,8 @@ public sealed class ShiftCashController : ControllerBase
                 request.Reason ?? string.Empty,
                 // Staff can only take an advance for themselves; only the Admin may name someone else.
                 _currentUser.IsAdmin ? request.BeneficiaryUserId : actorId.Value,
-                request.IdempotencyKey),
+                request.IdempotencyKey,
+                request.CategoryName),
             cancellationToken);
 
         return MovementReply(result);

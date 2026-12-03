@@ -53,6 +53,8 @@ public sealed class EndpointRoleMatrixTests
         ["TreasuryController.Pool"] = A, ["TreasuryController.Collect"] = A,
         ["ManualDebtsController.List"] = A, ["ManualDebtsController.Record"] = A, ["ManualDebtsController.Settle"] = A, ["ManualDebtsController.Reverse"] = A, ["ManualDebtsController.Hide"] = A,
         ["ShiftCashController.AcknowledgeHandover"] = A, ["ShiftCashController.GetSummary"] = A,
+        ["WithdrawalCategoriesController.List"] = S, ["WithdrawalCategoriesController.Create"] = A, ["WithdrawalCategoriesController.Rename"] = A, ["WithdrawalCategoriesController.SetActive"] = A,
+        ["ReportsController.WithdrawalsByCategory"] = A,
         ["ShiftCashController.RecordExpense"] = S, ["ShiftCashController.ListWithdrawals"] = S, ["ShiftCashController.RecordWithdrawal"] = S,
         ["StockReceiptsController.Create"] = S, ["StockReceiptsController.List"] = S,
         ["StockReceiptsController.Approve"] = A, ["StockReceiptsController.Reject"] = A,

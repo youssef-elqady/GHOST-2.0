@@ -6,6 +6,7 @@ import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool } from '@/lib/ghost-api'
 import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
+import { AdminWithdrawalLabels } from '@/components/admin-withdrawal-labels'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -120,5 +121,6 @@ export function AdminCollections({ token, digits, timezone }: Props) {
       </table></div>}
       <p className="subheading">الشيفت بيتحسب في الفترة اللي اتفتح فيها بتوقيت المحل. الأرقام نقدية فعلية من دفتر الشيفتات: الديون مش دخل غير لما تتسدد.</p>
     </>}
+    <AdminWithdrawalLabels token={token} digits={digits} from={from} to={to} />
   </div>
 }

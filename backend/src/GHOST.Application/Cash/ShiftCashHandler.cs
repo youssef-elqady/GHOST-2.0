@@ -29,7 +29,12 @@ public sealed record RecordWithdrawalCommand(
     WithdrawalCategory Category,
     string Reason,
     Guid? BeneficiaryUserId,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    /// <summary>
+    /// The admin-defined label the money went under (كهربا، إيجار...). Only used for an "other" withdrawal; an advance
+    /// keeps its own fixed label because it is tied to the staff member who received it.
+    /// </summary>
+    string? CategoryName = null);
 
 public sealed record CashMovementSnapshot(
     Guid TransactionId,
@@ -74,12 +79,18 @@ public sealed class ShiftCashHandler
     private readonly IShiftRepository _shiftRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMoneyLedgerRepository? _ledger;
+    private readonly IWithdrawalCategoryStore? _withdrawalCategories;
 
-    public ShiftCashHandler(IShiftRepository shiftRepository, IUnitOfWork unitOfWork, IMoneyLedgerRepository? ledger = null)
+    public ShiftCashHandler(
+        IShiftRepository shiftRepository,
+        IUnitOfWork unitOfWork,
+        IMoneyLedgerRepository? ledger = null,
+        IWithdrawalCategoryStore? withdrawalCategories = null)
     {
         _shiftRepository = shiftRepository;
         _unitOfWork = unitOfWork;
         _ledger = ledger;
+        _withdrawalCategories = withdrawalCategories;
     }
 
     public async Task<Result<CashMovementSnapshot>> RecordExpenseAsync(
@@ -159,21 +170,35 @@ public sealed class ShiftCashHandler
         }
     }
 
-    public Task<Result<CashMovementSnapshot>> RecordWithdrawalAsync(
+    public async Task<Result<CashMovementSnapshot>> RecordWithdrawalAsync(
         RecordWithdrawalCommand command,
         CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(command.Category))
-            return Task.FromResult(Result<CashMovementSnapshot>.Failure("Withdrawal category is invalid."));
+            return Result<CashMovementSnapshot>.Failure("Withdrawal category is invalid.");
 
         if (command.Category == WithdrawalCategory.Advance &&
             (command.BeneficiaryUserId is null || command.BeneficiaryUserId == Guid.Empty))
         {
-            return Task.FromResult(Result<CashMovementSnapshot>.Failure(
-                "An advance requires the staff member who receives it."));
+            return Result<CashMovementSnapshot>.Failure(
+                "An advance requires the staff member who receives it.");
         }
 
-        return RecordAsync(
+        // An "other" withdrawal may carry one of the labels the admin defined. The label is what the monthly report
+        // totals, so it must be a label that is offered right now; a free-typed label would split the totals.
+        var label = command.Category.ToString();
+        if (command.Category == WithdrawalCategory.Other && !string.IsNullOrWhiteSpace(command.CategoryName))
+        {
+            var wanted = command.CategoryName!.Trim();
+
+            if (_withdrawalCategories is null || !await _withdrawalCategories.IsActiveAsync(wanted, cancellationToken))
+                return Result<CashMovementSnapshot>.Failure(
+                    "That withdrawal category does not exist or is no longer offered.");
+
+            label = wanted;
+        }
+
+        return await RecordAsync(
             command.ShiftId,
             shift => shift.RecordCash(
                 CashTransactionType.Withdrawal,
@@ -181,7 +206,7 @@ public sealed class ShiftCashHandler
                 command.Amount,
                 command.ActorUserId,
                 command.Reason,
-                command.Category.ToString(),
+                label,
                 command.Category == WithdrawalCategory.Advance ? command.BeneficiaryUserId : null,
                 idempotencyKey: command.IdempotencyKey),
             cancellationToken);

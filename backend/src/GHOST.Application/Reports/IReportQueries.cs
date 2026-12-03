@@ -108,6 +108,9 @@ public sealed record StaffConsumptionRow(
     decimal Amount,
     decimal Cost);
 
+/// <summary>What was taken out of the drawer under one label in a range: how many times, and how much.</summary>
+public sealed record WithdrawalCategoryTotalRow(string Category, int Count, decimal Total);
+
 /// <summary>How one product sold and what it earned: units, revenue, the frozen cost, and the profit.</summary>
 public sealed record MarginRow(
     Guid ProductId,
@@ -130,6 +133,10 @@ public interface IReportQueries
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<EmployeeReportRow>> GetEmployeeReportAsync(
+        DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+    /// <summary>Money taken out of the drawer in a range, totalled per admin-defined label, largest first.</summary>
+    Task<IReadOnlyList<WithdrawalCategoryTotalRow>> GetWithdrawalsByCategoryAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
     /// <summary>Cancelled and voided sessions in a range, newest first, with who cancelled each one.</summary>

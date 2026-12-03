@@ -27,6 +27,7 @@ public sealed class GHOSTDbContext
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<CashTransaction> CashTransactions => Set<CashTransaction>();
+    public DbSet<WithdrawalCategoryDefinition> WithdrawalCategories => Set<WithdrawalCategoryDefinition>();
     public DbSet<ShiftHandover> ShiftHandovers => Set<ShiftHandover>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Product> Products => Set<Product>();

@@ -115,6 +115,8 @@ builder.Services.AddScoped<GHOST.Application.Debts.IManualDebtStore, ManualDebtR
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IStaffNameLookup, StaffNameLookup>();
 builder.Services.AddScoped<GHOST.Application.Debts.ManualDebtsHandler>();
 builder.Services.AddScoped<TreasuryHandler>();
+builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IWithdrawalCategoryStore, GHOST.Infrastructure.Persistence.WithdrawalCategoryStore>();
+builder.Services.AddScoped<GHOST.Application.Cash.WithdrawalCategoriesHandler>();
 builder.Services.AddScoped<ShiftCashHandler>();
 builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>();
 builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();

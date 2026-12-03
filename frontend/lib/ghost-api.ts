@@ -169,6 +169,17 @@ export function listMyWithdrawals(token: string, shiftId: string) { return reque
 export function recordAdvance(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/withdrawals`, { method: 'POST', body: JSON.stringify({ amount, category: 1, reason, idempotencyKey }) }, token) }
 /** Purchase for the venue paid from the drawer, with a note of what was bought. */
 export function recordVenuePurchase(token: string, shiftId: string, amount: number, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/expenses`, { method: 'POST', body: JSON.stringify({ amount, category: 'مشتريات للمكان', reason, idempotencyKey }) }, token) }
+export type ApiWithdrawalCategory = { id: string; name: string; isActive: boolean }
+/** The labels the admin offers for money taken out of the drawer (كهربا، إيجار...). */
+export function listWithdrawalCategories(token: string, includeInactive = false) { return request<ApiWithdrawalCategory[]>(`/api/withdrawal-categories${includeInactive ? '?includeInactive=true' : ''}`, undefined, token) }
+export function createWithdrawalCategory(token: string, name: string) { return request<ApiWithdrawalCategory>('/api/withdrawal-categories', { method: 'POST', body: JSON.stringify({ name }) }, token) }
+export function renameWithdrawalCategory(token: string, id: string, name: string) { return request<ApiWithdrawalCategory>(`/api/withdrawal-categories/${enc(id)}`, { method: 'PUT', body: JSON.stringify({ name }) }, token) }
+export function setWithdrawalCategoryActive(token: string, id: string, active: boolean) { return request<ApiWithdrawalCategory>(`/api/withdrawal-categories/${enc(id)}/active?active=${active}`, { method: 'PUT' }, token) }
+/** A withdrawal taken under one of the admin's labels. */
+export function recordLabeledWithdrawal(token: string, shiftId: string, amount: number, categoryName: string, reason: string, idempotencyKey: string) { return request<unknown>(`/api/shifts/${enc(shiftId)}/cash/withdrawals`, { method: 'POST', body: JSON.stringify({ amount, category: 2, reason, idempotencyKey, categoryName }) }, token) }
+export type ApiWithdrawalCategoryTotal = { category: string; count: number; total: number }
+/** Money taken out of the drawer in a range, totalled per label. */
+export function getWithdrawalsByCategory(token: string, from: string, to: string) { return request<ApiWithdrawalCategoryTotal[]>(`/api/reports/withdrawals-by-category?from=${enc(from)}&to=${enc(to)}`, undefined, token) }
 export function listSessions(token: string, query: { status?: string; shiftId?: string; deviceId?: string; needsReview?: boolean; page?: number; pageSize?: number } = {}) {
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiSessionSummary>>(`/api/sessions${qs ? `?${qs}` : ''}`, undefined, token)
