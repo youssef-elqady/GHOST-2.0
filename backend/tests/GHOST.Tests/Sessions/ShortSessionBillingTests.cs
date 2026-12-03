@@ -13,11 +13,12 @@ public sealed class ShortSessionBillingTests
         => SessionBillingCalculator.CalculateTotalAmount(new[] { (TimeSpan.FromSeconds(seconds), hourlyRate) });
 
     [Theory]
-    [InlineData(20, 1.00)]   // 0.44 -> rounded up to 1
-    [InlineData(65, 2.00)]   // 1.44 -> rounded up to 2 (the owner's receipt)
-    [InlineData(120, 3.00)]  // 2.67 -> rounded up to 3
+    [InlineData(20, 0.00)]   // 0.44 -> rounds down to 0 (his rule, 22:30)
+    [InlineData(65, 1.00)]   // 1.44 -> rounds down to 1
+    [InlineData(90, 2.00)]   // 2.00 exactly
+    [InlineData(120, 3.00)]  // 2.67 -> rounds up to 3
     [InlineData(3600, 80.00)] // exactly an hour is exactly the hour price
-    public void A_short_session_is_charged_by_the_second_and_rounded_up_once(int seconds, decimal expected)
+    public void A_short_session_is_charged_by_the_second_and_rounded_to_the_nearest_pound(int seconds, decimal expected)
         => Assert.Equal(expected, Charge(seconds, 80m));
 
     [Fact]
@@ -31,7 +32,7 @@ public sealed class ShortSessionBillingTests
             (TimeSpan.FromMinutes(20), 80m),
             (TimeSpan.FromMinutes(20), 80m)
         });
-        Assert.Equal(54m, total);
+        Assert.Equal(53m, total); // 26.67 + 26.67 = 53.33 -> 53
     }
 
     [Fact]

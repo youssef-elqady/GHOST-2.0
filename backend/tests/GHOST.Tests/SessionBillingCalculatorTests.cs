@@ -39,40 +39,48 @@ public sealed class SessionBillingCalculatorTests
     }
 
     [Fact]
-    public void CalculateTotalAmount_CeilingsFractionalSessionTotalToWholeEgp()
+    public void CalculateTotalAmount_RoundsFractionalSessionTotalToTheNearestEgp()
     {
+        // 1 minute at 61/hour = 1.0167 -> nearest pound is 1 (his rule, 3 Dec 2026, 22:30).
         var amount = SessionBillingCalculator.CalculateTotalAmount(
         [
             (TimeSpan.FromMinutes(1), 61m)
         ]);
 
-        Assert.Equal(2m, amount);
+        Assert.Equal(1m, amount);
     }
 
+    [Theory]
+    [InlineData(89, 1)]   // 1.4833 -> down
+    [InlineData(90, 2)]   // 1.5000 -> up (the .5 boundary)
+    public void CalculateTotalAmount_AtSixtyPerHour_TheHalfBoundaryGoesUpAndBelowItGoesDown(int seconds, decimal expected)
+        => Assert.Equal(expected, SessionBillingCalculator.CalculateTotalAmount([(TimeSpan.FromSeconds(seconds), 60m)]));
+
     [Fact]
-    public void CalculateTotalAmount_CeilingsOnlyAfterSummingAllSegments()
+    public void CalculateTotalAmount_RoundsOnlyAfterSummingAllSegments()
     {
-        // Each segment costs 0.15 EGP; the session total is 0.30 EGP.
-        // Rounding each segment separately would incorrectly charge 2 EGP.
+        // Each segment costs 0.15 EGP; the session total is 0.30 EGP, which rounds to 0.
+        // Rounding each segment separately would charge 0 + 0 as well, but the rule is still one rounding of the sum.
         var amount = SessionBillingCalculator.CalculateTotalAmount(
         [
             (TimeSpan.FromSeconds(30), 18m),
             (TimeSpan.FromSeconds(30), 18m)
         ]);
 
-        Assert.Equal(1m, amount);
+        Assert.Equal(0m, amount);
     }
 
     [Fact]
-    public void CalculateTotalAmount_CeilingsTinyPositiveTotalToOneEgp()
+    public void CalculateTotalAmount_ATinyTotalRoundsToZero_BecauseThereIsNoMinimumCharge()
     {
+        // 0.01 EGP of play rounds to nothing under the nearest-pound rule. There is no minimum charge.
         var amount = SessionBillingCalculator.CalculateTotalAmount(
         [
             (TimeSpan.FromSeconds(1), 18m),
             (TimeSpan.FromSeconds(1), 18m)
         ]);
 
-        Assert.Equal(1m, amount);
+        Assert.Equal(0m, amount);
     }
 
     [Fact]

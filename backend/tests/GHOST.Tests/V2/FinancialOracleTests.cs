@@ -52,26 +52,26 @@ public sealed class FinancialOracleTests
     }
 
     [Fact]
-    public void Oracle_SessionBilling_CeilingAppliesOnceAcrossSegments_NotPerSegment()
+    public void Oracle_SessionBilling_RoundsOnceAcrossSegments_NotPerSegment()
     {
-        // two 10.1-EGP segments: per-segment ceiling would give 11+11=22; correct is ceiling(20.2)=21
+        // two 10.1-EGP segments: rounding each separately would give 10+10; the rule rounds the 20.2 sum once -> 20
         var total = SessionBillingCalculator.CalculateTotalAmount(new[]
         {
             (TimeSpan.FromMinutes(15.15), 40m),   // 0.2525h * 40 = 10.1
             (TimeSpan.FromMinutes(15.15), 40m),
         });
-        Assert.Equal(21m, total);
+        Assert.Equal(20m, total);
     }
 
     [Fact]
-    public void Oracle_SessionBilling_OneSecond_AnyRate_ChargesOneEgp_MinimumChargeIsTheCeiling()
+    public void Oracle_SessionBilling_OneSecond_ChargesNothing_ThereIsNoMinimumCharge()
     {
-        // 1s @ 90/h = 0.025 -> ceiling = 1. There is no free second and no configured minimum beyond the ceiling.
+        // 1s @ 90/h = 0.025 -> rounds to 0 under his nearest-pound rule (22:30). A very short play is not charged.
         var total = SessionBillingCalculator.CalculateTotalAmount(new[]
         {
             (TimeSpan.FromSeconds(1), 90m),
         });
-        Assert.Equal(1m, total);
+        Assert.Equal(0m, total);
     }
 
     [Fact]
