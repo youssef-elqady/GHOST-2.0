@@ -67,7 +67,9 @@ export const sessionCancelReasonLabel = (r: string | null | undefined) => {
     OperatorError: 'خطأ من العامل',
     Other: 'سبب آخر',
   }
-  return map[r] ?? r
+  // A reason may arrive with its details after the enum name ("ChangedMind: ..."): map the prefix and keep the rest.
+  const head = Object.keys(map).find((k) => r === k || r.startsWith(`${k}:`) || r.startsWith(`${k} `))
+  return head ? map[head] + r.slice(head.length) : r
 }
 
 export const cashReasonLabel = (r: string | null | undefined) => {
