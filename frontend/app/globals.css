@@ -808,7 +808,10 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .pos-card .pos-foot{width:100%;flex-direction:column;gap:6px;margin-top:auto}
 .pos-card .pos-foot strong{font-size:16px}
 .pos-card:not(:disabled):active{transform:scale(.97)}
-.pos-cart{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+/* Superseded by the one-screen cart above: this older rule made the whole cart scroll, so the total and the pay
+   button could sit below the fold (his 21:57 complaint, measured again at 1366x768 on 3 Dec). The cart itself never
+   scrolls now; only the lines inside it do, and the pay panel stays on screen. */
+.pos-cart{position:static;max-height:none;overflow:hidden}
 .pos-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
 .pos-card{min-height:118px;padding:10px 8px;gap:6px}
 .pos-icon{width:34px;height:34px;border-radius:10px}
