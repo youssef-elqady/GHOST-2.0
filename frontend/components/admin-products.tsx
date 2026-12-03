@@ -15,7 +15,7 @@ import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { approveReceipt, createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -161,7 +161,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     }
     const label = outcome === 'ReverseCash' ? 'تعود النقدية إلى الخزينة المفتوحة' : 'لا تعود نقدية ويُحمَّل العجز على الموظف'
     if (!(await confirm({ title: 'رفض الاستلام', danger: true, confirmLabel: 'رفض الاستلام', message: `رفض الاستلام. ${label}. متابعة؟` }))) return
-    if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم رفض الاستلام.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
+    if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم عكس التوريد.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
   }
   const receipts = state.data?.receipts ?? []
   const selected = receipts.find((r) => r.id === selectedId)
@@ -176,18 +176,17 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     {selected && <Drawer title="تفاصيل الاستلام" onClose={() => { setSelectedId(null); setRejectFor(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>المورد</dt><dd>{selected.supplierName ?? 'مورد غير مسجل'}</dd></div><div><dt>الحالة</dt><dd>{receiptStatus(selected.status)}</dd></div><div><dt>الإجمالي</dt><dd>{formatCurrency(selected.totalCost, digits)}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div></dl>
-      <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب الرفض: {selected.rejectionReason}</p>}<ul className="calm-invoice-lines">{selected.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul></DrawerMore>
+      <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب العكس: {selected.rejectionReason}</p>}<ul className="calm-invoice-lines">{selected.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul></DrawerMore>
       {[selected].map((r) => <div key={r.id} className="calm-device-fields">
-      {r.status === 'Pending' && <>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'اعتماد الاستلام', message: 'اعتماد هذا الاستلام؟', confirmLabel: 'اعتماد' })) void run(() => approveReceipt(token, r.id), 'تم اعتماد الاستلام.') }}>اعتماد</Button>{' '}
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>رفض</Button>
+      {(r.status === 'Approved' || r.status === 'Pending') && <>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>عكس التوريد</Button>
         {rejectFor === r.id && <div>
-          <label>سبب الرفض <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الرفض" /></label>
+          <label>سبب العكس <input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب العكس" /></label>
           <fieldset><legend>مصير المبلغ (الافتراضي: تعود للدرج)</legend>
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ReverseCash'} onChange={() => setOutcome('ReverseCash')} /> تعود النقدية إلى الخزينة المفتوحة حاليًا</label>{' '}
             <label><input type="radio" name={`o-${r.id}`} checked={outcome === 'ChargeToStaff'} onChange={() => setOutcome('ChargeToStaff')} /> لا تعود نقدية ويُسجَّل العجز باسم الموظف في سجل المراجعة (لا يُخصم من مرتبه تلقائيًا)</label>
           </fieldset>
-          <Button variant="secondary" size="sm" disabled={busy || !outcome || !reason.trim()} onClick={() => void reject(r)}>تأكيد الرفض</Button>
+          <Button variant="secondary" size="sm" disabled={busy || !outcome || !reason.trim()} onClick={() => void reject(r)}>تأكيد العكس</Button>
         </div>}
       </>}
 

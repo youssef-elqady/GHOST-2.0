@@ -1,1244 +1,7328 @@
 {
-  "version": 1,
-  "_note": "بيانات البداية الحقيقية للمكان: 197 منتج من منيو صاحب المكان من غير أسعار (يسعّرها هو من شاشة المنتجات)، والأجهزة الافتراضية من غير أسعار ساعة (يحددها هو)، وحسابين ستاف. مفيش أي سعر أو سعر ساعة هنا بقرار صاحب المكان.",
-  "devices": [
-    {
-      "name": "PS2",
-      "category": "عادي"
-    },
-    {
-      "name": "PS3",
-      "category": "عادي"
-    },
-    {
-      "name": "PS4",
-      "category": "عادي"
-    },
-    {
-      "name": "PS5",
-      "category": "عادي"
-    },
-    {
-      "name": "PS6",
-      "category": "عادي"
-    },
-    {
-      "name": "VIP 1",
-      "category": "VIP"
-    },
-    {
-      "name": "VIP 2",
-      "category": "VIP"
-    },
-    {
-      "name": "VIP 3",
-      "category": "VIP"
-    },
-    {
-      "name": "Room 1",
-      "category": "Room"
-    },
-    {
-      "name": "Room 2",
-      "category": "Room"
-    }
-  ],
-  "ingredients": [],
-  "products": [
-    {
-      "name": "قهوة تركي سادة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي على الريحة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي مظبوط",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي زيادة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي محوج",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي بندق",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة تركي دبل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي بندق",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي فانيليا",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي كراميل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي شوكولاتة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة فرنساوي جوز هند",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة بنكهة البندق",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة بنكهة الفانيليا",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة بنكهة الكراميل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قهوة بنكهة الشوكولاتة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "إسبريسو سنجل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "إسبريسو دابل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "نسكافيه كلاسيك",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "نسكافيه بالحليب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "نسكافيه بندق",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "نسكافيه فانيليا",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "نسكافيه كراميل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كوفي ميكس",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي فتلة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي سايب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي مظبوط",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي زيادة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي أخضر",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي نعناع",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شاي بحليب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "يانسون فتلة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "يانسون سايب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قرفة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قرفة بحليب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "زنجبيل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كركديه ساخن",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مشروب أعشاب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "حلبة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ليمون ساخن",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "قرفة بالزنجبيل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت شوكليت",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت فانيليا",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت كراميل",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت بندق",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت جوز هند",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شوب حليب",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "سحلب سادة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "سحلب مكسرات",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "سحلب جوز هند",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "سحلب شوكولاتة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "هوت سيدر تفاح وقرفة",
-      "category": "مشروبات ساخنة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو فريش",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة فريش",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "جوافة فريش",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "برتقال فريش",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ليمون",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ليمون نعناع",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "موز",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو كيوي",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أفوكادو",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "موز بحليب",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو فراولة",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو موز",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة موز",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كوكتيل فواكه",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أناناس سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "باشن فروت سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو فراولة سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو كيوي سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة موز سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "تروبيكال سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بيري ميكس سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "GHOST سموذي",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كلاسيك موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "جرين أبل موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "باشن موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أناناس موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ريد بيري موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شيري موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كوكونت موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "تروبيكال موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو باشن موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "GHOST موهيتو",
-      "category": "موهيتو",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "GHOST تروبيكال",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بيري ستورم",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شيري كوكونت",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ بارادايس",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري كيس",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ريد سانست",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيلاند ميكس",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي باشن",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ بيري",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كلاسيك ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "باشن ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "جرين أبل ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ريد بيري ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أناناس ليمونادة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "جرين أبل صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "باشن صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أناناس صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بطيخ صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ريد بيري صودا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شيري كولا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فانيليا ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "شوكولاتة ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "مانجو ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "بلو بيري ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كيوي ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "خوخ ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أناناس ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "باشن ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كوكونت ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "ريد بيري ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أوريو ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "لوتس ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "كراميل ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "موز ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "GHOST تروبيكال ميلك شيك",
-      "category": "ميلك شيك",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس شوكولاتة",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس كوفي",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس نسكافيه",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس فانيليا",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس كراميل بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس فراولة بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس مانجو بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس كوكونت بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس خوخ بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "آيس بلو بيري بالحليب",
-      "category": "مشروبات باردة",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "تويست توت",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "تويست كلاسيك",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "تويست فراولة",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "في كولا",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "في كولا بلو بيري",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "في كولا كريمة",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "في كولا فراولة",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "ستينج",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "الهضبة بيبسي",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "الهضبة ميرندا",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "الهضبة سفن",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "راني خوخ",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "راني كوكتيل",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "راني مانجا",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "عصير ERC مانجا",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "عصير ERC برتقال",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "مونستر كلاسيك",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "مونستر فراولة",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "مونستر بطيخ",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "مونستر مانجا",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "ريد بُل",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "فيوري",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "باور هورس",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "بيبسي",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "بيبسي زيرو",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "سفن أب",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "ميرندا برتقال",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "ميرندا جرين أبل",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "شويبس",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "فيروز",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "بيريل",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "صودا ووتر",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "مياه معدنية",
-      "category": "مشروبات جاهزة",
-      "unit": "زجاجة",
-      "trackStock": false
-    },
-    {
-      "name": "نوتيلا كاسرول",
-      "category": "حلويات",
-      "unit": "قطعة",
-      "trackStock": false
-    },
-    {
-      "name": "أوريو ديزرت",
-      "category": "حلويات",
-      "unit": "قطعة",
-      "trackStock": false
-    },
-    {
-      "name": "لوتس ديزرت",
-      "category": "حلويات",
-      "unit": "قطعة",
-      "trackStock": false
-    },
-    {
-      "name": "كوب شوكولاتة ديزرت",
-      "category": "حلويات",
-      "unit": "قطعة",
-      "trackStock": false
-    },
-    {
-      "name": "كوب آيس كريم",
-      "category": "حلويات",
-      "unit": "قطعة",
-      "trackStock": false
-    },
-    {
-      "name": "كوكتيل عصير",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أفوكادو موز",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "أفوكادو مانجو",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "فراولة بحليب",
-      "category": "فريش",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "زبادي خلاط",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    },
-    {
-      "name": "زبادي فواكه",
-      "category": "سموزي",
-      "unit": "كوب",
-      "trackStock": false
-    }
-  ],
-  "recipes": [],
-  "staff": [
-    {
-      "userName": "mohamed",
-      "fullName": "محمد روبي",
-      "welcomeName": "جحا"
-    },
-    {
-      "userName": "ziad",
-      "fullName": "ذياد",
-      "welcomeName": "زوكش"
-    }
-  ]
+ "version": 1,
+ "_note": "بيانات البداية الحقيقية للمكان: 198 منتج (197 من منيو صاحب المكان + اندومي في قسم السناكس) من غير أسعار (يسعّرها هو من شاشة المنتجات)، والأجهزة الافتراضية من غير أسعار ساعة، وحسابين ستاف، وخامات وتغليف ووصفات مبدئية بكميات تقديرية (مسودة) وتكلفة صفر لحد تسجيل فواتير التوريد. السكر مش في الوصفات بقرار صاحب المكان: 'حسب الرغبة'، ومكتوب في خطوات التحضير.",
+ "devices": [
+  {
+   "name": "PS2",
+   "category": "عادي"
+  },
+  {
+   "name": "PS3",
+   "category": "عادي"
+  },
+  {
+   "name": "PS4",
+   "category": "عادي"
+  },
+  {
+   "name": "PS5",
+   "category": "عادي"
+  },
+  {
+   "name": "PS6",
+   "category": "عادي"
+  },
+  {
+   "name": "VIP 1",
+   "category": "VIP"
+  },
+  {
+   "name": "VIP 2",
+   "category": "VIP"
+  },
+  {
+   "name": "VIP 3",
+   "category": "VIP"
+  },
+  {
+   "name": "Room 1",
+   "category": "Room"
+  },
+  {
+   "name": "Room 2",
+   "category": "Room"
+  }
+ ],
+ "ingredients": [
+  {
+   "name": "شاي فتلة (خامة)",
+   "unit": "فتلة"
+  },
+  {
+   "name": "شاي سايب (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "بن تركي",
+   "unit": "جرام"
+  },
+  {
+   "name": "نسكافيه",
+   "unit": "جرام"
+  },
+  {
+   "name": "كوفي ميكس (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "كاكاو",
+   "unit": "جرام"
+  },
+  {
+   "name": "لبن بودرة",
+   "unit": "جرام"
+  },
+  {
+   "name": "لبن سائل",
+   "unit": "مل"
+  },
+  {
+   "name": "مياه",
+   "unit": "مل"
+  },
+  {
+   "name": "ثلج",
+   "unit": "جرام"
+  },
+  {
+   "name": "نعناع",
+   "unit": "جرام"
+  },
+  {
+   "name": "ليمون (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "مانجو",
+   "unit": "جرام"
+  },
+  {
+   "name": "فراولة",
+   "unit": "جرام"
+  },
+  {
+   "name": "برتقال",
+   "unit": "جرام"
+  },
+  {
+   "name": "صوص شوكولاتة",
+   "unit": "مل"
+  },
+  {
+   "name": "كوب كرتون وسط",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كوب بلاستيك بارد",
+   "unit": "قطعة"
+  },
+  {
+   "name": "غطاء كوب",
+   "unit": "قطعة"
+  },
+  {
+   "name": "شاليمو",
+   "unit": "قطعة"
+  },
+  {
+   "name": "معلقة",
+   "unit": "قطعة"
+  },
+  {
+   "name": "منديل",
+   "unit": "قطعة"
+  },
+  {
+   "name": "صودا",
+   "unit": "مل"
+  },
+  {
+   "name": "آيس كريم",
+   "unit": "جرام"
+  },
+  {
+   "name": "كريمة",
+   "unit": "جرام"
+  },
+  {
+   "name": "سحلب بودرة",
+   "unit": "جرام"
+  },
+  {
+   "name": "مكسرات",
+   "unit": "جرام"
+  },
+  {
+   "name": "شاي أخضر (خامة)",
+   "unit": "فتلة"
+  },
+  {
+   "name": "يانسون",
+   "unit": "فتلة"
+  },
+  {
+   "name": "قرفة خشب",
+   "unit": "جرام"
+  },
+  {
+   "name": "زنجبيل (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "كركديه",
+   "unit": "جرام"
+  },
+  {
+   "name": "حلبة (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "أعشاب",
+   "unit": "جرام"
+  },
+  {
+   "name": "تفاح",
+   "unit": "جرام"
+  },
+  {
+   "name": "موز (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "كيوي (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "بطيخ (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "خوخ",
+   "unit": "جرام"
+  },
+  {
+   "name": "بلو بيري",
+   "unit": "جرام"
+  },
+  {
+   "name": "باشن فروت",
+   "unit": "جرام"
+  },
+  {
+   "name": "أناناس",
+   "unit": "جرام"
+  },
+  {
+   "name": "جرين أبل",
+   "unit": "جرام"
+  },
+  {
+   "name": "ريد بيري",
+   "unit": "جرام"
+  },
+  {
+   "name": "كوكونت",
+   "unit": "جرام"
+  },
+  {
+   "name": "شيري",
+   "unit": "جرام"
+  },
+  {
+   "name": "جوافة",
+   "unit": "جرام"
+  },
+  {
+   "name": "أفوكادو (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "فراولة شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "ليمون شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "خوخ شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "بلو بيري شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "باشن شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "بطيخ شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "أناناس شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "جرين أبل شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "ريد بيري شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "كيوي شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "شيري شراب",
+   "unit": "مل"
+  },
+  {
+   "name": "نكهة بندق",
+   "unit": "جرام"
+  },
+  {
+   "name": "نكهة فانيليا",
+   "unit": "جرام"
+  },
+  {
+   "name": "نكهة كراميل",
+   "unit": "جرام"
+  },
+  {
+   "name": "نكهة جوز هند",
+   "unit": "جرام"
+  },
+  {
+   "name": "نكهة شوكولاتة",
+   "unit": "جرام"
+  },
+  {
+   "name": "نوتيلا",
+   "unit": "جرام"
+  },
+  {
+   "name": "أوريو",
+   "unit": "قطعة"
+  },
+  {
+   "name": "لوتس صوص",
+   "unit": "جرام"
+  },
+  {
+   "name": "بسكويت لوتس",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كوب ديزرت",
+   "unit": "قطعة"
+  },
+  {
+   "name": "علبة بلاستيك اندومي",
+   "unit": "قطعة"
+  },
+  {
+   "name": "توابل اندومي",
+   "unit": "قطعة"
+  },
+  {
+   "name": "تفاح أخضر",
+   "unit": "جرام"
+  },
+  {
+   "name": "توت أحمر",
+   "unit": "جرام"
+  },
+  {
+   "name": "كرز",
+   "unit": "جرام"
+  },
+  {
+   "name": "ميكس بيري",
+   "unit": "جرام"
+  },
+  {
+   "name": "سيرب كيوي",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب كرز",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب خوخ",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب شيري كولا",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب جوز هند",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب تفاح أخضر",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب توت أحمر",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب موهيتو",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب جرانادين",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب فانيليا",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب كراميل",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب بندق",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب شوكولاتة",
+   "unit": "مل"
+  },
+  {
+   "name": "سيرب وايت شوكولاتة",
+   "unit": "مل"
+  },
+  {
+   "name": "قهوة سريعة التحضير",
+   "unit": "جرام"
+  },
+  {
+   "name": "شاي خوخ",
+   "unit": "فتلة"
+  },
+  {
+   "name": "يانسون سايب (خامة)",
+   "unit": "جرام"
+  },
+  {
+   "name": "قرفة عيدان",
+   "unit": "جرام"
+  },
+  {
+   "name": "قرفة مطحونة",
+   "unit": "جرام"
+  },
+  {
+   "name": "فانيليا بودر",
+   "unit": "جرام"
+  },
+  {
+   "name": "سحلب سايب",
+   "unit": "جرام"
+  },
+  {
+   "name": "مبيض قهوة",
+   "unit": "جرام"
+  },
+  {
+   "name": "بودرة شوكولاتة بيضاء",
+   "unit": "جرام"
+  },
+  {
+   "name": "بودرة بندق",
+   "unit": "جرام"
+  },
+  {
+   "name": "سكر بني",
+   "unit": "جرام"
+  },
+  {
+   "name": "سكر بودرة",
+   "unit": "جرام"
+  },
+  {
+   "name": "قرفة بودر",
+   "unit": "جرام"
+  },
+  {
+   "name": "جوز هند مبشور",
+   "unit": "جرام"
+  },
+  {
+   "name": "بسكويت مطحون",
+   "unit": "جرام"
+  },
+  {
+   "name": "فتات بسكويت للتزيين",
+   "unit": "جرام"
+  },
+  {
+   "name": "لبن خالي الدسم",
+   "unit": "مل"
+  },
+  {
+   "name": "صوص كراميل",
+   "unit": "مل"
+  },
+  {
+   "name": "صوص وايت شوكولاتة",
+   "unit": "مل"
+  },
+  {
+   "name": "شوكولاتة خام",
+   "unit": "جرام"
+  },
+  {
+   "name": "شوكولاتة قابلة للذوبان",
+   "unit": "جرام"
+  },
+  {
+   "name": "شوكولاتة مبشورة",
+   "unit": "جرام"
+  },
+  {
+   "name": "سبريد لوتس",
+   "unit": "جرام"
+  },
+  {
+   "name": "بندق مجروش",
+   "unit": "جرام"
+  },
+  {
+   "name": "فول سوداني مجروش",
+   "unit": "جرام"
+  },
+  {
+   "name": "مارشميلو",
+   "unit": "جرام"
+  },
+  {
+   "name": "شرائح فواكه للتزيين",
+   "unit": "جرام"
+  },
+  {
+   "name": "عصير بطيخ",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير موز",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير كيوي",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير خوخ",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير تفاح",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير توت",
+   "unit": "مل"
+  },
+  {
+   "name": "عصير ميكس فواكه",
+   "unit": "مل"
+  },
+  {
+   "name": "قرنفل",
+   "unit": "جرام"
+  },
+  {
+   "name": "مياه غازية",
+   "unit": "مل"
+  },
+  {
+   "name": "محلول سكر",
+   "unit": "مل"
+  },
+  {
+   "name": "كوب بلاستيك صغير",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كوب بلاستيك متوسط",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كوب بلاستيك كبير",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كوب ورقي ساخن",
+   "unit": "قطعة"
+  },
+  {
+   "name": "شفاطة عريضة",
+   "unit": "قطعة"
+  },
+  {
+   "name": "عود تقليب",
+   "unit": "قطعة"
+  },
+  {
+   "name": "كيس سفري",
+   "unit": "قطعة"
+  },
+  {
+   "name": "علبة تقديم حلويات",
+   "unit": "قطعة"
+  },
+  {
+   "name": "ورق زبدة",
+   "unit": "قطعة"
+  },
+  {
+   "name": "جوانتي",
+   "unit": "قطعة"
+  }
+ ],
+ "products": [
+  {
+   "name": "قهوة تركي سادة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "بن ٧ جم (معلقة صغيرة ونصف) + مياه ٦٠ مل على النار، تطلع رغوة وتنزل، بدون سكر."
+  },
+  {
+   "name": "قهوة تركي على الريحة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة تركي مظبوط",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "بن ٧ جم + مياه ٦٠ مل على النار، سكر حسب الرغبة."
+  },
+  {
+   "name": "قهوة تركي زيادة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة تركي محوج",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة تركي بندق",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة تركي دبل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي بندق",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي فانيليا",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي كراميل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي شوكولاتة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة فرنساوي جوز هند",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة بنكهة البندق",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة بنكهة الفانيليا",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة بنكهة الكراميل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قهوة بنكهة الشوكولاتة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "إسبريسو سنجل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "إسبريسو دابل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "نسكافيه كلاسيك",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "نسكافيه ٢ جم (معلقة صغيرة) + مياه ٢٠٠ مل، سكر حسب الرغبة، يقلب كويس."
+  },
+  {
+   "name": "نسكافيه بالحليب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "نسكافيه بندق",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "نسكافيه فانيليا",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "نسكافيه كراميل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كوفي ميكس",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "كوفي ميكس ١٥ جم (معلقة كبيرة) + مياه ٢٠٠ مل، يقلب ويقدم."
+  },
+  {
+   "name": "شاي فتلة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "فتلة واحدة في الكوب، مياه مغلية ٢٠٠ مل، سكر حسب الرغبة (معلقتين لتلاتة صغيرة)، يتحرك ويقدم."
+  },
+  {
+   "name": "شاي سايب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "٣ جم شاي سايب (معلقة صغيرة ممتلئة) في الكوب، مياه مغلية ٢٠٠ مل، سكر حسب الرغبة."
+  },
+  {
+   "name": "شاي مظبوط",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "فتلة واحدة في الكوب، مياه مغلية ٢٠٠ مل، سكر حسب الرغبة، يتحرك ويقدم."
+  },
+  {
+   "name": "شاي زيادة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "فتلة واحدة في الكوب، مياه مغلية ٢٠٠ مل، سكر زيادة حسب الرغبة، يتحرك ويقدم."
+  },
+  {
+   "name": "شاي أخضر",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شاي نعناع",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شاي بحليب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "فتلة واحدة + لبن بودرة ١٠ جم (معلقتين) + مياه مغلية ٢٠٠ مل، سكر حسب الرغبة."
+  },
+  {
+   "name": "يانسون فتلة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "يانسون سايب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قرفة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قرفة بحليب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "زنجبيل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كركديه ساخن",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مشروب أعشاب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "حلبة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ليمون ساخن",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "قرفة بالزنجبيل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "هوت شوكليت",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "كاكاو ١٥ جم (٥ معالق صغيرة) + لبن بودرة ١٠ جم + مياه ٢٠٠ مل على النار مع التقليب، سكر حسب الرغبة."
+  },
+  {
+   "name": "هوت فانيليا",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "هوت كراميل",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "هوت بندق",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "هوت جوز هند",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شوب حليب",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "سحلب سادة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "سحلب مكسرات",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "سحلب جوز هند",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "سحلب شوكولاتة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "هوت سيدر تفاح وقرفة",
+   "category": "مشروبات ساخنة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "تفاح ١٥٠ جم + عود قرفة خشب + مياه ١٥٠ مل على النار ٥ دقايق، يصفى ويقدم، سكر حسب الرغبة."
+  },
+  {
+   "name": "مانجو فريش",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "مانجو ١٥٠ جم + مياه ٥٠ مل + ثلج ١٠٠ جم، تخلط في الخلاط وتصفى لو الطلب صافي."
+  },
+  {
+   "name": "فراولة فريش",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "فراولة ١٥٠ جم + مياه ٥٠ مل + ثلج ١٠٠ جم، تخلط وتصفى لو الطلب صافي."
+  },
+  {
+   "name": "جوافة فريش",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "برتقال فريش",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "٢٠٠ جم برتقال (٢ برتقالة وسط) تعصر على طول + ثلج ٥٠ جم، بدون سكر إلا لو الطلب."
+  },
+  {
+   "name": "ليمون",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ليمون نعناع",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "ليمون ٦٠ جم + نعناع ٥ جم + مياه ٢٥٠ مل + ثلج ١٠٠ جم، سكر حسب الرغبة."
+  },
+  {
+   "name": "بطيخ",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "موز",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو كيوي",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أفوكادو",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "موز بحليب",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو فراولة",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو موز",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة موز",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كوكتيل فواكه",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أناناس سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "باشن فروت سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بطيخ سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو فراولة سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو كيوي سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة موز سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "تروبيكال سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بيري ميكس سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "GHOST سموذي",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كلاسيك موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "جرين أبل موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "باشن موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بطيخ موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أناناس موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ريد بيري موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شيري موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كوكونت موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "تروبيكال موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو باشن موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "GHOST موهيتو",
+   "category": "موهيتو",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "GHOST تروبيكال",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بيري ستورم",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شيري كوكونت",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ بارادايس",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري كيس",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ريد سانست",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيلاند ميكس",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي باشن",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بطيخ بيري",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كلاسيك ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "باشن ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بطيخ ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "جرين أبل ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ريد بيري ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أناناس ليمونادة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "جرين أبل صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "باشن صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أناناس صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بطيخ صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ريد بيري صودا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شيري كولا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فانيليا ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "شوكولاتة ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "مانجو ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "بلو بيري ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كيوي ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "خوخ ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أناناس ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "باشن ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كوكونت ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "ريد بيري ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أوريو ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "لوتس ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "كراميل ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "موز ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "GHOST تروبيكال ميلك شيك",
+   "category": "ميلك شيك",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس شوكولاتة",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "كاكاو ٢٠ جم + صوص شوكولاتة ١٠ مل + لبن سائل ١٥٠ مل + ثلج ١٠٠ جم، يخلط كويس."
+  },
+  {
+   "name": "آيس كوفي",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "نسكافيه ٣ جم (معلقة ونصف) يذوب في ٥٠ مل مياه سخنة، + لبن سائل ١٥٠ مل + ثلج ١٠٠ جم، سكر حسب الرغبة، يخلط ويصب في كوب بلاستيك."
+  },
+  {
+   "name": "آيس نسكافيه",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false,
+   "prepSteps": "نسكافيه ٤ جم (معلقتين) + لبن سائل ١٥٠ مل + ثلج ١٠٠ جم، سكر حسب الرغبة."
+  },
+  {
+   "name": "آيس فانيليا",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس كراميل بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس فراولة بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس مانجو بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس كوكونت بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس خوخ بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "آيس بلو بيري بالحليب",
+   "category": "مشروبات باردة",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "تويست توت",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "تويست كلاسيك",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "تويست فراولة",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "في كولا",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "في كولا بلو بيري",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "في كولا كريمة",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "في كولا فراولة",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "ستينج",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "الهضبة بيبسي",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "الهضبة ميرندا",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "الهضبة سفن",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "راني خوخ",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "راني كوكتيل",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "راني مانجا",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "عصير ERC مانجا",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "عصير ERC برتقال",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "مونستر كلاسيك",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "مونستر فراولة",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "مونستر بطيخ",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "مونستر مانجا",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "ريد بُل",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "فيوري",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "باور هورس",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "بيبسي",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "بيبسي زيرو",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "سفن أب",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "ميرندا برتقال",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "ميرندا جرين أبل",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "شويبس",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "فيروز",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "بيريل",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "صودا ووتر",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "مياه معدنية",
+   "category": "مشروبات جاهزة",
+   "unit": "زجاجة",
+   "trackStock": false
+  },
+  {
+   "name": "نوتيلا كاسرول",
+   "category": "حلويات",
+   "unit": "قطعة",
+   "trackStock": false,
+   "prepSteps": "نوتيلا ٦٠ جم في كوب الديزرت، تتقدم."
+  },
+  {
+   "name": "أوريو ديزرت",
+   "category": "حلويات",
+   "unit": "قطعة",
+   "trackStock": false
+  },
+  {
+   "name": "لوتس ديزرت",
+   "category": "حلويات",
+   "unit": "قطعة",
+   "trackStock": false
+  },
+  {
+   "name": "كوب شوكولاتة ديزرت",
+   "category": "حلويات",
+   "unit": "قطعة",
+   "trackStock": false
+  },
+  {
+   "name": "كوب آيس كريم",
+   "category": "حلويات",
+   "unit": "قطعة",
+   "trackStock": false,
+   "prepSteps": "آيس كريم ١٢٠ جم في كوب الديزرت، تتقدم."
+  },
+  {
+   "name": "كوكتيل عصير",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أفوكادو موز",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "أفوكادو مانجو",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "فراولة بحليب",
+   "category": "فريش",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "زبادي خلاط",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "زبادي فواكه",
+   "category": "سموزي",
+   "unit": "كوب",
+   "trackStock": false
+  },
+  {
+   "name": "اندومي",
+   "category": "سناكس",
+   "unit": "علبة",
+   "price": null,
+   "trackStock": true,
+   "prepSteps": "افتح العلبة، ضيف التوابل والمياه السخنة، سيبها دقيقتين، قدمها في علبة بلاستيك ومعاها معلقة."
+  }
+ ],
+ "recipes": [
+  {
+   "product": "قهوة تركي سادة",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي سادة",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي سادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي على الريحة",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي على الريحة",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي على الريحة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي مظبوط",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي مظبوط",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي مظبوط",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي زيادة",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي زيادة",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي زيادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي محوج",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي محوج",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي محوج",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي بندق",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة تركي بندق",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي بندق",
+   "ingredient": "نكهة بندق",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة تركي بندق",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة تركي دبل",
+   "ingredient": "بن تركي",
+   "quantity": 14
+  },
+  {
+   "product": "قهوة تركي دبل",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة تركي دبل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي بندق",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي بندق",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي بندق",
+   "ingredient": "نكهة بندق",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة فرنساوي بندق",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي فانيليا",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي فانيليا",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي فانيليا",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة فرنساوي فانيليا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي كراميل",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي كراميل",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي كراميل",
+   "ingredient": "نكهة كراميل",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة فرنساوي كراميل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي شوكولاتة",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي شوكولاتة",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي شوكولاتة",
+   "ingredient": "نكهة شوكولاتة",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة فرنساوي شوكولاتة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة فرنساوي جوز هند",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة فرنساوي جوز هند",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة فرنساوي جوز هند",
+   "ingredient": "نكهة جوز هند",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة فرنساوي جوز هند",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة بنكهة البندق",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة بنكهة البندق",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة بنكهة البندق",
+   "ingredient": "نكهة بندق",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة بنكهة البندق",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة بنكهة الفانيليا",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة بنكهة الفانيليا",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة بنكهة الفانيليا",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة بنكهة الفانيليا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة بنكهة الكراميل",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة بنكهة الكراميل",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة بنكهة الكراميل",
+   "ingredient": "نكهة كراميل",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة بنكهة الكراميل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قهوة بنكهة الشوكولاتة",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "قهوة بنكهة الشوكولاتة",
+   "ingredient": "مياه",
+   "quantity": 60
+  },
+  {
+   "product": "قهوة بنكهة الشوكولاتة",
+   "ingredient": "نكهة شوكولاتة",
+   "quantity": 2
+  },
+  {
+   "product": "قهوة بنكهة الشوكولاتة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "إسبريسو سنجل",
+   "ingredient": "بن تركي",
+   "quantity": 7
+  },
+  {
+   "product": "إسبريسو سنجل",
+   "ingredient": "مياه",
+   "quantity": 30
+  },
+  {
+   "product": "إسبريسو سنجل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "إسبريسو دابل",
+   "ingredient": "بن تركي",
+   "quantity": 14
+  },
+  {
+   "product": "إسبريسو دابل",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "إسبريسو دابل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "نسكافيه",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كلاسيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "نسكافيه",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "نسكافيه",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "نكهة بندق",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه بندق",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "نسكافيه",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه فانيليا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "نسكافيه",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "نكهة كراميل",
+   "quantity": 2
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "نسكافيه كراميل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوفي ميكس",
+   "ingredient": "كوفي ميكس (خامة)",
+   "quantity": 15
+  },
+  {
+   "product": "كوفي ميكس",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "كوفي ميكس",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كوفي ميكس",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "كوفي ميكس",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "شاي فتلة (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي فتلة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "شاي سايب (خامة)",
+   "quantity": 3
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي سايب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "شاي فتلة (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي مظبوط",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "شاي فتلة (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي زيادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "شاي أخضر (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي أخضر",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "شاي فتلة (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي نعناع",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "شاي فتلة (خامة)",
+   "quantity": 1
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "لبن بودرة",
+   "quantity": 10
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "شاي بحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "يانسون",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون فتلة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "يانسون",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "يانسون سايب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "قرفة خشب",
+   "quantity": 3
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "قرفة خشب",
+   "quantity": 3
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "لبن بودرة",
+   "quantity": 10
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "زنجبيل (خامة)",
+   "quantity": 3
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "زنجبيل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "كركديه",
+   "quantity": 3
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "كركديه ساخن",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "أعشاب",
+   "quantity": 3
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "مشروب أعشاب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "حلبة (خامة)",
+   "quantity": 3
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "حلبة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون ساخن",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "قرفة خشب",
+   "quantity": 3
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "زنجبيل (خامة)",
+   "quantity": 2
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "قرفة بالزنجبيل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "كاكاو",
+   "quantity": 15
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "لبن بودرة",
+   "quantity": 10
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت شوكليت",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 2
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت فانيليا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "نكهة كراميل",
+   "quantity": 2
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت كراميل",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "نكهة بندق",
+   "quantity": 2
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت بندق",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "نكهة جوز هند",
+   "quantity": 2
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت جوز هند",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شوب حليب",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "شوب حليب",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "شوب حليب",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "شوب حليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شوب حليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "سحلب بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب سادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "سحلب بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "مكسرات",
+   "quantity": 10
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب مكسرات",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "سحلب بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "نكهة جوز هند",
+   "quantity": 2
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب جوز هند",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "سحلب بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "لبن بودرة",
+   "quantity": 20
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "مياه",
+   "quantity": 200
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "نكهة شوكولاتة",
+   "quantity": 2
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "معلقة",
+   "quantity": 1
+  },
+  {
+   "product": "سحلب شوكولاتة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "تفاح",
+   "quantity": 150
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "قرفة خشب",
+   "quantity": 2
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "كوب كرتون وسط",
+   "quantity": 1
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "هوت سيدر تفاح وقرفة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ستورم",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "شيري شراب",
+   "quantity": 60
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كوكونت",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "خوخ شراب",
+   "quantity": 60
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ بارادايس",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "بلو بيري شراب",
+   "quantity": 60
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري كيس",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ريد سانست",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيلاند ميكس",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "باشن شراب",
+   "quantity": 60
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي باشن",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "بطيخ شراب",
+   "quantity": 60
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ بيري",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "فراولة شراب",
+   "quantity": 60
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "ليمون شراب",
+   "quantity": 60
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ليمونادة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "بلو بيري شراب",
+   "quantity": 50
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "جرين أبل شراب",
+   "quantity": 50
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "فراولة شراب",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "كيوي شراب",
+   "quantity": 50
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "خوخ شراب",
+   "quantity": 50
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "باشن شراب",
+   "quantity": 50
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "باشن صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "أناناس شراب",
+   "quantity": 50
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "بطيخ شراب",
+   "quantity": 50
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "ريد بيري شراب",
+   "quantity": 50
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "صودا",
+   "quantity": 200
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري صودا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "شيري شراب",
+   "quantity": 60
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "مياه",
+   "quantity": 150
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "شيري كولا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 3
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فانيليا",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "نكهة كراميل",
+   "quantity": 3
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كراميل بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "فراولة",
+   "quantity": 60
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس فراولة بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "مانجو",
+   "quantity": 60
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس مانجو بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "كوكونت",
+   "quantity": 60
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوكونت بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "خوخ",
+   "quantity": 60
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس خوخ بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "بلو بيري",
+   "quantity": 60
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس بلو بيري بالحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كلاسيك موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "جرين أبل شراب",
+   "quantity": 40
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "جرين أبل",
+   "quantity": 50
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "جرين أبل موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "فراولة شراب",
+   "quantity": 40
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "فراولة",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "بلو بيري شراب",
+   "quantity": 40
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "بلو بيري",
+   "quantity": 50
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "كيوي شراب",
+   "quantity": 40
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 50
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "باشن شراب",
+   "quantity": 40
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "باشن فروت",
+   "quantity": 50
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "باشن موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "خوخ شراب",
+   "quantity": 40
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "خوخ",
+   "quantity": 50
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "بطيخ شراب",
+   "quantity": 40
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "بطيخ (خامة)",
+   "quantity": 50
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "أناناس شراب",
+   "quantity": 40
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "أناناس",
+   "quantity": 50
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "ريد بيري شراب",
+   "quantity": 40
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "ريد بيري",
+   "quantity": 50
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "شيري شراب",
+   "quantity": 40
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "شيري",
+   "quantity": 50
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "شيري موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "كوكونت",
+   "quantity": 50
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "باشن شراب",
+   "quantity": 40
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "باشن فروت",
+   "quantity": 50
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو باشن موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "صودا",
+   "quantity": 250
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST موهيتو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "نكهة فانيليا",
+   "quantity": 15
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فانيليا ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "نكهة شوكولاتة",
+   "quantity": 15
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "شوكولاتة ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "مانجو",
+   "quantity": 80
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "فراولة",
+   "quantity": 80
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "بلو بيري",
+   "quantity": 80
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 80
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "خوخ",
+   "quantity": 80
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "أناناس",
+   "quantity": 80
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "باشن فروت",
+   "quantity": 80
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "باشن ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "كوكونت",
+   "quantity": 80
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كوكونت ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "ريد بيري",
+   "quantity": 80
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ريد بيري ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "نكهة كراميل",
+   "quantity": 15
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كراميل ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "موز (خامة)",
+   "quantity": 80
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "موز ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "آيس كريم",
+   "quantity": 50
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST تروبيكال ميلك شيك",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "مانجو",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "بلو بيري",
+   "quantity": 150
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بلو بيري سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "خوخ",
+   "quantity": 150
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "خوخ سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "أناناس",
+   "quantity": 150
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أناناس سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "باشن فروت",
+   "quantity": 150
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "باشن فروت سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "بطيخ (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "تروبيكال سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بيري ميكس سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "GHOST سموذي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي خلاط",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "زبادي فواكه",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "جوافة",
+   "quantity": 150
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "جوافة فريش",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "برتقال",
+   "quantity": 200
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "بطيخ (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "بطيخ",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "موز",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "موز",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "موز",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "موز",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "موز",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "موز",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "موز",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كيوي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "كيوي (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو كيوي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "أفوكادو (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "موز بحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فراولة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو موز",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة موز",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "برتقال",
+   "quantity": 100
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "مانجو",
+   "quantity": 80
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "فراولة",
+   "quantity": 50
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل فواكه",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "برتقال",
+   "quantity": 100
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "مانجو",
+   "quantity": 80
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "فراولة",
+   "quantity": 50
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "كوكتيل عصير",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "موز (خامة)",
+   "quantity": 150
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو موز",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "مانجو",
+   "quantity": 150
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "أفوكادو مانجو",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة بحليب",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "نوتيلا كاسرول",
+   "ingredient": "نوتيلا",
+   "quantity": 60
+  },
+  {
+   "product": "نوتيلا كاسرول",
+   "ingredient": "كوب ديزرت",
+   "quantity": 1
+  },
+  {
+   "product": "نوتيلا كاسرول",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ديزرت",
+   "ingredient": "أوريو",
+   "quantity": 4
+  },
+  {
+   "product": "أوريو ديزرت",
+   "ingredient": "لبن سائل",
+   "quantity": 100
+  },
+  {
+   "product": "أوريو ديزرت",
+   "ingredient": "كوب ديزرت",
+   "quantity": 1
+  },
+  {
+   "product": "أوريو ديزرت",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ديزرت",
+   "ingredient": "بسكويت لوتس",
+   "quantity": 3
+  },
+  {
+   "product": "لوتس ديزرت",
+   "ingredient": "لوتس صوص",
+   "quantity": 40
+  },
+  {
+   "product": "لوتس ديزرت",
+   "ingredient": "كوب ديزرت",
+   "quantity": 1
+  },
+  {
+   "product": "لوتس ديزرت",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوب شوكولاتة ديزرت",
+   "ingredient": "كاكاو",
+   "quantity": 20
+  },
+  {
+   "product": "كوب شوكولاتة ديزرت",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "كوب شوكولاتة ديزرت",
+   "ingredient": "كوب ديزرت",
+   "quantity": 1
+  },
+  {
+   "product": "كوب شوكولاتة ديزرت",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "كوب آيس كريم",
+   "ingredient": "آيس كريم",
+   "quantity": 120
+  },
+  {
+   "product": "كوب آيس كريم",
+   "ingredient": "كوب ديزرت",
+   "quantity": 1
+  },
+  {
+   "product": "كوب آيس كريم",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "نسكافيه",
+   "quantity": 3
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس كوفي",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "كاكاو",
+   "quantity": 20
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "صوص شوكولاتة",
+   "quantity": 10
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس شوكولاتة",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "نسكافيه",
+   "quantity": 4
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "لبن سائل",
+   "quantity": 150
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "آيس نسكافيه",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "مانجو",
+   "quantity": 150
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "مانجو فريش",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "فراولة",
+   "quantity": 150
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "مياه",
+   "quantity": 50
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "فراولة فريش",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "برتقال فريش",
+   "ingredient": "برتقال",
+   "quantity": 200
+  },
+  {
+   "product": "برتقال فريش",
+   "ingredient": "ثلج",
+   "quantity": 50
+  },
+  {
+   "product": "برتقال فريش",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "برتقال فريش",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "برتقال فريش",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "ليمون (خامة)",
+   "quantity": 60
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "نعناع",
+   "quantity": 5
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "مياه",
+   "quantity": 250
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "ثلج",
+   "quantity": 100
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "كوب بلاستيك بارد",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "غطاء كوب",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "شاليمو",
+   "quantity": 1
+  },
+  {
+   "product": "ليمون نعناع",
+   "ingredient": "منديل",
+   "quantity": 1
+  },
+  {
+   "product": "اندومي",
+   "ingredient": "علبة بلاستيك اندومي",
+   "quantity": 1
+  },
+  {
+   "product": "اندومي",
+   "ingredient": "توابل اندومي",
+   "quantity": 1
+  }
+ ],
+ "staff": [
+  {
+   "userName": "mohamed",
+   "fullName": "محمد روبي",
+   "welcomeName": "جحا"
+  },
+  {
+   "userName": "ziad",
+   "fullName": "ذياد",
+   "welcomeName": "زوكش"
+  }
+ ]
 }

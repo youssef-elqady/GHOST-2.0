@@ -25,6 +25,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.Sku).HasMaxLength(64);
         builder.Property(x => x.Category).IsRequired().HasMaxLength(100);
         builder.Property(x => x.Unit).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.PrepSteps).HasMaxLength(Product.MaxPrepStepsLength);
 
         builder.Property(x => x.SalePrice).HasColumnType("decimal(18,2)");
         builder.Property(x => x.StaffPrice).HasColumnType("decimal(18,2)");

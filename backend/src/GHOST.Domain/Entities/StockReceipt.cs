@@ -111,7 +111,7 @@ public sealed class StockReceipt : BaseEntity
             Notes = note,
             IdempotencyKey = key,
             RequestFingerprint = key is null ? null : requestFingerprint,
-            Status = StockReceiptStatus.Pending,
+            Status = StockReceiptStatus.Approved,
             PaymentTerms = paymentTerms
         };
 
@@ -179,7 +179,7 @@ public sealed class StockReceipt : BaseEntity
         IReadOnlyDictionary<Guid, Product> products,
         Shift? cashReturnShift)
     {
-        EnsurePending();
+        EnsureReversible();
 
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleValidationException("A rejection reason is required.");
@@ -228,6 +228,14 @@ public sealed class StockReceipt : BaseEntity
         DecidedById = adminId;
         DecidedAt = GhostClock.UtcNow;
         MarkAsUpdated();
+    }
+
+    /// <summary>A receipt is recorded as approved when it happens (owner's rule, 3 Dec 2026), so the admin's undo
+    /// works on an approved receipt; older pending rows stay reversible too.</summary>
+    private void EnsureReversible()
+    {
+        if (Status is not (StockReceiptStatus.Pending or StockReceiptStatus.Approved))
+            throw new BusinessRuleValidationException("Only a pending or approved receipt can be reversed.");
     }
 
     private void EnsurePending()

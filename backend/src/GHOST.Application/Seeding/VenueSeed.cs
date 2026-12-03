@@ -5,7 +5,7 @@ namespace GHOST.Application.Seeding;
 
 public sealed record SeedDevice(string Name, string Category, decimal? SingleRate, decimal? MultiRate);
 public sealed record SeedIngredient(string Name, string Unit);
-public sealed record SeedProduct(string Name, string Category, string? Unit, decimal? Price, bool? TrackStock);
+public sealed record SeedProduct(string Name, string Category, string? Unit, decimal? Price, bool? TrackStock, string? PrepSteps = null);
 public sealed record SeedRecipeLine(string Product, string Ingredient, decimal Quantity);
 /// <summary>A Staff account the venue starts with. No password is ever in the file: the account is created with a random password nobody knows, and the admin sets the real one from the users screen.</summary>
 public sealed record SeedStaff(string UserName, string FullName, string? WelcomeName);
@@ -97,6 +97,7 @@ public static class VenueSeedPlanner
             var key = F(p.Name);
             if (key.Length == 0) { errors.Add("A product has no name."); continue; }
             if (!categoryNames.Contains(F(p.Category))) { errors.Add($"Product '{p.Name}': category '{p.Category}' is not one of the POS categories."); continue; }
+            if (p.PrepSteps is { Length: > 4000 }) { errors.Add($"Product '{p.Name}': preparation steps are longer than 4000 characters."); continue; }
             if (p.Price is { } price && (price <= 0 || !Money(price))) errors.Add($"Product '{p.Name}': price must be above zero with at most two decimals, or left out (then it waits for pricing).");
             if (!productKeys.Add(key) || ingredientKeys.Contains(key)) { errors.Add($"Product name listed twice: '{p.Name}'."); continue; }
             if (existingProductNames.Contains(key)) { skipped.Add($"product exists: {p.Name}"); continue; }

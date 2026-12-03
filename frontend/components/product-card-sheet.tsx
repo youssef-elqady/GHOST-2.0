@@ -14,6 +14,7 @@ import { formatMoney as money } from '@/lib/money'
  */
 export function ProductCardSheet({ token, product, onClose }: { token: string; product: ApiProduct; onClose: () => void }) {
   const [card, setCard] = useState<ApiProductCard | null>(null)
+  const [cups, setCups] = useState(1)
   const [error, setError] = useState('')
   useEffect(() => {
     let live = true
@@ -21,12 +22,20 @@ export function ProductCardSheet({ token, product, onClose }: { token: string; p
     return () => { live = false }
   }, [token, product.id])
 
-  const quantity = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+  // Read-only multiplier: it only scales what is shown, it never changes stock, cost or the invoice.
+  const quantity = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value * cups)
   return <StaffDialog label={`بطاقة ${product.name}`} onClose={onClose}>
     <div className="panel-heading"><div><h2>{product.name}</h2><p className="ov-empty">{product.category || 'بدون تصنيف'} · {money(product.salePrice)}</p></div><button type="button" aria-label="إغلاق" className="pos-del" onClick={onClose}><X size={16} /></button></div>
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     {!card && !error && <p aria-live="polite">جاري تحميل البطاقة…</p>}
     {card && <>
+      {card.ingredients.length > 0 && <div className="invoice-row" data-testid="product-card-cups" style={{ alignItems: 'center', gap: 8 }}>
+        <span>عدد الأكواب</span>
+        <button type="button" aria-label="أقل" className="pos-del" disabled={cups <= 1} onClick={() => setCups((c) => Math.max(1, c - 1))}>−</button>
+        <strong className="admin-mono">{cups}</strong>
+        <button type="button" aria-label="أكثر" className="pos-del" disabled={cups >= 10} onClick={() => setCups((c) => Math.min(10, c + 1))}>+</button>
+        <span className="ov-empty">{cups === 1 ? 'مقادير كوب واحد' : `مقادير ${cups} أكواب مجمّعة`}</span>
+      </div>}
       {card.ingredients.length > 0
         ? <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-card-ingredients"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية</th><th scope="col">الوحدة</th></tr></thead>
           <tbody>{card.ingredients.map((i, n) => <tr key={n}><td>{i.name}</td><td>{quantity(i.quantity)}</td><td>{i.unit}</td></tr>)}</tbody></table></div>

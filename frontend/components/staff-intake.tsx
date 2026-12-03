@@ -102,7 +102,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       const r = await createStockReceipt(token, { onCredit: payMode === 'credit', shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c }] })
       receiptKeyRef.current = null
       const added = products.find((x) => x.id === productId)
-      toast.success(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار موافقة الأدمن', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
+      toast.success(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       setQuantity(''); setUnitCost(''); setInvoiceRef(''); setNotes('')
       setKey((k) => k + 1)
@@ -183,7 +183,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         {receipts.length > 20 && <p className="subheading">يظهر آخر 20 توريدا من أصل {receipts.length}.</p>}
         {receipts.length === 0 ? <p className="subheading">لا توجد توريدات.</p> : receipts.slice(0, 20).map((r) => (
           <div key={r.id} style={{ padding: '6px 0' }}>
-            <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'معتمد', Rejected: 'مرفوض' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+            <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
         ))}
       </div>

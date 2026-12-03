@@ -19,14 +19,15 @@ public sealed class StockReceiptTests
         => new(p, qty, cost, null);
 
     [Fact]
-    public void Receive_RaisesStock_TakesCashOut_AndStaysPending()
+    public void Receive_RaisesStock_TakesCashOut_AndIsApprovedImmediately()
     {
         var shift = OpenShift(500m);
         var cola = Prod();
 
         var receipt = StockReceipt.Receive(shift, Staff, "Supplier", new[] { Line(cola, 10, 12m) });
 
-        Assert.Equal(StockReceiptStatus.Pending, receipt.Status);
+        // Owner's rule 3 Dec 2026: a receipt is recorded, not queued for approval.
+        Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
         Assert.Equal(120m, receipt.TotalCost);
         Assert.Equal(10m, cola.StockQuantity);
         Assert.Equal(380m, shift.ExpectedCash);
@@ -58,10 +59,9 @@ public sealed class StockReceiptTests
     }
 
     [Fact]
-    public void Approve_Twice_Fails()
+    public void Approve_OnANewReceipt_FailsBecauseItIsAlreadyApproved()
     {
         var receipt = StockReceipt.Receive(OpenShift(500m), Staff, null, new[] { Line(Prod(), 1, 5m) });
-        receipt.Approve(Admin);
 
         Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
         Assert.Throws<BusinessRuleValidationException>(() => receipt.Approve(Admin));
@@ -98,7 +98,7 @@ public sealed class StockReceiptTests
     }
 
     [Fact]
-    public void Reject_FailsWhenStockAlreadySold_AndLeavesReceiptPending()
+    public void Reject_FailsWhenStockAlreadySold_AndLeavesReceiptApproved()
     {
         var shift = OpenShift(500m);
         var cola = Prod();
@@ -108,7 +108,7 @@ public sealed class StockReceiptTests
         Assert.Throws<BusinessRuleValidationException>(() =>
             receipt.Reject(Admin, "bad", ReceiptRejectionOutcome.ReverseCash,
                 new Dictionary<Guid, Product> { [cola.Id] = cola }, shift));
-        Assert.Equal(StockReceiptStatus.Pending, receipt.Status);
+        Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
     }
 
     [Fact]

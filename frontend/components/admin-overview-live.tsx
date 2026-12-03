@@ -138,7 +138,6 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
       <div className="ov-grid ov-grid--calm">
         <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
           <ul>
-            <li><Link href="/admin/inventory" data-testid="go-receipts"><span>استلامات بانتظار الموافقة</span><b>{n(d.dash.pendingReceipts)}</b></Link></li>
             <li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li>
             <li><Link href="/admin/inventory" data-testid="go-low-stock"><span>منتجات منخفضة المخزون</span><b>{n(d.dash.lowStock.length)}</b></Link></li>
             <li><Link href="/admin/shifts" data-testid="go-cash-diffs"><span>{`فروق الخزينة عند الإغلاق (آخر ${n(30)} يومًا)`}</span><b>{n(diffs.length)}</b></Link></li>

@@ -162,6 +162,7 @@ try
         var p = s.Price is { } price
             ? Product.CreateActive(s.Name, null, null, category, unit, price, admin, trackStock: track)
             : Product.CreatePendingPricing(s.Name, null, category, unit, admin, track);
+        if (!string.IsNullOrWhiteSpace(s.PrepSteps)) p.SetPrepSteps(s.PrepSteps);
         created[NameNormalizer.Fold(s.Name)] = p;
         db.Products.Add(p);
     }

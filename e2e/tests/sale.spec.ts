@@ -67,14 +67,12 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   console.log('receipt', rc.status())
   expect(rc.status()).toBeLessThan(300)
 
-  // 3. Admin approves the receipt in the UI
+  // 3. The receipt is recorded the moment staff submit it - no approval step (owner's rule, 3 Dec 2026)
   await ap.goto('/admin/inventory'); await ap.waitForTimeout(1500)
-  await shot(ap, '03-admin-inventory-pending')
-  await ap.getByRole('button', { name: 'تفاصيل' }).first().click() // the approve button is inside the receipt drawer
-  await ap.getByRole('dialog', { name: 'تفاصيل الاستلام' }).getByRole('button', { name: 'اعتماد' }).click()
-  await ap.getByTestId('confirm-yes').click() // in-app confirmation replaced the browser's native box
-  await expect(ap.getByText(/تم اعتماد الاستلام/).first()).toBeVisible()
-  await shot(ap, '04-admin-inventory-approved')
+  await shot(ap, '03-admin-inventory-recorded')
+  await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
+  await expect(ap.getByRole('dialog', { name: 'تفاصيل الاستلام' })).toContainText('معتمد')
+  await shot(ap, '04-admin-inventory-recorded')
 
   // 4. Staff sells it for cash in the UI
   await signIn(sp, '/', 'e2e_staff'); await expect(sp.getByText('E2E Staff').first()).toBeVisible()

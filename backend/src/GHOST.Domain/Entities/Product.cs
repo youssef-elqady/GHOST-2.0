@@ -38,6 +38,21 @@ public sealed class Product : BaseEntity
     /// <summary>Special price for acquaintances and venue friends. Null means the product is not on the special list. Set by the admin only.</summary>
     public decimal? SpecialPrice { get; private set; }
 
+    /// <summary>How this drink is made, in the owner's words. Shown to staff on the product card; a drink with no
+    /// text of its own falls back to its category's text.</summary>
+    public const int MaxPrepStepsLength = 4000;
+
+    public string? PrepSteps { get; private set; }
+
+    public void SetPrepSteps(string? steps)
+    {
+        var text = string.IsNullOrWhiteSpace(steps) ? null : steps.Trim();
+        if (text is { Length: > MaxPrepStepsLength })
+            throw new BusinessRuleValidationException($"The preparation steps cannot exceed {MaxPrepStepsLength} characters.");
+        PrepSteps = text;
+        MarkAsUpdated();
+    }
+
     public void SetSpecialPrice(decimal? price)
     {
         if (price is { } p && (p < 0 || decimal.Round(p, 2) != p))

@@ -132,6 +132,18 @@ public sealed class ProductsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
+    public sealed record PrepStepsRequest(string? PrepSteps);
+
+    [HttpPut("{id:guid}/prep-steps")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetPrepSteps(Guid id, [FromBody] PrepStepsRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+        var result = await _handler.SetProductPrepStepsAsync(id, request.PrepSteps, actorId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
     [HttpPut("{id:guid}/staff-price")]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> SetStaffPrice(Guid id, [FromBody] SetStaffPriceRequest request, CancellationToken cancellationToken)

@@ -167,9 +167,10 @@ public sealed class CatalogHandler
         if (product is null)
             return Result<ProductCardDto>.Failure("The product was not found.");
 
-        string? prepSteps = null;
+        // The drink's own steps win; a drink without its own text shows its category's text.
+        string? prepSteps = product.PrepSteps;
         var normalized = GHOST.Domain.Common.NameNormalizer.Fold(product.Category ?? string.Empty);
-        if (normalized.Length > 0)
+        if (prepSteps is null && normalized.Length > 0)
             prepSteps = (await _store.FindCategoryByNormalizedNameAsync(normalized, cancellationToken))?.PrepSteps;
 
         var lines = await _store.GetRecipeAsync(productId, cancellationToken);

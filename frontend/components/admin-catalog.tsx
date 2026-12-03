@@ -10,7 +10,7 @@ import { useToast } from '@/components/toast'
 import { IconByKey, ICONS } from '@/components/product-thumb'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
-import { createProduct, listAllProducts } from '@/lib/ghost-api'
+import { setProductPrepSteps, createProduct, listAllProducts } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -139,7 +139,7 @@ function Ingredients({ token, digits, tick, bump, err }: { token: string; digits
 
 function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMode; tick: number; err: Err }) {
   const all = useLoad(() => listAllProducts(token), [tick, token])
-  const [drinkId, setDrinkId] = useState(''); const [rev, setRev] = useState(0)
+  const [drinkId, setDrinkId] = useState(''); const [rev, setRev] = useState(0); const [prepText, setPrepText] = useState('')
   const [ingId, setIngId] = useState(''); const [qty, setQty] = useState('')
   const recipe = useLoad(() => (drinkId ? getRecipe(token, drinkId) : Promise.resolve(null)), [drinkId, rev, token])
   const m = (v: number) => formatCurrency(v, digits)
@@ -150,13 +150,17 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
     <DrinkCosts token={token} digits={digits} tick={tick + rev} />
-    <select aria-label="المشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+    <select aria-label="المشروب" value={drinkId} onChange={(e) => { setDrinkId(e.target.value); setPrepText((all.data ?? []).find((d) => d.id === e.target.value)?.prepSteps ?? '') }}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
     {drinkId && recipe.data && <>
       {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : recipe.data.lines.map((l) => <div key={l.ingredientId} className="invoice-row">
         <strong>{l.ingredientName}</strong><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit}</span><span className="calm-device-rate">{m(l.lineCost)}</span>
         <Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة من الوصفة').then((ok) => ok && setRev((r) => r + 1))}>إخراج</Button>
       </div>)}
+      <label style={{ display: 'block', marginTop: 8 }}>طريقة تحضير المشروب (تظهر للستاف على بطاقة الصنف، وفاضية = نص القسم)
+        <textarea aria-label="طريقة تحضير المشروب" data-testid="product-prep-steps" value={prepText} onChange={(e) => setPrepText(e.target.value)} rows={4} style={{ width: '100%' }} />
+      </label>
+      <Button size="sm" onClick={() => void err.run(() => setProductPrepSteps(token, drinkId, prepText.trim() || null), 'اتحفظت طريقة التحضير')}>حفظ طريقة التحضير</Button>
       <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
       <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ings.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit})</option>)}</select>

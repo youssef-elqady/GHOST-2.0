@@ -41,7 +41,8 @@ public sealed class ShippedSeedFileTests
             Array.Empty<(string, string)>());
 
         Assert.Empty(plan.Errors);
-        Assert.Equal(197, plan.NewProducts.Count);
+        // 197 menu products from the owner's menu + اندومي in the snacks section (3 Dec 2026).
+        Assert.Equal(198, plan.NewProducts.Count);
         Assert.Equal(10, plan.NewDevices.Count);
         Assert.Equal(2, plan.NewStaff?.Count ?? 0);
         // No price and no hourly rate anywhere: the owner sets both himself.
@@ -49,6 +50,11 @@ public sealed class ShippedSeedFileTests
         Assert.All(plan.NewDevices, d => Assert.Null(d.SingleRate));
         Assert.All(plan.NewDevices, d => Assert.Null(d.MultiRate));
         Assert.Contains(plan.NewProducts, p => p.Name == "قهوة تركي سادة" && p.Category == "مشروبات ساخنة");
+        Assert.Contains(plan.NewProducts, p => p.Name == "اندومي" && p.Category == "سناكس");
+        // Recipes and ingredients ship as draft data: every line has a real quantity, and sugar is deliberately absent.
+        Assert.True(plan.NewRecipeLines.Count > 1000, $"expected the full menu recipes, got {plan.NewRecipeLines.Count}");
+        Assert.DoesNotContain(plan.NewRecipeLines, l => l.Ingredient.Contains("سكر") && !l.Ingredient.Contains("سيرب"));
+        Assert.Contains(plan.NewProducts, p => !string.IsNullOrWhiteSpace(p.PrepSteps));
     }
 
     [Fact]

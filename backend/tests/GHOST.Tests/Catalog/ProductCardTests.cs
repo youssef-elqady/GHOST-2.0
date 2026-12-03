@@ -22,6 +22,34 @@ public sealed class ProductCardTests
         => new(new CatalogStore(db), new ProductRepository(db), new UnitOfWork(db), new NoAudit());
 
     [Fact]
+    public async Task Card_prefers_the_drink_own_prep_steps_over_its_category_text()
+    {
+        await using var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        var hot = ProductCategory.Create("مشروبات ساخنة", "coffee", 6);
+        hot.SetPrepSteps("نص القسم");
+        db.ProductCategories.Add(hot);
+
+        var tea = Product.CreateActive("شاي فتلة", null, null, "مشروبات ساخنة", "كوب", 15m, Admin, trackStock: false);
+        tea.SetPrepSteps("فتلة واحدة + مياه مغلية ٢٠٠ مل، سكر حسب الرغبة");
+        db.Products.Add(tea);
+        await db.SaveChangesAsync();
+
+        var card = await Handler(db).GetProductCardAsync(tea.Id);
+
+        Assert.True(card.IsSuccess, card.Error);
+        Assert.Equal("فتلة واحدة + مياه مغلية ٢٠٠ مل، سكر حسب الرغبة", card.Value!.PrepSteps);
+    }
+
+    [Fact]
+    public void Prep_steps_longer_than_the_limit_are_refused()
+    {
+        var tea = Product.CreateActive("شاي", null, null, "مشروبات ساخنة", "كوب", 15m, Admin, trackStock: false);
+        Assert.Throws<BusinessRuleValidationException>(() => tea.SetPrepSteps(new string('ا', Product.MaxPrepStepsLength + 1)));
+        tea.SetPrepSteps("  ");
+        Assert.Null(tea.PrepSteps);
+    }
+
+    [Fact]
     public async Task Card_shows_the_ingredients_of_one_serving_and_the_prep_steps_of_its_category()
     {
         await using var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);

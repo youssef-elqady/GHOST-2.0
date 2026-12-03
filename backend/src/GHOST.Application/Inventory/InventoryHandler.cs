@@ -40,7 +40,8 @@ public sealed record ProductDto(
     decimal? StaffPrice = null,
     Guid? CreatedById = null,
     DateTimeOffset? CreatedAt = null,
-    bool IsIngredient = false)
+    bool IsIngredient = false,
+    string? PrepSteps = null)
 {
     /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
     public ProductDto ForCaller(bool isAdmin) => isAdmin ? this : this with { AvgCost = 0m };
@@ -182,6 +183,25 @@ public sealed class InventoryHandler
         {
             return Result<ProductDto>.Failure(exception.Message);
         }
+    }
+
+    /// <summary>The drink's own preparation steps. Null or blank clears them, and the card falls back to the category text.</summary>
+    public async Task<Result<ProductDto>> SetProductPrepStepsAsync(Guid id, string? steps, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        if (actorUserId == Guid.Empty)
+            return Result<ProductDto>.Failure("The acting user is required.");
+        var product = await _products.GetAsync(id, cancellationToken);
+        if (product is null)
+            return Result<ProductDto>.Failure("The product was not found.");
+        try
+        {
+            product.SetPrepSteps(steps);
+            _audit.Record(actorUserId, "Product.PrepStepsSet", "Product", product.Id.ToString(), JsonSerializer.Serialize(new { product.Name, length = product.PrepSteps?.Length ?? 0 }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto>.Success(ToDto(product));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<ProductDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException ex) { return Result<ProductDto>.Failure(ex.Message); }
     }
 
     public async Task<Result<ProductDto>> RenameProductAsync(Guid id, string? name, Guid actorUserId, CancellationToken cancellationToken = default)
