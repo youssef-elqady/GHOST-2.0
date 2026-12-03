@@ -10,6 +10,9 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { type DigitMode } from '@/lib/admin-format'
 import { listBackups, listSettings, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
+import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
+import { RECEIPT_PROFILES, readReceiptProfile, saveReceiptProfile } from '@/lib/print-profile'
+import { useReceiptPageSize } from '@/lib/print-page'
 
 type Props = {
   token: string; digits: DigitMode; timezone: string; dark: boolean
@@ -34,6 +37,7 @@ const settingLabels: Record<string, [string, string]> = {
 
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
   const confirm = useConfirm()
+  const [receiptProfile, setReceiptProfile] = useState(() => readReceiptProfile())
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ settings: ApiSetting[]; backups: ApiBackup[] }>(async () => {
     const [settings, backups] = await Promise.all([listSettings(token), listBackups(token)])
@@ -86,6 +90,27 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
     <span>المنطقة الزمنية: القاهرة (توقيت مصر)</span>{' '}
     <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
-    <p className="admin-login-credit">تطوير: يوسف القاضي</p>
+    <h2>طابعة الإيصالات (هذا الجهاز فقط)</h2>
+    <p>جرّب كل شكل على الطابعة الحقيقية واطبع إيصالًا تجريبيًا، وبعدين اختر الشكل اللي طلع أحسن. الإيصال التجريبي أرقامه ثابتة ولا يمس أي بيع أو خزينة.</p>
+    <label>شكل الإيصال
+      <select value={receiptProfile.id} onChange={(e) => setReceiptProfile(saveReceiptProfile(e.target.value))} aria-label="شكل الإيصال">
+        {RECEIPT_PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+    </label>{' '}
+    <button type="button" onClick={() => {
+      // The slip is an 80mm roll, not an A4 page: the page size and the chosen profile apply to this print only.
+      document.body.classList.add('receipt-printing')
+      const restorePageSize = useReceiptPageSize()
+      window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
+      window.print()
+    }}>طباعة إيصال تجريبي</button>
+    <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · خط {receiptProfile.fontPt}px · مسافة القطع {receiptProfile.feedMm} مم</p>
+    <ReceiptTestSheet />
+    <h2>عن البرنامج</h2>
+    <div className="admin-login-credit">
+      <span>تصميم وتطوير</span>
+      <strong>يوسف القاضي</strong>
+      <em>Developed by Youssef El Qady</em>
+    </div>
   </div>
 }

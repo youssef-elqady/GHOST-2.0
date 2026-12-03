@@ -11,7 +11,7 @@ export const RECEIPT_PAGE_STYLE_ID = 'ghost-receipt-page-size'
 
 export function useReceiptPageSize() {
   if (typeof document === 'undefined') return () => undefined
-  applyReceiptProfile(document.querySelector<HTMLElement>('.invoice-sheet'))
+  document.querySelectorAll<HTMLElement>('.invoice-sheet').forEach((sheet) => applyReceiptProfile(sheet))
   document.getElementById(RECEIPT_PAGE_STYLE_ID)?.remove()
   const style = document.createElement('style')
   style.id = RECEIPT_PAGE_STYLE_ID
