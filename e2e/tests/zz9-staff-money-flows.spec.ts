@@ -55,9 +55,10 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   const bal0 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
   const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
   expect(receipt.status, 'a receipt is recorded approved').toBe('Approved')
+  expect(receipt.totalCost, 'the receipt is worth 4 x 25').toBe(100)
   const bal1 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
   const owed1 = (bal1.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
-  expect(owed1 - owed0, 'a staff receipt on credit is owed on the supplier account').toBe(100)
+  expect(owed1 - owed0, `a staff receipt on credit is owed on the supplier account; balances=${JSON.stringify(bal1.items)}; receipt=${JSON.stringify({ status: receipt.status, paymentTerms: receipt.paymentTerms, totalCost: receipt.totalCost, supplierName: receipt.supplierName })}`).toBe(100)
   expect(await expected(), 'still untouched by a credit receipt').toBe(before)
 
   // UI: staff panel shows their own entries; the admin supplier page shows the owed row. Screenshots for review.

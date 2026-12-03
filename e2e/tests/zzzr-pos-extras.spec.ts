@@ -22,6 +22,8 @@ test('an add-on picked on the drink card becomes its own line on the same invoic
     await page.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
     await page.getByLabel('بحث عن منتج أو باركود').fill(drink.name)
     await page.waitForTimeout(800)
+    await page.locator('button.pos-card').filter({ hasText: drink.name }).first().click()
+    await expect(page.locator('.pos-line-name', { hasText: drink.name })).toHaveCount(1)
     await page.getByTestId('pos-card-info').first().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

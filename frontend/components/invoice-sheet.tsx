@@ -47,7 +47,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
         <Row k="سعر الساعة" v={`${num(g.hourlyRate)} ج.م`} />
       </div>)}
       <Row k="إجمالي اللعب" v={`${num(playLine.lineTotal)} ج.م`} strong />
-      <p className="invoice-note" data-testid="invoice-play-rule">الوقت يُحسب بالثانية على سعر الساعة، ويُقرَّب إجمالي اللعب لأعلى جنيه.</p>
+      <p className="invoice-note" data-testid="invoice-play-rule">الوقت يُحسب بالثانية على سعر الساعة، ويُقرَّب إجمالي اللعب لأقرب جنيه (النصف جنيه فأكثر يُقرَّب لأعلى، وأقل من نصف جنيه يُنزَّل).</p>
     </div>}
     {products.length > 0 && <div className="invoice-block" data-testid="invoice-products">
       <h3>المشروبات والمنتجات</h3>

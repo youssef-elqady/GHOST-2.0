@@ -13,7 +13,7 @@ for (const size of sizes) {
     const names: string[] = []
     for (let i = 1; i <= 10; i++) {
       const name = `سلة تخطيط ${String(i).padStart(2, '0')}`
-      await request.post(`${API}/api/products`, { headers: admin, data: { name, category: 'مشروبات', unit: 'كوب', salePrice: 25 } })
+      await request.post(`${API}/api/products`, { headers: admin, data: { name, category: 'مشروبات', unit: 'كوب', salePrice: 25, trackStock: false } })
       names.push(name)
     }
 

@@ -157,7 +157,7 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
   await expect(sheet).toContainText('التاريخ')
   await expect(sheet).toContainText('الكاشير')
   const play = sheet.getByTestId('invoice-play')
-  for (const label of ['الجهاز', 'بداية الوقت', 'نهاية الوقت', 'المدة (ساعة:دقيقة)', 'نوع اللعب', 'سعر الساعة', 'إجمالي اللعب']) await expect(play).toContainText(label)
+  for (const label of ['الجهاز', 'بداية الوقت', 'نهاية الوقت', 'المدة (دقيقة:ثانية)', 'نوع اللعب', 'سعر الساعة', 'إجمالي اللعب']) await expect(play).toContainText(label)
   const invoiceProducts = sheet.getByTestId('invoice-products')
   for (const label of ['الصنف', 'العدد', 'السعر', 'إجمالي المنتجات']) await expect(invoiceProducts).toContainText(label)
   await expect(sheet).toContainText('المطلوب')

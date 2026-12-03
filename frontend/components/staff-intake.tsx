@@ -197,7 +197,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <div className="intake-wide intake-picker">
           <label htmlFor="intake-product-search">المنتج</label>
           {/* Searchable by name (Arabic-safe): the list is long, a plain dropdown meant scrolling past 200 items. */}
-          <input id="intake-product-search" aria-label="المنتج" role="combobox" aria-expanded={productOpen} aria-controls="intake-product-options"
+          <input id="intake-product-search" role="combobox" aria-expanded={productOpen} aria-controls="intake-product-options"
             placeholder="اكتب أول حروف اسم المنتج" value={productQuery} autoComplete="off"
             onFocus={() => setProductOpen(true)}
             onChange={(e) => { setProductQuery(e.target.value); setProductOpen(true); setProductId('') }} />
