@@ -40,7 +40,13 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   useEffect(() => {
     if (shift) return
     let cancelled = false
-    getExpectedOpening(token).then((r) => { if (!cancelled) setDrawerHolds(r.amount) }).catch(() => undefined)
+    getExpectedOpening(token).then((r) => {
+      if (cancelled) return
+      setDrawerHolds(r.amount)
+      // The drawer holds exactly what the last shift closed with, so that is the amount to open with: prefill it and let
+      // the cashier confirm. They can still type another number, and the rule below stops them if it does not match.
+      if (r.amount !== null) setCash((current) => (current.trim() === '' ? String(r.amount) : current))
+    }).catch(() => undefined)
     return () => { cancelled = true }
   }, [token, shift, reloadKey])
 

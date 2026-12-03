@@ -106,13 +106,12 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
       window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
       window.print()
     }}>طباعة إيصال تجريبي</button>
-    <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · خط {receiptProfile.fontPt}px · مسافة القطع {receiptProfile.feedMm} مم · العلامة المائية {watermarkOn(receiptProfile, receiptWatermark) ? 'مطبوعة' : 'مطفأة'}</p>
+    <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · حجم الخط {receiptProfile.fontPt} · مسافة القطع {receiptProfile.feedMm} مم · العلامة المائية {watermarkOn(receiptProfile, receiptWatermark) ? 'مطبوعة' : 'مطفأة'}</p>
     <ReceiptTestSheet />
     <h2>عن البرنامج</h2>
     <div className="admin-login-credit">
       <span>تصميم وتطوير</span>
       <strong>يوسف القاضي</strong>
-      <em>Developed by Youssef El Qady</em>
     </div>
   </div>
 }
