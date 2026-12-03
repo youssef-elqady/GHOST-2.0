@@ -452,7 +452,7 @@ public sealed record DiscountInput(
     public bool RegisterPrint()
     {
         if (Status is not (SaleStatus.Paid or SaleStatus.Refunded))
-            throw new BusinessRuleValidationException("Only a paid invoice can be printed.");
+            throw new BusinessRuleValidationException("Only a paid or refunded invoice can be printed.");
 
         var isCopy = PrintCount > 0;
         PrintCount++;

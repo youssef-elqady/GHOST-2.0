@@ -211,8 +211,7 @@ public sealed class StateMachineAuditTests
         Assert.Throws<BusinessRuleValidationException>(() =>
             sale.RefundAll(Admin, "again", returnToStock: true, shift, products));
         // Printing a refunded invoice stays allowed on purpose (it is the paper record of the refund),
-        // while a voided invoice cannot be printed. The message says "only a paid invoice" but the
-        // machine also permits Refunded - behaviour is the wider one; noted as a wording nit, not a defect.
+        // while a voided invoice cannot be printed. The message now says exactly that (GHOST-A2-01 fixed).
         Assert.False(sale.RegisterPrint());
         Assert.Equal(1, sale.PrintCount);
         Assert.Equal(SaleStatus.Refunded, sale.Status);

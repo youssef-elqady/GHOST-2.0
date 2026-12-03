@@ -142,6 +142,7 @@ const RULES: [RegExp, string][] = [
   [/^Only an Admin can/, 'هذا الإجراء للمدير فقط.'],
   [/^Discount cannot exceed the subtotal|^Percent discount cannot exceed/, 'الخصم أكبر من المسموح.'],
   [/^Only a paid invoice can be refunded/, 'يمكن استرجاع الفواتير المدفوعة فقط.'],
+  [/^Only a paid or refunded invoice can be printed/, 'يمكن طباعة الفواتير المدفوعة أو المستردة فقط.'],
   [/^A refund needs an open shift/, 'افتح شيفتًا أولًا لتسجيل الاسترجاع.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. أغلق الزائد قبل الاسترجاع.'],
   [/^This receipt has already been decided/, 'تم البت في هذا التوريد بالفعل.'],
