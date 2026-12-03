@@ -30,23 +30,16 @@ test('the shift screen refuses an opening that does not match what the drawer ho
   expect(high.status(), 'more than the drawer is refused').toBe(400)
   expect((await high.json()).error).toContain('The drawer holds less than that')
 
-  // The screen shows both messages in Arabic with the real number, and cannot submit.
+  // The screen takes no amount at all: it states the drawer balance and one button opens the shift on it (owner, 19:13).
   const { ctx, page } = await staffPage(browser) as { ctx: { close: () => Promise<void> }; page: Page }
   try {
     await page.getByText('شيفتي').first().click()
     await expect(page.getByRole('heading', { name: /الشيفت الحالي/ })).toBeVisible()
-    const input = page.getByLabel(/رصيد الافتتاح/)
-    await input.fill('400')
-    await expect(page.getByTestId('opening-cash-mismatch')).toContainText('الدرج فيه 500')
-    await expect(page.getByRole('button', { name: 'فتح الشيفت' })).toBeDisabled()
-    await page.screenshot({ path: 'test-results/zzc-opening-less.png', fullPage: true })
-    await input.fill('600')
-    await expect(page.getByTestId('opening-cash-mismatch')).toContainText('راجع اللي معاك في الدرج')
-    await expect(page.getByRole('button', { name: 'فتح الشيفت' })).toBeDisabled()
-    await page.screenshot({ path: 'test-results/zzc-opening-more.png', fullPage: true })
-    await settle(page)
-    await input.fill('500')
+    await expect(page.getByTestId('opening-drawer')).toContainText('الدرج فيه 500')
+    await expect(page.getByLabel(/رصيد الافتتاح/)).toHaveCount(0)
     await expect(page.getByTestId('opening-cash-mismatch')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'فتح الشيفت' })).toBeEnabled()
+    await page.screenshot({ path: 'test-results/zzc-opening-drawer.png', fullPage: true })
+    await settle(page)
   } finally { await ctx.close() }
 })

@@ -47,20 +47,27 @@ public sealed class ShiftsController : ControllerBase
     private readonly OperationsReadHandler _reads;
     private readonly GHOST.Application.Abstractions.CurrentUser.ICurrentUser _currentUser;
     private readonly GHOST.Application.Abstractions.Persistence.IShiftRepository _shifts;
-    public ShiftsController(OperationsReadHandler reads, GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser, GHOST.Application.Abstractions.Persistence.IShiftRepository shifts)
+    private readonly GHOST.Application.Cash.TreasuryHandler _treasury;
+    public ShiftsController(
+        OperationsReadHandler reads,
+        GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser,
+        GHOST.Application.Abstractions.Persistence.IShiftRepository shifts,
+        GHOST.Application.Cash.TreasuryHandler treasury)
     {
         _reads = reads;
         _currentUser = currentUser;
         _shifts = shifts;
+        _treasury = treasury;
     }
 
     /// <summary>
-    /// What the drawer holds right now (the last closed shift's counted cash), so the person opening the next shift can be
-    /// told the real number. Null when no shift has ever closed. The owner asked for this number to be shown (3 Dec 2026).
+    /// What the drawer holds right now, so the person opening the next shift opens with the real number: the last
+    /// closing minus anything the owner collected from it since (owner, 19:13). Zero when no shift has ever closed,
+    /// null while a shift is still open. The owner asked for this number to be shown (3 Dec 2026).
     /// </summary>
     [HttpGet("expected-opening")]
     public async Task<IActionResult> ExpectedOpening(CancellationToken ct) =>
-        Ok(new { amount = await _shifts.LastClosedActualCashAsync(ct) });
+        Ok(new { amount = await _treasury.GetExpectedOpeningAsync(ct) });
 
     /// <summary>Staff never see drawer money (opening balance, expected, counted, difference). Admin sees everything.</summary>
     private ReadResult<ShiftDto> ForCaller(ReadResult<ShiftDto> r) =>

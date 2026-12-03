@@ -31,9 +31,9 @@ test('from a clean state: admin adds a device with rates, staff is told why, sta
   await expect(sp.getByRole('heading', { name: 'فتح شيفت' })).toBeVisible()
   await sp.screenshot({ path: 'test-results/bd-0c-staff-open-shift-screen.png' })
   // no admin action needed: opening the shift opens the day by itself.
-  // The opening amount is prefilled with what the drawer holds (the previous closing, or zero on the first shift), so the
-  // cashier confirms instead of typing a number the server would refuse.
-  await expect(sp.getByLabel('رصيد الافتتاح (ج.م)')).not.toHaveValue('')
+  // Opening takes no typing at all (owner, 19:13): the screen states what the drawer holds and one button opens the shift.
+  await expect(sp.getByTestId('opening-drawer')).toContainText('الدرج فيه')
+  await expect(sp.getByLabel(/رصيد الافتتاح/)).toHaveCount(0)
   await sp.getByRole('button', { name: 'فتح الشيفت' }).click()
   await expect(sp.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible({ timeout: 15_000 })
   await sp.screenshot({ path: 'test-results/bd-0d-staff-shift-open.png' })

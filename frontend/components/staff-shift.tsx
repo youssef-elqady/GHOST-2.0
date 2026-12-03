@@ -47,30 +47,27 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       // the cashier confirm. They can still type another number, and the rule below stops them if it does not match.
       // A clean database has no previous closing, so the drawer holds zero and the field starts at 0 rather than empty:
       // the cashier confirms a number instead of facing a required field the server would refuse.
-      const suggested = r.amount ?? 0
-      setCash((current) => (current.trim() === '' ? String(suggested) : current))
+      // Nothing is typed at opening: the recorded balance IS the opening amount (the owner, 19:13).
+      setCash('')
     }).catch(() => undefined)
     return () => { cancelled = true }
   }, [token, shift, reloadKey])
 
   const amount = parseMoney(cash)
   const validAmount = cash.trim() !== '' && Number.isFinite(amount) && amount >= 0
-  // Owner's rule: the drawer holds what the previous shift closed with, so opening must match it exactly.
-  const openingMismatch = !shift && drawerHolds !== null && validAmount && amount !== drawerHolds
-    ? amount < drawerHolds
-      ? `الدرج فيه ${money(drawerHolds)} من الشيفت اللي قبله. افتح بنفس المبلغ.`
-      : `راجع اللي معاك في الدرج: الدرج فيه ${money(drawerHolds)}، أقل من اللي بتحاول تفتح بيه.`
-    : ''
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !validAmount) return
+    if (busy) return
+    // Opening has nothing to type: the drawer's recorded balance is the opening amount. Closing still needs the count.
+    if (!shift && drawerHolds === null) return
+    if (shift && !validAmount) return
     setBusy(true)
     setError('')
     try {
       if (!shift) {
         const dayId = day?.id ?? (await ensureBusinessDay(token)).businessDayId // the venue opens every day: the first shift opens the day
-        await openShift(token, dayId, userId, amount)
+        await openShift(token, dayId, userId, drawerHolds ?? 0)
         setCash('')
       } else {
         const result = await closeShift(token, shift.businessDayId, shift.id, amount, reason.trim() || undefined, deficitOnMe) as { belowRequired?: boolean; staffDebtRecorded?: boolean } | null
@@ -101,13 +98,13 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     </section>}
     {!loading && shift && <StaffDrawerWithdrawals token={token} shiftId={shift.id} />}
     {!loading && <form className="panel" style={{ width: "100%" }} onSubmit={submit}>
-      <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'أدخل رصيد الخزينة عند البدء.'}</p></div></div>
-      <label>{shift ? 'النقدية المعدودة (ج.م)' : 'رصيد الافتتاح (ج.م)'}<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>
+      <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'الشيفت بيفتح برصيد الدرج المسجل، مفيش أرقام تتكتب هنا.'}</p></div></div>
+      {!shift && <p className="subheading" data-testid="opening-drawer">{drawerHolds === null ? 'جاري تحميل رصيد الدرج…' : `الدرج فيه ${money(drawerHolds)} ج.م من آخر إغلاق، والشيفت هيفتح بيهم.`}</p>}
+      {shift && <label>النقدية المعدودة (ج.م)<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>}
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
       {shift && <label className="modal-note"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /> عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين</label>}
-      {openingMismatch && <p className="admin-login-error" role="alert" data-testid="opening-cash-mismatch">{openingMismatch}</p>}
-      <button type="submit" disabled={busy || !validAmount || openingMismatch !== ''}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
+      <button type="submit" disabled={busy || (shift ? !validAmount : drawerHolds === null)}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}
   </div>
 }

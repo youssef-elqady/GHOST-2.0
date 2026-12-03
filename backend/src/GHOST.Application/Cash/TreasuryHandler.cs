@@ -91,6 +91,21 @@ public sealed class TreasuryHandler
             new[] { new UncollectedClosedShift(closed.ShiftId, closed.ActualCash, closed.AlreadyCollected, left) }));
     }
 
+    /// <summary>
+    /// What the next shift opens with: the drawer's balance right now. That is the last closing minus whatever the
+    /// owner already collected from it, and zero when no shift has ever closed. Null while a shift is still open,
+    /// because then there is no next opening to suggest.
+    /// </summary>
+    public async Task<decimal?> GetExpectedOpeningAsync(CancellationToken cancellationToken = default)
+    {
+        var pool = await GetPoolAsync(cancellationToken);
+        if (!pool.IsSuccess || pool.Value is null)
+            return null;
+        if (pool.Value.OpenShiftId is not null)
+            return null;
+        return pool.Value.UncollectedClosedShifts.Count == 0 ? 0m : pool.Value.PoolTotal;
+    }
+
     public async Task<Result<TreasurySettlementSnapshot>> SettleAsync(
         TreasurySettlementCommand command,
         CancellationToken cancellationToken = default)
