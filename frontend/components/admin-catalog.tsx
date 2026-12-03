@@ -12,6 +12,7 @@ import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
 import { setProductPrepSteps, createProduct, listAllProducts } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
+import { ALL_CATEGORIES } from '@/lib/categories'
 import { rawErrorDetails } from '@/lib/error-details'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -137,6 +138,73 @@ function Ingredients({ token, digits, tick, bump, err }: { token: string; digits
   </>
 }
 
+/**
+ * A new drink in one screen: its name, price, category and recipe. "انسخ وصفة" copies an existing drink's lines first,
+ * so a mix or a variant is a few edits instead of retyping every ingredient.
+ */
+function NewDrink({ token, err, onCreated }: { token: string; err: Err; onCreated: () => void }) {
+  const all = useLoad(() => listAllProducts(token), [token])
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [category, setCategory] = useState('')
+  const [price, setPrice] = useState('')
+  const [lines, setLines] = useState<{ ingredientId: string; name: string; quantity: string }[]>([])
+  const [copyFrom, setCopyFrom] = useState('')
+  const [pick, setPick] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
+  const ingredientOptions = (all.data ?? []).filter((p) => p.isIngredient || p.status === 'Active')
+  const money = Number(price)
+  const ready = name.trim().length > 0 && category.trim().length > 0 && Number.isFinite(money) && money > 0
+  async function copy() {
+    if (!copyFrom) return
+    const source = await getRecipe(token, copyFrom)
+    const byId = new Map((all.data ?? []).map((p) => [p.id, p]))
+    setLines(source.lines.map((l) => ({ ingredientId: l.ingredientId, name: l.ingredientName ?? byId.get(l.ingredientId)?.name ?? 'خامة', quantity: String(l.quantity) })))
+    setMsg(`اتنسخت وصفة ${drinks.find((d) => d.id === copyFrom)?.name ?? 'المشروب'}: ${source.lines.length} خامة. عدّل اللي تحبه.`)
+  }
+  async function save() {
+    if (!ready || busy) return
+    setBusy(true); setMsg('')
+    try {
+      const created = await createProduct(token, { name: name.trim(), category: category.trim(), unit: 'كوب', salePrice: money, trackStock: false })
+      const wanted = lines.filter((l) => parseMoney(l.quantity) > 0)
+      for (const line of wanted) await setRecipeLine(token, created.id, line.ingredientId, parseMoney(line.quantity))
+      setMsg(`اتضاف ${created.name} بسعر ${money} و${wanted.length} خامة في وصفته. هتلاقيه في قائمة المشروبات على طول.`)
+      setName(''); setPrice(''); setLines([]); setCopyFrom(''); setPick('')
+      onCreated()
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'تعذر إضافة المشروب.') }
+    finally { setBusy(false) }
+  }
+  return <details className="ui-card ui-card--padded" data-testid="new-drink" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <summary style={{ cursor: 'pointer' }}><strong>منتج جديد (مشروب)</strong></summary>
+    <div style={{ display: 'grid', gap: 8, marginTop: 10, maxWidth: 620 }}>
+      <label>اسم المشروب<input value={name} onChange={(e) => setName(e.target.value)} data-testid="new-drink-name" /></label>
+      <label>الفئة<select value={category} onChange={(e) => setCategory(e.target.value)} data-testid="new-drink-category"><option value="">اختر الفئة</option>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+      <label>سعر البيع<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-testid="new-drink-price" /></label>
+      <label>انسخ وصفة من مشروب موجود (اختياري)
+        <span style={{ display: 'flex', gap: 8 }}>
+          <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} data-testid="new-drink-copy-from"><option value="">بدون نسخ</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          <Button size="sm" variant="secondary" disabled={!copyFrom} onClick={() => void copy()} data-testid="new-drink-copy">انسخ</Button>
+        </span>
+      </label>
+      {lines.map((l, at) => <div key={l.ingredientId} className="invoice-row" style={{ gap: 8 }}>
+        <strong>{l.name}</strong>
+        <input aria-label={`كمية ${l.name}`} inputMode="decimal" dir="ltr" value={l.quantity} style={{ width: 90 }} onChange={(e) => setLines((cur) => cur.map((x, i) => i === at ? { ...x, quantity: e.target.value } : x))} />
+        <Button size="sm" variant="secondary" onClick={() => setLines((cur) => cur.filter((_, i) => i !== at))}>إخراج</Button>
+      </div>)}
+      <span style={{ display: 'flex', gap: 8 }}>
+        <select aria-label="خامة" value={pick} onChange={(e) => setPick(e.target.value)} data-testid="new-drink-ingredient"><option value="">أضف خامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
+        <Button size="sm" variant="secondary" disabled={!pick} onClick={() => { const ing = (all.data ?? []).find((p) => p.id === pick); if (ing && !lines.some((l) => l.ingredientId === ing.id)) setLines((cur) => [...cur, { ingredientId: ing.id, name: ing.name, quantity: '' }]); setPick('') }}>أضف للوصفة</Button>
+      </span>
+      <Button size="sm" disabled={!ready || busy} onClick={() => void save()} data-testid="new-drink-save">{busy ? 'جارٍ الحفظ…' : 'أضف المشروب'}</Button>
+      {msg && <p className="subheading" role="status" data-testid="new-drink-msg">{msg}</p>}
+      <p className="subheading">السعر والوصفة بيتحفظوا مع بعض. المشروب بيظهر للكاشير على طول، والخامات بتنقص من المخزون مع كل كوب.</p>
+    </div>
+  </details>
+}
+
 function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMode; tick: number; err: Err }) {
   const all = useLoad(() => listAllProducts(token), [tick, token])
   const [drinkId, setDrinkId] = useState(''); const [rev, setRev] = useState(0); const [prepText, setPrepText] = useState('')
@@ -151,6 +219,7 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   const price = drinks.find((d) => d.id === drinkId)?.salePrice ?? 0
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
+    <NewDrink token={token} err={err} onCreated={() => setRev((r) => r + 1)} />
     <DrinkCosts token={token} digits={digits} tick={tick + rev} />
     <select aria-label="المشروب" value={drinkId} onChange={(e) => { setDrinkId(e.target.value); setPrepText((all.data ?? []).find((d) => d.id === e.target.value)?.prepSteps ?? '') }}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
