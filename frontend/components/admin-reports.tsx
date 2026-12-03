@@ -9,6 +9,7 @@ import { downloadCsv, toCsv } from '@/lib/csv'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
+import { sessionCancelReasonLabel } from '@/lib/labels'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -58,7 +59,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
           ['ملخص', 'المصروفات', d.dash.expenses], ['ملخص', 'المسحوبات', d.dash.withdrawals], ['ملخص', 'مشتريات المخزون', d.dash.stockPurchases], ['ملخص', 'ساعات اللعب', d.dash.gamingHours],
           ...d.daily.map((x) => ['يومي ' + x.date, `فواتير ${x.invoices}`, x.revenue] as (string | number)[]),
           ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, x.revenue] as (string | number)[]),
-          ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${x.reason ?? ''}`, x.amount] as (string | number)[]),
+          ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${sessionCancelReasonLabel(x.reason)}`, x.amount] as (string | number)[]),
         ]))
       }} />
       <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الفترة</h2>
@@ -90,7 +91,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }} data-testid="report-cancellations"><h2>الجلسات الملغاة</h2>
       <p className="subheading">كل جلسة أُلغيت أو أُلغيت إداريًا في الفترة: مين ألغاها، إمتى، وليه، ووقت اللعب اللي اتنازلنا عنه. الإلغاء داخل أول دقائق مجاني بالكامل ولا يُسجَّل عجز على الموظف.</p>
       {d.cancellations.length === 0 ? <p>لا توجد جلسات ملغاة في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الموظف</th><th scope="col">بدأت</th><th scope="col">أُلغيت</th><th scope="col">ألغاها</th><th scope="col">السبب</th><th scope="col">وقت اللعب</th><th scope="col">المبلغ</th></tr></thead>
-        <tbody>{d.cancellations.map((x) => <tr key={x.sessionId}><td>{x.deviceName ?? '—'}</td><td>{x.staffName ?? '—'}</td><td>{when(x.startedAt, timezone)}</td><td>{when(x.cancelledAt, timezone)}</td><td>{x.cancelledByName ?? '—'}{x.isVoided ? ' (إلغاء إداري)' : ''}</td><td>{x.reason ?? '—'}</td><td dir="ltr">{formatDigits(String(Math.floor(x.playedSeconds / 60)), digits)}:{formatDigits(String(x.playedSeconds % 60).padStart(2, '0'), digits)}</td><td className="admin-mono">{m(x.amount)}</td></tr>)}</tbody></table></div>}
+        <tbody>{d.cancellations.map((x) => <tr key={x.sessionId}><td>{x.deviceName ?? '—'}</td><td>{x.staffName ?? '—'}</td><td>{when(x.startedAt, timezone)}</td><td>{when(x.cancelledAt, timezone)}</td><td>{x.cancelledByName ?? '—'}{x.isVoided ? ' (إلغاء إداري)' : ''}</td><td>{sessionCancelReasonLabel(x.reason)}</td><td dir="ltr">{formatDigits(String(Math.floor(x.playedSeconds / 60)), digits)}:{formatDigits(String(x.playedSeconds % 60).padStart(2, '0'), digits)}</td><td className="admin-mono">{m(x.amount)}</td></tr>)}</tbody></table></div>}
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأكثر مبيعًا</h2>
       {d.dash.topProducts.length === 0 ? <p>لا توجد مبيعات منتجات.</p> : <ul>{d.dash.topProducts.map((p) => <li key={p.productId}>{p.name} × {formatDigits(String(p.quantity), digits)} · {m(p.revenue)}</li>)}</ul>}
     </section></>}

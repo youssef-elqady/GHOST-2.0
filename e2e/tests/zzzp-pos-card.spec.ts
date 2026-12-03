@@ -53,7 +53,8 @@ test('the drink card in the dark theme does not scroll sideways and its preparat
   const ing = await (await request.post(`${API}/api/ingredients`, { headers: admin, data: { name: 'خامة بطاقة داكنة', unit: 'مل' } })).json()
   const drink = await (await request.post(`${API}/api/products`, { headers: admin, data: { name: 'مشروب بطاقة داكنة', category: 'مشروبات', unit: 'كوب', salePrice: 25 } })).json()
   await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: admin, data: { quantity: 150 } })
-  await request.put(`${API}/api/products/${drink.id}/prep-steps`, { headers: admin, data: { prepSteps: 'الخطوات:\n1. حط ١٥٠ مل لبن في الكنكة.\n2. ضيف ٣ جم نسكافيه وقلّب.\n3. قدمه في كوب بارد.' } })
+  // Same three-section shape as every real product, so the dark screenshot proves the same card the owner sees.
+  await request.put(`${API}/api/products/${drink.id}/prep-steps`, { headers: admin, data: { prepSteps: 'المقادير لكوب واحد:\n- 150 مل خامة بطاقة داكنة\n- 3 جم نسكافيه\nالتقديم: كوب بارد، غطاء كوب، شاليمو\n\nالخطوات:\n1. حط 150 مل خامة بطاقة داكنة في الكنكة.\n2. ضيف 3 جم نسكافيه وقلّب.\n3. قدمه في كوب بارد.' } })
 
   const { ctx, page } = await staffPage(browser, 'dark') as { ctx: { close: () => Promise<void> }; page: import('@playwright/test').Page }
   try {
@@ -64,6 +65,11 @@ test('the drink card in the dark theme does not scroll sideways and its preparat
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(page.getByTestId('prep-steps').locator('li')).toHaveCount(3)
+    // All three sections must be on screen in the dark theme too, not just the steps.
+    await expect(page.getByTestId('prep-ingredients'), 'المقادير is on the dark card').toBeVisible()
+    await expect(page.getByTestId('prep-ingredients').locator('li')).toHaveCount(2)
+    await expect(page.getByTestId('prep-serving'), 'التقديم is on the dark card').toBeVisible()
+    await expect(page.getByTestId('prep-serving').locator('li')).toHaveCount(3)
 
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the card itself does not scroll sideways').toBeLessThanOrEqual(2)
     expect(await page.getByTestId('product-card-ingredients').evaluate((el) => el.scrollWidth - el.clientWidth), 'the ingredient table does not scroll sideways').toBeLessThanOrEqual(2)

@@ -26,19 +26,37 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
             .Select(s => new { s.Id, s.InvoiceNumber, s.DebtCustomerName, s.CustomerId, s.DebtAmount, s.DebtPaid, At = s.PaidAt ?? s.CreatedAt })
             .ToListAsync(cancellationToken);
 
-        var customerIds = invoiceDebts.Where(d => d.CustomerId != null).Select(d => d.CustomerId!.Value).Distinct().ToList();
-        var customers = await _db.Customers.AsNoTracking()
-            .Where(c => customerIds.Contains(c.Id))
+        // Every customer, so a debt written by hand with a name that is already a customer joins that customer instead of
+        // standing next to him as a second person. Only unambiguous names map: two customers sharing a folded name keep
+        // their own rows rather than one of them silently absorbing the other.
+        var allCustomers = await _db.Customers.AsNoTracking()
             .Select(c => new { c.Id, c.Name })
             .ToListAsync(cancellationToken);
-        var customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
+        var customerNames = allCustomers.ToDictionary(c => c.Id, c => c.Name);
+        var customerIdByName = allCustomers
+            .Where(c => !string.IsNullOrWhiteSpace(c.Name))
+            .GroupBy(c => NameNormalizer.Fold(c.Name))
+            .Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+
+        string KeyOf(Guid? customerId, Guid? workerId, string? name)
+        {
+            if (customerId is { } cid)
+                return $"customer:{cid}";
+            if (workerId is { } wid)
+                return $"worker:{wid}";
+            var folded = NameNormalizer.Fold(name ?? string.Empty);
+            if (!string.IsNullOrEmpty(folded) && customerIdByName.TryGetValue(folded, out var matched))
+                return $"customer:{matched}";
+            return $"name:{folded}";
+        }
 
         foreach (var d in invoiceDebts)
         {
             var name = d.CustomerId is { } cid && customerNames.TryGetValue(cid, out var cn) && !string.IsNullOrWhiteSpace(cn)
                 ? cn
                 : (d.DebtCustomerName ?? "بدون اسم");
-            var key = d.CustomerId is { } id ? $"customer:{id}" : $"name:{NameNormalizer.Fold(name)}";
+            var key = KeyOf(d.CustomerId, null, name);
             sources.Add((key, name, new DebtSourceRow(
                 "Invoice", d.Id, d.InvoiceNumber, d.At, d.DebtAmount, d.DebtPaid, d.DebtAmount - d.DebtPaid)));
         }
@@ -51,9 +69,7 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
 
         foreach (var m in manual)
         {
-            var key = m.CustomerId is { } cid ? $"customer:{cid}"
-                : m.WorkerId is { } wid ? $"worker:{wid}"
-                : $"name:{NameNormalizer.Fold(m.DebtorName)}";
+            var key = KeyOf(m.CustomerId, m.WorkerId, m.DebtorName);
             sources.Add((key, m.DebtorName, new DebtSourceRow(
                 "Manual", m.Id, m.Reason, m.CreatedAt, m.Amount, m.SettledAmount, m.Amount - m.SettledAmount)));
         }

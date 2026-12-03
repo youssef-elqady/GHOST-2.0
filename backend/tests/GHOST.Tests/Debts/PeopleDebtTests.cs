@@ -1,4 +1,5 @@
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -104,6 +105,35 @@ public sealed class PeopleDebtTests
         Assert.Equal(20m, person.Remaining);
         Assert.Single(person.Sources);
         Assert.Equal("جديد", person.Sources[0].Label);
+    }
+
+    /// <summary>
+    /// zz14 on the browser run: a checkout that names a customer writes the debt under that customer, and a debt the admin
+    /// typed by hand with the same name had no customer id, so the same person stood there twice. One name, one person.
+    /// </summary>
+    [Fact]
+    public async Task A_hand_written_debt_joins_the_customer_with_the_same_name()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var customerId = await AddCustomer(db, "سامي فتحي");
+        var shift = new BusinessDay(new DateOnly(2026, 12, 3)).OpenShift(Admin, 500m);
+        var cola = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 20m, Admin);
+        cola.ApplyMovement(StockMovementType.Purchase, 10m, Admin, "رصيد", unitCost: 5m);
+        await db.BusinessDays.AddAsync(new BusinessDay(new DateOnly(2026, 12, 3)));
+        var sale = Sale.CheckoutCash(
+            shift, Admin, "GS-2026-000004", new[] { new Sale.ProductLine(cola, 2m) }, null, null,
+            "k-people", 10m, "سامي فتحي", customerId: customerId, allowDebt: true);
+        await db.Sales.AddAsync(sale);
+        // Typed by hand, no customer picked, and a different spelling of the same name.
+        await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("سامى فتحى", null, null, 40m, "سلفة", Admin));
+        await db.SaveChangesAsync();
+
+        var person = Assert.Single(await new PeopleDebtQueries(db).ListAsync(null));
+
+        Assert.StartsWith("customer:", person.Key);
+        Assert.Equal(sale.DebtAmount + 40m, person.Total);
+        Assert.Equal(2, person.Sources.Count);
     }
 
     [Fact]

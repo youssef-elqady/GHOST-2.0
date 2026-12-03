@@ -1020,7 +1020,7 @@ a.ui-button { text-decoration: none; }
 /* The drink card the bar reads: three sections, quantities scannable, steps roomy (owner, 4 Dec 00:22). */
 .prep-section { margin-top: 14px; }
 .prep-section h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .02em; color: var(--admin-muted, #6d7a75); font-weight: 700; }
-.prep-ingredient-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.prep-ingredient-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; }
 .prep-ingredient-grid li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--gold) 18%, var(--line)); border-radius: 8px; background: var(--card); font-size: 12.5px; }
 .prep-ingredient-grid b { font-weight: 700; color: var(--gold); white-space: nowrap; }
 .prep-serving-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

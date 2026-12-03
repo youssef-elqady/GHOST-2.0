@@ -57,6 +57,19 @@ const MOVEMENT_AR: Record<string, string> = {
 export const stockMovementLabel = (type: string) => MOVEMENT_AR[type] ?? 'حركة مخزون'
 
 /** Cash-entry reason: the server writes a few English phrases; invoice numbers and typed Arabic text pass through. */
+// The cancellation reason is stored as the enum name; the screen shows Arabic, never ChangedMind (browser run, zz1).
+export const sessionCancelReasonLabel = (r: string | null | undefined) => {
+  if (!r) return '—'
+  const map: Record<string, string> = {
+    ChangedMind: 'العميل غيّر رأيه',
+    WrongDevice: 'جهاز غلط',
+    MovedSeat: 'نقل مكان',
+    OperatorError: 'خطأ من العامل',
+    Other: 'سبب آخر',
+  }
+  return map[r] ?? r
+}
+
 export const cashReasonLabel = (r: string | null | undefined) => {
   if (!r) return '—'
   if (r === 'Stock receipt') return 'إيصال مخزون'
