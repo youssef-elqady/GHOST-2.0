@@ -19,6 +19,9 @@ public sealed record VenueSeed(
     List<SeedRecipeLine>? Recipes,
     List<SeedStaff>? Staff = null);
 
+/// <summary>One product whose stored preparation text differs from the file. Only the text changes.</summary>
+public sealed record PrepStepRefresh(string Name, string Text);
+
 public sealed record SeedPlan(
     IReadOnlyList<SeedDevice> NewDevices,
     IReadOnlyList<SeedIngredient> NewIngredients,
@@ -50,6 +53,29 @@ public static class VenueSeedPlanner
 
     public static VenueSeed Parse(string json)
         => JsonSerializer.Deserialize<VenueSeed>(json, Json) ?? throw new JsonException("The seed file is empty.");
+
+    /// <summary>
+    /// The preparation texts that differ from what the database holds. Used by --refresh-prep-steps so an existing venue
+    /// gets the detailed drink-card steps without a fresh seed; a product that is not in the database is never created here.
+    /// </summary>
+    public static IReadOnlyList<PrepStepRefresh> PlanPrepStepRefresh(VenueSeed seed, IReadOnlyDictionary<string, string?> existingByName)
+    {
+        // Names are compared the same way the rest of the seed compares them (spacing and Arabic letter variants folded),
+        // so a caller may pass the database's own spelling.
+        var existing = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (name, text) in existingByName) existing[NameNormalizer.Fold(name)] = text;
+        var refresh = new List<PrepStepRefresh>();
+        foreach (var p in seed.Products ?? [])
+        {
+            var text = p.PrepSteps?.Trim();
+            if (string.IsNullOrEmpty(text)) continue;
+            var key = NameNormalizer.Fold(p.Name);
+            if (key.Length == 0 || !existing.TryGetValue(key, out var current)) continue;
+            if (string.Equals((current ?? string.Empty).Trim(), text, StringComparison.Ordinal)) continue;
+            refresh.Add(new PrepStepRefresh(p.Name.Trim(), text));
+        }
+        return refresh;
+    }
 
     public static SeedPlan Plan(
         VenueSeed seed,

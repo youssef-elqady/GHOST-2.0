@@ -11,7 +11,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 // GHOST.Seed: loads the venue's starting data (devices and rates, menu, ingredients, recipes) from a reviewed JSON file.
-// Usage: GHOST.Seed <seed-file.json> [--apply] [--confirm-database <name>]
+// Usage: GHOST.Seed <seed-file.json> [--apply] [--confirm-database <name>] [--refresh-prep-steps]
 // Default is a dry run that changes nothing. Needs the schema (migrations) and the first Admin (bootstrap) to exist already.
 
 const int Ok = 0, Failed = 1, Unsafe = 2, Invalid = 3, NotReady = 4;
@@ -19,12 +19,14 @@ var forbidden = new[] { "GHOST2", "GHOST_AUTH02_IT" };
 
 var file = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
 var apply = args.Contains("--apply");
+// Preparation text only: refreshes the drink cards' steps for products that already exist. Never a price, stock or recipe.
+var refreshPrep = args.Contains("--refresh-prep-steps");
 var confirmIdx = Array.IndexOf(args, "--confirm-database");
 var confirmArg = confirmIdx >= 0 && confirmIdx + 1 < args.Length ? args[confirmIdx + 1] : null;
 
 if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
 {
-    Console.Error.WriteLine("Usage: GHOST.Seed <seed-file.json> [--apply] [--confirm-database <name>]. Seed file not found. No changes were made.");
+    Console.Error.WriteLine("Usage: GHOST.Seed <seed-file.json> [--apply] [--confirm-database <name>] [--refresh-prep-steps]. Seed file not found. No changes were made.");
     return Unsafe;
 }
 var connectionString = Environment.GetEnvironmentVariable("GHOST_CONNECTION_STRING");
@@ -90,6 +92,12 @@ var plan = VenueSeedPlanner.Plan(
     lines.Where(l => byId.ContainsKey(l.ProductId) && byId.ContainsKey(l.IngredientId)).Select(l => (byId[l.ProductId].Name, byId[l.IngredientId].Name)).ToList(),
     await db.Users.AsNoTracking().Where(u => u.NormalizedUserName != null).ToDictionaryAsync(u => u.NormalizedUserName!, u => u.WelcomeName));
 
+var prepRefresh = refreshPrep
+    ? VenueSeedPlanner.PlanPrepStepRefresh(seed, products.ToDictionary(p => p.Name, p => (string?)p.PrepSteps))
+    : [];
+if (prepRefresh.Count > 0)
+    Console.WriteLine($"Would refresh preparation steps: {prepRefresh.Count} products ({string.Join("، ", prepRefresh.Select(r => r.Name))}). Prices, stock and recipes are not touched.");
+
 if (plan.NewCategories is { Count: > 0 })
     Console.WriteLine($"Would add categories: {string.Join("، ", plan.NewCategories)}");
 Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines, {plan.NewStaff?.Count ?? 0} staff accounts, {plan.WelcomeNameFills?.Count ?? 0} empty welcome names to fill.");
@@ -105,7 +113,7 @@ if (!apply)
     Console.WriteLine("Dry run: nothing was changed. Add --apply to write.");
     return Ok;
 }
-if (plan.IsEmpty)
+if (plan.IsEmpty && prepRefresh.Count == 0)
 {
     Console.WriteLine("Nothing to add. Nothing was changed.");
     return Ok;
@@ -207,6 +215,13 @@ try
             db.AuditLogs.Add(AuditLog.Create("System", null, "User.StaffCreated", "User", user.Id.ToString("D"), null,
                 JsonSerializer.Serialize(new { user.UserName, user.FullName, Role = "Staff", user.MustChangePassword, source = "seed" })));
         }
+    }
+    foreach (var r in prepRefresh)
+    {
+        var key = NameNormalizer.Fold(r.Name);
+        var product = products.FirstOrDefault(p => NameNormalizer.Fold(p.Name) == key);
+        if (product is null) continue;
+        product.SetPrepSteps(r.Text);
     }
     foreach (var f in plan.WelcomeNameFills ?? [])
     {
