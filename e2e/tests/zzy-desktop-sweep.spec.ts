@@ -27,7 +27,7 @@ async function shoot(page: Page, size: string, name: string) {
 for (const vp of SIZES) {
   const size = `${vp.width}x${vp.height}`
   test(`desktop ${size}: staff and admin screens`, async ({ browser }) => {
-    test.setTimeout(240_000)
+    test.setTimeout(480_000)
     const ctx = await browser.newContext({ viewport: vp })
     const page = await ctx.newPage()
     await page.goto('/')
@@ -36,7 +36,7 @@ for (const vp of SIZES) {
     await page.getByRole('button', { name: 'تسجيل الدخول' }).click()
     await page.getByText('E2E Staff').first().waitFor()
     await shoot(page, size, 'staff-home')
-    const navNames: [string, RegExp][] = [['devices', /الأجهزة والجلسات/], ['pos', /الطلبات والمنتجات/], ['invoices', /الفواتير والمدفوعات/], ['shift', /شيفتي/]]
+    const navNames: [string, RegExp][] = [['devices', /الأجهزة والجلسات/], ['pos', /الطلبات والمنتجات/], ['invoices', /الفواتير والمدفوعات/], ['shift', /شيفتي/], ['drinks', /مشروباتي/], ['activity', /سجل نشاطي/]]
     for (const [key, re] of navNames) {
       await page.getByRole('button', { name: re }).first().click({ timeout: 8000 })
       await page.waitForTimeout(400)
@@ -52,7 +52,7 @@ for (const vp of SIZES) {
     await a.getByRole('button', { name: 'تسجيل الدخول' }).click()
     await a.waitForURL(/\/admin$/)
     await shoot(a, size, 'admin-overview')
-    for (const route of ['/devices', '/sales', '/reports', '/analytics', '/products']) {
+    for (const route of ['/devices', '/sales', '/reports', '/analytics', '/products', '/shifts', '/collections', '/profit', '/expenses', '/debts', '/workers', '/employees', '/catalog', '/inventory', '/suppliers', '/sessions', '/special-prices', '/cash-reconciliation', '/attendance', '/tasks', '/users-roles', '/settings', '/audit-logs']) {
       await a.goto('/admin' + route)
       await shoot(a, size, 'admin' + route.replace('/', '-'))
     }
