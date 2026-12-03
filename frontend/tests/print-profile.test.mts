@@ -48,3 +48,14 @@ test('the profile reaches the slip as the four custom properties the print style
   assert.equal(set.get('--rcpt-feed'), '6mm')
   applyReceiptProfile(null)
 })
+
+test('the roll page is exactly as tall as the slip, within what a printer can take', async () => {
+  const { pageHeightMm } = await import('../lib/print-page-size.ts')
+  // 96 CSS px = 1 inch = 25.4mm, rounded up so a sub-millimetre tail never spills onto a second page
+  assert.equal(pageHeightMm(96), 26)
+  assert.equal(pageHeightMm(378), 101) // 100.01mm rounds up
+  assert.equal(pageHeightMm(1), 20)          // a nearly empty slip still gets a usable page
+  assert.equal(pageHeightMm(0), 20)
+  assert.equal(pageHeightMm(Number.NaN), 20)
+  assert.equal(pageHeightMm(96 * 400), 3000) // clamped: no 10-metre page from a layout accident
+})

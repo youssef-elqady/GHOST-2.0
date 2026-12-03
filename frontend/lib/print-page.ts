@@ -2,10 +2,20 @@
  * Print page size for a receipt slip.
  *
  * The app prints A4 reports and 80mm receipt slips from the same document, and a page context cannot depend on a CSS
- * class, so the receipt swaps the page size at print time: this adds `@page { size: 80mm 297mm; margin: 0 }` after the
+ * class, so the receipt swaps the page size at print time: this adds `@page { size: 80mm <measured height>; margin: 0 }` after the
  * global A4 rule (the later rule wins), prints, then removes it so reports stay A4.
  */
 import { applyReceiptProfile } from '@/lib/print-profile'
+import { pageHeightMm } from '@/lib/print-page-size'
+
+/** Height of the tallest slip on the page in CSS pixels, from its laid-out size. */
+function measureSlipHeightPx(): number {
+  let tallest = 0
+  document.querySelectorAll<HTMLElement>('.invoice-sheet').forEach((sheet) => {
+    tallest = Math.max(tallest, sheet.getBoundingClientRect().height)
+  })
+  return tallest
+}
 
 export const RECEIPT_PAGE_STYLE_ID = 'ghost-receipt-page-size'
 
@@ -15,11 +25,13 @@ export function useReceiptPageSize() {
   document.getElementById(RECEIPT_PAGE_STYLE_ID)?.remove()
   const style = document.createElement('style')
   style.id = RECEIPT_PAGE_STYLE_ID
-  // 80mm roll width, no A4 scaling. The slip itself keeps 4mm side margins for the 72mm printable width.
-  // Height is fixed rather than `auto`: measured in Chrome 157, `size: 80mm auto` is ignored and the page falls back to
-  // letter, while a fixed height is honored. 297mm is taller than any normal slip, so nothing is cut; a roll printer
-  // feeds by the paper sensor, and the browser adds no second page unless the slip itself is longer than that.
-  style.textContent = '@page { size: 80mm 297mm; margin: 0; }'
+  // 80mm roll width, no A4 scaling, and the page is exactly as tall as the slip on screen: a 4-item receipt and a
+  // 120-item invoice each print as ONE page of the right length, so nothing is split mid-row, the totals never land on a
+  // second page, and a roll printer feeds only the paper the slip needs. A fixed 297mm height was measured to work but
+  // leaves a hand's width of blank paper after every short receipt.
+  // Chrome 157 ignores `size: 80mm auto` (it falls back to letter), so the height is measured and written as a number.
+  const heightMm = pageHeightMm(measureSlipHeightPx())
+  style.textContent = `@page { size: 80mm ${heightMm}mm; margin: 0; }`
   document.head.appendChild(style)
   return () => { style.remove() }
 }
