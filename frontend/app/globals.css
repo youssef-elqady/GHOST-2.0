@@ -926,3 +926,7 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 /* A drink the Admin has not priced yet: visible on the till so staff know it exists, but it cannot be sold. */
 .pos-card.is-unpriced { opacity: .5; border-style: dashed; cursor: not-allowed; }
 .pos-card.is-unpriced .pos-unpriced { font-size: 12px; font-weight: 600; }
+/* How a delivery is written down: by the pack, by a net weighed quantity, or by quantity + unit cost. */
+.intake-mode { display: flex; gap: 8px; flex-wrap: wrap; }
+.intake-mode button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
+.intake-mode button:disabled { opacity: .5; cursor: not-allowed; }
