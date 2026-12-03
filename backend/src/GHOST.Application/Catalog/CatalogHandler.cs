@@ -218,7 +218,10 @@ public sealed class CatalogHandler
         if (drink.IsIngredient)
             return Result<RecipeDto>.Failure("An ingredient cannot have a recipe.");
         var ingredient = await _products.GetAsync(ingredientId, cancellationToken);
-        if (ingredient is null || !ingredient.IsIngredient)
+        if (ingredientId == productId)
+            return Result<RecipeDto>.Failure("A drink cannot be an ingredient of itself.");
+        // A product that is sold on its own may also be poured into a drink, so it has one stock row.
+        if (ingredient is null || (!ingredient.IsIngredient && !ingredient.IsSellable))
             return Result<RecipeDto>.Failure("The ingredient was not found.");
         try
         {

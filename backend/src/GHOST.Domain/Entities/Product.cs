@@ -150,8 +150,10 @@ public sealed class Product : BaseEntity
     /// </summary>
     public StockMovement ConsumeForRecipe(decimal quantity, Guid userId, string reason, Guid? shiftId, string sourceType, Guid sourceId)
     {
-        if (!IsIngredient)
-            throw new BusinessRuleValidationException("Only an ingredient can be used by a recipe.");
+        // A product that is also sold on its own (a can of soda poured into a drink) keeps one stock row:
+        // it may be used by a recipe exactly like a plain ingredient.
+        if (!IsIngredient && !IsSellable)
+            throw new BusinessRuleValidationException("Only an ingredient or a sellable product can be used by a recipe.");
         if (quantity <= 0 || decimal.Round(quantity, 3) != quantity)
             throw new BusinessRuleValidationException(
                 "Quantity must be greater than zero with at most three decimal places.");

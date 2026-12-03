@@ -145,6 +145,8 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   const m = (v: number) => formatCurrency(v, digits)
   const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
   const ings = (all.data ?? []).filter((p) => p.isIngredient)
+  // A product that is sold on its own (a can of soda) can also be poured into a drink: it keeps one stock row.
+  const ingredientOptions = (all.data ?? []).filter((p) => p.isIngredient || p.status === 'Active')
   const qn = parseMoney(qty)
   const price = drinks.find((d) => d.id === drinkId)?.salePrice ?? 0
   return <>
@@ -163,7 +165,7 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
       <Button size="sm" onClick={() => void err.run(() => setProductPrepSteps(token, drinkId, prepText.trim() || null), 'اتحفظت طريقة التحضير')}>حفظ طريقة التحضير</Button>
       <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
       <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ings.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit})</option>)}</select>
+        <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit}){i.isIngredient ? '' : ' - يُباع'}</option>)}</select>
         <input aria-label="الكمية" inputMode="decimal" dir="ltr" placeholder="الكمية" value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 100 }} />
         <Button size="sm" disabled={!ingId || !Number.isFinite(qn) || qn <= 0} onClick={() => void err.run(() => setRecipeLine(token, drinkId, ingId, qn), 'اتحفظ المكوّن').then((ok) => { if (ok) { setQty(''); setIngId(''); setRev((r) => r + 1) } })}>إضافة / تعديل</Button>
       </div>

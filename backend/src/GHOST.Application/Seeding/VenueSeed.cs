@@ -107,8 +107,11 @@ public static class VenueSeedPlanner
         var recipeLines = new List<SeedRecipeLine>();
         var knownProducts = new HashSet<string>(existingProductNames);
         foreach (var p in products) knownProducts.Add(F(p.Name));
+        // A recipe line may point at a plain ingredient, or at a product that is sold on its own (a can of soda
+        // poured into a drink keeps one stock row), so products added in this same run count as known ingredients.
         var knownIngredients = new HashSet<string>(existingProductNames);
         foreach (var i in ingredients) knownIngredients.Add(F(i.Name));
+        foreach (var p in products) knownIngredients.Add(F(p.Name));
         var existingLines = existingRecipeLines.Select(l => (F(l.Product), F(l.Ingredient))).ToHashSet();
         var lineKeys = new HashSet<(string, string)>();
         foreach (var r in seed.Recipes ?? [])

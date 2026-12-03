@@ -533,8 +533,15 @@ public sealed class SaleHandler
         var ingredients = (await _products.GetManyAsync(needed.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
         foreach (var (ingredientId, quantity) in needed)
         {
-            if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient) || !ingredient.IsIngredient)
+            if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
                 continue;
+            if (!ingredient.IsIngredient && !ingredient.IsSellable)
+                continue;
+            // A can that is also sold on its own keeps one stock row. It may never go negative like a bulk
+            // ingredient, because the shop cannot sell what it does not have; refuse with a message that names it.
+            if (!ingredient.IsIngredient && ingredient.TrackStock && ingredient.StockQuantity < quantity)
+                throw new BusinessRuleValidationException(
+                    $"Insufficient stock for '{ingredient.Name}'. Available: {ingredient.StockQuantity:N3}; needed by the recipe: {quantity:N3}. Add stock, then retry the sale.");
             ingredient.ConsumeForRecipe(quantity, command.ActorUserId, $"Sale {sale.InvoiceNumber}", command.ShiftId, nameof(Sale), sale.Id);
         }
     }

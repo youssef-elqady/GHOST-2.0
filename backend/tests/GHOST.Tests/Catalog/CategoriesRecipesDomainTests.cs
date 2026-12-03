@@ -29,10 +29,17 @@ public sealed class CategoriesRecipesDomainTests
     }
 
     [Fact]
-    public void Recipe_consumption_refuses_a_normal_product_and_bad_quantities()
+    public void Recipe_consumption_refuses_a_product_that_cannot_be_sold_and_bad_quantities()
     {
-        var plain = Product.CreateActive("بيبسي", null, null, "مشروبات جاهزة", "piece", 20m, User);
-        Assert.Throws<BusinessRuleValidationException>(() => plain.ConsumeForRecipe(1, User, "x", null, "Sale", Guid.NewGuid()));
+        // A product that is neither an ingredient nor on sale yet has no business being poured into a drink.
+        var pending = Product.CreatePendingPricing("بيبسي", null, "مشروبات جاهزة", "piece", User);
+        Assert.Throws<BusinessRuleValidationException>(() => pending.ConsumeForRecipe(1, User, "x", null, "Sale", Guid.NewGuid()));
+        // A can that is sold on its own keeps one stock row and may be used by a recipe (owner's rule, 3 Dec 2026).
+        var soldCan = Product.CreateActive("كانز صودا", null, null, "مشروبات جاهزة", "piece", 20m, User);
+        soldCan.ApplyMovement(StockMovementType.Purchase, 5, User, "seed", unitCost: 8m);
+        var m2 = soldCan.ConsumeForRecipe(1, User, "x", null, "Sale", Guid.NewGuid());
+        Assert.Equal(4m, soldCan.StockQuantity);
+        Assert.Equal(StockMovementType.RecipeConsumption, m2.Type);
         var i = Product.CreateIngredient("سكر", "kg", User);
         Assert.Throws<BusinessRuleValidationException>(() => i.ConsumeForRecipe(0, User, "x", null, "Sale", Guid.NewGuid()));
         Assert.Throws<BusinessRuleValidationException>(() => i.ConsumeForRecipe(0.0001m, User, "x", null, "Sale", Guid.NewGuid()));

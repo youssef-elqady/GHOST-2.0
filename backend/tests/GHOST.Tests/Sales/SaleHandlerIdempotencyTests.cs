@@ -215,6 +215,65 @@ public sealed class SaleHandlerIdempotencyTests
         Assert.Equal(98m, cup.StockQuantity);
     }
 
+    /// <summary>
+    /// One stock row for a can that is both sold on its own and poured into drinks (owner's rule, 3 Dec 2026):
+    /// a drink deducts one can from the same product row that a direct sale deducts from, and both are visible
+    /// in the movements as different reasons.
+    /// </summary>
+    [Fact]
+    public async Task A_drink_that_pours_a_sellable_can_deducts_one_from_that_same_stock_row()
+    {
+        var w = new World();
+        var colaCan = Product.CreateActive("Soda can", null, null, "Drinks", "can", 15m, Admin);
+        colaCan.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 6m);
+        var mint = Product.CreateIngredient("Mint", "g", Admin);
+        mint.ApplyMovement(StockMovementType.Purchase, 500, Admin, "seed", unitCost: 0.1m);
+        var mojito = Product.CreateActive("Mojito", null, null, "Mojito", "cup", 45m, Admin, trackStock: false);
+        foreach (var p in new[] { colaCan, mint, mojito }) w.Products.Map[p.Id] = p;
+        var catalog = new RecipeCatalog();
+        catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
+        catalog.Lines.Add(RecipeLine.Create(mojito.Id, mint.Id, 10m));
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+
+        var drink = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(mojito.Id, 1) }, null, null, "can-in-recipe-1"));
+        Assert.True(drink.IsSuccess, drink.Error);
+        Assert.Equal(9m, colaCan.StockQuantity);
+
+        var can = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(colaCan.Id, 1) }, null, null, "can-alone-1"));
+        Assert.True(can.IsSuccess, can.Error);
+        Assert.Equal(8m, colaCan.StockQuantity);
+        // The can is charged at its sale price when sold alone, and it is the same stock row either way.
+        Assert.Equal(15m, can.Value!.Total);
+        // The drink's frozen cost counts the whole can (6) plus the mint (1).
+        var drinkItem = w.Sales.Rows.First(s => s.Items.Any(i => i.ProductId == mojito.Id)).Items.Single(i => i.ProductId == mojito.Id);
+        Assert.Equal(7m, drinkItem.UnitCostSnapshot);
+        // Both deductions are on the can row, and each says why.
+        var canMovements = colaCan.Movements.Where(m => m.Type is StockMovementType.RecipeConsumption or StockMovementType.Sale).ToList();
+        Assert.Contains(canMovements, m => m.Type == StockMovementType.RecipeConsumption && m.QtyDelta == -1m);
+        Assert.Contains(canMovements, m => m.Type == StockMovementType.Sale && m.QtyDelta == -1m);
+    }
+
+    [Fact]
+    public async Task A_drink_is_refused_with_a_clear_message_when_the_sellable_can_has_no_stock()
+    {
+        var w = new World();
+        var colaCan = Product.CreateActive("Soda can", null, null, "Drinks", "can", 15m, Admin);
+        var mojito = Product.CreateActive("Mojito", null, null, "Mojito", "cup", 45m, Admin, trackStock: false);
+        foreach (var p in new[] { colaCan, mojito }) w.Products.Map[p.Id] = p;
+        var catalog = new RecipeCatalog();
+        catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+
+        var result = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(mojito.Id, 1) }, null, null, "can-short-1"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Soda can", result.Error!);
+        Assert.Equal(0m, colaCan.StockQuantity);
+    }
+
     [Fact]
     public async Task Checkout_takes_locks_in_the_fixed_order_and_commits_only_after_saving()
     {

@@ -117,10 +117,14 @@ public sealed class InventoryIntegrityAuditTests
         Assert.Equal(-40m, syrup.StockQuantity);
         Assert.Contains(syrup.Movements, m => m.Type == StockMovementType.RecipeConsumption && m.QtyDelta == -950m);
 
-        // a non-ingredient can never be consumed by a recipe
-        var cola = Tracked("Cola", 20m, 10, 12m);
+        // A product that is neither an ingredient nor on sale can never be consumed by a recipe.
+        var pending = Product.CreatePendingPricing("Cola", null, "Drinks", "can", Admin);
         Assert.Throws<BusinessRuleValidationException>(() =>
-            cola.ConsumeForRecipe(1m, Admin, "no", null, "Sale", Guid.NewGuid()));
+            pending.ConsumeForRecipe(1m, Admin, "no", null, "Sale", Guid.NewGuid()));
+        // A can that is also sold on its own is one stock row and may be poured into a drink.
+        var cola = Tracked("Cola", 20m, 10, 12m);
+        cola.ConsumeForRecipe(1m, Admin, "poured into a mojito", null, "Sale", Guid.NewGuid());
+        Assert.Equal(9m, cola.StockQuantity);
     }
 
     [Fact]
