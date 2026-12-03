@@ -56,14 +56,21 @@ public sealed class PeopleDebtPaymentHandler
         var person = (await _people.ListAsync(null, cancellationToken)).FirstOrDefault(p => p.Key == command.Key);
         if (person is null)
             return Result<PersonDebtPaymentResult>.Failure("That person has no open debt.");
+
+        // The same tap sent twice is answered before anything is measured against the balance: after the first tap the
+        // remaining has moved, and a replay must return the original outcome, not a stale-balance refusal (browser run,
+        // zz14: the second tap of one payment came back as an error instead of the replay it is).
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is not null && await _people.HasPaymentWithKeyAsync(SliceKey(key, 0), cancellationToken))
+            return Result<PersonDebtPaymentResult>.Success(
+                new PersonDebtPaymentResult(command.Key, 0m, person.Remaining, person.Sources, Replay: true));
+
         if (command.Amount > person.Remaining)
             return Result<PersonDebtPaymentResult>.Failure(
                 $"The payment is more than the remaining debt ({person.Remaining:0.00}).");
         if (command.ExpectedRemaining is { } shown && decimal.Round(shown, 2) != decimal.Round(person.Remaining, 2))
             return Result<PersonDebtPaymentResult>.Failure(
                 $"The balance changed in another window: it is now {person.Remaining:0.00}. Refresh and check before paying.");
-
-        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
 
         // Oldest first: the debt that has been waiting longest is cleared first, and the rest carries on to the next one.
         var plan = new List<(DebtSourceRow Source, decimal Part)>();
@@ -78,12 +85,6 @@ public sealed class PeopleDebtPaymentHandler
             plan.Add((source, part));
             left -= part;
         }
-
-        // The same tap sent twice: the first slice of this key is already recorded, so answer with the person as they
-        // stand now and take nothing. This also refuses to take a second helping after a half-finished attempt.
-        if (key is not null && plan.Count > 0 && await _people.HasPaymentWithKeyAsync(SliceKey(key, 0), cancellationToken))
-            return Result<PersonDebtPaymentResult>.Success(
-                new PersonDebtPaymentResult(command.Key, 0m, person.Remaining, person.Sources, Replay: true));
 
         var paid = new Dictionary<Guid, decimal>();
         for (var index = 0; index < plan.Count; index++)

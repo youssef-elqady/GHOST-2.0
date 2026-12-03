@@ -154,6 +154,29 @@ public sealed class PeopleDebtPaymentTests
         Assert.Equal(530m, (await verify.Shifts.SingleAsync()).ExpectedCash);
     }
 
+    /// <summary>
+    /// zz14 on the browser run: the same tap sent twice with the balance the window was showing. After the first tap the
+    /// remaining has moved, so the second one must be answered as the replay it is, not refused as a stale balance.
+    /// </summary>
+    [Fact]
+    public async Task A_repeated_tap_is_a_replay_even_though_the_balance_moved()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var key = await Setup(db);
+
+        var first = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-tap", ExpectedRemaining: 125m));
+        Assert.True(first.IsSuccess, first.Error);
+
+        var again = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-tap", ExpectedRemaining: 125m));
+        Assert.True(again.IsSuccess, again.Error);
+        Assert.True(again.Value!.Replay);
+        Assert.Equal(95m, again.Value.Remaining);
+
+        await using var verify = new GHOSTDbContext(options);
+        Assert.Equal(30m, (await verify.Set<ManualDebtSettlement>().ToListAsync()).Sum(s => s.Amount));
+    }
+
     [Fact]
     public async Task A_payment_carries_the_balance_it_was_shown_and_goes_through_when_it_still_matches()
     {

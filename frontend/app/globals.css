@@ -974,8 +974,10 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
    itself, and the cart column is exactly the space that is left, so the total and the pay button never fall below the
    fold at 1366x768 or 1280x720 (browser run, zzzt). */
 @media(min-width:981px){
-  .pos-page{height:calc(100dvh - 58px);display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-bottom:16px}
-  .pos-page .page-heading.compact{flex:0 0 auto;padding-top:18px;padding-bottom:14px}
+  .pos-page{height:calc(100dvh - 58px);display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-bottom:12px}
+  .pos-page .page-heading.compact{flex:0 0 auto;padding-top:10px;padding-bottom:8px}
+  .pos-page .page-heading .subheading{display:none}
+  .pos-page .pos-side{grid-template-rows:minmax(330px,1fr) auto}
   .pos-page .pos-layout{flex:1 1 auto;min-height:0;align-items:stretch}
   .pos-page .pos-products{overflow-y:auto;min-height:0;padding-inline-end:6px}
   .pos-page .pos-side{position:static;height:100%;max-height:100%}

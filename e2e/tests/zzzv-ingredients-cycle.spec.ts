@@ -65,19 +65,16 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     await settle(page)
     await page.screenshot({ path: 'test-results/cycle-1-ingredient-in-catalog.png', fullPage: true })
 
-    // Stage 2: its stock after the delivery, read off the product's own drawer.
+    // Stage 2: its stock after the delivery, read on the ingredients page (raw materials left the products list).
     const openIngredient = async () => {
-      await page.goto('/admin/products')
+      await page.goto('/admin/ingredients')
       await settle(page)
-      await page.getByPlaceholder(/بحث/).first().fill(ingredientName)
-      await settle(page)
-      const row = page.locator('article.calm-device-row', { hasText: ingredientName }).first()
-      await expect(row, 'the ingredient is on the products list, with its own stock').toBeVisible()
-      await row.getByRole('button', { name: 'تفاصيل' }).click()
-      await settle(page)
+      const row = page.getByTestId('ingredients-table').locator('tbody tr', { hasText: ingredientName }).first()
+      await expect(row, 'the ingredient is on the ingredients page, with its own stock').toBeVisible()
+      return row
     }
-    await openIngredient()
-    await expect(page.locator('.calm-detail-list').getByText('المخزون')).toBeVisible()
+    const ingRow = await openIngredient()
+    await expect(ingRow.locator('td').nth(3), 'the stock column shows the delivered kilos').toContainText('5')
     await page.screenshot({ path: 'test-results/cycle-2-stock-after-delivery.png', fullPage: true })
 
     // Stage 3: the drink's recipe, as the admin sees it.
