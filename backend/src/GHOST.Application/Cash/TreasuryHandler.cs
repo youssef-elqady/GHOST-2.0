@@ -33,6 +33,22 @@ public sealed record TreasuryPool(
 
 public sealed record CollectFromTreasuryCommand(Guid ActorUserId, decimal Amount, string? Reason, string? IdempotencyKey);
 
+/// <summary>A settlement (salary, supplier) paid out of the treasury pool. Same pool guard as an owner
+/// collection; while a shift is open the typed cash entry rides the drawer, after hours a draw part
+/// decreases the closed shift's remainder.</summary>
+public sealed record TreasurySettlementCommand(
+    Guid ActorUserId,
+    decimal Amount,
+    string Reason,
+    CashTransactionType CashType,
+    string? Category,
+    Guid? BeneficiaryUserId,
+    string SourceType,
+    Guid SourceId,
+    string? IdempotencyKey);
+
+public sealed record TreasurySettlementSnapshot(Guid DrawId, Guid? CashTransactionId, Guid? ShiftId);
+
 public sealed record TreasuryCollectionSnapshot(Guid DrawId, decimal Amount, decimal PoolAfter);
 
 /// <summary>
@@ -73,6 +89,83 @@ public sealed class TreasuryHandler
         return Result<TreasuryPool>.Success(new TreasuryPool(
             left, null, 0m,
             new[] { new UncollectedClosedShift(closed.ShiftId, closed.ActualCash, closed.AlreadyCollected, left) }));
+    }
+
+    public async Task<Result<TreasurySettlementSnapshot>> SettleAsync(
+        TreasurySettlementCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.ActorUserId == Guid.Empty)
+            return Result<TreasurySettlementSnapshot>.Failure("The acting user is required.");
+        if (command.SourceId == Guid.Empty || string.IsNullOrWhiteSpace(command.SourceType))
+            return Result<TreasurySettlementSnapshot>.Failure("The settlement source is required.");
+
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : $"settle:{command.IdempotencyKey.Trim()}";
+        if (key is not null)
+        {
+            var existing = await _treasury.FindDrawByIdempotencyKeyAsync(key, cancellationToken);
+            if (existing is not null)
+            {
+                if (existing.Amount != command.Amount)
+                    return Result<TreasurySettlementSnapshot>.Failure("This idempotency key was already used for a different cash movement.");
+                return Result<TreasurySettlementSnapshot>.Success(new TreasurySettlementSnapshot(existing.Id, null, null));
+            }
+        }
+
+        TreasuryDraw draw;
+        try
+        {
+            draw = TreasuryDraw.Create(command.ActorUserId, command.Amount, command.Reason, key);
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<TreasurySettlementSnapshot>.Failure(exception.Message);
+        }
+
+        var pool = await GetPoolAsync(cancellationToken);
+        if (!pool.IsSuccess)
+            return Result<TreasurySettlementSnapshot>.Failure(pool.Error!);
+        if (command.Amount > pool.Value!.PoolTotal)
+            return Result<TreasurySettlementSnapshot>.Failure("The treasury does not hold enough cash for this payment.");
+
+        try
+        {
+            Guid? cashId = null;
+            Guid? shiftId = null;
+            if (pool.Value.OpenShiftId is { } openId)
+            {
+                var shift = await _shifts.GetWithCashAsync(openId, cancellationToken);
+                if (shift is null)
+                    return Result<TreasurySettlementSnapshot>.Failure("Shift was not found.");
+
+                var movement = shift.RecordCash(
+                    command.CashType, CashDirection.Out, command.Amount,
+                    command.ActorUserId, draw.Reason, command.Category,
+                    beneficiaryUserId: command.BeneficiaryUserId,
+                    sourceType: command.SourceType, sourceId: command.SourceId,
+                    idempotencyKey: key is null ? null : $"{key}:cash");
+                cashId = movement.Id;
+                shiftId = shift.Id;
+                draw.AddPart(shift.Id, command.Amount, shiftWasOpen: true);
+            }
+            else
+            {
+                var closed = pool.Value.UncollectedClosedShifts[0];
+                draw.AddPart(closed.ShiftId, command.Amount, shiftWasOpen: false);
+            }
+
+            await _treasury.AddDrawAsync(draw, cancellationToken);
+            _auditTrail.Record(
+                command.ActorUserId, "Treasury.Settled", "TreasuryDraw", draw.Id.ToString(),
+                JsonSerializer.Serialize(new { amount = draw.Amount, reason = draw.Reason, cashType = command.CashType.ToString(), sourceType = command.SourceType, sourceId = command.SourceId, parts = draw.Parts.Select(p => new { p.ShiftId, p.Amount, p.ShiftWasOpen }) }));
+            // The caller saves: the settlement and its business row (expense / supplier payment) commit atomically.
+
+            return Result<TreasurySettlementSnapshot>.Success(new TreasurySettlementSnapshot(draw.Id, cashId, shiftId));
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<TreasurySettlementSnapshot>.Failure(exception.Message);
+        }
     }
 
     public async Task<Result<TreasuryCollectionSnapshot>> CollectAsync(

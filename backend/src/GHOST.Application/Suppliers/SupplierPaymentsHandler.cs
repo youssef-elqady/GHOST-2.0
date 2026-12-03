@@ -40,13 +40,15 @@ public sealed class SupplierPaymentsHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
+    private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
 
-    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
+    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null, GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _treasury = treasury;
     }
 
     public async Task<Result<SupplierPaymentSnapshot>> RecordAsync(
@@ -93,7 +95,20 @@ public sealed class SupplierPaymentsHandler
         }
 
         Guid? cashId = null;
-        if (shift is not null)
+        if (payment.Source == MoneySource.Treasury)
+        {
+            if (_treasury is null)
+                return Result<SupplierPaymentSnapshot>.Failure("Treasury payments are not available in this setup.");
+            var settlement = await _treasury.SettleAsync(new GHOST.Application.Cash.TreasurySettlementCommand(
+                command.ActorUserId, payment.Amount, $"تسوية: دفعة للمورد {payment.SupplierName}",
+                CashTransactionType.SupplierPayment, payment.SupplierName, null,
+                nameof(SupplierPayment), payment.Id, payment.IdempotencyKey ?? $"supplier-payment:{payment.Id}"),
+                cancellationToken);
+            if (!settlement.IsSuccess)
+                return Result<SupplierPaymentSnapshot>.Failure(settlement.Error!);
+            cashId = settlement.Value!.CashTransactionId;
+        }
+        else if (shift is not null)
         {
             try
             {

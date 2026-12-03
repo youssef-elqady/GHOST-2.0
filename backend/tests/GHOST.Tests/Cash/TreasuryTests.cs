@@ -92,6 +92,88 @@ public sealed class TreasuryTests
     }
 
     [Fact]
+    public async Task Settle_MidShift_WritesTypedCashOnTheOpenShift()
+    {
+        var open = OpenShift(500m);
+        var (handler, draws, audit) = Sut(open);
+        var sourceId = Guid.NewGuid();
+
+        var result = await handler.SettleAsync(new TreasurySettlementCommand(
+            Admin, 200m, "تسوية: دفع مورد",
+            CashTransactionType.SupplierPayment, null, null,
+            "SupplierPayment", sourceId, "k1"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(300m, open.ExpectedCash);
+        var entry = open.CashTransactions.Last();
+        Assert.Equal(CashTransactionType.SupplierPayment, entry.Type);
+        Assert.Equal(CashDirection.Out, entry.Direction);
+        Assert.Equal(200m, entry.Amount);
+        Assert.Equal(sourceId, entry.SourceId);
+        Assert.Equal(entry.Id, result.Value!.CashTransactionId);
+        Assert.Equal(open.Id, result.Value.ShiftId);
+        var draw = Assert.Single(draws.Added);
+        Assert.Equal("تسوية: دفع مورد", draw.Reason);
+        Assert.True(Assert.Single(draw.Parts).ShiftWasOpen);
+        Assert.Contains(audit.Entries, e => e.Action == "Treasury.Settled" && e.Actor == Admin);
+    }
+
+    [Fact]
+    public async Task Settle_AfterHours_PartsAgainstLatestClosedShiftWithoutTouchingCash()
+    {
+        var (handler, draws, _) = Sut();
+        var closedId = Guid.NewGuid();
+        draws.LatestClosed = new ClosedShiftCashSnapshot(closedId, 800m, DateTimeOffset.UtcNow, 300m);
+
+        var result = await handler.SettleAsync(new TreasurySettlementCommand(
+            Admin, 400m, "تسوية: مرتب",
+            CashTransactionType.Expense, "مرتبات", Guid.NewGuid(),
+            "ExpenseEntry", Guid.NewGuid(), null));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Null(result.Value!.CashTransactionId);
+        Assert.Null(result.Value.ShiftId);
+        var draw = Assert.Single(draws.Added);
+        var part = Assert.Single(draw.Parts);
+        Assert.Equal(closedId, part.ShiftId);
+        Assert.False(part.ShiftWasOpen);
+    }
+
+    [Fact]
+    public async Task Settle_RefusesWhenPoolIsShort_AndSavesNothing()
+    {
+        var (handler, draws, _) = Sut();
+        draws.LatestClosed = new ClosedShiftCashSnapshot(Guid.NewGuid(), 800m, DateTimeOffset.UtcNow, 700m);
+
+        var result = await handler.SettleAsync(new TreasurySettlementCommand(
+            Admin, 200m, "تسوية", CashTransactionType.Expense, null, null, "ExpenseEntry", Guid.NewGuid(), null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("does not hold enough", result.Error);
+        Assert.Empty(draws.Added);
+    }
+
+    [Fact]
+    public async Task Settle_SameIdempotencyKey_ReturnsOriginalDrawWithoutPayingTwice()
+    {
+        var open = OpenShift(500m);
+        var (handler, draws, _) = Sut(open);
+        var sourceId = Guid.NewGuid();
+
+        var first = await handler.SettleAsync(new TreasurySettlementCommand(
+            Admin, 200m, "تسوية: مرتب", CashTransactionType.Expense, "مرتبات", null, "ExpenseEntry", sourceId, "dup"));
+        var second = await handler.SettleAsync(new TreasurySettlementCommand(
+            Admin, 200m, "تسوية: مرتب", CashTransactionType.Expense, "مرتبات", null, "ExpenseEntry", sourceId, "dup"));
+
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.True(second.IsSuccess, second.Error);
+        Assert.Equal(first.Value!.DrawId, second.Value!.DrawId);
+        Assert.Equal(300m, open.ExpectedCash);
+        Assert.Single(draws.Added);
+        Assert.Equal(2, open.CashTransactions.Count); // opening + one settlement only
+    }
+
+    [Fact]
     public async Task Pool_WhenNothingOpen_IsLatestClosedCashMinusCollections()
     {
         var (handler, draws, _) = Sut();

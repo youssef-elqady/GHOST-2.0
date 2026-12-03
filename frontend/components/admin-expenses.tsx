@@ -170,8 +170,9 @@ export function AdminExpenses({ token, digits }: Props) {
           </label>
           <label>مصدر الدفع
             <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as MoneySource })}>
-              <option value="Outside">من برة الخزينة</option>
-              <option value="Drawer">من الخزينة</option>
+              <option value="Outside">من برة (جيب المالك / بنك)</option>
+              <option value="Drawer">من درج الشيفت المفتوح</option>
+              <option value="Treasury">من الخزنة المحصّلة</option>
             </select>
           </label>
           <label>الموظف (للمرتبات والسلف)
@@ -200,7 +201,7 @@ export function AdminExpenses({ token, digits }: Props) {
                 <td>{new Date(row.paidAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
                 <td><strong>{row.category}</strong></td>
                 <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
-                <td>{row.source === 'Drawer' ? 'من الخزينة' : 'من برة'}</td>
+                <td>{row.source === 'Drawer' ? 'من الدرج' : row.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
                 <td>{row.staffName ?? '—'}</td>
                 <td>{row.note ?? '—'}</td>
                 <td>{row.isReversal ? 'عكس' : (

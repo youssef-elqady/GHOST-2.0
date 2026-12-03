@@ -27,7 +27,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
   const active = name ?? pickedName
   const [amount, setAmount] = useState('')
   const [paidOn, setPaidOn] = useState(() => dayInput(new Date()))
-  const [source, setSource] = useState<'Drawer' | 'Outside'>('Drawer')
+  const [source, setSource] = useState<'Drawer' | 'Outside' | 'Treasury'>('Drawer')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -127,9 +127,10 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
       <form className="admin-table-tools no-print" onSubmit={submit} aria-label="تسجيل سداد لمورد">
         <label className="admin-filter">المبلغ (ج.م) <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="مبلغ السداد" /></label>
         <label className="admin-filter">التاريخ <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} aria-label="تاريخ السداد" /></label>
-        <label className="admin-filter">من أين <select value={source} onChange={(e) => setSource(e.target.value === 'Outside' ? 'Outside' : 'Drawer')} aria-label="مصدر السداد">
-          <option value="Drawer">من الدرج</option>
-          <option value="Outside">من خارج الدرج</option>
+        <label className="admin-filter">من أين <select value={source} onChange={(e) => setSource(e.target.value === 'Outside' ? 'Outside' : e.target.value === 'Treasury' ? 'Treasury' : 'Drawer')} aria-label="مصدر السداد">
+          <option value="Drawer">من درج الشيفت المفتوح</option>
+          <option value="Outside">من برة (جيب المالك / بنك)</option>
+          <option value="Treasury">من الخزنة المحصّلة</option>
         </select></label>
         <label className="admin-filter">ملاحظة <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السداد" placeholder="اختياري" /></label>
         <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'جارٍ الحفظ' : 'تسجيل السداد'}</button>
@@ -146,7 +147,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
           <tbody>{acct.payments.map((p) => <tr key={p.id} data-testid="supplier-payment-row">
             <td>{when(p.paidAt, timezone)}</td>
             <td className="admin-mono">{m(p.amount)}</td>
-            <td>{p.isReversal ? 'عكس' : p.source === 'Drawer' ? 'من الدرج' : 'من خارج الدرج'}</td>
+            <td>{p.isReversal ? 'عكس' : p.source === 'Drawer' ? 'من الدرج' : p.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
             <td>{p.note || '—'}</td>
             <td>{p.createdByName || '—'}</td>
             <td>{p.isReversal ? '—' : reverseId === p.id

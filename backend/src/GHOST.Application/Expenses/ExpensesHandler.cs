@@ -38,13 +38,15 @@ public sealed class ExpensesHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
+    private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
 
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null)
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null, GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _treasury = treasury;
     }
 
     public async Task<Result<ExpenseEntrySnapshot>> RecordAsync(
@@ -86,7 +88,22 @@ public sealed class ExpensesHandler
                 note: command.Note,
                 idempotencyKey: command.IdempotencyKey);
 
-            if (shift is not null)
+            if (entry.Source == MoneySource.Treasury)
+            {
+                if (_treasury is null)
+                    return Result<ExpenseEntrySnapshot>.Failure("Treasury payments are not available in this setup.");
+                var settlement = await _treasury.SettleAsync(new GHOST.Application.Cash.TreasurySettlementCommand(
+                    command.ActorUserId, entry.Amount, $"تسوية: {entry.Category}",
+                    CashTransactionType.Expense, entry.Category, entry.StaffUserId,
+                    nameof(ExpenseEntry), entry.Id, entry.IdempotencyKey ?? $"expense-entry:{entry.Id}"),
+                    cancellationToken);
+                if (!settlement.IsSuccess)
+                    return Result<ExpenseEntrySnapshot>.Failure(settlement.Error!);
+                cashId = settlement.Value!.CashTransactionId;
+                if (cashId is { } settleCashId)
+                    entry.AttachCashTransaction(settleCashId);
+            }
+            else if (shift is not null)
             {
                 var movement = shift.RecordCash(
                     CashTransactionType.Expense,

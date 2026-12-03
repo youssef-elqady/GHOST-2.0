@@ -3,7 +3,7 @@ import { apiRequest } from '@/lib/ghost-api'
 
 /** Expenses under a named heading and staff salaries (GET/POST /api/expenses, /api/salaries). Admin only. */
 
-export type MoneySource = 'Drawer' | 'Outside'
+export type MoneySource = 'Drawer' | 'Outside' | 'Treasury'
 
 export type ExpenseRow = {
   id: string

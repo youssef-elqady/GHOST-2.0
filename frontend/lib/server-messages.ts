@@ -16,6 +16,8 @@ const RULES: [RegExp, string][] = [
   [/^The debt was not found/, 'الدين غير موجود.'],
   [/^The note cannot exceed/, 'الملاحظة طويلة جدًا.'],
   [/^The treasury does not hold enough cash/, 'الخزنة لا تحتوي على هذا المبلغ.'],
+  [/^Treasury payments are not available/, 'الدفع من الخزنة غير متاح حاليًا.'],
+  [/^The settlement source is required/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
   [/^The collecting user is required/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^Collected amount must be greater than zero/, 'المبلغ يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],

@@ -140,7 +140,7 @@ export type SupplierPaymentRow = {
   id: string
   paidAt: string
   amount: number
-  source: 'Drawer' | 'Outside'
+  source: 'Drawer' | 'Outside' | 'Treasury'
   shiftId: string | null
   receiptId: string | null
   note: string | null
@@ -160,7 +160,7 @@ export function getSupplierAccount(token: string, name: string) {
 
 export function recordSupplierPayment(
   token: string,
-  input: { supplierName: string; amount: number; paidAt: string; source: 'Drawer' | 'Outside'; note?: string | null },
+  input: { supplierName: string; amount: number; paidAt: string; source: 'Drawer' | 'Outside' | 'Treasury'; note?: string | null },
 ) {
   return withAttemptKey('supplier-payment', input, (key) => apiRequest<{ paymentId: string; supplierName: string; amount: number; supplierBalanceAfter: number }>(
     '/api/supplier-payments',
