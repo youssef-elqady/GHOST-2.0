@@ -119,7 +119,7 @@ public sealed class BusinessDayVenueClockApiTests : IClassFixture<RefundApiFacto
             var dayId = (await Json(ensured)).GetProperty("businessDayId").GetGuid();
 
             var opened = await SendAsync(HttpMethod.Post, $"/api/business-days/{dayId}/shifts", staff.Token,
-                new { staffUserId = staff.User.Id, openingCash = 100m });
+                new { staffUserId = staff.User.Id, openingCash = 0m });
             Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
 
             // Half an hour later: 00:30 Cairo on March 11. The day must NOT roll over while its shift is open.

@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { parseMoney } from '@/lib/money'
 import { ChevronLeft, TriangleAlert, ClipboardCheck } from 'lucide-react'
 import { StaffDrawerWithdrawals } from '@/components/staff-drawer-withdrawals'
-import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
+import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, getExpectedOpening, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
+import { formatMoney as money } from '@/lib/money'
 
 const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -21,6 +22,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   const [closedShort, setClosedShort] = useState(false)
   const [closedDebt, setClosedDebt] = useState(false)
   const [deficitOnMe, setDeficitOnMe] = useState(false)
+  // What the drawer holds now (the last closed shift's counted cash). The next shift opens with exactly this.
+  const [drawerHolds, setDrawerHolds] = useState<number | null>(null)
 
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
@@ -34,8 +37,21 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     return () => { cancelled = true }
   }, [token, reloadKey])
 
+  useEffect(() => {
+    if (shift) return
+    let cancelled = false
+    getExpectedOpening(token).then((r) => { if (!cancelled) setDrawerHolds(r.amount) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [token, shift, reloadKey])
+
   const amount = parseMoney(cash)
   const validAmount = cash.trim() !== '' && Number.isFinite(amount) && amount >= 0
+  // Owner's rule: the drawer holds what the previous shift closed with, so opening must match it exactly.
+  const openingMismatch = !shift && drawerHolds !== null && validAmount && amount !== drawerHolds
+    ? amount < drawerHolds
+      ? `الدرج فيه ${money(drawerHolds)} من الشيفت اللي قبله. افتح بنفس المبلغ.`
+      : `راجع اللي معاك في الدرج: الدرج فيه ${money(drawerHolds)}، أقل من اللي بتحاول تفتح بيه.`
+    : ''
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -81,7 +97,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
       {shift && <label className="modal-note"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /> عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين</label>}
-      <button type="submit" disabled={busy || !validAmount}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
+      {openingMismatch && <p className="admin-login-error" role="alert" data-testid="opening-cash-mismatch">{openingMismatch}</p>}
+      <button type="submit" disabled={busy || !validAmount || openingMismatch !== ''}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}
   </div>
 }

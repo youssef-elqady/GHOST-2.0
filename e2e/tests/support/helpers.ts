@@ -46,3 +46,20 @@ export async function settle(page: Page) {
   await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined)
   await page.waitForTimeout(300)
 }
+
+/**
+ * Opens the caller's shift with exactly the cash the drawer holds (the last closed shift's counted cash, 0 when none has
+ * closed). The owner's rule (3 Dec 2026) refuses any other number, so specs must not type their own.
+ */
+export async function openShiftWithDrawer(
+  request: import('@playwright/test').APIRequestContext,
+  headers: Record<string, string>,
+  adminHeaders: Record<string, string>,
+) {
+  if ((await request.get(`${API}/api/shifts/current`, { headers })).status() === 200) return
+  const expected = await (await request.get(`${API}/api/shifts/expected-opening`, { headers })).json() as { amount: number | null }
+  const day = await (await request.get(`${API}/api/business-days/current`, { headers })).json()
+  const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: adminHeaders })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
+  const opened = await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: expected.amount ?? 0 }, headers })
+  if (opened.status() >= 300) throw new Error(`opening the shift failed: ${opened.status()} ${await opened.text()}`)
+}

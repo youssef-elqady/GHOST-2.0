@@ -1,3 +1,4 @@
+import { openShiftWithDrawer } from './support/helpers'
 import { expect, test } from '@playwright/test'
 
 // NEW spec (v2). UNRUN: written without a compiler or a database. Real API, throwaway DB (CI only).
@@ -16,7 +17,7 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   if (cur.status() !== 200) {
     const day = await (await request.get(`${API}/api/business-days/current`, { headers: S })).json()
     const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: A })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
-    expect((await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: 500 }, headers: S })).status()).toBeLessThan(300)
+    await openShiftWithDrawer(request, S, A)
     cur = await request.get(`${API}/api/shifts/current`, { headers: S })
   }
   const shift = await cur.json()

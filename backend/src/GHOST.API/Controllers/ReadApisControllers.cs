@@ -46,11 +46,21 @@ public sealed class ShiftsController : ControllerBase
 {
     private readonly OperationsReadHandler _reads;
     private readonly GHOST.Application.Abstractions.CurrentUser.ICurrentUser _currentUser;
-    public ShiftsController(OperationsReadHandler reads, GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser)
+    private readonly GHOST.Application.Abstractions.Persistence.IShiftRepository _shifts;
+    public ShiftsController(OperationsReadHandler reads, GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser, GHOST.Application.Abstractions.Persistence.IShiftRepository shifts)
     {
         _reads = reads;
         _currentUser = currentUser;
+        _shifts = shifts;
     }
+
+    /// <summary>
+    /// What the drawer holds right now (the last closed shift's counted cash), so the person opening the next shift can be
+    /// told the real number. Null when no shift has ever closed. The owner asked for this number to be shown (3 Dec 2026).
+    /// </summary>
+    [HttpGet("expected-opening")]
+    public async Task<IActionResult> ExpectedOpening(CancellationToken ct) =>
+        Ok(new { amount = await _shifts.LastClosedActualCashAsync(ct) });
 
     /// <summary>Staff never see drawer money (opening balance, expected, counted, difference). Admin sees everything.</summary>
     private ReadResult<ShiftDto> ForCaller(ReadResult<ShiftDto> r) =>

@@ -18,17 +18,20 @@ public sealed class OpenShiftHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail? _audit;
     private readonly ICurrentUser? _currentUser;
+    private readonly IShiftRepository? _shifts;
 
     public OpenShiftHandler(
         IBusinessDayRepository businessDayRepository,
         IUnitOfWork unitOfWork,
         IAuditTrail? audit = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IShiftRepository? shifts = null)
     {
         _businessDayRepository = businessDayRepository;
         _unitOfWork = unitOfWork;
         _audit = audit;
         _currentUser = currentUser;
+        _shifts = shifts;
     }
 
     public async Task<Result<Guid>> HandleAsync(
@@ -43,6 +46,19 @@ public sealed class OpenShiftHandler
 
         if (businessDay is null)
             return Result<Guid>.Failure("Business day was not found.");
+
+        // Owner's rule (3 Dec 2026, 16:46): the drawer holds what the previous shift closed with, so the next shift opens
+        // with exactly that. Less means the drawer does not have it; more means opening with money that is not there.
+        if (_shifts is not null)
+        {
+            // No shift has ever closed: the owner's rule treats the drawer as 0, so the first shift opens at 0.
+            var previous = await _shifts.LastClosedActualCashAsync(cancellationToken) ?? 0m;
+            var expected = previous.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            if (command.OpeningCash < previous)
+                return Result<Guid>.Failure($"The drawer holds {expected} from the previous shift. Open with that amount.");
+            if (command.OpeningCash > previous)
+                return Result<Guid>.Failure($"The drawer holds less than that: it closed at {expected}. Recheck what is in the drawer.");
+        }
 
         try
         {

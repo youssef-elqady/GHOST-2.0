@@ -158,6 +158,8 @@ export function getCurrentBusinessDay(token: string) { return orNull(request<Api
 /** The venue's date on the one Cairo clock. Clients never compute the business date from their own clock or display time zone. */
 export function getVenueToday(token: string) { return request<{ date: string }>('/api/business-days/venue-today', undefined, token) }
 export function getCurrentShift(token: string) { return orNull(request<ApiShift>('/api/shifts/current', undefined, token)) }
+/** The cash the last closed shift closed with: what the drawer holds now. Null when no shift has ever closed. */
+export function getExpectedOpening(token: string) { return request<{ amount: number | null }>('/api/shifts/expected-opening', undefined, token) }
 export function openShift(token: string, businessDayId: string, staffUserId: string, openingCash: number) { return request<{ shiftId: string }>(`/api/business-days/${enc(businessDayId)}/shifts`, { method: 'POST', body: JSON.stringify({ staffUserId, openingCash }) }, token) }
 export function closeShift(token: string, businessDayId: string, shiftId: string, actualCash: number, closingReason?: string, deficitAsStaffDebt?: boolean) { return request<unknown>(`/api/business-days/${enc(businessDayId)}/shifts/${enc(shiftId)}/close`, { method: 'POST', body: JSON.stringify({ actualCash, closingReason, deficitAsStaffDebt: deficitAsStaffDebt === true }) }, token) }
 export type ApiDrawerWithdrawal = { id: string; type: 'Withdrawal' | 'Expense' | string; category: string | null; reason: string | null; amount: number; createdAt: string }

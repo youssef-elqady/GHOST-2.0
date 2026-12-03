@@ -1,5 +1,6 @@
 using GHOST.Application.Abstractions.Persistence;
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.Infrastructure.Persistence.Repositories;
@@ -41,6 +42,13 @@ public sealed class ShiftRepository : IShiftRepository
             .Take(2)
             .ToListAsync(cancellationToken);
     }
+
+    public Task<decimal?> LastClosedActualCashAsync(CancellationToken cancellationToken = default)
+        => _dbContext.Shifts.AsNoTracking()
+            .Where(s => s.Status == ShiftStatus.Closed && s.ActualCash != null)
+            .OrderByDescending(s => s.ClosedAt)
+            .Select(s => s.ActualCash)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public Task<Shift?> GetAsync(
         Guid shiftId,

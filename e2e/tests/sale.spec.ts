@@ -1,3 +1,4 @@
+import { openShiftWithDrawer } from './support/helpers'
 import { expect, test, type Page } from '@playwright/test'
 import { latinWords } from './support/helpers'
 
@@ -27,7 +28,7 @@ test('product, receipt, approval, cash sale, session, admin views', async ({ bro
   if (sh.status() === 404) {
     const day = await (await request.get(`${API}/api/business-days/current`, { headers: S })).json()
     const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: A })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
-    console.log('open shift', (await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: 500 }, headers: S })).status())
+    await openShiftWithDrawer(request, S, A)
     sh = await request.get(`${API}/api/shifts/current`, { headers: S })
   }
   const shift = await sh.json()

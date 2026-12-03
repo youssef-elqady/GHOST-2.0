@@ -1,3 +1,4 @@
+import { openShiftWithDrawer } from './support/helpers'
 import { expect, test, type Page } from '@playwright/test'
 
 // Decision (owner, reversing the earlier one): staff do NOT see drawer money. Expected cash, opening balance and the drawer
@@ -25,7 +26,7 @@ test('staff are blind to drawer cash; the admin sees it and it follows an expens
   if (cur.status() !== 200) {
     const day = await (await request.get(`${API}/api/business-days/current`, { headers: S })).json()
     const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: A })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
-    expect((await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: 500 }, headers: S })).status()).toBeLessThan(300)
+    await openShiftWithDrawer(request, S, A)
     cur = await request.get(`${API}/api/shifts/current`, { headers: S })
   }
   const shift = await cur.json()

@@ -78,6 +78,8 @@ const RULES: [RegExp, string][] = [
   [/^The payment is more than the remaining debt/, 'المبلغ أكبر من المتبقي من الدين.'],
   [/^The received amount can have at most two decimal places/, 'المبلغ المستلم يقبل خانتين عشريتين فقط.'],
   [/^Actual cash must have at most two decimals/, 'النقدية الفعلية تقبل خانتين عشريتين فقط.'],
+  [/^The drawer holds .* from the previous shift/, 'الدرج فيه مبلغ مختلف عن الشيفت اللي قبله. افتح بنفس المبلغ.'],
+  [/^The drawer holds less than that/, 'راجع اللي معاك في الدرج: المبلغ أقل من اللي بتحاول تفتح بيه.'],
   [/^The preparation steps cannot exceed/, 'طريقة التحضير طويلة جدًا.'],
   [/^The received amount cannot be negative/, 'المبلغ المستلم لا يمكن أن يكون أقل من صفر.'],
   [/^This debt is already settled/, 'هذا الدين مسدد بالكامل.'],
@@ -211,6 +213,10 @@ const RULES: [RegExp, string][] = [
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null
+  const drawerHolds = /^The drawer holds ([\d.]+) from the previous shift/.exec(message)
+  if (drawerHolds) return `الدرج فيه ${drawerHolds[1]} ج.م من الشيفت اللي قبله. افتح بنفس المبلغ.`
+  const drawerLess = /^The drawer holds less than that: it closed at ([\d.]+)/.exec(message)
+  if (drawerLess) return `راجع اللي معاك في الدرج: الدرج فيه ${drawerLess[1]} ج.م، أقل من اللي بتحاول تفتح بيه.`
   const short = /^Received amount is less than the invoice total\. Remaining: ([\d.]+)/.exec(message)
   if (short) return `لسه باقي ${short[1]} جنيه. اختر «دين» لتسجيل الباقي على العميل.`
   return RULES.find(([pattern]) => pattern.test(message))?.[1] ?? null
