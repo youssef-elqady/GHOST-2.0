@@ -1,0 +1,1 @@
+Passed!  - Failed:     0, Passed:   759, Skipped:     0, Total:   759, Duration: 9 s - GHOST.Tests.dll (net10.0)

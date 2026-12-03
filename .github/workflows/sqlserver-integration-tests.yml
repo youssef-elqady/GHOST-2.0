@@ -146,14 +146,14 @@ jobs:
           export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$IT_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_IT;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj --configuration Release --no-build \
-            --filter "FullyQualifiedName!~KnownDefect" --logger "trx;LogFileName=sqlserver.trx" --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-console.log
+            --filter "FullyQualifiedName!~KnownDefect" --logger "trx;LogFileName=sqlserver.trx" --logger "console;verbosity=detailed" --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-console.log
           exit "${PIPESTATUS[0]}"
 
       - name: Check that no SQL Server test was skipped
         if: always()
         run: |
           set -o pipefail
-          python3 scripts/ci/check_sql_results.py --trx-glob 'ci-out/trx/*.trx' --min-sql 34 --summary ci-out/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/check_sql_results.py --trx-glob 'ci-out/trx/*.trx' --min-sql 46 --summary ci-out/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run KNOWN DEFECT tests (none left after C1 and C2; kept for future findings; does not gate)
         if: always()
