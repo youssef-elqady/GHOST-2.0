@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { API, adminPage, openShiftWithDrawer, pw, settle } from './support/helpers'
+import { API, adminPage, openShiftWithDrawer, pw, settle, staffPage } from './support/helpers'
 
 // The owner's question of 3 Dec 22:39: does selling a drink really take its raw ingredients out of stock, and is the
 // whole cycle visible? This walks it in one run and leaves a screenshot at every stage:
@@ -41,6 +41,19 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
   })
   expect(receipt.status(), 'the delivery was recorded').toBeLessThan(300)
   expect(await stockOf(ing.id), 'the delivery put five kilos in the ingredient stock').toBe(5)
+
+  // Stage 0, where a delivery actually starts: the staff intake picker separates raw materials from ready products.
+  const staff = await staffPage(browser)
+  try {
+    await staff.page.getByRole('button', { name: /توريد المخزون/ }).first().click()
+    await settle(staff.page)
+    await staff.page.getByLabel('المنتج', { exact: true }).fill(ingredientName.slice(0, 8))
+    await settle(staff.page)
+    await expect(staff.page.getByTestId('intake-group-خامات'), 'the picker groups raw materials first').toBeVisible()
+    await staff.page.screenshot({ path: 'test-results/cycle-0-intake-groups.png', fullPage: true })
+  } finally {
+    await staff.ctx.close()
+  }
 
   const { ctx, page } = await adminPage(browser)
   try {
