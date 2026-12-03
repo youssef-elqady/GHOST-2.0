@@ -373,7 +373,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     </section>}
     </div>
     </div>
-    {cardFor && <ProductCardSheet token={token} product={cardFor} onClose={() => setCardFor(null)} />}
+    {cardFor && <ProductCardSheet token={token} product={cardFor} onClose={() => setCardFor(null)}
+      extras={products.filter((p) => p.status !== 'PendingPricing' && p.id !== cardFor.id && p.category === 'إضافات')}
+      onAddExtra={(extra) => { pickProduct(extra.id); setCardFor(null) }} />}
     {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : dueTotal)}</b></button>}
   </div>
 }

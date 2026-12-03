@@ -13,7 +13,7 @@ import { prepSteps } from '@/lib/prep-steps'
  * It exists so a cashier can answer "what is in this?" without asking the kitchen, and without ever seeing a cost or a
  * margin: the server only sends name, unit and quantity per ingredient. Nothing here can be edited or sold.
  */
-export function ProductCardSheet({ token, product, onClose }: { token: string; product: ApiProduct; onClose: () => void }) {
+export function ProductCardSheet({ token, product, onClose, extras = [], onAddExtra }: { token: string; product: ApiProduct; onClose: () => void; extras?: ApiProduct[]; onAddExtra?: (extra: ApiProduct) => void }) {
   const [card, setCard] = useState<ApiProductCard | null>(null)
   const [cups, setCups] = useState(1)
   const [error, setError] = useState('')
@@ -45,6 +45,14 @@ export function ProductCardSheet({ token, product, onClose }: { token: string; p
       {steps.length > 0 && <div className="product-card-prep" data-testid="product-card-prep"><h3><ChefHat size={15} /> طريقة التحضير</h3>
         <ol className="prep-steps" data-testid="prep-steps">{steps.map((step, i) => <li key={i}><span>{step}</span></li>)}</ol></div>}
     </>}
+    {extras.length > 0 && <div className="product-card-extras" data-testid="product-card-extras">
+      <h3>إضافات مع الكوب</h3>
+      <p className="ov-empty">كل إضافة بتبقى سطر لوحدها على نفس الفاتورة، وخاماتها بتنقص من المخزون.</p>
+      {extras.map((extra) => <div key={extra.id} className="invoice-row">
+        <strong>{extra.name}</strong><span className="admin-mono">{money(extra.salePrice)}</span>
+        <button type="button" className="secondary-button" disabled={!onAddExtra} data-testid={`add-extra-${extra.id}`} onClick={() => onAddExtra?.(extra)}>أضف للسلة</button>
+      </div>)}
+    </div>}
     <button type="button" className="primary-button" onClick={onClose}>تم</button>
   </StaffDialog>
 }
