@@ -30,7 +30,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_WithdrawalCategories_AspNetUsers_CreatedById",
                         column: x => x.CreatedById,
-                        principalTable: "AspNetUsers",
+                        principalTable: "Users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });

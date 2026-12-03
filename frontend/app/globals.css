@@ -993,3 +993,22 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
   .drawer-body{gap:10px;padding:12px 18px}
   .drawer-body h3{margin:4px 0 0;font-size:14px}
 }
+
+/* The owner's standing rule (3 Dec 23:44), for every screen: a panel, drawer, dialog or page uses the whole screen so
+   everything is visible at once, with no scrolling, at the venue's 1366x768. At that height the chrome gets compact
+   instead of the content getting cut. */
+@media(min-width:981px) and (max-height:820px){
+  .page-heading{padding:20px 32px 16px}
+  .page-heading h1{font-size:22px}
+  .inner-page{padding:0 32px 24px}
+  .notice-bar{margin:0 32px 16px}
+  .panel{padding:14px}
+  .admin-page-content{padding-top:12px}
+  .session-modal{max-height:none;overflow:visible;padding:16px 18px}
+  .modal-backdrop{padding:12px}
+  .modal-header h2{font-size:18px}
+  .mode-select{margin-top:14px}
+  .form-grid{margin-top:12px;gap:7px}
+  .modal-note{margin:10px 0;padding:8px}
+  .admin-data-table th,.admin-data-table td{padding-top:6px;padding-bottom:6px}
+}

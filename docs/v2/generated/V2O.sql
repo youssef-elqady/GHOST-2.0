@@ -10,7 +10,7 @@ BEGIN
         CreatedById uniqueidentifier NOT NULL,
         CreatedAt   datetimeoffset   NOT NULL,
         CONSTRAINT FK_WithdrawalCategories_AspNetUsers_CreatedById
-            FOREIGN KEY (CreatedById) REFERENCES dbo.AspNetUsers (Id)
+            FOREIGN KEY (CreatedById) REFERENCES dbo.Users (Id)
     );
 
     CREATE UNIQUE INDEX UX_WithdrawalCategories_Name ON dbo.WithdrawalCategories (Name);
