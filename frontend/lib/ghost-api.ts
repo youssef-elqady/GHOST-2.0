@@ -128,6 +128,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
 export function apiRequest<T>(path: string, init?: RequestInit, token?: string) { return request<T>(path, init, token) }
 export function login(username: string, password: string) { return request<AuthResponse | PasswordChangeRequired>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }) }
 export function changePassword(token: string, currentPassword: string, newPassword: string) { return request<AuthResponse>('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }, token) }
+export function getDiscountPolicy(token: string): Promise<{ staffDiscountAllowed: boolean; maxProductPercent: number; maxGamingPercent: number }> { return request('/api/sales/discount-policy', undefined, token) }
 export function getDevices(token?: string): Promise<ApiDevice[]> { return request('/api/devices', undefined, token) }
 export function seedDefaultDevices(token?: string): Promise<{ added: number; message: string }> { return request('/api/devices/seed-defaults', { method: 'POST' }, token) }
 export function createDevice(token: string, payload: { name: string; category: string; rates: RateInput[] }) { return request<{ deviceId: string }>('/api/devices', { method: 'POST', body: JSON.stringify(payload) }, token) }

@@ -29,6 +29,7 @@ const settingLabels: Record<string, [string, string]> = {
   'Sales:MaxProductDiscountPercent': ['أقصى خصم على المنتجات (%)', 'أكبر خصم يستطيع المدير منحه على منتجات الفاتورة.'],
   'Sales:MaxGamingDiscountPercent': ['أقصى خصم على وقت اللعب (%)', 'أكبر خصم يستطيع المدير منحه على وقت اللعب في الفاتورة.'],
   'Sales:AllowZeroTotalInvoice': ['السماح بفاتورة إجماليها صفر', '1 يسمح للمدير بخصم الفاتورة حتى يصبح إجماليها صفرًا. 0 (الافتراضي) يمنع ذلك.'],
+  'Sales:AllowStaffDiscount': ['السماح للموظف بالخصم', '1 يظهر للموظف خصم في الكاشير بحد أقصى نفس حدود المدير. 0 (الافتراضي) يجعل الخصم للمدير فقط.'],
 }
 
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {

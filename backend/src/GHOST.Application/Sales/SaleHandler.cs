@@ -15,6 +15,8 @@ public sealed record SaleLineInput(Guid ProductId, decimal Quantity);
 
 public sealed record DiscountRequest(DiscountType Type, decimal Value, string? Reason);
 
+public sealed record DiscountPolicyDto(bool StaffDiscountAllowed, decimal MaxProductPercent, decimal MaxGamingPercent);
+
 public sealed record CheckoutCommand(
     Guid ShiftId,
     Guid ActorUserId,
@@ -100,6 +102,12 @@ public sealed class SaleHandler
     }
 
     /// <summary>The Admin setting if it is stored and valid, otherwise the catalog default.</summary>
+    /// <summary>What the cashier screen needs to know before it offers a discount box (staff discount is Admin-toggled).</summary>
+    public async Task<DiscountPolicyDto> GetDiscountPolicyAsync(CancellationToken cancellationToken = default)
+        => new(await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) == 1m,
+               await ReadSettingAsync(SettingsCatalog.MaxProductDiscountPercent, cancellationToken),
+               await ReadSettingAsync(SettingsCatalog.MaxGamingDiscountPercent, cancellationToken));
+
     private async Task<decimal> ReadSettingAsync(string key, CancellationToken cancellationToken)
     {
         var definition = SettingsCatalog.Find(key)!;
@@ -161,7 +169,8 @@ public sealed class SaleHandler
         QuoteCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin)
+        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin
+            && await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) != 1m)
             return Result<SaleQuoteDto>.Failure("Only an Admin can apply a discount.");
 
         var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
@@ -315,7 +324,8 @@ public sealed class SaleHandler
             }
         }
 
-        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin)
+        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin
+            && await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) != 1m)
             return Result<SaleDto>.Failure("Only an Admin can apply a discount.");
 
         // The beneficiary / debtor is a person from the customers list. Prices are never taken from the request: a special

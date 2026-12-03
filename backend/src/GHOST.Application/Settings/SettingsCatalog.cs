@@ -33,6 +33,8 @@ public static class SettingsCatalog
     public const string MaxGamingDiscountPercent = "Sales:MaxGamingDiscountPercent";
     public const string AllowZeroTotalInvoice = "Sales:AllowZeroTotalInvoice";
 
+    public const string AllowStaffDiscount = "Sales:AllowStaffDiscount";
+
     private static readonly SettingDefinition[] Definitions =
     [
         new(CancelWindowSeconds, SettingKind.Integer, 0, 3600, 120,
@@ -54,7 +56,9 @@ public static class SettingsCatalog
         new(MaxGamingDiscountPercent, SettingKind.Integer, 1, 100, 50,
             "Largest discount, in percent of the gaming time (play hours) on an invoice, that any Admin can give."),
         new(AllowZeroTotalInvoice, SettingKind.Integer, 0, 1, 0,
-            "1 lets an Admin discount an invoice down to a zero total. 0 (default) refuses it.")
+            "1 lets an Admin discount an invoice down to a zero total. 0 (default) refuses it."),
+        new(AllowStaffDiscount, SettingKind.Integer, 0, 1, 0,
+            "1 lets Staff apply a discount, up to the same caps as an Admin. 0 (default) keeps discounts Admin-only.")
     ];
 
     public static IReadOnlyList<SettingDefinition> All => Definitions;

@@ -82,6 +82,16 @@ public sealed class SaleQuoteTests
         public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
     }
 
+    /// <summary>Stored settings rows only; anything absent falls back to the catalog default.</summary>
+    private sealed class Settings(params (string Key, string Value)[] rows) : ISettingsRepository
+    {
+        public Task<IReadOnlyList<SystemSetting>> ListAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SystemSetting>>(rows.Select(r => new SystemSetting(r.Key, r.Value, Admin, DateTimeOffset.UtcNow)).ToList());
+        public Task<SystemSetting?> GetAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(rows.Where(r => r.Key == key).Select(r => new SystemSetting(r.Key, r.Value, Admin, DateTimeOffset.UtcNow)).FirstOrDefault());
+        public Task AddAsync(SystemSetting setting, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
     private sealed class World
     {
         public Sales Sales = new(); public Products Products = new(); public OneShift Shifts = new();
@@ -89,14 +99,14 @@ public sealed class SaleQuoteTests
         public SaleHandler Handler;
         public Product Cola;
 
-        public World()
+        public World(ISettingsRepository? settings = null)
         {
             var day = new BusinessDay(new DateOnly(2026, 11, 30));
             Shifts.Shift = day.OpenShift(Staff, 100m);
             Cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, null, null, Items);
+            Handler = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, null, settings, Items);
         }
 
         public QuoteCommand Quote(bool admin = false, DiscountRequest? discount = null, Guid? sessionId = null, params SaleLineInput[] lines)
@@ -286,5 +296,103 @@ public sealed class SaleQuoteTests
         Assert.Empty(w.Sales.Rows);
         Assert.Equal(10m, w.Cola.StockQuantity);
         Assert.Empty(w.Audit.Actions);
+    }
+
+    // ---- Staff discount behind the Admin toggle (Sales:AllowStaffDiscount, OFF by default) ----
+
+    [Fact]
+    public async Task Staff_discount_is_refused_by_default_because_no_admin_enabled_it()
+    {
+        var w = new World();
+        var discount = new DiscountRequest(DiscountType.Percent, 10m, "goodwill");
+
+        var quote = await w.Handler.QuoteAsync(w.Quote(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+        var sale = await w.Handler.CheckoutCashAsync(w.Checkout(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+
+        Assert.False(quote.IsSuccess);
+        Assert.Equal("Only an Admin can apply a discount.", quote.Error);
+        Assert.False(sale.IsSuccess);
+        Assert.Equal("Only an Admin can apply a discount.", sale.Error);
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+        Assert.Equal(100m, w.Shifts.Shift.ExpectedCash);
+        Assert.Empty(w.Audit.Actions);
+    }
+
+    [Fact]
+    public async Task Staff_discount_works_up_to_the_admin_cap_once_the_admin_enables_it()
+    {
+        var w = new World(new Settings(("Sales:AllowStaffDiscount", "1")));
+        var discount = new DiscountRequest(DiscountType.Percent, 10m, "staff goodwill");
+
+        // 60 subtotal, 10% = 6 (exactly the Admin cap), total 54.
+        var quote = await w.Handler.QuoteAsync(w.Quote(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+        Assert.True(quote.IsSuccess, quote.Error);
+        Assert.Equal(6m, quote.Value!.DiscountAmount);
+        Assert.Equal(54m, quote.Value.Total);
+
+        var sale = await w.Handler.CheckoutCashAsync(w.Checkout(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+        Assert.True(sale.IsSuccess, sale.Error);
+        Assert.Equal(6m, sale.Value!.DiscountAmount);
+        Assert.Equal(54m, sale.Value.Total);
+        Assert.Equal(54m, sale.Value.PaidTotal);
+        Assert.Equal(Staff, sale.Value.CreatedById);
+
+        // Revenue is the cash actually collected: the drawer grows by 54, not 60.
+        Assert.Equal(154m, w.Shifts.Shift.ExpectedCash);
+        Assert.Single(w.Sales.Rows);
+        Assert.Contains("Sale.PaidWithDiscount", w.Audit.Actions);
+    }
+
+    [Fact]
+    public async Task Staff_discount_above_the_admin_cap_is_refused_even_when_the_toggle_is_on()
+    {
+        var w = new World(new Settings(("Sales:AllowStaffDiscount", "1")));
+
+        // 20% of 60 = 12, above the 10% Admin cap of 6.
+        var discount = new DiscountRequest(DiscountType.Percent, 20m, "too much");
+        var quote = await w.Handler.QuoteAsync(w.Quote(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+        var sale = await w.Handler.CheckoutCashAsync(w.Checkout(discount: discount, lines: new SaleLineInput(w.Cola.Id, 3)));
+
+        Assert.False(quote.IsSuccess);
+        Assert.Contains("above the maximum allowed", quote.Error);
+        Assert.False(sale.IsSuccess);
+        Assert.Contains("above the maximum allowed", sale.Error);
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(100m, w.Shifts.Shift.ExpectedCash);
+    }
+
+    [Fact]
+    public async Task Staff_discount_still_needs_a_reason_when_the_toggle_is_on()
+    {
+        var w = new World(new Settings(("Sales:AllowStaffDiscount", "1")));
+
+        var quote = await w.Handler.QuoteAsync(w.Quote(discount: new DiscountRequest(DiscountType.Fixed, 5m, "   "), lines: new SaleLineInput(w.Cola.Id, 1)));
+
+        Assert.False(quote.IsSuccess);
+        Assert.Equal("A discount reason is required.", quote.Error);
+    }
+
+    [Fact]
+    public async Task The_staff_toggle_does_not_change_what_an_admin_can_do()
+    {
+        // Stored value 0: Admin discounts are unaffected by the staff switch.
+        var w = new World(new Settings(("Sales:AllowStaffDiscount", "0")));
+        var sale = await w.Handler.CheckoutCashAsync(w.Checkout(admin: true, discount: new DiscountRequest(DiscountType.Percent, 10m, "promo"), lines: new SaleLineInput(w.Cola.Id, 3)));
+
+        Assert.True(sale.IsSuccess, sale.Error);
+        Assert.Equal(54m, sale.Value!.Total);
+    }
+
+    [Fact]
+    public async Task A_staff_toggle_value_outside_0_or_1_falls_back_to_off()
+    {
+        // A tampered or hand-written row (5 is outside the catalog range) must not unlock staff discounts.
+        var w = new World(new Settings(("Sales:AllowStaffDiscount", "5")));
+
+        var quote = await w.Handler.QuoteAsync(w.Quote(discount: new DiscountRequest(DiscountType.Fixed, 5m, "no"), lines: new SaleLineInput(w.Cola.Id, 1)));
+
+        Assert.False(quote.IsSuccess);
+        Assert.Equal("Only an Admin can apply a discount.", quote.Error);
     }
 }

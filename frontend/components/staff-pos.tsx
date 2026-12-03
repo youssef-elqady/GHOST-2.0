@@ -15,7 +15,7 @@ import { IconByKey } from '@/components/product-thumb'
 import { DEFAULT_CATEGORIES, tileKeyOf } from '@/lib/tiles'
 import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { PosCategoryTiles } from '@/components/pos-category-tiles'
-import { addSessionItem, removeSessionItem, checkout, quoteSale, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
@@ -74,6 +74,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
   const [discountValue, setDiscountValue] = useState('')
   const [discountReason, setDiscountReason] = useState('')
+  // Staff may discount only when an Admin turned it on in Settings; the server enforces the same rule and the cap.
+  const [staffDiscountAllowed, setStaffDiscountAllowed] = useState(false)
+  const [discountCap, setDiscountCap] = useState<{ products: number; gaming: number } | null>(null)
   const [printing, setPrinting] = useState(false)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
   const itemsSessionId = runningId || sessionId
@@ -110,6 +113,15 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     return () => { cancelled = true }
   }, [token])
 
+  useEffect(() => {
+    let cancelled = false
+    getDiscountPolicy(token)
+      .then((p) => { if (!cancelled) { setStaffDiscountAllowed(p.staffDiscountAllowed); setDiscountCap({ products: p.maxProductPercent, gaming: p.maxGamingPercent }) } })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [token])
+  const canDiscount = isAdmin || staffDiscountAllowed
+
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const lines = Object.entries(cart).map(([id, quantity]) => ({ product: byId.get(id)!, quantity })).filter((l) => l.product)
   // Cart ids whose product is no longer in the active list: shown explicitly and must be removed before selling.
@@ -125,7 +137,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     let cancelled = false
     const timer = setTimeout(() => {
       if (!shiftId || (lines.length === 0 && !sessionId)) { if (!cancelled) { setQuote(null); setQuoteError('') } ; return }
-      const discount = isAdmin && discountType !== 'None' && Number.isFinite(discountNumber) && discountNumber > 0 && discountReason.trim().length > 0
+      const discount = canDiscount && discountType !== 'None' && Number.isFinite(discountNumber) && discountNumber > 0 && discountReason.trim().length > 0
         ? { type: discountType, value: discountNumber, reason: discountReason.trim() }
         : undefined
       quoteSale(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), ...(sessionId ? { sessionId } : {}), ...(discount ? { discount } : {}), ...(special ? { specialPrice: true } : {}) })
@@ -230,7 +242,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
         return
       }
-      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(isAdmin && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
+      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(canDiscount && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       // Flag any difference between the preview and the server: full invoice total for a plain cash
       // sale; product portion (gaming time and discount excluded from both sides) otherwise.
@@ -304,10 +316,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     </section>
     {!runningId && <section className="panel pos-pay" aria-label="الدفع" data-testid="pos-pay">
       <div className="panel-heading"><div><h2>الدفع</h2></div></div>
-      {isAdmin && <div className="form-grid">
-        <label>الخصم (أدمن فقط)<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
+      {canDiscount && <div className="form-grid">
+        <label>{isAdmin ? 'الخصم (أدمن فقط)' : 'الخصم'}<select value={discountType} onChange={(e) => { setDiscountType(e.target.value as 'None' | 'Fixed' | 'Percent'); touchCheckout() }}><option value="None">بدون</option><option value="Fixed">مبلغ ثابت</option><option value="Percent">نسبة %</option></select></label>
         {discountType !== 'None' && <><label>القيمة<input inputMode="decimal" value={discountValue} onChange={(e) => { setDiscountValue(e.target.value); touchCheckout() }} /></label>
         <label>السبب (مطلوب)<input value={discountReason} onChange={(e) => { setDiscountReason(e.target.value); touchCheckout() }} /></label></>}
+        {!isAdmin && discountCap && <p className="ov-empty">أقصى خصم مسموح: {discountCap.products}% من المنتجات و{discountCap.gaming}% من وقت اللعب.</p>}
       </div>}
       {quote ? <p className="pos-total" data-testid="pos-server-total"><span>الإجمالي المستحق</span><b>{money(quote.total)}</b></p>
         : <p className="pos-total"><span>الإجمالي المبدئي</span><b>{money(dueTotal)}</b></p>}

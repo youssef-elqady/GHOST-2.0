@@ -31,6 +31,11 @@ public sealed class SalesController : ControllerBase
         _currentUser = currentUser;
     }
 
+    /// <summary>Discount box visibility for the cashier: Staff see it only when an Admin turned it on.</summary>
+    [HttpGet("discount-policy")]
+    public async Task<IActionResult> DiscountPolicy(CancellationToken cancellationToken)
+        => Ok(await _handler.GetDiscountPolicyAsync(cancellationToken));
+
     public sealed record CheckoutLine(Guid ProductId, decimal Quantity);
 
     public sealed record CheckoutDiscount(DiscountType Type, decimal Value, string? Reason);
