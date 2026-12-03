@@ -92,9 +92,12 @@ public sealed class InventoryHandler
     private readonly IAuditTrail _audit;
 
     private readonly IRejectionAudit? _rejections;
+    private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
-    public InventoryHandler(IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null)
+    public InventoryHandler(IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null,
+        GHOST.Application.Catalog.ICatalogStore? catalog = null)
     {
+        _catalog = catalog;
         _rejections = rejections;
         _products = products;
         _unitOfWork = unitOfWork;
@@ -349,8 +352,17 @@ public sealed class InventoryHandler
     public async Task<IReadOnlyList<ProductDto>> ListAsync(
         ProductStatus? status,
         string? search,
-        CancellationToken cancellationToken = default)
-        => (await _products.ListAsync(status, search, cancellationToken)).Select(ToDto).ToList();
+        CancellationToken cancellationToken = default,
+        bool receivableOnly = false)
+    {
+        var list = await _products.ListAsync(status, search, cancellationToken);
+        if (!receivableOnly) return list.Select(ToDto).ToList();
+        // What the intake screen may receive: everything except an item that is prepared from a recipe (a made drink).
+        if (_catalog is null) return list.Select(ToDto).ToList();
+        var recipes = await _catalog.GetRecipesAsync(list.Select(p => p.Id).ToList(), cancellationToken);
+        var made = recipes.Select(r => r.ProductId).ToHashSet();
+        return list.Where(p => !made.Contains(p.Id)).Select(ToDto).ToList();
+    }
 
     public async Task<Result<ProductDto>> GetByBarcodeAsync(
         string barcode,

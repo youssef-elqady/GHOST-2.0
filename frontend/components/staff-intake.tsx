@@ -23,6 +23,10 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [products, setProducts] = useState<ApiProduct[]>([])
   const [receipts, setReceipts] = useState<ApiReceipt[]>([])
   const [productId, setProductId] = useState('')
+  const [productQuery, setProductQuery] = useState('')
+  const [productOpen, setProductOpen] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const submitRef = useRef<HTMLButtonElement | null>(null)
   const [quantity, setQuantity] = useState('')
   const [unitCost, setUnitCost] = useState('')
   const costWarned = useRef<string | null>(null)
@@ -53,6 +57,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       setNp({ name: '', category: '', unit: 'قطعة', barcode: '' })
       setKey((k) => k + 1)
       setProductId(created.id)
+      setProductQuery(created.name)
+      setProductOpen(false)
       toast.success('تمت إضافة المنتج. اختر كميته وتكلفته أدناه. سعر البيع يحدده المدير قبل أن يمكن بيعه.')
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إضافة المنتج.'); setErrorDetails(rawErrorDetails(err)) }
     finally { setBusy(false) }
@@ -62,7 +68,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listAllProducts(token), listStockReceipts(token), getSupplierNames(token).catch(() => [] as string[])])
+    // Only what can really be received: a made drink (one with a recipe) is prepared in the shop, never delivered.
+    Promise.all([listAllProducts(token, undefined, true), listStockReceipts(token), getSupplierNames(token).catch(() => [] as string[])])
       .then(([p, r, names]) => { if (!cancelled) { setProducts(p.filter((x) => x.status !== 'Disabled')); setReceipts(r); setSupplierNames(names) } })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل البيانات.') })
     return () => { cancelled = true }
@@ -78,7 +85,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setError(''); setErrorDetails(undefined)
+    setError(''); setSubmitError(''); setErrorDetails(undefined)
     const q = parseMoney(quantity); const c = parseMoney(unitCost)
     if (!shiftId) { setError('افتح شيفت أولًا لتسجيل التوريد.'); return }
     if (!productId) { setError('اختر المنتج.'); return }
@@ -106,7 +113,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       window.scrollTo({ top: 0, behavior: 'smooth' })
       setQuantity(''); setUnitCost(''); setInvoiceRef(''); setNotes('')
       setKey((k) => k + 1)
-    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل التوريد.'); setErrorDetails(rawErrorDetails(err)) }
+    } catch (err) { const text = err instanceof Error ? err.message : 'تعذر تسجيل التوريد.'; setError(text); setSubmitError(text); setErrorDetails(rawErrorDetails(err)); submitRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
     finally { setBusy(false) }
   }
 
@@ -126,6 +133,10 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     finally { setBusy(false) }
   }
 
+  const norm = (t: string) => t.replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase()
+  const needle = norm(productQuery)
+  const matches = (needle === '' ? [] : products.filter((p) => norm(p.name).includes(needle))).slice(0, 8)
+
   return (
     <section className="panel" aria-label="توريد المخزون">
       <div className="panel-heading"><div><h2>توريد المخزون</h2><p>سجّل البضاعة المستلمة. لا يمكن تعديل أو حذف أي توريد، والتصحيح يتم بحركة مرتبطة بسبب.</p></div></div>
@@ -144,10 +155,26 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       </details>
       <form onSubmit={submit} className="intake-form">
         <h3 className="intake-title">تسجيل توريد</h3>
-        <label className="intake-wide">المنتج<select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="المنتج">
-          <option value="">اختر المنتج</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name} · الحالي {qty(p.stockQuantity)}{p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</option>)}
-        </select></label>
+        <div className="intake-wide intake-picker">
+          <label htmlFor="intake-product-search">المنتج</label>
+          {/* Searchable by name (Arabic-safe): the list is long, a plain dropdown meant scrolling past 200 items. */}
+          <input id="intake-product-search" aria-label="المنتج" role="combobox" aria-expanded={productOpen} aria-controls="intake-product-options"
+            placeholder="اكتب أول حروف اسم المنتج" value={productQuery} autoComplete="off"
+            onFocus={() => setProductOpen(true)}
+            onChange={(e) => { setProductQuery(e.target.value); setProductOpen(true); setProductId('') }} />
+          {productId && <p className="subheading" data-testid="intake-picked">{products.find((p) => p.id === productId)?.name} · الحالي {qty(products.find((p) => p.id === productId)?.stockQuantity ?? 0)}</p>}
+          {productOpen && (
+            <div className="intake-options" id="intake-product-options" role="listbox" aria-label="نتائج البحث">
+              {matches.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'اكتب اسم المنتج لتظهر النتائج.'}</p>}
+              {matches.map((p) => (
+                <button key={p.id} type="button" role="option" aria-selected={p.id === productId} data-testid="intake-option"
+                  onClick={() => { setProductId(p.id); setProductQuery(p.name); setProductOpen(false) }}>
+                  <span>{p.name}</span><small>الحالي {qty(p.stockQuantity)}{p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}</small>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
         <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
         <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option></select></label>
@@ -158,8 +185,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
         <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
         {(() => { const q = parseMoney(quantity); const c = parseMoney(unitCost); return q > 0 && c >= 0 ? <p className="subheading intake-wide" data-testid="intake-total">إجمالي التوريد: {qty(q)} × {money(c)} = <strong>{money(Math.round(q * c * 100) / 100)}</strong></p> : null })()}
-        <p className="subheading intake-wide">تكلفة التوريد لا تُخصم من الدرج. يراجعها الأدمن ويعتمدها.</p>
-        <button type="submit" className="primary-button intake-wide" disabled={busy || !shiftId}>تسجيل التوريد</button>
+        <p className="subheading intake-wide">التوريد يُسجَّل معتمدًا فورًا ويظهر في «آخر التوريدات». الآجل يُسجَّل على حساب المورد، والنقدي فقط يُخصم من الدرج.</p>
+        {submitError && <Alert variant="warning" className="intake-wide"><div>{submitError}<ErrorDetails text={errorDetails} /></div></Alert>}
+        <button ref={submitRef} type="submit" className="primary-button intake-wide" disabled={busy || !shiftId}>تسجيل التوريد</button>
         {!shiftId && <p className="subheading intake-wide" data-testid="intake-blocked">الزر غير متاح لأنه لا يوجد شيفت مفتوح.</p>}
       </form>
 

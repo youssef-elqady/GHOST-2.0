@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Catalog;
 using GHOST.Application.Common.Exceptions;
 using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
@@ -54,6 +55,7 @@ public sealed class StockReceiptHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
     private readonly IWriteTransaction _tx;
+    private readonly ICatalogStore? _catalog;
 
     public StockReceiptHandler(
         IStockReceiptRepository receipts,
@@ -61,8 +63,10 @@ public sealed class StockReceiptHandler
         IShiftRepository shifts,
         IUnitOfWork unitOfWork,
         IAuditTrail audit,
-        IWriteTransaction? writeTransaction = null)
+        IWriteTransaction? writeTransaction = null,
+        ICatalogStore? catalog = null)
     {
+        _catalog = catalog;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _receipts = receipts;
         _products = products;
@@ -140,6 +144,20 @@ public sealed class StockReceiptHandler
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<ReceiptDto>.Failure("A product on the receipt was not found.");
+
+        // A drink prepared from a recipe never arrives as stock: it is made in the shop from its ingredients, so receiving
+        // it would create stock that does not exist (owner's question on the intake screen, 3 Dec 2026).
+        if (_catalog is not null)
+        {
+            var recipes = await _catalog.GetRecipesAsync(ids, cancellationToken);
+            var madeIds = recipes.Select(r => r.ProductId).Distinct().ToList();
+            if (madeIds.Count > 0)
+            {
+                var made = madeIds.Select(id => products[id].Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                return Result<ReceiptDto>.Failure(
+                    $"A made item cannot be received into stock: {string.Join("، ", made)} is prepared from its recipe. Receive its ingredients instead.");
+            }
+        }
 
         try
         {

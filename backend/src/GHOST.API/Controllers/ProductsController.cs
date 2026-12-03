@@ -65,8 +65,9 @@ public sealed class ProductsController : ControllerBase
     public async Task<IActionResult> List(
         [FromQuery] ProductStatus? status,
         [FromQuery] string? search,
-        CancellationToken cancellationToken)
-        => Ok((await _handler.ListAsync(status, search, cancellationToken)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
+        [FromQuery] bool receivable = false,
+        CancellationToken cancellationToken = default)
+        => Ok((await _handler.ListAsync(status, search, cancellationToken, receivable)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
 
     /// <summary>
     /// What the staff card shows: how this drink is made and what goes into one serving.

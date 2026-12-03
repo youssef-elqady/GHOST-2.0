@@ -253,7 +253,13 @@ export function setWelcomeName(token: string, id: string, welcomeName: string) {
 export function createStaffUser(token: string, input: { userName: string; fullName: string; initialPassword: string; welcomeName?: string }) { return request<{ id: string }>('/api/users/staff', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function resetStaffPassword(token: string, id: string, newPassword: string) { return request<void>(`/api/users/${enc(id)}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }, token) }
 export function setStaffActive(token: string, id: string, active: boolean) { return request<void>(`/api/users/${enc(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }, token) }
-export function listAllProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products${search ? `?search=${enc(search)}` : ''}`, undefined, token) }
+export function listAllProducts(token: string, search?: string, receivable?: boolean) {
+  const q = new URLSearchParams()
+  if (search) q.set('search', search)
+  if (receivable) q.set('receivable', 'true')
+  const s = q.toString()
+  return request<ApiProduct[]>(`/api/products${s ? `?${s}` : ''}`, undefined, token)
+}
 export function createProduct(token: string, input: { name: string; barcode?: string; category: string; unit: string; salePrice?: number; minStock?: number; trackStock: boolean }) { return request<ApiProduct>('/api/products', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function setProductPrice(token: string, id: string, price: number, reason?: string) { return request<unknown>(`/api/products/${enc(id)}/price`, { method: 'PUT', body: JSON.stringify({ price, reason }) }, token) }
 export function setProductStaffPrice(token: string, id: string, staffPrice: number | null) { return request<unknown>(`/api/products/${enc(id)}/staff-price`, { method: 'PUT', body: JSON.stringify({ staffPrice }) }, token) }
