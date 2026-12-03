@@ -433,6 +433,7 @@ body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-in
   .invoice-table th{border:0;border-bottom:1px solid #000;padding:3px 2px;text-align:right;font-size:11px;color:#000;font-weight:600}
   .invoice-table td{border:0;border-bottom:1px solid #000;padding:4px 2px;text-align:right}
   .invoice-table th:not(:first-child),.invoice-table td:not(:first-child){text-align:left;white-space:nowrap}
+  .invoice-cheer{margin:8px 0 2px;text-align:center;font-size:13px;font-weight:700;color:#000;break-inside:avoid;page-break-inside:avoid}
   .invoice-due{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:8px 10px;border:2px solid #000;border-radius:6px;background:none;color:#000;font-size:17px;font-weight:700;break-inside:avoid;page-break-inside:avoid}
   .invoice-sheet::before{content:'';position:absolute;z-index:0;top:30mm;left:12mm;right:12mm;height:56mm;background:url('/brand/ghost-outline.svg') center/contain no-repeat;opacity:calc(.09 * var(--rcpt-mark,1));pointer-events:none}
 .invoice-sheet>*{position:relative;z-index:1}

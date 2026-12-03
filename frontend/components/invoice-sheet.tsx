@@ -1,6 +1,7 @@
 'use client'
 
-import { GhostMarkOutline } from '@/components/ghost-mark-outline'
+import { GhostMarkReceipt } from '@/components/ghost-mark-receipt'
+import { RECEIPT_CHEER } from '@/lib/receipt-copy'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 
@@ -22,7 +23,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
     <style>{'@media print{@page{size:80mm 297mm;margin:0}}'}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><GhostMarkOutline size={36} /></span>
+      <span className="invoice-mark" aria-hidden="true"><GhostMarkReceipt size={38} /></span>
       <strong>GHOST</strong>
       <span className="invoice-ar">جوست</span>
     </header>
@@ -56,6 +57,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
       <Row k="إجمالي المنتجات" v={`${num(productsTotal)} ج.م`} strong />
     </div>}
     {sale.discountAmount > 0 && <div className="invoice-block"><Row k="الخصم" v={`− ${num(sale.discountAmount)} ج.م`} /></div>}
+    {RECEIPT_CHEER && <p className="invoice-cheer" data-testid="invoice-cheer">{RECEIPT_CHEER}</p>}
     <div className="invoice-due"><span>المطلوب</span><b data-testid="invoice-total">{num(sale.total)} ج.م</b></div>
     <footer className="invoice-foot"><strong>شكرًا لاختياركم GHOST</strong><span>نسعد بخدمتكم دائمًا</span></footer>
   </section>
