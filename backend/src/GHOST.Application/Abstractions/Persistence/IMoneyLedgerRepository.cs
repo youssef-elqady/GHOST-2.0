@@ -21,6 +21,10 @@ public interface IMoneyLedgerRepository
 
     Task<ExpenseEntry?> GetExpenseAsync(Guid expenseId, CancellationToken cancellationToken = default);
 
+    /// <summary>The expense written for this cash movement, so a retry does not record it twice.</summary>
+    Task<ExpenseEntry?> ExpenseForCashTransactionAsync(Guid cashTransactionId, CancellationToken cancellationToken = default)
+        => Task.FromResult<ExpenseEntry?>(null);
+
     Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default);
 
     Task<bool> StaffExistsAsync(Guid userId, CancellationToken cancellationToken = default);

@@ -72,31 +72,90 @@ public sealed class ShiftCashHandler
 {
     private readonly IShiftRepository _shiftRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IMoneyLedgerRepository? _ledger;
 
-    public ShiftCashHandler(IShiftRepository shiftRepository, IUnitOfWork unitOfWork)
+    public ShiftCashHandler(IShiftRepository shiftRepository, IUnitOfWork unitOfWork, IMoneyLedgerRepository? ledger = null)
     {
         _shiftRepository = shiftRepository;
         _unitOfWork = unitOfWork;
+        _ledger = ledger;
     }
 
-    public Task<Result<CashMovementSnapshot>> RecordExpenseAsync(
+    public async Task<Result<CashMovementSnapshot>> RecordExpenseAsync(
         RecordExpenseCommand command,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(command.Category))
-            return Task.FromResult(Result<CashMovementSnapshot>.Failure("An expense category is required."));
+            return Result<CashMovementSnapshot>.Failure("An expense category is required.");
 
-        return RecordAsync(
-            command.ShiftId,
-            shift => shift.RecordCash(
+        // A purchase paid out of the drawer is two rows that must agree: the cash movement that lowers the expected cash,
+        // and an expense entry so the same money shows on the expenses page, can be reversed there, and joins the
+        // by-category breakdown. Both are written in one SaveChanges; the expense is linked to its cash row.
+        if (_ledger is null)
+        {
+            return await RecordAsync(
+                command.ShiftId,
+                shift => shift.RecordCash(
+                    CashTransactionType.Expense,
+                    CashDirection.Out,
+                    command.Amount,
+                    command.ActorUserId,
+                    command.Reason,
+                    command.Category,
+                    idempotencyKey: command.IdempotencyKey),
+                cancellationToken);
+        }
+
+        if (command.ShiftId == Guid.Empty)
+            return Result<CashMovementSnapshot>.Failure("ShiftId is required.");
+
+        var drawerShift = await _shiftRepository.GetWithCashAsync(command.ShiftId, cancellationToken);
+        if (drawerShift is null)
+            return Result<CashMovementSnapshot>.Failure("Shift was not found.");
+
+        try
+        {
+            var movement = drawerShift.RecordCash(
                 CashTransactionType.Expense,
                 CashDirection.Out,
                 command.Amount,
                 command.ActorUserId,
                 command.Reason,
                 command.Category,
-                idempotencyKey: command.IdempotencyKey),
-            cancellationToken);
+                idempotencyKey: command.IdempotencyKey);
+
+            // A retry with the same key returns the first cash row; the expense for it is written only once.
+            if (await _ledger.ExpenseForCashTransactionAsync(movement.Id, cancellationToken) is null)
+            {
+                var entry = ExpenseEntry.Record(
+                    command.Category,
+                    command.Amount,
+                    DateTimeOffset.UtcNow,
+                    MoneySource.Drawer,
+                    command.ActorUserId,
+                    shiftId: drawerShift.Id,
+                    note: command.Reason,
+                    cashTransactionId: movement.Id,
+                    idempotencyKey: $"shift-cash:{movement.Id}");
+                await _ledger.AddExpenseAsync(entry, cancellationToken);
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result<CashMovementSnapshot>.Success(new CashMovementSnapshot(
+                movement.Id,
+                movement.Type.ToString(),
+                movement.Amount,
+                drawerShift.ExpectedCash));
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<CashMovementSnapshot>.Failure(exception.Message);
+        }
+        catch (PersistenceConflictException exception)
+        {
+            return Result<CashMovementSnapshot>.Failure(exception.Message);
+        }
     }
 
     public Task<Result<CashMovementSnapshot>> RecordWithdrawalAsync(
