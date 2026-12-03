@@ -9,9 +9,11 @@ export function parseMoney(text: string): number {
   return Number(t)
 }
 
-const egpFormat = new Intl.NumberFormat('ar-EG-u-nu-latn')
+// Amounts are always shown with two decimals (his standing rule): 12.5 prints as 12.50, never 12.5.
+const egpFormat = new Intl.NumberFormat('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** One display format for amounts on staff screens: Western digits, Egyptian grouping, ج.م suffix. */
 export function formatMoney(value: number): string {
-  return `${egpFormat.format(value)} ج.م`
+  // Round first so a float artefact (12.499999999) never prints as 12.50 or 12.49 by accident.
+  return `${egpFormat.format(Math.round((Number.isFinite(value) ? value : 0) * 100) / 100)} ج.م`
 }

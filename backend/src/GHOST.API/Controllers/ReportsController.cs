@@ -25,7 +25,8 @@ public sealed class ReportsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var end = to ?? GhostClock.UtcNow;
-        var start = from ?? end.AddDays(-1);
+        // Default to the venue's own day on the Cairo clock, not a rolling 24 hours (audit finding A4).
+        var start = from ?? GHOST.Application.Common.VenueClock.DayStart(end);
 
         if (start >= end)
             return BadRequest(new { error = "'from' must be before 'to'." });
@@ -165,7 +166,7 @@ public sealed class ReportsController : ControllerBase
     private static bool IsCsv(string? format) => string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);
 
     private FileContentResult Csv(string name, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows)
-        => File(CsvWriter.Build(headers, rows), "text/csv; charset=utf-8", $"ghost-{name}-{DateTime.UtcNow:yyyyMMdd}.csv");
+        => File(CsvWriter.Build(headers, rows), "text/csv; charset=utf-8", $"ghost-{name}-{GhostClock.UtcNow:yyyyMMdd}.csv");
 
     private static bool TryRange(
         DateTimeOffset? from, DateTimeOffset? to, out DateTimeOffset start, out DateTimeOffset end, out string? error)

@@ -606,6 +606,13 @@ public sealed class SaleHandler
         if (sale is null)
             return Result<SaleDto>.Failure("Invoice was not found.");
 
+        // His rule (3 Dec 2026, 22:13): a refund is for products only, within five minutes of the sale, and that holds for
+        // every role including the Admin. Play time is never refundable, so an invoice carrying it cannot be refunded.
+        if (sale.Items.Any(i => i.ItemType.ToString() != nameof(SaleItemType.Product)))
+            return Result<SaleDto>.Failure("Only product invoices can be refunded. Play time is not refundable.");
+        if (GhostClock.UtcNow - (sale.PaidAt ?? sale.CreatedAt) > Sale.RefundWindow)
+            return Result<SaleDto>.Failure("The 5 minute refund window has passed. Ask the Admin to handle it as a manual correction.");
+
         // The server decides where the cash comes from: the shift that is open right now, whoever owns it (the venue
         // has one till and one open shift). The Admin is recorded as the approver. A shift id sent by the client is
         // only a check; it can never choose a different shift.

@@ -111,7 +111,7 @@ public sealed class StaffConsumption : BaseEntity
             UnitCost = original.UnitCost,
             Amount = original.Amount,
             Cost = original.Cost,
-            TakenAt = DateTimeOffset.UtcNow,
+            TakenAt = GhostClock.UtcNow,
             ShiftId = original.ShiftId,
             Note = string.IsNullOrWhiteSpace(reason) ? $"عكس استهلاك {original.Id}" : reason.Trim(),
             CreatedById = createdById,

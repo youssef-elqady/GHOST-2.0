@@ -3,6 +3,7 @@ using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Consumption;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GHOST.Domain.Common;
 
 namespace GHOST.API.Controllers;
 
@@ -56,7 +57,7 @@ public sealed class StaffConsumptionsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        var end = to ?? DateTimeOffset.UtcNow;
+        var end = to ?? GhostClock.UtcNow;
         var start = from ?? new DateTimeOffset(end.Year, end.Month, 1, 0, 0, 0, end.Offset);
         if (end <= start)
             return BadRequest(new { error = "The end of the range must be after its start." });

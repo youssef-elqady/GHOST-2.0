@@ -3,6 +3,7 @@ using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Workers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GHOST.Domain.Common;
 
 namespace GHOST.API.Controllers;
 
@@ -94,7 +95,7 @@ public sealed class WorkersController : ControllerBase
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> Balances([FromQuery] string? month, CancellationToken ct)
     {
-        var result = await _handler.BalancesAsync(month, DateTimeOffset.UtcNow, ct);
+        var result = await _handler.BalancesAsync(month, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -102,7 +103,7 @@ public sealed class WorkersController : ControllerBase
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> Entries(Guid workerId, [FromQuery] string? month, CancellationToken ct)
     {
-        var result = await _handler.ListForWorkerAsync(workerId, month, DateTimeOffset.UtcNow, ct);
+        var result = await _handler.ListForWorkerAsync(workerId, month, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

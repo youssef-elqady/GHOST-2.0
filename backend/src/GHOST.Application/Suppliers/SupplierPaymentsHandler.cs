@@ -2,6 +2,7 @@ using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
+using GHOST.Domain.Common;
 
 namespace GHOST.Application.Suppliers;
 
@@ -81,7 +82,7 @@ public sealed class SupplierPaymentsHandler
             payment = SupplierPayment.Record(
                 command.SupplierName,
                 command.Amount,
-                command.PaidAt == default ? DateTimeOffset.UtcNow : command.PaidAt,
+                command.PaidAt == default ? GhostClock.UtcNow : command.PaidAt,
                 command.Source,
                 command.ActorUserId,
                 shiftId: shift?.Id,

@@ -365,7 +365,10 @@ public sealed record DiscountInput(
     /// returned to stock add inventory back; others (for example spoiled goods) do not.
     /// </summary>
     /// <summary>How long after the sale a cashier may still take it back. Longer than this is an Admin decision.</summary>
-    public static readonly TimeSpan StaffRefundWindow = TimeSpan.FromMinutes(5);
+    /// <summary>His rule (3 Dec 2026, 22:13): a refund is products only and only within five minutes of the sale, for every role.</summary>
+    public static readonly TimeSpan RefundWindow = TimeSpan.FromMinutes(5);
+
+    public static readonly TimeSpan StaffRefundWindow = RefundWindow;
 
     /// <summary>
     /// The cashier quick refund: for an immediate mistake only. Own invoice, own open shift, products only, within 5 minutes of the sale.

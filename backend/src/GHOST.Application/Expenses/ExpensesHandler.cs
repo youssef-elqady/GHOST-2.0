@@ -3,6 +3,7 @@ using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
+using GHOST.Domain.Common;
 
 namespace GHOST.Application.Expenses;
 
@@ -81,7 +82,7 @@ public sealed class ExpensesHandler
             entry = ExpenseEntry.Record(
                 command.Category,
                 command.Amount,
-                command.PaidAt == default ? DateTimeOffset.UtcNow : command.PaidAt,
+                command.PaidAt == default ? GhostClock.UtcNow : command.PaidAt,
                 command.Source,
                 command.ActorUserId,
                 shiftId: shift?.Id,

@@ -4,6 +4,7 @@ using GHOST.Application.Expenses;
 using GHOST.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GHOST.Domain.Common;
 
 namespace GHOST.API.Controllers;
 
@@ -45,7 +46,7 @@ public sealed class ExpensesController : ControllerBase
         [FromQuery] DateTimeOffset? to,
         CancellationToken cancellationToken)
     {
-        var end = to ?? DateTimeOffset.UtcNow;
+        var end = to ?? GhostClock.UtcNow;
         var start = from ?? new DateTimeOffset(end.Year, end.Month, 1, 0, 0, 0, end.Offset);
         if (end <= start)
             return BadRequest(new { error = "The end of the range must be after its start." });
@@ -68,7 +69,7 @@ public sealed class ExpensesController : ControllerBase
                 actorId,
                 request.Category,
                 request.Amount,
-                request.PaidAt ?? DateTimeOffset.UtcNow,
+                request.PaidAt ?? GhostClock.UtcNow,
                 request.Source,
                 request.StaffUserId,
                 request.Note,

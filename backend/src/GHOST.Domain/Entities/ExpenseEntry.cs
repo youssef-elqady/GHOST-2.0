@@ -116,7 +116,7 @@ public sealed class ExpenseEntry : BaseEntity
         {
             Category = original.Category,
             Amount = original.Amount,
-            PaidAt = DateTimeOffset.UtcNow,
+            PaidAt = GhostClock.UtcNow,
             Source = original.Source,
             ShiftId = original.ShiftId,
             StaffUserId = original.StaffUserId,

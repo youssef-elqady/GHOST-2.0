@@ -91,24 +91,31 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
           <Button variant="secondary" size="sm" onClick={() => setSelectedId(s.id)}>تفاصيل</Button>
         </div>
       ))}
-      {selected && <Drawer title={`فاتورة ${selected.invoiceNumber}`} onClose={() => setSelectedId(null)}>
+      {selected && (() => {
+        // His rule (3 Dec 2026, 22:13): a refund is for products only and only within five minutes of the sale, for the Admin too.
+        const refundable = selected.items.every((i) => i.itemType === 'Product') && Date.now() - new Date(selected.createdAt).getTime() <= 5 * 60_000
+        const refundBlockedReason = selected.items.some((i) => i.itemType !== 'Product')
+          ? 'الفاتورة فيها وقت لعب، ووقت اللعب مش بيترجع. الاسترجاع للمنتجات بس.'
+          : 'عدّت ٥ دقايق على البيع، فمفيش استرجاع.'
+        return <Drawer title={`فاتورة ${selected.invoiceNumber}`} onClose={() => setSelectedId(null)}>
         {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
         <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}{selected.status === 'Paid' && (selected.debtAmount ?? 0) > 0 && <div data-testid="invoice-debt-line"><dt>عليها دين</dt><dd>{money(selected.debtAmount ?? 0)}</dd></div>}</dl>
         {selected.status === 'Paid' && <Button variant="secondary" disabled={printingId === selected.id} onClick={() => void reprint(selected)}>طباعة نسخة</Button>}
         <DrawerMore>
           <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>الكمية: {item.quantity}</p></li>)}</ul>
-          {isAdmin && selected.status === 'Paid' && <div className="calm-device-fields">
+          {isAdmin && selected.status === 'Paid' && !refundable && <p className="subheading" data-testid="refund-not-allowed">{refundBlockedReason}</p>}
+          {isAdmin && selected.status === 'Paid' && refundable && <div className="calm-device-fields">
             <label>سبب الاسترداد (إجباري)<input value={reasons[selected.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [selected.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" /></label>
             <label><input type="checkbox" checked={toStock[selected.id] === true} onChange={(e) => setToStock((p) => ({ ...p, [selected.id]: e.target.checked }))} /> تم استلام البضاعة فعليًا وهي صالحة للبيع، أرجعها للمخزون</label>
             <p className="subheading">الاسترداد للفاتورة كاملة وليس جزئيًا لكل منتج. الافتراضي: لا يرجع شيء للمخزون.</p>
             <Button variant="danger" disabled={busy === selected.id} onClick={() => void refund(selected)}>استرداد</Button>
           </div>}
-          {!isAdmin && selected.status === 'Paid' && selected.items.every((i) => i.itemType === 'Product') && Date.now() - new Date(selected.createdAt).getTime() <= 5 * 60_000 && <div className="calm-device-fields">
+          {!isAdmin && selected.status === 'Paid' && refundable && <div className="calm-device-fields">
             <label>سبب المرتجع (إجباري)<input value={reasons[selected.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [selected.id]: e.target.value }))} maxLength={300} aria-label="سبب المرتجع" /></label>
             <Button variant="danger" disabled={busy === selected.id} onClick={() => void refund(selected)}>مرتجع</Button>
           </div>}
         </DrawerMore>
-      </Drawer>}
+      </Drawer> })()}
       {printed && <InvoiceSheet sale={printed.sale} isCopy={printed.isCopy} gaming={printed.gaming} />}
     </section>
   )

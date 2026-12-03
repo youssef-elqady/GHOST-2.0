@@ -97,7 +97,7 @@ public sealed class SupplierPayment : BaseEntity
         {
             SupplierName = original.SupplierName,
             Amount = original.Amount,
-            PaidAt = DateTimeOffset.UtcNow,
+            PaidAt = GhostClock.UtcNow,
             Source = original.Source,
             ShiftId = shiftId ?? original.ShiftId,
             ReceiptId = original.ReceiptId,

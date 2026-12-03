@@ -3,6 +3,7 @@ using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.SpecialPrices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GHOST.Domain.Common;
 
 namespace GHOST.API.Controllers;
 
@@ -46,7 +47,7 @@ public sealed class SpecialPricesController : ControllerBase
     [HttpGet("uses")]
     public async Task<IActionResult> Uses([FromQuery] string? date, CancellationToken ct)
     {
-        var result = await _handler.UsesAsync(date, DateTimeOffset.UtcNow, ct);
+        var result = await _handler.UsesAsync(date, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 }

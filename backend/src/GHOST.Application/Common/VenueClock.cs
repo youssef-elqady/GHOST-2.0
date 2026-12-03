@@ -27,6 +27,17 @@ public static class VenueClock
     public static DateOnly Today(DateTimeOffset utcNow)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcNow, Zone).DateTime);
 
+    /// <summary>
+    /// The UTC instant at which the venue's calendar day began for a given moment. Used wherever a report or the
+    /// dashboard defaults to "today", so the default is the shop's own day on the Cairo clock and never a rolling 24 hours.
+    /// </summary>
+    public static DateTimeOffset DayStart(DateTimeOffset utcNow)
+    {
+        var local = LocalTime(utcNow);
+        var midnight = new DateTimeOffset(local.Year, local.Month, local.Day, 0, 0, 0, local.Offset);
+        return midnight.ToUniversalTime();
+    }
+
     /// <summary>The venue's wall-clock reading for a moment in time.</summary>
     public static DateTimeOffset LocalTime(DateTimeOffset utcNow)
         => TimeZoneInfo.ConvertTime(utcNow, Zone);

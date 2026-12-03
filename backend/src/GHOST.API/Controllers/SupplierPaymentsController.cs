@@ -4,6 +4,7 @@ using GHOST.Application.Suppliers;
 using GHOST.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GHOST.Domain.Common;
 
 namespace GHOST.API.Controllers;
 
@@ -62,7 +63,7 @@ public sealed class SupplierPaymentsController : ControllerBase
                 actorId,
                 request.SupplierName,
                 request.Amount,
-                request.PaidAt ?? DateTimeOffset.UtcNow,
+                request.PaidAt ?? GhostClock.UtcNow,
                 request.Source,
                 ShiftId: null,
                 request.ReceiptId,

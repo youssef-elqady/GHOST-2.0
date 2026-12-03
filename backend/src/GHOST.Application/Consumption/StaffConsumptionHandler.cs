@@ -3,6 +3,7 @@ using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
+using GHOST.Domain.Common;
 
 namespace GHOST.Application.Consumption;
 
@@ -106,7 +107,7 @@ public sealed class StaffConsumptionHandler
                 command.Quantity,
                 price,
                 unitCost,
-                command.TakenAt ?? DateTimeOffset.UtcNow,
+                command.TakenAt ?? GhostClock.UtcNow,
                 command.ActorUserId,
                 shiftId,
                 command.Note,

@@ -4,6 +4,7 @@ using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
+using GHOST.Domain.Common;
 
 namespace GHOST.Application.Cash;
 
@@ -130,7 +131,7 @@ public sealed class ShiftCashHandler
                 var entry = ExpenseEntry.Record(
                     command.Category,
                     command.Amount,
-                    DateTimeOffset.UtcNow,
+                    GhostClock.UtcNow,
                     MoneySource.Drawer,
                     command.ActorUserId,
                     shiftId: drawerShift.Id,
