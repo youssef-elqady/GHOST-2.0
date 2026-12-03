@@ -41,7 +41,7 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   expect(JSON.stringify(shortBody), 'no number in the refusal').not.toMatch(/\d/)
   expect((await request.get(`${API}/api/shifts/current`, { headers: S })).status(), 'shift still open').toBe(200)
 
-  // 3. Staff receipt with no supplier name: recorded on credit, drawer untouched, appears owed after the admin approves.
+  // 3. Staff receipt: recorded on credit, drawer untouched, owed on the supplier account at once (a receipt is written approved, 3 Dec 2026).
   const before = await expected()
   const pr = await request.post(`${API}/api/products`, { headers: S, data: { name: 'منتج توريد على الحساب', category: 'مشروبات', unit: 'قطعة', salePrice: 9, minStock: 0, trackStock: true } })
   expect(pr.status()).toBe(201)
@@ -54,12 +54,11 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   expect(await expected(), 'drawer untouched by a staff receipt').toBe(before)
   const bal0 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
   const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
-  const ap = await request.post(`${API}/api/stock-receipts/${receipt.id}/approve`, { headers: A })
-  expect(ap.status(), 'admin approves').toBeLessThan(300)
+  expect(receipt.status, 'a receipt is recorded approved').toBe('Approved')
   const bal1 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
   const owed1 = (bal1.items as { name: string; balance: number }[]).find((r) => r.name === 'مورد الحساب')?.balance ?? 0
-  expect(owed1 - owed0, 'approved staff receipt is owed on the supplier account').toBe(100)
-  expect(await expected(), 'still untouched after approval').toBe(before)
+  expect(owed1 - owed0, 'a staff receipt on credit is owed on the supplier account').toBe(100)
+  expect(await expected(), 'still untouched by a credit receipt').toBe(before)
 
   // UI: staff panel shows their own entries; the admin supplier page shows the owed row. Screenshots for review.
   const s = await staffPage(browser)

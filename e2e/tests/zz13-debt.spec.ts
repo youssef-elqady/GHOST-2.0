@@ -30,7 +30,8 @@ test('partial payment becomes a debt; the admin settles it later; staff never se
   const prod = await created.json()
   const rc = await request.post(`${API}/api/stock-receipts`, { headers: S, data: { shiftId: shift.id, supplierName: 'مورد اختبار', idempotencyKey: 'zz13-r-' + Date.now(), items: [{ productId: prod.id, quantity: 10, unitCost: 10 }] } })
   expect(rc.status()).toBeLessThan(300)
-  expect((await request.post(`${API}/api/stock-receipts/${(await rc.json()).id}/approve`, { headers: A })).status()).toBeLessThan(300)
+  // Receipts are recorded approved as they are written (3 Dec 2026): no separate approval step exists any more.
+  expect((await rc.json()).status, 'a receipt is recorded approved').toBe('Approved')
 
   // No customer name with a partial payment: refused, nothing sold
   const before = await cashOf()

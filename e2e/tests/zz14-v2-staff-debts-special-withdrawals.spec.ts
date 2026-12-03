@@ -32,7 +32,8 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   // Product with a special price (admin only)
   const prod = await (await request.post(`${API}/api/products`, { headers: A, data: { name: 'خاص ' + unique, category: 'مشروبات', unit: 'قطعة', salePrice: 100 } })).json()
   const rc = await request.post(`${API}/api/stock-receipts`, { headers: S, data: { shiftId: shift.id, supplierName: 'مورد', idempotencyKey: 'zz14-r-' + unique, items: [{ productId: prod.id, quantity: 10, unitCost: 10 }] } })
-  expect((await request.post(`${API}/api/stock-receipts/${(await rc.json()).id}/approve`, { headers: A })).status()).toBeLessThan(300)
+  // Receipts are recorded approved as they are written (3 Dec 2026): no separate approval step exists any more.
+  expect((await rc.json()).status, 'a receipt is recorded approved').toBe('Approved')
   expect((await request.get(`${API}/api/special-prices`, { headers: S })).status()).toBe(403)
   expect((await request.put(`${API}/api/special-prices/products/${prod.id}`, { headers: S, data: { specialPrice: 70 } })).status()).toBe(403)
   expect((await request.put(`${API}/api/special-prices/products/${prod.id}`, { headers: A, data: { specialPrice: 150 } })).status()).toBe(400) // above normal

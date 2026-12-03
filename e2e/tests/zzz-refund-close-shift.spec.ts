@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, API, pw, staffPage, visibleText, settle } from './support/helpers'
+import { adminPage, API, openShiftWithDrawer, pw, staffPage, visibleText, settle } from './support/helpers'
 
 // Runs last on the shared throwaway DB: admin refunds a paid invoice (cash comes out of the open shift), staff closes the shift
 // with the counted cash, and the admin sees the closed shift and the refund. Money rules are only observed here, never changed.
@@ -7,7 +7,11 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   test.setTimeout(180_000)
   const problems: string[] = []
   const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
-  const A = { Authorization: `Bearer ${await login('e2e_admin')}` }
+  const A = { Authorization: `Bearer ${await login('e2e_admin')}`, 'X-GHOST-Request': '1' }
+  const S = { Authorization: `Bearer ${await login('e2e_staff')}`, 'X-GHOST-Request': '1' }
+
+  // The specs before this one close the shift (zzc closes it to test the opening screen), and a refund needs an open one.
+  await openShiftWithDrawer(request, S, A)
 
   const sales = await (await request.get(`${API}/api/sales`, { headers: A })).json()
   const list = Array.isArray(sales) ? sales : sales.items

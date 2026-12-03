@@ -30,13 +30,14 @@ test('reversing a staff consumption restores stock and reversing a drawer paymen
     return ((list.items ?? list) as { id: string; stockQuantity: number }[]).find((p) => p.id === productId)!.stockQuantity
   }
 
-  // 10 units on credit from a new supplier, approved by the admin
+  // 10 units on credit from a new supplier, recorded by staff (the receipt is written approved)
   const rc = await request.post(`${API}/api/stock-receipts`, {
     headers: S, data: { shiftId, supplierName: supplier, invoiceReference: 'R-' + Date.now(), idempotencyKey: crypto.randomUUID(), onCredit: true, items: [{ productId, quantity: 10, unitCost: 5 }] },
   })
   expect(rc.status(), 'receipt').toBe(201)
   const receiptId = (await rc.json()).id as string
-  expect((await request.post(`${API}/api/stock-receipts/${receiptId}/approve`, { headers: A, data: {} })).status(), 'approve').toBeLessThan(300)
+  // Receipts are recorded, not queued (3 Dec 2026): the receipt is written approved, so there is nothing to approve after.
+  expect((await rc.json()).status, 'a receipt is recorded approved').toBe('Approved')
   expect(await stockOf()).toBe(10)
 
   // staff consumption: 3 taken, then reversed (S1)
