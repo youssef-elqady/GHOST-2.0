@@ -956,3 +956,17 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .product-card-prep h3 { color: var(--foreground); opacity: .85; }
 .product-card-prep p { color: var(--foreground); }
 .prep-steps li { color: var(--foreground); min-width: 0; word-break: break-word; }
+
+/* The cart is the working area, not a squeezed box (owner, 21:57): session on top, the lines in a roomy scroll region,
+   the total and the pay button always on screen, and no nested scrollbars. The column is exactly one screen tall. */
+.pos-side{position:sticky;top:12px;display:grid;grid-template-rows:minmax(260px,1fr) auto;gap:14px;height:calc(100vh - 24px);max-height:calc(100vh - 24px);overflow:visible}
+.pos-cart{position:static;display:flex;flex-direction:column;min-height:0;max-height:none;overflow:hidden}
+.pos-cart > .panel-heading,.pos-cart > .pos-session,.pos-cart > .pos-total{flex:0 0 auto}
+.pos-cart-lines{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:4px}
+.pos-pay{min-height:0;max-height:none;overflow:visible}
+@media(max-width:980px){
+  .pos-side{position:static;display:flex;max-height:none;overflow:visible}
+  .pos-cart{max-height:none}
+  .pos-cart-lines{max-height:none;overflow:visible}
+}
+.invoice-note{margin:2px 0 8px;font-size:11px;line-height:1.6;color:var(--muted)}

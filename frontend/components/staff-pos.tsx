@@ -332,6 +332,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
           {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
         </select></label>
+      <div className="pos-cart-lines" data-testid="pos-cart-lines">
       {runningId && <p className="modal-note" data-testid="running-session-note"><strong>تضيف الآن إلى جلسة جارية.</strong> كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p>}
       {itemsSessionId && itemsError && <p className="admin-login-error" role="alert" data-testid="session-items-error">تعذر تحميل منتجات هذه الجلسة. القائمة قد تكون ناقصة، أعد اختيار الجلسة قبل المتابعة.</p>}
       {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}
@@ -343,6 +344,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
       {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
+      </div>
       {runningId && <p className="pos-total" data-testid="running-session-live-total"><span>{liveQuote ? 'إجمالي الجلسة الآن (الوقت + المنتجات)' : 'إجمالي منتجات الجلسة'}</span><b>{money(liveQuote ? liveQuote.total : sessionItemsTotal)}</b></p>}
       {runningId && liveQuote && (liveQuote.gamingAmount ?? 0) > 0 && <p className="ov-empty" data-testid="running-session-gaming">منه وقت لعب {money(liveQuote.gamingAmount ?? 0)} حتى الآن · يُحدَّث تلقائيًا كل ٣٠ ثانية.</p>}
       {runningId && liveQuoteError && <p className="ov-empty" role="status">تعذر تحديث إجمالي الجلسة الآن. المعروض إجمالي المنتجات فقط.</p>}

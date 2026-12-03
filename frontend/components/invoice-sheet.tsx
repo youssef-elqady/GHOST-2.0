@@ -8,7 +8,7 @@ import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 const stamp = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
-const hhmm = (seconds: number) => { const m = Math.round(seconds / 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+import { mmss, playedSeconds } from '@/lib/duration'
 const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 
@@ -42,11 +42,12 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
         {g.deviceName && <Row k="الجهاز" v={g.deviceName} strong />}
         <Row k="بداية الوقت" v={clock(g.startedAt)} />
         <Row k="نهاية الوقت" v={g.endedAt ? clock(g.endedAt) : '—'} />
-        <Row k="المدة (ساعة:دقيقة)" v={hhmm(g.billableSeconds)} />
+        <Row k="المدة (دقيقة:ثانية)" v={mmss(playedSeconds(g))} />
         <Row k="نوع اللعب" v={MODE[g.playType] ?? g.playType} />
         <Row k="سعر الساعة" v={`${num(g.hourlyRate)} ج.م`} />
       </div>)}
       <Row k="إجمالي اللعب" v={`${num(playLine.lineTotal)} ج.م`} strong />
+      <p className="invoice-note" data-testid="invoice-play-rule">الوقت يُحسب بالثانية على سعر الساعة، ويُقرَّب إجمالي اللعب لأعلى جنيه.</p>
     </div>}
     {products.length > 0 && <div className="invoice-block" data-testid="invoice-products">
       <h3>المشروبات والمنتجات</h3>

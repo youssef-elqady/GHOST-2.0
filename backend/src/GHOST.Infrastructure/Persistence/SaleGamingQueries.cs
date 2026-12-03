@@ -22,9 +22,21 @@ public sealed class SaleGamingQueries : ISaleGamingQueries
         var names = await _db.Devices.AsNoTracking().Where(d => ids.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, ct);
         var segments = session.Segments.OrderBy(g => g.StartedAt).Select(g => new GamingSegmentDto(
             names.GetValueOrDefault(g.DeviceId, ""), g.PlayType.ToString(), g.AppliedHourlyRate,
-            g.StartedAt, g.EndedAt, (long)g.GetBillableDuration().TotalSeconds)).ToList();
+            g.StartedAt, g.EndedAt, BillableSeconds(g))).ToList();
         var started = segments.Count > 0 ? segments[0].StartedAt : session.CreatedAt;
         var ended = segments.Count > 0 && segments.All(g => g.EndedAt.HasValue) ? segments.Max(g => g.EndedAt) : null;
         return new SaleGamingDetailDto(session.Id, started, ended, segments.Sum(g => g.BillableSeconds), segments);
+    }
+
+    /// <summary>
+    /// The seconds a played segment really took. The domain figure is used when it is positive; otherwise the segment's
+    /// own start and end are used, so a receipt can never print a zero duration for time that was actually played and
+    /// charged (owner's receipt, 21:58: one minute played, 2.00 EGP charged, duration shown as 00:00).
+    /// </summary>
+    private static long BillableSeconds(GHOST.Domain.Entities.SessionSegment segment)
+    {
+        var billed = (long)segment.GetBillableDuration().TotalSeconds;
+        if (billed > 0 || segment.EndedAt is null) return billed;
+        return Math.Max(0, (long)(segment.EndedAt.Value - segment.StartedAt).TotalSeconds);
     }
 }

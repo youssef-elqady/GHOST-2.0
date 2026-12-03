@@ -29,7 +29,7 @@ export function ReceiptTestSheet() {
         <div className="invoice-row strong"><span>الجهاز</span><b>PS5 - 1</b></div>
         <div className="invoice-row"><span>بداية الوقت</span><b dir="ltr">08:00 PM</b></div>
         <div className="invoice-row"><span>نهاية الوقت</span><b dir="ltr">09:30 PM</b></div>
-        <div className="invoice-row"><span>المدة (ساعة:دقيقة)</span><b dir="ltr">01:30</b></div>
+        <div className="invoice-row"><span>المدة (دقيقة:ثانية)</span><b dir="ltr">01:30</b></div>
         <div className="invoice-row"><span>نوع اللعب</span><b>متعدد</b></div>
         <div className="invoice-row"><span>سعر الساعة</span><b dir="ltr">40.00 ج.م</b></div>
       </div>

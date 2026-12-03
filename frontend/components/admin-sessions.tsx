@@ -14,8 +14,9 @@ import { getDevices, getSession, listSessions, type ApiDevice, type ApiPaged, ty
 
 const PAGE_SIZE = 25
 const statusLabel = (s: string) => s === 'Active' ? 'نشطة' : s === 'Completed' ? 'مكتملة' : s === 'Cancelled' ? 'ملغاة' : '—'
-const minutesBetween = (a: string, b: string) => Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000))
-const durationLabel = (m: number, digits: DigitMode) => formatDigits(m >= 60 ? `${Math.floor(m / 60)} س ${m % 60} د` : `${m} د`, digits)
+const secondsBetween = (a: string, b: string) => Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 1000))
+/** A minute of play reads as a minute: seconds are kept so 40 s never shows as 0 د. */
+const durationLabel = (s: number, digits: DigitMode) => formatDigits(s >= 3600 ? `${Math.floor(s / 3600)} س ${Math.floor((s % 3600) / 60)} د` : s >= 60 ? `${Math.floor(s / 60)} د ${s % 60} ث` : `${s} ث`, digits)
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 export function AdminSessionList({ token, digits, timezone }: Props) {
@@ -37,14 +38,14 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className="calm-session-list">{items.map((session) => <article className="calm-device-row" key={session.id}>
       <strong>{session.currentDeviceId ? names.get(session.currentDeviceId) ?? 'جهاز محذوف' : `جلسة ${when(session.startedAt, timezone)}`}</strong>
       <Badge tone={session.isVoided || session.status === 'Cancelled' ? 'danger' : session.needsReview || !['Active', 'Completed'].includes(session.status) ? 'warning' : 'success'}>{session.isVoided ? 'ملغاة إداريًا' : session.needsReview ? 'بانتظار اعتماد المدير' : statusLabel(session.status)}</Badge>
-      <span className="calm-device-rate">{session.invoiceTotal != null ? formatCurrency(session.invoiceTotal, digits) : session.endedAt ? durationLabel(minutesBetween(session.startedAt, session.endedAt), digits) : session.status === 'Active' ? 'جارية' : '—'}</span>
+      <span className="calm-device-rate">{session.invoiceTotal != null ? formatCurrency(session.invoiceTotal, digits) : session.endedAt ? durationLabel(secondsBetween(session.startedAt, session.endedAt), digits) : session.status === 'Active' ? 'جارية' : '—'}</span>
       <Button variant="secondary" size="sm" onClick={() => setSelected(session)}>تفاصيل</Button>
     </article>)}</div>}
     {selected && <Drawer title="تفاصيل الجلسة" onClose={() => setSelected(null)}>
       <dl className="calm-detail-list">
         <div><dt>الحالة</dt><dd>{statusLabel(selected.status)}{selected.isVoided ? ' · ملغاة إداريًا' : ''}{selected.needsReview ? ' · بانتظار اعتماد المدير' : ''}</dd></div>
         <div><dt>البداية</dt><dd>{when(selected.startedAt, timezone)}</dd></div>
-        {selected.endedAt && <div><dt>المدة الكلية</dt><dd>{durationLabel(minutesBetween(selected.startedAt, selected.endedAt), digits)}</dd></div>}
+        {selected.endedAt && <div><dt>المدة الكلية</dt><dd>{durationLabel(secondsBetween(selected.startedAt, selected.endedAt), digits)}</dd></div>}
         <div><dt>النهاية</dt><dd>{when(selected.endedAt ?? null, timezone)}</dd></div>
         <div><dt>الجهاز</dt><dd>{selected.currentDeviceId ? names.get(selected.currentDeviceId) ?? 'جهاز محذوف' : '—'}</dd></div>
         {(selected.invoiceId || selected.invoiceNumber) && <div><dt>الفاتورة</dt><dd><bdi>{formatDigits(selected.invoiceNumber ?? '—', digits)}</bdi>{selected.invoiceTotal != null && <> · {formatCurrency(selected.invoiceTotal, digits)}</>}</dd></div>}
