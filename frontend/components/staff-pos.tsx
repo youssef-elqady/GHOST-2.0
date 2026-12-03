@@ -113,7 +113,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   useEffect(() => {
     let cancelled = false
-    getProducts(token)
+    getProducts(token, undefined, true)
       .then((items) => { if (!cancelled) { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) } })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'تعذر تحميل المنتجات.') })
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -200,7 +200,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   async function itemAction(action: () => Promise<unknown>) {
     if (itemBusy) return
     setItemBusy(true); setError('')
-    try { await action(); setItemsRevision((r) => r + 1); getProducts(token).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined) }
+    try { await action(); setItemsRevision((r) => r + 1); getProducts(token, undefined, true).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') }
     finally { setItemBusy(false) }
   }
@@ -258,7 +258,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       const previewProducts = dueTotal
       const plainSale = !sessionId && discountType === 'None'
       let fresh: ApiProduct[]
-      try { fresh = await getProducts(token) } catch { setError('تعذر التأكد من الأسعار الحالية قبل البيع. حاول مرة أخرى.'); return }
+      try { fresh = await getProducts(token, undefined, true) } catch { setError('تعذر التأكد من الأسعار الحالية قبل البيع. حاول مرة أخرى.'); return }
       setKnownNames((current) => ({ ...current, ...Object.fromEntries(fresh.map((p) => [p.id, p.name])) }))
       const drift = findPriceDrift(lines.map((l) => ({ id: l.product.id, name: l.product.name, salePrice: l.product.salePrice })), fresh)
       if (drift.missing.length > 0 || drift.changed.length > 0) {
@@ -284,7 +284,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setDiscountType('None'); setDiscountValue(''); setDiscountReason('')
       keyRef.current = newIdempotencyKey()
       onSold?.()
-      getProducts(token).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined)
+      getProducts(token, undefined, true).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر إتمام البيع. يمكنك المحاولة مرة أخرى دون خطر تكرار الفاتورة.')
     } finally {
@@ -302,20 +302,22 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="pos-layout">
     <div className="pos-products">
     <p className="pos-hints" data-testid="pos-hints"><span><kbd>F2</kbd> بحث</span><span><kbd>F9</kbd> الانتقال لزر التأكيد</span></p>
-    <input ref={searchRef} className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
+    <input ref={searchRef} className="pos-search" aria-label="بحث عن منتج أو باركود" placeholder="ابحث بالاسم أو الباركود" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = search.trim(); if (!q) return; const exact = products.filter((p) => p.barcode === q); const pick = exact.length === 1 ? exact[0] : shown.length === 1 ? shown[0] : null; if (pick && pick.status !== 'PendingPricing' && shiftId && !(pick.trackStock && pick.stockQuantity <= inCart(pick.id))) { pickProduct(pick.id); setSearch('') } }} />
     {loading && <p aria-live="polite">جاري تحميل المنتجات…</p>}
     {!loading && !error && searching && shown.length === 0 && <p className="ov-empty">لا توجد منتجات مطابقة.</p>}
     <PosCategoryTiles categories={categories} products={sellable} value={tile} onChange={setTile} />
     {!loading && !error && !searching && tile === null && <p className="ov-empty" data-testid="pos-pick-category">اختر تصنيفًا أو ابحث باسم المنتج.</p>}
     <div className="pos-grid">{gridItems.map((p) => {
       const out = p.trackStock && p.stockQuantity <= inCart(p.id)
-      const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
+      // A drink the Admin has not priced yet: the card is there so staff see it, but it cannot be sold at zero.
+      const unpriced = p.status === 'PendingPricing'
+      const reason = unpriced ? 'بانتظار التسعير' : !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
       return <div key={p.id} className="pos-card-wrap">
-        <button className={`pos-card ${out ? 'is-out' : ''}`} disabled={busy || !shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
+        <button className={`pos-card ${out ? 'is-out' : ''} ${unpriced ? 'is-unpriced' : ''}`} data-testid={unpriced ? 'pos-card-unpriced' : undefined} disabled={busy || !shiftId || out || unpriced || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
           <span className="pos-icon" aria-hidden="true"><IconByKey iconKey={iconOf(p)} size={20} /></span>
           <span className="pos-name">{p.name}</span>
-          <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
-          {out && <small className="pos-reason">{reason}</small>}
+          <span className="pos-foot">{unpriced ? <strong className="pos-unpriced">بانتظار التسعير</strong> : <strong>{money(p.salePrice)}</strong>}{p.trackStock && !unpriced && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
+          {out && !unpriced && <small className="pos-reason">{reason}</small>}
         </button>
         <button type="button" className="pos-card-info" aria-label={`تفاصيل ${p.name}`} title="المكوّنات وطريقة التحضير" data-testid="pos-card-info" onClick={() => setCardFor(p)}><ChevronLeft size={15} /></button>
       </div>

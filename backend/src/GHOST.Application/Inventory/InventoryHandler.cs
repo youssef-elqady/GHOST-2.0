@@ -41,7 +41,9 @@ public sealed record ProductDto(
     Guid? CreatedById = null,
     DateTimeOffset? CreatedAt = null,
     bool IsIngredient = false,
-    string? PrepSteps = null)
+    string? PrepSteps = null,
+    string? PackName = null,
+    decimal? PackSize = null)
 {
     /// <summary>Purchase cost is for the owner only: staff see zero.</summary>
     public ProductDto ForCaller(bool isAdmin) => isAdmin ? this : this with { AvgCost = 0m };
@@ -353,15 +355,40 @@ public sealed class InventoryHandler
         ProductStatus? status,
         string? search,
         CancellationToken cancellationToken = default,
-        bool receivableOnly = false)
+        bool receivableOnly = false,
+        bool includePendingPricing = false)
     {
         var list = await _products.ListAsync(status, search, cancellationToken);
+        // The POS shows a product that waits for its price as a greyed card ("بانتظار التسعير") instead of hiding it:
+        // the menu the owner just loaded must be visible, and the card cannot be sold until it has a price.
+        if (includePendingPricing && status == GHOST.Domain.Enums.ProductStatus.Active)
+            list = (await _products.ListAsync(GHOST.Domain.Enums.ProductStatus.PendingPricing, search, cancellationToken)).Concat(list).ToList();
         if (!receivableOnly) return list.Select(ToDto).ToList();
         // What the intake screen may receive: everything except an item that is prepared from a recipe (a made drink).
         if (_catalog is null) return list.Select(ToDto).ToList();
         var recipes = await _catalog.GetRecipesAsync(list.Select(p => p.Id).ToList(), cancellationToken);
         var made = recipes.Select(r => r.ProductId).ToHashSet();
         return list.Where(p => !made.Contains(p.Id)).Select(ToDto).ToList();
+    }
+
+    /// <summary>The Admin sets how an item arrives: pack name and how many base units it holds (owner, 3 Dec 2026).</summary>
+    public async Task<Result<ProductDto>> SetProductPackAsync(Guid productId, string? packName, decimal? packSize, Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null) return Result<ProductDto>.Failure("Product was not found.");
+        try
+        {
+            product.SetPack(packName, packSize);
+        }
+        catch (GHOST.Domain.Exceptions.BusinessRuleValidationException exception)
+        {
+            return Result<ProductDto>.Failure(exception.Message);
+        }
+        _audit.Record(actorUserId, "Product.PackSet", "Product", product.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new { product.PackName, product.PackSize, product.Unit }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<ProductDto>.Success(ToDto(product));
     }
 
     public async Task<Result<ProductDto>> GetByBarcodeAsync(
@@ -388,7 +415,7 @@ public sealed class InventoryHandler
     public static ProductDto ToDto(Product p) => new(
         p.Id, p.Name, p.Barcode, p.Sku, p.Category, p.Unit, p.SalePrice, p.AvgCost,
         p.StockQuantity, p.MinStock, p.WarningStock, p.Status.ToString(), p.StockLevel.ToString(),
-        p.TrackStock, p.StaffPrice, p.CreatedById, p.CreatedAt, p.IsIngredient);
+        p.TrackStock, p.StaffPrice, p.CreatedById, p.CreatedAt, p.IsIngredient, p.PrepSteps, p.PackName, p.PackSize);
 
     private static StockMovementDto ToDto(StockMovement m) => new(
         m.Id, m.Type.ToString(), m.QtyDelta, m.UnitCost, m.BalanceAfter, m.ShiftId, m.UserId,

@@ -680,6 +680,13 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("PackName")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal?>("PackSize")
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<string>("PrepSteps")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");

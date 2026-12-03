@@ -144,7 +144,7 @@ export type ApiShift = { id: string; businessDayId: string; staffUserId: string;
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number; isInvoiced?: boolean; needsReview?: boolean; timeLimitMinutes?: number | null; billableSeconds?: number | null; endedAt?: string | null; invoiceId?: string | null; invoiceNumber?: string | null; invoiceTotal?: number | null }
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
 export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string; customerId?: string; specialPrice?: boolean; allowDebt?: boolean }
-export type ApiProduct = { prepSteps?: string | null; id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null; createdById?: string | null; createdAt?: string | null; isIngredient?: boolean }
+export type ApiProduct = { packName?: string | null; packSize?: number | null; prepSteps?: string | null; id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null; createdById?: string | null; createdAt?: string | null; isIngredient?: boolean }
 export type ApiSale = { isSpecialPrice?: boolean; id: string; invoiceNumber: string; shiftId: string; createdById?: string; sessionId?: string | null; paidAt?: string | null; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; debtAmount?: number; refundedAmount?: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 export type ApiSaleQuoteLine = { productId: string; name: string; quantity: number; unitPrice: number; lineTotal: number; trackStock: boolean; stockAvailable: number; stockSufficient: boolean }
 /** Server-computed price preview (POST /api/sales/quote). The number the cashier sees before paying is the number checkout will charge. */
@@ -194,7 +194,19 @@ export function newIdempotencyKey() { return globalThis.crypto.randomUUID() }
 export type ApiProductCardIngredient = { name: string; unit: string; quantity: number }
 export type ApiProductCard = { productId: string; name: string; category: string; prepSteps: string | null; ingredients: ApiProductCardIngredient[] }
 export function getProductCard(token: string, productId: string) { return request<ApiProductCard>(`/api/products/${enc(productId)}/card`, undefined, token) }
-export function getProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products?status=Active${search ? `&search=${enc(search)}` : ''}`, undefined, token) }
+/**
+ * The sellable list. `pos` asks for what the till shows: the priced products plus the ones still waiting for a price,
+ * which the till draws greyed and untappable so staff can see the drink exists without selling it at a wrong price.
+ */
+export function getProducts(token: string, search?: string, pos?: boolean) {
+  const q = new URLSearchParams(pos ? { pos: 'true' } : { status: 'Active' })
+  if (search) q.set('search', search)
+  return request<ApiProduct[]>(`/api/products?${q.toString()}`, undefined, token)
+}
+/** How the item arrives: "كرتونة" of 1000 ml. Both together, or both null to clear. */
+export function setProductPack(token: string, id: string, packName: string | null, packSize: number | null) {
+  return request<ApiProduct>(`/api/products/${enc(id)}/pack`, { method: 'PUT', body: JSON.stringify({ packName, packSize }) }, token)
+}
 export type ApiOutageItem = { sessionId: string; deviceId: string | null; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; amountIfEndedAtOutageStart: number; billableSecondsSoFar: number }
 export type ApiOutageNotice = { sessionId: string; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; totalAmount: number; billableSeconds: number }
 export function getOutageNotices(token: string) { return request<ApiOutageNotice[]>('/api/sessions/outage-review/notices', undefined, token) }

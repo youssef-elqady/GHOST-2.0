@@ -10,7 +10,13 @@ using GHOST.Domain.Exceptions;
 
 namespace GHOST.Application.Inventory;
 
-public sealed record ReceiptLineInput(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate);
+/// <summary>
+/// One received line. Three ways to say it, all landing on the same stock number:
+/// base quantity and unit cost (Quantity + UnitCost), a number of packs and the cost of one pack (Packs + PackCost),
+/// or the net usable quantity and what was paid in total (Quantity + TotalCost, for loose items weighed after peeling).
+/// </summary>
+public sealed record ReceiptLineInput(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate,
+    decimal? Packs = null, decimal? PackCost = null, decimal? TotalCost = null);
 
 public sealed record CreateReceiptCommand(
     Guid ShiftId,
@@ -73,6 +79,35 @@ public sealed class StockReceiptHandler
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
+    }
+
+    /// <summary>
+    /// Turns the way the person counted the delivery into the base quantity and the cost of one base unit. The cost per
+    /// base unit is the line total divided by the converted quantity, once, so a carton or a peeled weight never rounds twice.
+    /// </summary>
+    public static (decimal Quantity, decimal UnitCost) ResolveLine(ReceiptLineInput line, Product product)
+    {
+        if (line.Packs is { } packs)
+        {
+            if (product.PackSize is not { } packSize || packSize <= 0)
+                throw new BusinessRuleValidationException($"'{product.Name}' has no pack size, so it cannot be received by the pack. Set its pack size first, or receive it in {product.Unit}.");
+            if (packs <= 0 || decimal.Round(packs, 3) != packs)
+                throw new BusinessRuleValidationException("The number of packs must be above zero with at most three decimals.");
+            var packCost = line.PackCost ?? 0m;
+            if (packCost < 0) throw new BusinessRuleValidationException("The pack cost cannot be negative.");
+            var converted = packs * packSize;
+            if (decimal.Round(converted, 3) != converted)
+                throw new BusinessRuleValidationException("The converted quantity must have at most three decimals.");
+            var total = packs * packCost;
+            return (converted, decimal.Round(total / converted, 4, MidpointRounding.AwayFromZero));
+        }
+        if (line.TotalCost is { } paid)
+        {
+            if (line.Quantity <= 0) throw new BusinessRuleValidationException("Quantity must be greater than zero.");
+            if (paid < 0) throw new BusinessRuleValidationException("The total paid cannot be negative.");
+            return (line.Quantity, decimal.Round(paid / line.Quantity, 4, MidpointRounding.AwayFromZero));
+        }
+        return (line.Quantity, line.UnitCost);
     }
 
     private static string? CleanKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
@@ -161,9 +196,13 @@ public sealed class StockReceiptHandler
 
         try
         {
-            var lines = command.Lines
-                .Select(l => new StockReceipt.Line(products[l.ProductId], l.Quantity, l.UnitCost, l.ExpiryDate))
-                .ToList();
+            var lines = new List<StockReceipt.Line>(command.Lines.Count);
+            foreach (var l in command.Lines)
+            {
+                var product = products[l.ProductId];
+                var (quantity, unitCost) = ResolveLine(l, product);
+                lines.Add(new StockReceipt.Line(product, quantity, unitCost, l.ExpiryDate));
+            }
 
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
                 command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),

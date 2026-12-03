@@ -29,7 +29,7 @@ public sealed class EndpointRoleMatrixTests
         ["DevicesController.GetAll"] = S, ["DevicesController.Create"] = A, ["DevicesController.SeedDefaultDevices"] = A, ["DevicesController.UpdateRates"] = A,
         ["DevicesController.Rename"] = A, ["DevicesController.Deactivate"] = A, ["DevicesController.Activate"] = A, ["DevicesController.Delete"] = A,
         ["ProductsController.List"] = S, ["ProductsController.GetByBarcode"] = S, ["ProductsController.Create"] = S,
-        ["ProductsController.Rename"] = A, ["ProductsController.SetPrepSteps"] = A, ["ProductsController.SetPrice"] = A, ["ProductsController.SetStaffPrice"] = A, ["ProductsController.Enable"] = A, ["ProductsController.Disable"] = A, ["ProductsController.Delete"] = A,
+        ["ProductsController.Rename"] = A, ["ProductsController.SetPrepSteps"] = A, ["ProductsController.SetPrice"] = A, ["ProductsController.SetStaffPrice"] = A, ["ProductsController.SetPack"] = A, ["ProductsController.Enable"] = A, ["ProductsController.Disable"] = A, ["ProductsController.Delete"] = A,
         ["ProductsController.Card"] = S, ["ProductsController.Movements"] = S, ["ProductsController.AdjustStock"] = S, ["ProductsController.GenerateBarcode"] = S,
         // v2 actions, roles chosen by the user on 2026-12-02 (see docs/v2/ROLE_MATRIX_v2_proposal.md)
         ["CustomersController.List"] = S, ["CustomersController.Create"] = S, ["CustomersController.Update"] = A, ["CustomersController.Deactivate"] = A, ["CustomersController.Reactivate"] = A,

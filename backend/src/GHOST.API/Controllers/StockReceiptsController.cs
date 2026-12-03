@@ -26,7 +26,9 @@ public sealed class StockReceiptsController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate);
+    /// <summary>Packs + PackCost receives by the carton; Quantity + TotalCost receives a net weighed quantity at the total paid.</summary>
+    public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate,
+        decimal? Packs = null, decimal? PackCost = null, decimal? TotalCost = null);
 
     public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null);
 
@@ -54,7 +56,7 @@ public sealed class StockReceiptsController : ControllerBase
                 request.ShiftId,
                 actorId,
                 request.SupplierName,
-                (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate)).ToList(),
+                (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate, i.Packs, i.PackCost, i.TotalCost)).ToList(),
                 request.InvoiceReference,
                 request.Notes,
                 request.IdempotencyKey,

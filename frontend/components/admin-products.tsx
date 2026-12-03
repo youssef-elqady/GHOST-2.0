@@ -15,7 +15,7 @@ import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName, setProductPack } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -32,6 +32,9 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const state = useLoad<ApiProduct[]>(() => listAllProducts(token, search.trim() || undefined), [token, revision, search])
   const [staffPriceFor, setStaffPriceFor] = useState<string | null>(null)
   const [staffPrice, setStaffPrice] = useState('')
+  const [packFor, setPackFor] = useState<string | null>(null)
+  const [packName, setPackName] = useState('')
+  const [packSize, setPackSize] = useState('')
   const [priceFor, setPriceFor] = useState<string | null>(null)
   const [nameFor, setNameFor] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
@@ -102,6 +105,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           <Button variant="secondary" size="sm" onClick={() => { setNameFor(nameFor === p.id ? null : p.id); setNewName(p.name) }}>الاسم</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</Button>{' '}
+          <Button variant="secondary" size="sm" onClick={() => { setPackFor(packFor === p.id ? null : p.id); setPackName(p.packName ?? ''); setPackSize(p.packSize != null ? String(p.packSize) : '') }}>العبوة</Button>{' '}
           <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled'
               ? `تفعيل ${p.name}؟ هيرجع يظهر للبيع بسعره الحالي.`
               : `تعطيل ${p.name}؟ مش هيظهر للكاشير ومش هينفع يتباع، وكل سجله (المبيعات والتوريد والحركات) بيفضل زي ما هو، وتقدر ترجعه في أي وقت.` })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</Button>{' '}
@@ -110,6 +114,11 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           {nameFor === p.id && <div>
             <label>الاسم الجديد <input value={newName} maxLength={150} onChange={(e) => setNewName(e.target.value)} aria-label={`اسم ${p.name} الجديد`} /></label>{' '}
             <Button variant="secondary" size="sm" disabled={busy || newName.trim() === '' || newName.trim() === p.name} onClick={() => void run(() => renameProduct(token, p.id, newName.trim()), 'اتحفظ الاسم الجديد').then((ok) => { if (ok) setNameFor(null) })}>حفظ الاسم</Button>
+          </div>}
+          {packFor === p.id && <div>
+            <label>اسم العبوة <input value={packName} maxLength={30} onChange={(e) => setPackName(e.target.value)} aria-label={`عبوة ${p.name}`} placeholder="كرتونة، شيكارة، علبة" /></label>{' '}
+            <label>حجم العبوة ({p.unit}) <input inputMode="decimal" value={packSize} onChange={(e) => setPackSize(e.target.value)} aria-label={`حجم عبوة ${p.name}`} placeholder="مثال: 1000" /></label>{' '}
+            <Button variant="secondary" size="sm" disabled={busy || (packName.trim() !== '') !== (packSize.trim() !== '') || (packSize.trim() !== '' && !(Number(packSize) > 0))} onClick={() => void run(() => setProductPack(token, p.id, packName.trim() === '' ? null : packName.trim(), packSize.trim() === '' ? null : Number(packSize)), packName.trim() === '' ? 'اتشالت العبوة.' : 'اتحفظت العبوة.').then((ok) => { if (ok) setPackFor(null) })}>حفظ</Button>
           </div>}
           {staffPriceFor === p.id && <div>
             <label>سعر الستاف <input inputMode="decimal" value={staffPrice} onChange={(e) => setStaffPrice(e.target.value)} aria-label={`سعر الستاف ${p.name}`} placeholder="فاضي يعني سعر البيع" /></label>{' '}

@@ -363,10 +363,21 @@ public sealed class SaleHandler
         }
 
         var ids = saleLines.Select(l => l.ProductId).Distinct().ToList();
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<GHOST.Domain.Entities.RecipeLine>>> loadRecipes =
+            _catalog is null
+                ? (_, _) => Task.FromResult<IReadOnlyList<GHOST.Domain.Entities.RecipeLine>>(Array.Empty<GHOST.Domain.Entities.RecipeLine>())
+                : (productIds, ct) => _catalog.GetRecipesAsync(productIds, ct);
+
         // Recipe ingredients are locked in the same ordered pass as the sold products, so two sales that use the same
         // ingredient queue instead of deadlocking or overwriting each other's stock balance.
-        IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes = _catalog is null ? Array.Empty<GHOST.Domain.Entities.RecipeLine>() : await _catalog.GetRecipesAsync(ids, cancellationToken);
-        await _tx.LockProductsAsync(ids.Concat(recipes.Select(r => r.IngredientId)).Distinct().ToList(), cancellationToken);
+        IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes = await loadRecipes(ids, cancellationToken);
+        var soldQuantities = saleLines.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
+        var withRecipe = recipes.Select(r => r.ProductId).ToHashSet();
+        // A mixed cup names other drinks, so the real stock is only known after walking every level down to ingredients.
+        var neededStock = (await RecipeExpansion.ToIngredientsAsync(
+            soldQuantities.Where(pair => withRecipe.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value),
+            loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        await _tx.LockProductsAsync(ids.Concat(neededStock.Keys).Distinct().ToList(), cancellationToken);
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
         if (products.Count != ids.Count)
             return Result<SaleDto>.Failure("A product on the invoice was not found.");
@@ -392,7 +403,7 @@ public sealed class SaleHandler
         try
         {
             invoiceNumber = await _sales.NextInvoiceNumberAsync(GhostClock.UtcNow, cancellationToken);
-            var recipeCosts = await ComputeRecipeCostsAsync(recipes, cancellationToken);
+            var recipeCosts = await ComputeRecipeCostsAsync(soldQuantities.Keys.ToList(), recipes, loadRecipes, cancellationToken);
 
             var discount = command.Discount is { Type: not DiscountType.None } d
                 ? new Sale.DiscountInput(d.Type, d.Value, d.Reason, command.ActorUserId,
@@ -430,7 +441,7 @@ public sealed class SaleHandler
 
             sale.SetRequestFingerprint(Fingerprint(command));
             await _sales.AddAsync(sale, cancellationToken);
-            await ConsumeRecipesAsync(sale, saleLines, recipes, command, cancellationToken);
+            await ConsumeRecipesAsync(sale, neededStock, command, cancellationToken);
 
             _audit.Record(
                 command.ActorUserId,
@@ -508,30 +519,36 @@ public sealed class SaleHandler
     /// Read after the ingredient rows are locked and before they are consumed, so the snapshot is the cost the shop really paid.
     /// A product with no recipe is absent from the result and keeps its own average cost.
     /// </summary>
-    private async Task<Dictionary<Guid, decimal>> ComputeRecipeCostsAsync(IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, decimal>> ComputeRecipeCostsAsync(
+        IReadOnlyList<Guid> soldProductIds,
+        IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes,
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<GHOST.Domain.Entities.RecipeLine>>> loadRecipes,
+        CancellationToken cancellationToken)
     {
         var costs = new Dictionary<Guid, decimal>();
         if (recipes.Count == 0)
             return costs;
-        var ingredients = (await _products.GetManyAsync(recipes.Select(r => r.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
-        foreach (var group in recipes.GroupBy(r => r.ProductId))
-            costs[group.Key] = decimal.Round(
-                group.Sum(r => ingredients.TryGetValue(r.IngredientId, out var ingredient) ? r.Quantity * ingredient.AvgCost : 0m),
+        var withRecipe = recipes.Select(r => r.ProductId).ToHashSet();
+        var perServing = new Dictionary<Guid, IReadOnlyDictionary<Guid, decimal>>();
+        foreach (var productId in soldProductIds.Where(withRecipe.Contains))
+            perServing[productId] = await RecipeExpansion.ToIngredientsAsync(
+                new Dictionary<Guid, decimal> { [productId] = 1m }, loadRecipes, cancellationToken);
+        var ingredientIds = perServing.Values.SelectMany(leaves => leaves.Keys).Distinct().ToList();
+        var ingredients = (await _products.GetManyAsync(ingredientIds, cancellationToken)).ToDictionary(p => p.Id);
+        foreach (var (productId, leaves) in perServing)
+            costs[productId] = decimal.Round(
+                leaves.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ingredient) ? leaf.Value * ingredient.AvgCost : 0m),
                 4, MidpointRounding.AwayFromZero);
         return costs;
     }
 
-    private async Task ConsumeRecipesAsync(Sale sale, IReadOnlyList<SaleLineInput> soldLines, IReadOnlyList<GHOST.Domain.Entities.RecipeLine> recipes, CheckoutCommand command, CancellationToken cancellationToken)
+    private async Task ConsumeRecipesAsync(Sale sale, IReadOnlyDictionary<Guid, decimal> neededStock, CheckoutCommand command, CancellationToken cancellationToken)
     {
         // The ingredient rows were locked with the sold products (same ascending-Id statement list) before they are read here.
-        if (recipes.Count == 0 || soldLines.Count == 0)
+        if (neededStock.Count == 0)
             return;
-        var needed = new Dictionary<Guid, decimal>();
-        foreach (var line in soldLines)
-            foreach (var recipe in recipes.Where(r => r.ProductId == line.ProductId))
-                needed[recipe.IngredientId] = needed.GetValueOrDefault(recipe.IngredientId) + decimal.Round(recipe.Quantity * line.Quantity, 3, MidpointRounding.AwayFromZero);
-        var ingredients = (await _products.GetManyAsync(needed.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
-        foreach (var (ingredientId, quantity) in needed)
+        var ingredients = (await _products.GetManyAsync(neededStock.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        foreach (var (ingredientId, quantity) in neededStock)
         {
             if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
                 continue;

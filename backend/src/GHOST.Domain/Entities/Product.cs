@@ -44,6 +44,31 @@ public sealed class Product : BaseEntity
 
     public string? PrepSteps { get; private set; }
 
+    /// <summary>
+    /// How this item arrives from the supplier (owner, 3 Dec 2026): a carton of milk is 1000 ml, a bag of sugar 1000 g.
+    /// Stock, recipes and cost stay in the base unit; the pack is only how the person counts what was delivered.
+    /// </summary>
+    public const int MaxPackNameLength = 30;
+
+    public string? PackName { get; private set; }
+
+    /// <summary>The base units in one pack (1000 for a litre carton of milk measured in ml). Null means the item is not packed.</summary>
+    public decimal? PackSize { get; private set; }
+
+    public void SetPack(string? name, decimal? size)
+    {
+        var text = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        if (text is { Length: > MaxPackNameLength })
+            throw new BusinessRuleValidationException($"The pack name cannot exceed {MaxPackNameLength} characters.");
+        if (size is { } value && (value <= 0 || decimal.Round(value, 3) != value))
+            throw new BusinessRuleValidationException("The pack size must be above zero with at most three decimals.");
+        // A name without a size (or the reverse) would leave the intake screen guessing, so both go together.
+        if (text is null || size is null) { PackName = null; PackSize = null; MarkAsUpdated(); return; }
+        PackName = text;
+        PackSize = size;
+        MarkAsUpdated();
+    }
+
     public void SetPrepSteps(string? steps)
     {
         var text = string.IsNullOrWhiteSpace(steps) ? null : steps.Trim();

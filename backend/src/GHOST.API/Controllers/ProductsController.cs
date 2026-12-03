@@ -66,8 +66,9 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] ProductStatus? status,
         [FromQuery] string? search,
         [FromQuery] bool receivable = false,
+        [FromQuery] bool pos = false,
         CancellationToken cancellationToken = default)
-        => Ok((await _handler.ListAsync(status, search, cancellationToken, receivable)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
+        => Ok((await _handler.ListAsync(status, search, cancellationToken, receivable, includePendingPricing: pos)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
 
     /// <summary>
     /// What the staff card shows: how this drink is made and what goes into one serving.
@@ -141,6 +142,18 @@ public sealed class ProductsController : ControllerBase
     }
 
     public sealed record PrepStepsRequest(string? PrepSteps);
+
+    public sealed record PackRequest(string? PackName, decimal? PackSize);
+
+    /// <summary>The Admin says how the item arrives: "كرتونة" of 1000 ml, "شيكارة" of 25 kg. Null clears it.</summary>
+    [HttpPut("{id:guid}/pack")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetPack(Guid id, [FromBody] PackRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId) return Unauthorized();
+        var result = await _handler.SetProductPackAsync(id, request.PackName, request.PackSize, actorId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
 
     [HttpPut("{id:guid}/prep-steps")]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
