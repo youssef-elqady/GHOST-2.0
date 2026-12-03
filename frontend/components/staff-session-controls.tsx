@@ -1,12 +1,12 @@
 'use client'
 
 import { StaffDialog } from '@/components/staff-dialog'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
-import { changePlayType, completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName } from '@/lib/ghost-api'
+import { changePlayType, completeSession, pauseSession, resumeSession, transferSession, updateTimeLimit, type PlayTypeName } from '@/lib/ghost-api'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -28,9 +28,18 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const [target, setTarget] = useState('')
   const [playTypeChoice, setPlayTypeChoice] = useState<PlayTypeName | null>(null)
   const [endedAt, setEndedAt] = useState<number | null>(null)
+  const [tlRefresh, setTlRefresh] = useState(0)
+  const [extraMinutes, setExtraMinutes] = useState('30')
+  const [nowTick, setNowTick] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
   const ended = endedAt !== null
   const detail = useSessionDetail(token, ended ? sessionId : null)
-  const liveDetail = useSessionDetail(token, sessionId)
+  const liveDetail = useSessionDetail(token, sessionId, tlRefresh)
+  const limitSeconds = liveDetail?.timeLimitMinutes ? liveDetail.timeLimitMinutes * 60 : null
+  const atLimit = !ended && limitSeconds !== null && (limitSeconds - computeUsage(liveDetail!, nowTick).seconds) <= 0
   // The transfer starts from the session's current play type, so a transfer does not silently change it.
   const currentType = liveDetail?.segments[liveDetail.segments.length - 1]?.playType as PlayTypeName | undefined
   const playType: PlayTypeName = playTypeChoice ?? currentType ?? 'Single'
@@ -44,6 +53,11 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
     try { await action(); if (!stay) onDone() } catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.'); setErrorDetails(rawErrorDetails(reason)) } finally { setBusy(false) }
   }
 
+  async function endSession() {
+    if (!(await confirm({ title: 'إنهاء الجلسة', danger: true, confirmLabel: 'نعم، أنهِ الجلسة', message: `إنهاء جلسة ${device.name} الآن؟ سيتوقف الوقت ويُحسب المبلغ.` }))) return
+    void run(async () => { await completeSession(token, sessionId!, shiftId!); setEndedAt(Date.now()) }, true)
+  }
+
   return <StaffDialog label={`إدارة جلسة ${device.name}`} onClose={onClose}>
     <div className="modal-header"><div><span className="eyebrow session-step">إدارة الجلسة</span><h2>{device.name}</h2><p>{paused ? 'الجلسة متوقفة مؤقتًا' : 'الجلسة قيد التشغيل'}</p></div><button className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={18} /></button></div>
     {!sessionId && <p role="alert">لم يتم العثور على جلسة نشطة لهذا الجهاز. حدّث الصفحة.</p>}
@@ -55,14 +69,28 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
       <button className="link-button" onClick={onDone}>لاحقًا</button>
     </div>}
     {sessionId && !ended && <>
-      <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} /></div>
+      <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} refreshKey={tlRefresh} /></div>
+      {atLimit && <div className="notice-bar" style={{ margin: 0 }} role="alert">
+        <div><strong>خلص وقت الجلسة</strong>
+          <p>الوقت الزيادة بيتحسب بالسعر العادي. اختار:</p>
+          <div className="mode-buttons">
+            <button disabled={busy || !shiftId} onClick={() => void endSession()}><strong>إنهاء الجلسة</strong></button>
+            <button disabled={busy} data-testid="make-open-ended" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { makeOpenEnded: true }); setTlRefresh((k) => k + 1) }, true)}><strong>خلّيها مفتوحة</strong></button>
+          </div>
+          <div className="form-grid">
+            <div><label>زود وقت (دقائق)</label>
+              <input type="number" min={5} max={720} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} /></div>
+          </div>
+          <button className="primary-button" disabled={busy || !/^\d+$/.test(extraMinutes)} data-testid="extend-time" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { extraMinutes: Number(extraMinutes) }); setTlRefresh((k) => k + 1) }, true)}>زود الوقت</button>
+        </div>
+      </div>}
       <SessionItemsPanel token={token} sessionId={sessionId} deviceName={device.name} />
       {onOpenProducts && <button type="button" className="link-button" data-testid="open-full-products" onClick={() => { onOpenProducts(sessionId); onDone() }}>فتح صفحة المنتجات الكاملة لهذه الجلسة ←</button>}
       <div className="mode-buttons">
         {paused
           ? <button disabled={busy} onClick={() => run(() => resumeSession(token, sessionId))}><Play size={18} /><strong>استئناف</strong></button>
           : <button disabled={busy} onClick={() => run(() => pauseSession(token, sessionId))}><Pause size={18} /><strong>إيقاف مؤقت</strong></button>}
-        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={async () => { if (!(await confirm({ title: 'إنهاء الجلسة', danger: true, confirmLabel: 'نعم، أنهِ الجلسة', message: `إنهاء جلسة ${device.name} الآن؟ سيتوقف الوقت ويُحسب المبلغ.` }))) return; void run(async () => { await completeSession(token, sessionId, shiftId!); setEndedAt(Date.now()) }, true) }}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
+        <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={() => void endSession()}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
       </div>
       {currentType && (types ?? []).filter((t) => t !== currentType).length > 0 && <div className="mode-buttons">
         {(types ?? []).filter((t) => t !== currentType).map((t) => <button key={t} disabled={busy || paused} data-testid={`switch-${t.toLowerCase()}`} onClick={() => run(() => changePlayType(token, sessionId, t))}><strong>{t === 'Movie' ? 'تحويل إلى فيلم' : t === 'Multi' ? 'تحويل إلى متعددة' : 'تحويل إلى فردية'}</strong></button>)}

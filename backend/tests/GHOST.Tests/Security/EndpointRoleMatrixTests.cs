@@ -46,7 +46,7 @@ public sealed class EndpointRoleMatrixTests
         ["SessionsController.Start"] = S, ["SessionsController.Pause"] = S, ["SessionsController.Resume"] = S,
         ["SessionsController.ListItems"] = S, ["SessionsController.AddItem"] = S, ["SessionsController.RemoveItem"] = S,
         ["ProductImagesController.List"] = S, ["ProductImagesController.Get"] = S, ["ProductImagesController.Put"] = A, ["ProductImagesController.Delete"] = A,
-        ["SessionsController.Transfer"] = S, ["SessionsController.ChangePlayType"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
+        ["SessionsController.Transfer"] = S, ["SessionsController.ChangePlayType"] = S, ["SessionsController.UpdateTimeLimit"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
         ["SettingsController.List"] = A, ["SettingsController.Update"] = A,
         ["TreasuryController.Pool"] = A, ["TreasuryController.Collect"] = A,
         ["ManualDebtsController.List"] = A, ["ManualDebtsController.Record"] = A, ["ManualDebtsController.Settle"] = A, ["ManualDebtsController.Reverse"] = A, ["ManualDebtsController.Hide"] = A,

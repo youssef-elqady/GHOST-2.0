@@ -175,6 +175,7 @@ export function startSession(token: string, shiftId: string, deviceId: string, p
 export function pauseSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/pause`, { method: 'POST' }, token) }
 export function resumeSession(token: string, id: string) { return request<unknown>(`/api/sessions/${enc(id)}/resume`, { method: 'POST' }, token) }
 export function changePlayType(token: string, id: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/play-type`, { method: 'POST', body: JSON.stringify({ playType }) }, token) }
+export function updateTimeLimit(token: string, id: string, body: { extraMinutes?: number; makeOpenEnded?: boolean }) { return request<{ timeLimitMinutes: number | null }>(`/api/sessions/${enc(id)}/time-limit`, { method: 'POST', body: JSON.stringify({ extraMinutes: body.extraMinutes ?? null, makeOpenEnded: body.makeOpenEnded ?? false }) }, token) }
 export function transferSession(token: string, id: string, newDeviceId: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/transfer`, { method: 'POST', body: JSON.stringify({ newDeviceId, playType }) }, token) }
 export function completeSession(token: string, id: string, endShiftId: string) { return request<unknown>(`/api/sessions/${enc(id)}/complete`, { method: 'POST', body: JSON.stringify({ endShiftId }) }, token) }
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */

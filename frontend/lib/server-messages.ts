@@ -199,6 +199,12 @@ const RULES: [RegExp, string][] = [
   [/^Shift was not found in this business day|^Shift was not found/, 'الشيفت غير موجود.'],
   [/^The opening balance is recorded when the shift opens/, 'رصيد الافتتاح يُسجَّل عند فتح الشيفت.'],
   [/^Cancel window cannot be negative/, 'مهلة الإلغاء لا يمكن أن تكون أقل من صفر.'],
+  [/^Choose either extra time or open-ended/, 'اختار إما وقت إضافي أو جلسة مفتوحة، مش الاتنين.'],
+  [/^Only an active session can change its time limit/, 'لا يمكن تغيير وقت جلسة غير شغالة.'],
+  [/^This session has no time limit to extend/, 'هذه الجلسة مفتوحة أصلًا، مفيش وقت يتزاد.'],
+  [/^The extra time must be between/, 'الوقت الإضافي لازم يكون بين 5 دقائق و12 ساعة.'],
+  [/^The total time limit cannot exceed/, 'إجمالي مدة الجلسة لا يمكن أن يتعدى 24 ساعة.'],
+  [/^This session is already open-ended/, 'هذه الجلسة مفتوحة بالفعل.'],
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null

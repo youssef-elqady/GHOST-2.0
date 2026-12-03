@@ -108,6 +108,7 @@ builder.Services.AddScoped<CancelSessionHandler>();
 builder.Services.AddScoped<SessionLifecycleHandler>();
 builder.Services.AddScoped<TransferSessionHandler>();
 builder.Services.AddScoped<ChangePlayTypeHandler>();
+builder.Services.AddScoped<UpdateTimeLimitHandler>();
 builder.Services.AddScoped<IShiftRepository, ShiftRepository>();
 builder.Services.AddScoped<ITreasuryRepository, TreasuryRepository>();
 builder.Services.AddScoped<GHOST.Application.Debts.IManualDebtStore, ManualDebtRepository>();

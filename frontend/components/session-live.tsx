@@ -29,20 +29,20 @@ export function computeUsage(detail: ApiSessionDetail, nowMs: number) {
   return { seconds, cost }
 }
 
-export function useSessionDetail(token: string, sessionId: string | null) {
+export function useSessionDetail(token: string, sessionId: string | null, refreshKey = 0) {
   const [detail, setDetail] = useState<ApiSessionDetail | null>(null)
   useEffect(() => {
     if (!sessionId) return
     let cancelled = false
     getSession(token, sessionId).then((d) => { if (!cancelled) setDetail(d) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [token, sessionId])
+  }, [token, sessionId, refreshKey])
   return detail
 }
 
 /** Live elapsed time and running cost. Ticks once per second on the client; one request per session. */
-export function LiveTimer({ token, sessionId, paused = false, compact = false }: { token: string; sessionId: string | null; paused?: boolean; compact?: boolean }) {
-  const detail = useSessionDetail(token, sessionId)
+export function LiveTimer({ token, sessionId, paused = false, compact = false, refreshKey = 0 }: { token: string; sessionId: string | null; paused?: boolean; compact?: boolean; refreshKey?: number }) {
+  const detail = useSessionDetail(token, sessionId, refreshKey)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (paused) return
@@ -58,8 +58,9 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false }:
       <b>{formatElapsed(seconds)}</b>
       <small>{formatMoney(cost)}{paused ? ' · متوقفة' : ''}</small>
       {remaining !== null && remaining > 600 && <small dir="rtl">المتبقي {formatElapsed(remaining)}</small>}
-      {remaining !== null && remaining > 0 && remaining <= 600 && <small dir="rtl" style={{ color: '#b45309' }}>قرب يخلص: المتبقي {formatElapsed(remaining)}</small>}
-      {remaining !== null && remaining <= 0 && <small dir="rtl" style={{ color: '#dc2626' }}>خلص الوقت — الوقت الزيادة بيتحسب بالسعر العادي</small>}
+      {remaining !== null && remaining > 300 && remaining <= 600 && <small dir="rtl" style={{ color: '#b45309' }}>قرب يخلص: المتبقي {formatElapsed(remaining)}</small>}
+      {remaining !== null && remaining > 0 && remaining <= 300 && <small dir="rtl" style={{ color: '#dc2626', fontWeight: 700 }}>باقي {formatElapsed(remaining)} — اسأل اللاعب: يزود وقت ولا يقفل؟</small>}
+      {remaining !== null && remaining <= 0 && <small dir="rtl" style={{ color: '#dc2626', fontWeight: 700 }}>خلص الوقت — الوقت الزيادة بيتحسب بالسعر العادي</small>}
     </span>
   )
 }

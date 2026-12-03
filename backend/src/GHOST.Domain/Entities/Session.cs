@@ -108,6 +108,32 @@ public sealed class Session : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>The player stays longer: the limit grows by a fixed extra duration. Extra time bills at the normal rate already on the session; nothing else changes.</summary>
+    public void ExtendTimeLimit(int extraMinutes)
+    {
+        EnsureSessionIsActive();
+        if (TimeLimitMinutes is null)
+            throw new BusinessRuleValidationException("This session has no time limit to extend.");
+        if (extraMinutes is < 5 or > 720)
+            throw new BusinessRuleValidationException("The extra time must be between 5 and 720 minutes.");
+        if (TimeLimitMinutes.Value + extraMinutes > 1440)
+            throw new BusinessRuleValidationException("The total time limit cannot exceed 1440 minutes.");
+
+        TimeLimitMinutes += extraMinutes;
+        MarkAsUpdated();
+    }
+
+    /// <summary>The player stays with no fixed end: the limit is cleared and the session runs open-ended.</summary>
+    public void MakeOpenEnded()
+    {
+        EnsureSessionIsActive();
+        if (TimeLimitMinutes is null)
+            throw new BusinessRuleValidationException("This session is already open-ended.");
+
+        TimeLimitMinutes = null;
+        MarkAsUpdated();
+    }
+
     /// <summary>Play to movie or back on the same device: the running segment ends and a new one starts at the new rate, so each part is billed at its own rate.</summary>
     public void ChangePlayType(PlayType playType, decimal appliedHourlyRate)
     {

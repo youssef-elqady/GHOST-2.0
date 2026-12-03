@@ -17,6 +17,7 @@ public sealed class SessionsController : ControllerBase
     private readonly SessionLifecycleHandler _lifecycleHandler;
     private readonly TransferSessionHandler _transferSessionHandler;
     private readonly ChangePlayTypeHandler _changePlayTypeHandler;
+    private readonly UpdateTimeLimitHandler _updateTimeLimitHandler;
     private readonly ShiftAccess _shiftAccess;
     private readonly CancelSessionHandler _cancelSessionHandler;
     private readonly ICurrentUser _currentUser;
@@ -30,9 +31,11 @@ public sealed class SessionsController : ControllerBase
         CancelSessionHandler cancelSessionHandler,
         ICurrentUser currentUser,
         SessionItemsHandler itemsHandler,
-        ChangePlayTypeHandler changePlayTypeHandler)
+        ChangePlayTypeHandler changePlayTypeHandler,
+        UpdateTimeLimitHandler updateTimeLimitHandler)
     {
         _changePlayTypeHandler = changePlayTypeHandler;
+        _updateTimeLimitHandler = updateTimeLimitHandler;
         _itemsHandler = itemsHandler;
         _cancelSessionHandler = cancelSessionHandler;
         _currentUser = currentUser;
@@ -59,6 +62,8 @@ public sealed class SessionsController : ControllerBase
     public sealed record TransferSessionRequest(Guid NewDeviceId, PlayType PlayType);
 
     public sealed record ChangePlayTypeRequest(PlayType PlayType);
+
+public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnded);
 
     [HttpPost]
     public async Task<IActionResult> Start(
@@ -170,6 +175,25 @@ public sealed class SessionsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
+            : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>The at-limit choice: add fixed extra time or switch to open-ended. Ending stays the complete flow.</summary>
+    [HttpPost("{sessionId:guid}/time-limit")]
+    public async Task<IActionResult> UpdateTimeLimit(
+        Guid sessionId,
+        [FromBody] UpdateTimeLimitRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
+        var result = await _updateTimeLimitHandler.HandleAsync(
+            new UpdateTimeLimitCommand(sessionId, request.ExtraMinutes, request.MakeOpenEnded),
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(new { timeLimitMinutes = result.Value })
             : BadRequest(new { error = result.Error });
     }
 
