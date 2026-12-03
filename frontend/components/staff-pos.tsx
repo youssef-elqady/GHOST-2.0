@@ -25,6 +25,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [products, setProducts] = useState<ApiProduct[]>([])
   // The staff card sheet: what goes into a serving and how it is made. Read-only, never a sale.
   const [cardFor, setCardFor] = useState<ApiProduct | null>(null)
+  // Live amount of the running session: the server's quote (time so far + the items added), refreshed on a timer.
+  const [liveQuote, setLiveQuote] = useState<ApiSaleQuote | null>(null)
+  const [liveQuoteError, setLiveQuoteError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
@@ -201,6 +204,23 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     catch (reason) { setError(reason instanceof Error ? reason.message : 'تعذر إكمال العملية.') }
     finally { setItemBusy(false) }
   }
+  // While products are being added to a running session, show what that session costs right now. The number is the
+  // server's quote (gaming time so far plus the session's items), never a figure computed here, and it is only a
+  // preview: the invoice is made when the session ends.
+  useEffect(() => {
+    if (!runningId || !shiftId) { setLiveQuote(null); setLiveQuoteError(false); return }
+    let live = true
+    let timer: ReturnType<typeof setInterval> | null = null
+    const load = () => {
+      quoteSale(token, { shiftId, items: [], sessionId: runningId })
+        .then((q) => { if (live) { setLiveQuote(q); setLiveQuoteError(false) } })
+        .catch(() => { if (live) setLiveQuoteError(true) })
+    }
+    load()
+    timer = setInterval(load, 30000)
+    return () => { live = false; if (timer) clearInterval(timer) }
+  }, [runningId, shiftId, token, itemsRevision])
+
   function pickProduct(id: string) { if (busy) return; if (runningId) void itemAction(() => addSessionItem(token, runningId, id, 1)); else change(id, 1) }
   function chooseSession(value: string) {
     if (busy) return
@@ -321,7 +341,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
       {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
-      {runningId && sessionItems.length > 0 && <p className="pos-total"><span>إجمالي منتجات الجلسة</span><b>{money(sessionItemsTotal)}</b></p>}
+      {runningId && <p className="pos-total" data-testid="running-session-live-total"><span>{liveQuote ? 'إجمالي الجلسة الآن (الوقت + المنتجات)' : 'إجمالي منتجات الجلسة'}</span><b>{money(liveQuote ? liveQuote.total : sessionItemsTotal)}</b></p>}
+      {runningId && liveQuote && (liveQuote.gamingAmount ?? 0) > 0 && <p className="ov-empty" data-testid="running-session-gaming">منه وقت لعب {money(liveQuote.gamingAmount ?? 0)} حتى الآن · يُحدَّث تلقائيًا كل ٣٠ ثانية.</p>}
+      {runningId && liveQuoteError && <p className="ov-empty" role="status">تعذر تحديث إجمالي الجلسة الآن. المعروض إجمالي المنتجات فقط.</p>}
     </section>
     {!runningId && <section className="panel pos-pay" aria-label="الدفع" data-testid="pos-pay">
       <div className="panel-heading"><div><h2>الدفع</h2></div></div>

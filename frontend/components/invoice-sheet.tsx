@@ -1,6 +1,6 @@
 'use client'
 
-import { GhostMark } from '@/components/ghost-mark'
+import { GhostMarkOutline } from '@/components/ghost-mark-outline'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 
@@ -22,7 +22,7 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
     <style>{'@media print{@page{size:80mm 297mm;margin:0}}'}</style>
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><GhostMark size={34} /></span>
+      <span className="invoice-mark" aria-hidden="true"><GhostMarkOutline size={36} /></span>
       <strong>GHOST</strong>
       <span className="invoice-ar">جوست</span>
     </header>

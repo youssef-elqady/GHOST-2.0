@@ -11,7 +11,7 @@ import { type DigitMode } from '@/lib/admin-format'
 import { listBackups, listSettings, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
-import { RECEIPT_PROFILES, readReceiptProfile, saveReceiptProfile } from '@/lib/print-profile'
+import { RECEIPT_PROFILES, readReceiptProfile, readReceiptWatermark, saveReceiptProfile, saveReceiptWatermark, watermarkOn } from '@/lib/print-profile'
 import { useReceiptPageSize } from '@/lib/print-page'
 
 type Props = {
@@ -38,6 +38,7 @@ const settingLabels: Record<string, [string, string]> = {
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
   const confirm = useConfirm()
   const [receiptProfile, setReceiptProfile] = useState(() => readReceiptProfile())
+  const [receiptWatermark, setReceiptWatermark] = useState(() => readReceiptWatermark())
   const [revision, setRevision] = useState(0)
   const state = useLoad<{ settings: ApiSetting[]; backups: ApiBackup[] }>(async () => {
     const [settings, backups] = await Promise.all([listSettings(token), listBackups(token)])
@@ -97,6 +98,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
         {RECEIPT_PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
     </label>{' '}
+    <label className="special-price-toggle"><input type="checkbox" checked={receiptWatermark} onChange={(e) => setReceiptWatermark(saveReceiptWatermark(e.target.checked))} /> علامة الشبح الخفيفة خلف الفاتورة (مطبوعة افتراضيًا، ويمكن إطفاؤها لو الطابعة نفّشت الرمادي)</label>{' '}
     <button type="button" onClick={() => {
       // The slip is an 80mm roll, not an A4 page: the page size and the chosen profile apply to this print only.
       document.body.classList.add('receipt-printing')
@@ -104,7 +106,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
       window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
       window.print()
     }}>طباعة إيصال تجريبي</button>
-    <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · خط {receiptProfile.fontPt}px · مسافة القطع {receiptProfile.feedMm} مم</p>
+    <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · خط {receiptProfile.fontPt}px · مسافة القطع {receiptProfile.feedMm} مم · العلامة المائية {watermarkOn(receiptProfile, receiptWatermark) ? 'مطبوعة' : 'مطفأة'}</p>
     <ReceiptTestSheet />
     <h2>عن البرنامج</h2>
     <div className="admin-login-credit">

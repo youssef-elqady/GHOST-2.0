@@ -434,7 +434,9 @@ body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-in
   .invoice-table td{border:0;border-bottom:1px solid #000;padding:4px 2px;text-align:right}
   .invoice-table th:not(:first-child),.invoice-table td:not(:first-child){text-align:left;white-space:nowrap}
   .invoice-due{display:flex;justify-content:space-between;align-items:center;margin:6px 0;padding:8px 10px;border:2px solid #000;border-radius:6px;background:none;color:#000;font-size:17px;font-weight:700;break-inside:avoid;page-break-inside:avoid}
-  .invoice-sheet{position:relative;overflow:hidden;box-sizing:border-box;width:min(100%,var(--rcpt-width,80mm));max-width:var(--rcpt-width,80mm);margin-inline:auto;font-size:var(--rcpt-font,12px);padding:4mm var(--rcpt-pad,3mm)}
+  .invoice-sheet::before{content:'';position:absolute;z-index:0;top:30mm;left:12mm;right:12mm;height:56mm;background:url('/brand/ghost-outline.svg') center/contain no-repeat;opacity:calc(.09 * var(--rcpt-mark,1));pointer-events:none}
+.invoice-sheet>*{position:relative;z-index:1}
+.invoice-sheet{position:relative;overflow:hidden;box-sizing:border-box;width:min(100%,var(--rcpt-width,80mm));max-width:var(--rcpt-width,80mm);margin-inline:auto;font-size:var(--rcpt-font,12px);padding:4mm var(--rcpt-pad,3mm)}
   .invoice-sheet::after{content:'';display:block;height:var(--rcpt-feed,6mm)}
   .invoice-foot{margin-top:10px;padding-top:8px;border-top:1px dashed #000;text-align:center;display:flex;flex-direction:column;color:#000;font-size:11px}
   .invoice-foot strong{color:#000;font-size:14px}

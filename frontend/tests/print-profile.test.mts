@@ -59,3 +59,22 @@ test('the roll page is exactly as tall as the slip, within what a printer can ta
   assert.equal(pageHeightMm(Number.NaN), 20)
   assert.equal(pageHeightMm(96 * 400), 3000) // clamped: no 10-metre page from a layout accident
 })
+
+test('the ghost watermark follows the switch, and a profile can force it off', async () => {
+  const { watermarkOn, saveReceiptWatermark, readReceiptWatermark, findReceiptProfile } = await import('../lib/print-profile.ts')
+  const store = new Map<string, string>()
+  ;(globalThis as unknown as { localStorage: unknown }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v) },
+  }
+  assert.equal(readReceiptWatermark(), true, 'on by default, as the owner asked')
+  assert.equal(watermarkOn(findReceiptProfile('r80')), true)
+  saveReceiptWatermark(false)
+  assert.equal(readReceiptWatermark(), false)
+  assert.equal(watermarkOn(findReceiptProfile('r80')), false)
+  // the comparison profile prints without the mark whatever the switch says
+  assert.equal(watermarkOn(findReceiptProfile('r80nw')), false)
+  saveReceiptWatermark(true)
+  assert.equal(watermarkOn(findReceiptProfile('r80nw')), false, 'the comparison profile always prints without it')
+  delete (globalThis as unknown as { localStorage?: unknown }).localStorage
+})

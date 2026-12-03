@@ -1,6 +1,6 @@
 'use client'
 
-import { GhostMark } from '@/components/ghost-mark'
+import { GhostMarkOutline } from '@/components/ghost-mark-outline'
 
 /**
  * The slip the shop prints from Admin -> Settings to pick a print profile.
@@ -12,7 +12,7 @@ import { GhostMark } from '@/components/ghost-mark'
 export function ReceiptTestSheet() {
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="إيصال تجريبي" data-testid="receipt-test-sheet">
     <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><GhostMark size={34} /></span>
+      <span className="invoice-mark" aria-hidden="true"><GhostMarkOutline size={36} /></span>
       <strong>GHOST</strong>
       <span className="invoice-ar">جوست</span>
     </header>
