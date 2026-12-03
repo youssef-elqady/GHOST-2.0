@@ -232,6 +232,10 @@ const RULES: [RegExp, string][] = [
   [/^The extra time must be between/, 'الوقت الإضافي لازم يكون بين 5 دقائق و12 ساعة.'],
   [/^The total time limit cannot exceed/, 'إجمالي مدة الجلسة لا يمكن أن يتعدى 24 ساعة.'],
   [/^This session is already open-ended/, 'هذه الجلسة مفتوحة بالفعل.'],
+  [/^Ingredient was not found/, 'الخامة غير موجودة.'],
+  [/^Only an ingredient is measured this way/, 'تعريف الوحدة للخامات بس. المنتج بيتباع بوحدته.'],
+  [/^The ingredient's unit kind is not valid/, 'نوع وحدة الخامة غير صحيح.'],
+  [/^The ingredient unit kind is invalid/, 'نوع وحدة الخامة غير صحيح.'],
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null

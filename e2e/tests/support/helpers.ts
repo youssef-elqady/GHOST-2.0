@@ -2,7 +2,7 @@ import { type Page, type BrowserContext, type Browser } from '@playwright/test'
 
 export const pw = process.env.E2E_PASSWORD ?? ''
 export const API = 'http://localhost:5153'
-export const adminRoutes = ['', '/shifts', '/devices', '/users-roles', '/products', '/inventory', '/sales', '/sessions', '/cash-reconciliation', '/reports', '/settings', '/audit-logs', '/employees', '/analytics']
+export const adminRoutes = ['', '/shifts', '/devices', '/users-roles', '/products', '/ingredients', '/inventory', '/sales', '/sessions', '/cash-reconciliation', '/reports', '/settings', '/audit-logs', '/employees', '/analytics']
 export const staffNavs = ['الرئيسية', 'الأجهزة والجلسات', 'الطلبات والمنتجات', 'توريد المخزون', 'الفواتير والمدفوعات', 'شيفتي', 'سجل نشاطي']
 
 export async function adminPage(browser: Browser, theme?: 'dark' | 'light'): Promise<{ ctx: BrowserContext; page: Page }> {

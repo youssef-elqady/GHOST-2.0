@@ -61,7 +61,15 @@ export function createCategory(token: string, input: { name: string; iconKey: st
 export function updateCategory(token: string, id: string, input: { name?: string; iconKey?: string; isHidden?: boolean }) { return apiRequest<ApiCategory>(`/api/categories/${enc(id)}`, put(input), token) }
 export function moveCategoryProducts(token: string, id: string, toCategoryId: string) { return apiRequest<{ moved: number }>(`/api/categories/${enc(id)}/move-products`, json({ toCategoryId }), token) }
 export function deleteCategory(token: string, id: string) { return apiRequest<unknown>(`/api/categories/${enc(id)}`, { method: 'DELETE' }, token) }
-export function createIngredient(token: string, input: { name: string; unit: string }) { return apiRequest<{ id: string; name: string; unit: string }>('/api/ingredients', json(input), token) }
+export type IngredientUnitKindName = 'Weight' | 'Volume' | 'Piece'
+export function createIngredient(token: string, input: { name: string; unit?: string; unitKind?: IngredientUnitKindName }) { return apiRequest<{ id: string; name: string; unit: string }>('/api/ingredients', json(input), token) }
+/** One row of the ingredients module: its unit, its pack, its stock, its cost and how many drinks use it. */
+export type ApiIngredient = { id: string; name: string; unitKind: IngredientUnitKindName | null; unit: string; packName: string | null; packSize: number | null; stockQuantity: number; avgCost: number; trackStock: boolean; usedInDrinks: number }
+export function listIngredients(token: string) { return apiRequest<ApiIngredient[]>('/api/ingredients', undefined, token) }
+/** The drinks that use one ingredient, with the amount per serving and what that amount costs. */
+export type ApiIngredientUsage = { drinkId: string; drinkName: string; quantity: number; unit: string; lineCost: number }
+export function getIngredientUsage(token: string, id: string) { return apiRequest<ApiIngredientUsage[]>(`/api/ingredients/${enc(id)}/usage`, undefined, token) }
+export function setIngredientUnit(token: string, id: string, input: { kind: IngredientUnitKindName; packName?: string | null; packSize?: number | null }) { return apiRequest<ApiIngredient>(`/api/ingredients/${enc(id)}/unit`, put(input), token) }
 export type RecipeLine = { ingredientId: string; ingredientName: string; unit: string; quantity: number; unitCost: number; lineCost: number }
 export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number }
 export type DrinkCost = { productId: string; name: string; salePrice: number; lines: RecipeLine[]; totalCost: number }

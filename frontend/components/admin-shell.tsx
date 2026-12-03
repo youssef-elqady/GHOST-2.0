@@ -21,6 +21,7 @@ const items = [
   { key: 'products', label: 'المنتجات', icon: Package },
   { key: 'inventory', label: 'المخزون', icon: Boxes },
   { key: 'catalog', label: 'الأقسام والخامات', icon: Package },
+  { key: 'ingredients', label: 'الخامات', icon: Boxes },
   { key: 'suppliers', label: 'الموردون', icon: Truck },
   { key: 'sales', label: 'المبيعات والفواتير', icon: Wallet },
   { key: 'debts', label: 'الديون', icon: Receipt },
@@ -41,13 +42,13 @@ const items = [
 ]
 const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'ops', label: 'التشغيل', keys: ['sessions', 'devices', 'sales', 'debts', 'special-prices'] },
-  { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'catalog', 'inventory', 'suppliers'] },
+  { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'ingredients', 'catalog', 'inventory', 'suppliers'] },
   { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'collections', 'profit', 'expenses', 'reports', 'analytics'] },
   { id: 'people', label: 'الأفراد', keys: ['employees', 'workers', 'attendance', 'tasks', 'users-roles'] },
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 
