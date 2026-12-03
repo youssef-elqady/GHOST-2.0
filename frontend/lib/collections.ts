@@ -16,6 +16,13 @@ export type CollectionShift = {
 
 export type CollectionSummary = {
   collected: number
+  /** What the drawers really hold: the counted cash of closed shifts, not what should have been there. */
+  inDrawer: number
+  /** Counted less than expected, taken as a debt on whoever opened the shift. Never counted as cash. */
+  shortage: number
+  surplus: number
+  /** Cash the period really left in the drawer: counted cash minus what went out. */
+  cashNet: number
   salesCash: number
   debtPayments: number
   outs: { key: 'withdrawals' | 'expenses' | 'supplierPayments' | 'stockPurchases' | 'refunds'; amount: number }[]
@@ -39,7 +46,18 @@ export function summarizeCollections(shifts: CollectionShift[]): CollectionSumma
   const collected = sumMoney([salesCash, debtPayments])
   const totalOut = sumMoney(outs.map((o) => o.amount))
   const open = shifts.filter((s) => s.status === 'Open')
-  return { collected, salesCash, debtPayments, outs, totalOut, net: sumMoney([collected, -totalOut]), openDrawers: sumMoney(open.map((s) => s.expectedCash)), openCount: open.length }
+  // A closed shift's drawer is what was counted, never what should have been there: the difference is either a debt
+  // on the opener (shortage) or money in the drawer (surplus), and only the counted cash is real.
+  const closed = shifts.filter((s) => s.status !== 'Open' && s.actualCash !== null)
+  const inDrawer = sumMoney(closed.map((s) => s.actualCash ?? 0))
+  const shortage = sumMoney(closed.map((s) => Math.max(0, s.expectedCash - (s.actualCash ?? 0))))
+  const surplus = sumMoney(closed.map((s) => Math.max(0, (s.actualCash ?? 0) - s.expectedCash)))
+  return {
+    collected, salesCash, debtPayments, outs, totalOut,
+    net: sumMoney([collected, -totalOut]),
+    inDrawer, shortage, surplus, cashNet: sumMoney([inDrawer, -totalOut]),
+    openDrawers: sumMoney(open.map((s) => s.expectedCash)), openCount: open.length,
+  }
 }
 
 export type PeriodGranularity = 'month' | 'quarter' | 'half'

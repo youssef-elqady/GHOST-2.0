@@ -56,3 +56,26 @@ test('periods: quarter and half-year buckets', async () => {
   assert.equal(rows[0].collected, 30)
   assert.equal(rows[1].deltaVsPrevious, 10)
 })
+
+test('what the drawer really holds is the counted cash, and a shortage is a debt on the opener, not cash', () => {
+  // 109 sold, the cashier counted 100 and took the 9 on themself: the drawer holds 100, the 9 is a debt.
+  const r = summarizeCollections([shift({ openingCash: 0, salesCash: 109, expectedCash: 109, actualCash: 100 })])
+  assert.equal(r.collected, 109)
+  assert.equal(r.inDrawer, 100)
+  assert.equal(r.shortage, 9)
+  assert.equal(r.surplus, 0)
+  assert.equal(r.cashNet, 100)
+})
+
+test('a surplus is money in the drawer, never a negative shortage', () => {
+  const r = summarizeCollections([shift({ salesCash: 100, expectedCash: 100, actualCash: 105 }), shift({ salesCash: 50, expectedCash: 50, actualCash: 45 })])
+  assert.equal(r.inDrawer, 150)
+  assert.equal(r.shortage, 5)
+  assert.equal(r.surplus, 5)
+})
+
+test('an open shift is not counted as drawer cash that a collection can take', () => {
+  const r = summarizeCollections([shift({ status: 'Open', salesCash: 60, expectedCash: 60, actualCash: null })])
+  assert.equal(r.inDrawer, 0)
+  assert.equal(r.openDrawers, 60)
+})

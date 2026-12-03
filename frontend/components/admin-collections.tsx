@@ -1,10 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
-import { getShiftReport } from '@/lib/ghost-api'
+import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool } from '@/lib/ghost-api'
 import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -21,12 +21,50 @@ const OUT_LABELS: Record<string, string> = { withdrawals: 'مسحوبات الع
 const GRANULARITY_LABELS: { key: PeriodGranularity; label: string }[] = [{ key: 'month', label: 'شهري' }, { key: 'quarter', label: 'ربع سنوي' }, { key: 'half', label: 'نصف سنوي' }]
 
 /** What came into the drawers and what went out, per period, from the recorded shifts. Read only. */
+/** Taking the owner's money out of the drawer. This is what feeds the next opening balance: the drawer starts with what is left. */
+function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number) => string; onDone: () => void }) {
+  const [pool, setPool] = useState<ApiTreasuryPool | null>(null)
+  const [amount, setAmount] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const key = useRef(newIdempotencyKey())
+  const load = () => { getTreasuryPool(token).then(setPool, () => setPool(null)) }
+  useEffect(() => { load() }, [token])
+  const value = Number(amount)
+  const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= (pool?.poolTotal ?? 0) && reason.trim().length > 0
+  const submit = async () => {
+    if (!valid || busy) return
+    setBusy(true); setMsg(null)
+    try {
+      const r = await collectFromTreasury(token, value, reason.trim(), key.current)
+      key.current = newIdempotencyKey(); setAmount(''); setReason('')
+      setMsg({ ok: true, text: `تم تحصيل ${m(r.amount)}. المتبقي في الخزنة ${m(r.poolAfter)}، وهو اللي الشيفت الجاي هيفتح بيه.` })
+      load(); onDone()
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'تعذر التحصيل.' }) }
+    finally { setBusy(false) }
+  }
+  if (!pool || pool.poolTotal <= 0) return null
+  return <section className="ui-card ui-card--padded" data-testid="collections-collect">
+    <h2>تحصيل من الخزنة</h2>
+    <p className="subheading">اللي في الخزنة الآن {m(pool.poolTotal)}. التحصيل بيطلع المبلغ من الدرج، والشيفت الجاي بيفتح بالباقي.</p>
+    <div className="ov-collect" style={{ display: 'grid', gap: 8, marginTop: 8, maxWidth: 420 }}>
+      <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="collections-collect-amount" /></label>
+      <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(pool.poolTotal))} data-testid="collections-collect-all">كل المبلغ ({m(pool.poolTotal)})</button>
+      <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="collections-collect-reason" /></label>
+      <button type="button" className="admin-primary-button" disabled={!valid || busy} onClick={() => void submit()} data-testid="collections-collect-submit">{busy ? 'جارٍ التحصيل…' : 'تحصيل'}</button>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="collections-collect-msg">{msg.text}</p>}
+    </div>
+  </section>
+}
+
 export function AdminCollections({ token, digits, timezone }: Props) {
   const [from, setFrom] = useState(() => localDay(monthsAgo(5)))
   const [to, setTo] = useState(() => localDay(new Date()))
   const [granularity, setGranularity] = useState<PeriodGranularity>('month')
   const valid = !!from && !!to && to >= from
-  const state = useLoad(async () => (valid ? await getShiftReport(token, dayStart(from), dayEnd(to)) : null), [token, from, to])
+  const [reload, setReload] = useState(0)
+  const state = useLoad(async () => (valid ? await getShiftReport(token, dayStart(from), dayEnd(to)) : null), [token, from, to, reload])
   const m = (v: number) => formatCurrency(v, digits)
   const s = useMemo(() => (state.data ? summarizeCollections(state.data) : null), [state.data])
   const periods = useMemo(() => (state.data ? summarizeByPeriod(state.data, granularity, timezone || 'Africa/Cairo') : []), [state.data, granularity, timezone])
@@ -44,11 +82,15 @@ export function AdminCollections({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {s && <>
       <div className="admin-stat-grid">
-        <div className="admin-stat-card ui-card" data-testid="collections-drawers"><p>المبلغ الحالي في الأدراج المفتوحة</p><strong className="admin-mono">{m(s.openDrawers)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="collections-collected"><p>المحصّل في الفترة</p><strong className="admin-mono">{m(s.collected)}</strong></div>
+        <div className="admin-stat-card ui-card" data-testid="collections-collected"><p>المتوقع من المبيعات</p><strong className="admin-mono">{m(s.collected)}</strong></div>
+        <div className="admin-stat-card ui-card" data-testid="collections-in-drawer"><p>اللي في الدرج فعلاً (المعدود)</p><strong className="admin-mono">{m(s.inDrawer)}</strong></div>
+        <div className="admin-stat-card ui-card" data-testid="collections-shortage"><p>عجز مسجل دين على اللي فتح الشيفت</p><strong className="admin-mono">{m(s.shortage)}</strong></div>
         <div className="admin-stat-card ui-card" data-testid="collections-out"><p>الخارج من الدرج</p><strong className="admin-mono">{m(s.totalOut)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="collections-net"><p>الصافي</p><strong className="admin-mono">{m(s.net)}</strong></div>
+        <div className="admin-stat-card ui-card" data-testid="collections-net"><p>الصافي النقدي (اللي في الدرج − الخارج)</p><strong className="admin-mono">{m(s.cashNet)}</strong></div>
       </div>
+      <p className="subheading" data-testid="collections-shortage-note">العجز مش نقدية: بيتسجل دين على اللي فتح الشيفت، وبيتحصل بعدين. الصافي النقدي بيتحسب على المعدود مش على المتوقع.{s.openCount > 0 ? ` في ${s.openCount} شيفت مفتوح الآن فيه ${m(s.openDrawers)} مش داخلة في المعدود.` : ''}</p>
+      {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ، محسوبة مع المعدود.</p>}
+      <CollectFromDrawer token={token} m={m} onDone={() => setReload((k) => k + 1)} />
       <ul className="calm-invoice-lines" data-testid="collections-lines">
         <li><strong className="admin-mono">{m(s.salesCash)}</strong><p>مبيعات نقدية</p></li>
         {s.debtPayments > 0 && <li><strong className="admin-mono">{m(s.debtPayments)}</strong><p>سداد ديون</p></li>}

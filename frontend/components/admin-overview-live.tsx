@@ -195,13 +195,16 @@ function Collect({ token, pool, m, onDone }: { token: string; pool: ApiTreasuryP
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'تعذر التحصيل.' }) }
     finally { setBusy(false) }
   }
-  return <details className="ui-card ui-card--padded ov-more" data-testid="treasury-collect">
-    <summary>تحصيل مبلغ من الخزنة</summary>
+  if (pool.poolTotal <= 0) return null
+  return <section className="ui-card ui-card--padded" data-testid="treasury-collect">
+    <h2>تحصيل من الخزنة</h2>
+    <p className="subheading">اللي في الخزنة الآن {m(pool.poolTotal)}. التحصيل بيطلع المبلغ من الدرج، والشيفت الجاي بيفتح بالباقي.</p>
     <div className="ov-collect" style={{ display: 'grid', gap: 8, marginTop: 8 }}>
       <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="treasury-amount" /></label>
+      <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(pool.poolTotal))} data-testid="treasury-all">كل المبلغ ({m(pool.poolTotal)})</button>
       <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="treasury-reason" /></label>
       <button type="button" className="admin-primary-button" disabled={!valid || busy} onClick={() => void submit()} data-testid="treasury-submit">{busy ? 'جارٍ التحصيل…' : 'تحصيل'}</button>
       {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="treasury-msg">{msg.text}</p>}
     </div>
-  </details>
+  </section>
 }
