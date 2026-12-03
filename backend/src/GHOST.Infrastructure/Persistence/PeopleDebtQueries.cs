@@ -75,4 +75,13 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
             .ThenBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
     }
+
+    public async Task<bool> HasPaymentWithKeyAsync(string key, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return false;
+
+        return await _db.Set<DebtPayment>().AsNoTracking().AnyAsync(p => p.IdempotencyKey == key, cancellationToken)
+            || await _db.Set<ManualDebtSettlement>().AsNoTracking().AnyAsync(s => s.IdempotencyKey == key, cancellationToken);
+    }
 }

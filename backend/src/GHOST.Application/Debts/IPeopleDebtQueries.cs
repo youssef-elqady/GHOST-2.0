@@ -30,4 +30,7 @@ public interface IPeopleDebtQueries
 {
     /// <summary>Every person with something open, largest remaining first.</summary>
     Task<IReadOnlyList<PersonDebtRow>> ListAsync(string? search, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether a payment on any source already carries this idempotency key (invoice payment or manual settlement).</summary>
+    Task<bool> HasPaymentWithKeyAsync(string key, CancellationToken cancellationToken = default);
 }

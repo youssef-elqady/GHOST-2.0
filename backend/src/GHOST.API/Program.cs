@@ -123,6 +123,7 @@ builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.DebtsHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.IDebtStore, GHOST.Infrastructure.Persistence.Repositories.DebtStore>();
 builder.Services.AddScoped<GHOST.Application.Debts.IPeopleDebtQueries, GHOST.Infrastructure.Persistence.PeopleDebtQueries>();
+builder.Services.AddScoped<GHOST.Application.Debts.PeopleDebtPaymentHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.StaffDebtsHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.IStaffDebtStore, GHOST.Infrastructure.Persistence.Repositories.StaffDebtStore>();
 builder.Services.AddScoped<GHOST.Application.Customers.CustomersHandler>();
