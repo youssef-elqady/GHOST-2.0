@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { API, openShiftWithDrawer, pw, staffPage, settle } from './support/helpers'
+import { API, openShiftWithDrawer, pw, settleOpenSessions, staffPage, settle } from './support/helpers'
 
 // Owner's rule (3 Dec 2026): a shift opens with the cash the previous shift closed with. Less than that, the drawer does
 // not have it; more than that, the person is opening with money that is not in the drawer. Real API, throwaway DB (CI only).
@@ -20,6 +20,8 @@ test('the shift screen refuses an opening that does not match what the drawer ho
   }
   if (cur.status() === 200) {
     const open = await cur.json()
+    // A close is refused while a session is open or ended but unbilled, so settle whatever earlier specs left behind.
+    await settleOpenSessions(request, admin, staff, open.id)
     await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, deficitOnMe: false } })
   }
   const expected = await (await request.get(`${API}/api/shifts/expected-opening`, { headers: staff })).json()

@@ -51,6 +51,23 @@ export async function settle(page: Page) {
  * Opens the caller's shift with exactly the cash the drawer holds (the last closed shift's counted cash, 0 when none has
  * closed). The owner's rule (3 Dec 2026) refuses any other number, so specs must not type their own.
  */
+/**
+ * A shift cannot be closed while a session is still open or ended but not billed (owner's rule). The shared throwaway
+ * database has sessions left by earlier specs, so a spec that closes a shift settles them first: complete, then bill each.
+ */
+export async function settleOpenSessions(
+  request: import('@playwright/test').APIRequestContext,
+  adminHeaders: Record<string, string>,
+  staffHeaders: Record<string, string>,
+  shiftId: string,
+) {
+  const active = await (await request.get(`${API}/api/sessions?status=Active&shiftId=${shiftId}&pageSize=50`, { headers: adminHeaders })).json() as { items?: { id: string }[] }
+  for (const s of active.items ?? []) {
+    await request.post(`${API}/api/sessions/${s.id}/complete`, { headers: staffHeaders, data: { endShiftId: shiftId } })
+    await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-${s.id}` } })
+  }
+}
+
 export async function openShiftWithDrawer(
   request: import('@playwright/test').APIRequestContext,
   headers: Record<string, string>,

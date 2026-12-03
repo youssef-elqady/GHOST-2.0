@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, API, openShiftWithDrawer, pw, staffPage, visibleText, settle } from './support/helpers'
+import { adminPage, API, openShiftWithDrawer, pw, settleOpenSessions, staffPage, visibleText, settle } from './support/helpers'
 
 // Runs last on the shared throwaway DB: admin refunds a paid invoice (cash comes out of the open shift), staff closes the shift
 // with the counted cash, and the admin sees the closed shift and the refund. Money rules are only observed here, never changed.
@@ -54,8 +54,7 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
 
   // Earlier specs in this shared throwaway database start sessions and leave them running. The venue refuses to close a
   // shift with open sessions, and that rule is right, so the test settles them before it asks the staff screen to close.
-  const running = await (await request.get(`${API}/api/sessions?status=Active&shiftId=${shift.id}&pageSize=50`, { headers: A })).json() as { items?: { id: string }[] }
-  for (const r of running.items ?? []) await request.post(`${API}/api/sessions/${r.id}/complete`, { headers: A, data: { endShiftId: shift.id } })
+  await settleOpenSessions(request, A, S, shift.id)
 
   const s = await staffPage(browser)
   s.page.on('pageerror', (e) => problems.push(e.message))
