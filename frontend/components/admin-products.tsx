@@ -12,6 +12,7 @@ import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
 import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
+import { getRecipe, type Recipe } from '@/lib/api-v2'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
@@ -41,6 +42,18 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
+  const [recipe, setRecipe] = useState<{ id: string; data: Recipe } | null>(null)
+  // One fetch per opened product, and only for a drink: his 3 Dec 22:46(b).
+  const openProduct = state.data?.find((p) => p.id === selectedId) ?? null
+  const openIsDrink = openProduct ? !openProduct.isIngredient : false
+  useEffect(() => {
+    if (!selectedId || !openIsDrink) { setRecipe(null); return }
+    let live = true
+    getRecipe(token, selectedId).then(
+      (data) => { if (live) setRecipe({ id: selectedId, data }) },
+      () => { if (live) setRecipe({ id: selectedId, data: { productId: selectedId, lines: [], totalCost: 0 } }) })
+    return () => { live = false }
+  }, [token, selectedId, openIsDrink])
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
   const toast = useToast()
   const [error, setError] = useState('')
@@ -95,6 +108,19 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     </article>)}</div>
     {selected && <Drawer title={selected.name} onClose={() => { setSelectedId(null); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
+      {!selected.isIngredient && <section data-testid="product-recipe" style={{ marginTop: 16 }}>
+        <h3>مكوناته وتكلفته</h3>
+        {(() => {
+          // His 3 Dec 22:46(b): opening any drink shows what is in it, how much of each, and what the drink costs.
+          if (!recipe || recipe.id !== selected.id) return <p className="subheading">جارٍ تحميل المكونات…</p>
+          if (recipe.data.lines.length === 0) return <p className="subheading">المشروب ده مالهوش وصفة. ضيف مكوناته من «الأقسام والخامات» ← «مكونات المشروبات».</p>
+          return <>
+            <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية في الكوب</th><th scope="col">تكلفته</th></tr></thead>
+              <tbody>{recipe.data.lines.map((l) => <tr key={l.ingredientId}><td>{l.ingredientName}</td><td>{`${formatDigits(String(Math.round(l.quantity * 1000) / 1000), digits)} ${l.unit}`}</td><td className="admin-mono">{formatCurrency(l.lineCost, digits)}</td></tr>)}</tbody></table></div>
+            <p data-testid="product-recipe-cost"><strong>تكلفة المشروب: {formatCurrency(recipe.data.totalCost, digits)}</strong></p>
+          </>
+        })()}
+      </section>}
       <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd>{formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}</dd></div></dl>
       <DrawerMore><dl className="calm-detail-list"><div><dt>أضافه</dt><dd data-testid="product-created-by">{selected.createdById ? (users.data?.[selected.createdById] ?? '—') : '—'}</dd></div><div><dt>تاريخ الإضافة</dt><dd data-testid="product-created-at">{selected.createdAt ? when(selected.createdAt, timezone) : '—'}</dd></div><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
         <div><dt>ربح القطعة</dt><dd data-testid="product-profit" className={selected.avgCost > 0 && selected.salePrice > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? formatCurrency(selected.salePrice - selected.avgCost, digits) : '—'}</dd></div>

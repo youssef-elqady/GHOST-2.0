@@ -109,13 +109,28 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     await expect(page.getByText(used!.reason, { exact: false }).first(), 'the ledger shows the sale row by name').toBeVisible()
     await page.screenshot({ path: 'test-results/cycle-5-movements.png', fullPage: true })
 
-    // Stage 6: the cost of the drink, from the ingredient's purchase price.
+    // Stage 6: opening the drink itself shows what is in it, how much, and what the drink costs (his 22:46(b)).
+    await page.goto('/admin/products')
+    await settle(page)
+    await page.getByPlaceholder(/بحث/).first().fill(drinkName)
+    await settle(page)
+    const drinkRow = page.locator('article.calm-device-row', { hasText: drinkName }).first()
+    await expect(drinkRow, 'the drink is on the products list').toBeVisible()
+    await drinkRow.getByRole('button', { name: 'تفاصيل' }).click()
+    await settle(page)
+    const recipeBox = page.getByTestId('product-recipe')
+    await expect(recipeBox, 'the drink shows its ingredients').toBeVisible()
+    await expect(recipeBox.getByText(ingredientName)).toBeVisible()
+    await expect(page.getByTestId('product-recipe-cost'), 'the drink shows its total cost').toContainText('5')
+    await page.screenshot({ path: 'test-results/cycle-6-drink-card.png', fullPage: true })
+
+    // Stage 7: the cost of the drink, from the ingredient's purchase price.
     const costs = await (await request.get(`${API}/api/recipes/costs`, { headers: A })).json() as { productId?: string; id?: string; name?: string; cost?: number }[]
     const drinkCost = costs.find((c) => (c.productId ?? c.id) === drink.id)
     expect(drinkCost, 'the drink is on the cost list because it has a recipe').toBeTruthy()
     await page.goto('/admin/profit')
     await settle(page)
-    await page.screenshot({ path: 'test-results/cycle-6-cost-and-margin.png', fullPage: true })
+    await page.screenshot({ path: 'test-results/cycle-7-cost-and-margin.png', fullPage: true })
   } finally {
     await ctx.close()
   }
