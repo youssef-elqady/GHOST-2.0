@@ -79,7 +79,8 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
   await sp.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
   await sp.waitForTimeout(1500)
   await sp.getByLabel('بحث عن منتج أو باركود').fill(name) // the POS opens on category tiles; search spans every category
-  await sp.getByRole('button', { name: new RegExp(name) }).click()
+  // The card carries a second button for its details sheet, so pick the product card itself, never the info button.
+  await sp.locator('.pos-card').filter({ hasText: name }).first().click()
   await sp.getByRole('button', { name: 'زيادة' }).click()
   await shot(sp, '05-staff-pos-cart')
   // change helper: display only

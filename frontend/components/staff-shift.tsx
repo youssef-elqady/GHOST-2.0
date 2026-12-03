@@ -45,7 +45,10 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       setDrawerHolds(r.amount)
       // The drawer holds exactly what the last shift closed with, so that is the amount to open with: prefill it and let
       // the cashier confirm. They can still type another number, and the rule below stops them if it does not match.
-      if (r.amount !== null) setCash((current) => (current.trim() === '' ? String(r.amount) : current))
+      // A clean database has no previous closing, so the drawer holds zero and the field starts at 0 rather than empty:
+      // the cashier confirms a number instead of facing a required field the server would refuse.
+      const suggested = r.amount ?? 0
+      setCash((current) => (current.trim() === '' ? String(suggested) : current))
     }).catch(() => undefined)
     return () => { cancelled = true }
   }, [token, shift, reloadKey])

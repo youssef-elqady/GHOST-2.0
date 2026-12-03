@@ -134,6 +134,8 @@ builder.Services.AddScoped<GHOST.Application.Consumption.StaffConsumptionHandler
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IMoneyLedgerRepository, GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository>();
 builder.Services.AddScoped<GHOST.Application.Expenses.IExpenseQueries, GHOST.Infrastructure.Persistence.ExpenseQueries>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IProductDeletionStore, GHOST.Infrastructure.Persistence.Repositories.ProductDeletionStore>();
+builder.Services.AddScoped<GHOST.Application.Catalog.ProductDeletionHandler>();
 builder.Services.AddScoped<ISaleRepository, SaleRepository>();
 builder.Services.AddScoped<IStocktakeRepository, StocktakeRepository>();
 builder.Services.AddScoped<GHOST.Application.Inventory.StocktakeHandler>();

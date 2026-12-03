@@ -21,12 +21,19 @@ public sealed class ProductsController : ControllerBase
     private readonly GHOST.Application.Catalog.CatalogHandler _catalog;
     private readonly StocktakeHandler _stocktakeHandler;
     private readonly ICurrentUser _currentUser;
+    private readonly GHOST.Application.Catalog.ProductDeletionHandler _deletion;
 
-    public ProductsController(InventoryHandler handler, GHOST.Application.Catalog.CatalogHandler catalog, StocktakeHandler stocktakeHandler, ICurrentUser currentUser)
+    public ProductsController(
+        InventoryHandler handler,
+        GHOST.Application.Catalog.CatalogHandler catalog,
+        StocktakeHandler stocktakeHandler,
+        GHOST.Application.Catalog.ProductDeletionHandler deletion,
+        ICurrentUser currentUser)
     {
         _handler = handler;
         _catalog = catalog;
         _stocktakeHandler = stocktakeHandler;
+        _deletion = deletion;
         _currentUser = currentUser;
     }
 
@@ -153,6 +160,18 @@ public sealed class ProductsController : ControllerBase
 
         var result = await _handler.SetStaffPriceAsync(id, actorId, request.StaffPrice, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Deletes a product only when it was never sold, has no stock history and no recipe uses it.</summary>
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var result = await _deletion.DeleteAsync(id, actorId, cancellationToken);
+        return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error });
     }
 
     [HttpPost("{id:guid}/enable")]

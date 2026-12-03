@@ -15,7 +15,7 @@ import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { createProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
+import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -105,6 +105,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled'
               ? `تفعيل ${p.name}؟ هيرجع يظهر للبيع بسعره الحالي.`
               : `تعطيل ${p.name}؟ مش هيظهر للكاشير ومش هينفع يتباع، وكل سجله (المبيعات والتوريد والحركات) بيفضل زي ما هو، وتقدر ترجعه في أي وقت.` })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</Button>{' '}
+          <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'حذف منتج', danger: true, confirmLabel: 'حذف نهائي', message: `حذف ${p.name} نهائيًا؟ المنتج هيتشال من القائمة، وبياناته هتضيع ومش هينفع ترجعه. المسح مسموح بس للمنتج اللي ما اتباعش ولا ليه حركة مخزون ولا داخل في وصفة؛ غير كده هيرفض وهتقدر تعطله.` })) void run(() => deleteProduct(token, p.id), 'تم حذف المنتج.') }}>حذف</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</Button>
           {nameFor === p.id && <div>
             <label>الاسم الجديد <input value={newName} maxLength={150} onChange={(e) => setNewName(e.target.value)} aria-label={`اسم ${p.name} الجديد`} /></label>{' '}

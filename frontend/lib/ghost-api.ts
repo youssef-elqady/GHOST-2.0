@@ -257,6 +257,8 @@ export function listAllProducts(token: string, search?: string) { return request
 export function createProduct(token: string, input: { name: string; barcode?: string; category: string; unit: string; salePrice?: number; minStock?: number; trackStock: boolean }) { return request<ApiProduct>('/api/products', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function setProductPrice(token: string, id: string, price: number, reason?: string) { return request<unknown>(`/api/products/${enc(id)}/price`, { method: 'PUT', body: JSON.stringify({ price, reason }) }, token) }
 export function setProductStaffPrice(token: string, id: string, staffPrice: number | null) { return request<unknown>(`/api/products/${enc(id)}/staff-price`, { method: 'PUT', body: JSON.stringify({ staffPrice }) }, token) }
+/** Deletes a product only when it was never sold, has no stock history and no recipe uses it. */
+export function deleteProduct(token: string, id: string) { return request<unknown>(`/api/products/${enc(id)}`, { method: 'DELETE' }, token) }
 export function setProductEnabled(token: string, id: string, enabled: boolean) { return request<unknown>(`/api/products/${enc(id)}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' }, token) }
 export function setProductPrepSteps(token: string, id: string, prepSteps: string | null) { return request<unknown>(`/api/products/${enc(id)}/prep-steps`, { method: 'PUT', body: JSON.stringify({ prepSteps }) }, token) }
 export function approveReceipt(token: string, id: string) { return request<ApiReceipt>(`/api/stock-receipts/${enc(id)}/approve`, { method: 'POST' }, token) }
