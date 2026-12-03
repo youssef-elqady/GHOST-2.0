@@ -47,3 +47,38 @@ jobs:
             desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 14
+
+  # Owner, 3 Dec 23:56: more than one window of the same role inside the single instance, and the exe stays single-instance.
+  # This launches the real Electron app on Windows, opens two admin windows, and keeps a screenshot of each.
+  two-windows:
+    name: Two admin windows in one instance (real Windows run)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Install the test runner (not saved, the app itself does not depend on it)
+        run: npm i --no-save @playwright/test
+
+      - name: Open two admin windows in one instance and screenshot them
+        run: npx playwright test --config=playwright.config.ts
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GHOST-desktop-two-windows
+          path: |
+            desktop/test-results
+          if-no-files-found: warn
+          retention-days: 14
