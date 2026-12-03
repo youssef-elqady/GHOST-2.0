@@ -22,6 +22,29 @@ public sealed class VenueSeedPlannerTests
     }
 
     [Fact]
+    public void A_category_listed_on_its_own_exists_before_any_product_uses_it()
+    {
+        // ميكسات: the owner's plan of 3 Dec 23:26 wants the category ready for the mixes he builds himself.
+        var seed = new VenueSeed(1, null, null, null, null, null, ["ميكسات"]);
+
+        var plan = Run(seed);
+
+        Assert.Equal(["ميكسات"], plan.NewCategories!);
+        Assert.Empty(plan.Errors);
+    }
+
+    [Fact]
+    public void A_listed_category_the_database_already_has_is_not_added_again()
+    {
+        var seed = new VenueSeed(1, null, null, null, null, null, ["سناكس", "  "]);
+
+        var plan = Run(seed);
+
+        Assert.Empty(plan.NewCategories!);
+        Assert.Single(plan.Errors);
+    }
+
+    [Fact]
     public void Parses_json_case_insensitively_with_comments()
     {
         var json = "{ \"version\": 1, // c\n  \"devices\": [ { \"name\": \"PS5\", \"category\": \"عادي\", \"singleRate\": 40 } ] }";
