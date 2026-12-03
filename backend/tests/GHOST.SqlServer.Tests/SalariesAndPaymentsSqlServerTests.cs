@@ -30,6 +30,8 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         await using (var db = ScratchDb.NewContext())
         {
             var device = new GHOST.Domain.Entities.Device("CI-CANCEL-" + Guid.NewGuid().ToString("N")[..6], "بلايستيشن");
+            // The device is playing, as it is when a session really starts; a cancelled session frees it.
+            device.MarkAsRunning(GHOST.Domain.Enums.PlayType.Single);
             db.Devices.Add(device);
             var session = new GHOST.Domain.Entities.Session(shiftId, device.Id, GHOST.Domain.Enums.PlayType.Single, 60m);
             db.Sessions.Add(session);
