@@ -7939,6 +7939,11 @@
       "product": "نسكافيه بلاك",
       "ingredient": "منديل",
       "quantity": 1
+    },
+    {
+      "product": "آيس كوفي",
+      "ingredient": "مياه",
+      "quantity": 50
     }
   ],
   "staff": [

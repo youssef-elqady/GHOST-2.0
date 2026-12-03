@@ -36,3 +36,54 @@ test('the drink card uses the screen, does not scroll sideways and numbers the s
     await page.screenshot({ path: 'test-results/product-card-dialog.png', fullPage: true })
   } finally { await ctx.close() }
 })
+
+// His 21:56 screenshot: in the dark theme the card scrolled sideways and the preparation text was nearly invisible.
+// Same card, dark theme: no sideways scrolling anywhere inside it, and the preparation text must be readable.
+test('the drink card in the dark theme does not scroll sideways and its preparation text is readable', async ({ browser, request }) => {
+  test.setTimeout(120_000)
+  const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
+  const admin = { Authorization: `Bearer ${await login('e2e_admin')}`, 'X-GHOST-Request': '1' }
+  const ing = await (await request.post(`${API}/api/ingredients`, { headers: admin, data: { name: 'خامة بطاقة داكنة', unit: 'مل' } })).json()
+  const drink = await (await request.post(`${API}/api/products`, { headers: admin, data: { name: 'مشروب بطاقة داكنة', category: 'مشروبات', unit: 'كوب', salePrice: 25 } })).json()
+  await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: admin, data: { quantity: 150 } })
+  await request.put(`${API}/api/products/${drink.id}/prep-steps`, { headers: admin, data: { prepSteps: 'الخطوات:\n1. حط ١٥٠ مل لبن في الكنكة.\n2. ضيف ٣ جم نسكافيه وقلّب.\n3. قدمه في كوب بارد.' } })
+
+  const { ctx, page } = await staffPage(browser, 'dark') as { ctx: { close: () => Promise<void> }; page: import('@playwright/test').Page }
+  try {
+    await page.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
+    await page.getByLabel('بحث عن منتج أو باركود').fill('مشروب بطاقة داكنة')
+    await page.waitForTimeout(800)
+    await page.getByTestId('pos-card-info').first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(page.getByTestId('prep-steps').locator('li')).toHaveCount(3)
+
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the card itself does not scroll sideways').toBeLessThanOrEqual(2)
+    expect(await page.getByTestId('product-card-ingredients').evaluate((el) => el.scrollWidth - el.clientWidth), 'the ingredient table does not scroll sideways').toBeLessThanOrEqual(2)
+
+    // Contrast of the preparation text against its own box, computed from the rendered colours (WCAG ratio, 4.5 is the
+    // normal-text minimum). A faint grey on white fails here instead of only looking wrong to the owner.
+    const ratio = await page.getByTestId('prep-steps').evaluate((el) => {
+      const parse = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number)
+      const lum = (rgb: number[]) => {
+        const [r, g, b] = rgb.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const style = getComputedStyle(el.querySelector('li') ?? el)
+      const fg = lum(parse(style.color))
+      let bgEl: HTMLElement | null = el as HTMLElement
+      let bg = [255, 255, 255]
+      while (bgEl) {
+        const c = getComputedStyle(bgEl).backgroundColor
+        if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = parse(c); break }
+        bgEl = bgEl.parentElement
+      }
+      const bgL = lum(bg)
+      const [hi, lo] = fg > bgL ? [fg, bgL] : [bgL, fg]
+      return (hi + 0.05) / (lo + 0.05)
+    })
+    expect(ratio, `the preparation text contrast is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+    await settle(page)
+    await page.screenshot({ path: 'test-results/product-card-dialog-dark.png', fullPage: true })
+  } finally { await ctx.close() }
+})
