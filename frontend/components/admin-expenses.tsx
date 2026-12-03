@@ -69,7 +69,7 @@ export function AdminExpenses({ token, digits }: Props) {
       getExpenseCategories(token),
       listUsers(token, { role: 'Staff', pageSize: 100 }),
       getConsumptions(token, dayStart(from), dayEnd(to)),
-      listAllProducts(token),
+      listAllProducts(token, undefined, false, true),
     ])
     return {
       page,

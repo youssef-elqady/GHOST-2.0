@@ -171,7 +171,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   const [revision, setRevision] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const state = useLoad<{ receipts: ApiReceipt[]; products: ApiProduct[] }>(async () => {
-    const [receipts, products] = await Promise.all([listStockReceipts(token), listAllProducts(token)])
+    const [receipts, products] = await Promise.all([listStockReceipts(token), listAllProducts(token, undefined, false, true)])
     return { receipts, products }
   }, [token, revision])
   const [rejectFor, setRejectFor] = useState<string | null>(null)

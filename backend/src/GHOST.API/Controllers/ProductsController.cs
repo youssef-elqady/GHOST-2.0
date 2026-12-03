@@ -67,8 +67,9 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] bool receivable = false,
         [FromQuery] bool pos = false,
+        [FromQuery] bool includeIngredients = false,
         CancellationToken cancellationToken = default)
-        => Ok((await _handler.ListAsync(status, search, cancellationToken, receivable, includePendingPricing: pos)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
+        => Ok((await _handler.ListAsync(status, search, cancellationToken, receivable, includePendingPricing: pos, includeIngredients: includeIngredients)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
 
     /// <summary>
     /// What the staff card shows: how this drink is made and what goes into one serving.

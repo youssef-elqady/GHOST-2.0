@@ -356,13 +356,19 @@ public sealed class InventoryHandler
         string? search,
         CancellationToken cancellationToken = default,
         bool receivableOnly = false,
-        bool includePendingPricing = false)
+        bool includePendingPricing = false,
+        bool includeIngredients = false)
     {
         var list = await _products.ListAsync(status, search, cancellationToken);
         // The POS shows a product that waits for its price as a greyed card ("بانتظار التسعير") instead of hiding it:
         // the menu the owner just loaded must be visible, and the card cannot be sold until it has a price.
         if (includePendingPricing && status == GHOST.Domain.Enums.ProductStatus.Active)
             list = (await _products.ListAsync(GHOST.Domain.Enums.ProductStatus.PendingPricing, search, cancellationToken)).Concat(list).ToList();
+        // Ingredients live in their own module (owner, 3 Dec 23:57): the products list and the POS show sellable products
+        // only, after both price states are merged so nothing slips back in. The intake screen asks for them explicitly,
+        // because stock arrives as ingredients too.
+        if (!includeIngredients)
+            list = list.Where(p => !p.IsIngredient).ToList();
         if (!receivableOnly) return list.Select(ToDto).ToList();
         // What the intake screen may receive: everything except an item that is prepared from a recipe (a made drink).
         if (_catalog is null) return list.Select(ToDto).ToList();

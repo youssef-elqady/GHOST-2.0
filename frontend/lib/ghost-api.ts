@@ -284,10 +284,12 @@ export function setWelcomeName(token: string, id: string, welcomeName: string) {
 export function createStaffUser(token: string, input: { userName: string; fullName: string; initialPassword: string; welcomeName?: string }) { return request<{ id: string }>('/api/users/staff', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function resetStaffPassword(token: string, id: string, newPassword: string) { return request<void>(`/api/users/${enc(id)}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }, token) }
 export function setStaffActive(token: string, id: string, active: boolean) { return request<void>(`/api/users/${enc(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }, token) }
-export function listAllProducts(token: string, search?: string, receivable?: boolean) {
+export function listAllProducts(token: string, search?: string, receivable?: boolean, includeIngredients?: boolean) {
   const q = new URLSearchParams()
   if (search) q.set('search', search)
   if (receivable) q.set('receivable', 'true')
+  // Ingredients are their own module (owner, 3 Dec 23:57): only the intake screen asks for them.
+  if (includeIngredients) q.set('includeIngredients', 'true')
   const s = q.toString()
   return request<ApiProduct[]>(`/api/products${s ? `?${s}` : ''}`, undefined, token)
 }

@@ -76,7 +76,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   useEffect(() => {
     let cancelled = false
     // Only what can really be received: a made drink (one with a recipe) is prepared in the shop, never delivered.
-    Promise.all([listAllProducts(token, undefined, true), listStockReceipts(token), getSupplierNames(token).catch(() => [] as string[])])
+    Promise.all([listAllProducts(token, undefined, true, true), listStockReceipts(token), getSupplierNames(token).catch(() => [] as string[])])
       .then(([p, r, names]) => { if (!cancelled) { setProducts(p.filter((x) => x.status !== 'Disabled')); setReceipts(r); setSupplierNames(names) } })
       .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر تحميل البيانات.') })
     return () => { cancelled = true }
