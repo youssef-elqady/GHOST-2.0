@@ -34,34 +34,35 @@ test('timed session: T-5 warning, at-limit choices, extend, open-ended, then bil
     await page.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
     await settle(page)
     await page.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
+    const dialog = page.getByRole('dialog')
 
     // T-5 warning: a 5-minute limit is inside the warning band from the start.
-    await expect(page.getByText(/اسأل اللاعب/), 'T-5 warning asks the player').toBeVisible()
+    await expect(dialog.getByText(/اسأل اللاعب/), 'T-5 warning asks the player').toBeVisible()
     await page.screenshot({ path: 'test-results/zz15-t5-warning.png', fullPage: true })
 
     // At the limit: the 3-choice panel appears (real wait to the 5-minute limit).
-    await expect(page.getByText('خلص وقت الجلسة'), 'at-limit panel').toBeVisible({ timeout: 360_000 })
-    await expect(page.getByTestId('make-open-ended')).toBeVisible()
-    await expect(page.getByTestId('extend-time')).toBeVisible()
+    await expect(dialog.getByText('خلص وقت الجلسة'), 'at-limit panel').toBeVisible({ timeout: 360_000 })
+    await expect(dialog.getByTestId('make-open-ended')).toBeVisible()
+    await expect(dialog.getByTestId('extend-time')).toBeVisible()
     await page.screenshot({ path: 'test-results/zz15-at-limit-panel.png', fullPage: true })
 
     // (b) extend: +5 minutes on top of the elapsed 5, the panel clears and the limit grows.
-    await page.getByLabel('زود وقت (دقائق)').fill('5')
-    await page.getByTestId('extend-time').click()
+    await dialog.getByLabel('زود وقت (دقائق)').fill('5')
+    await dialog.getByTestId('extend-time').click()
     await expect.poll(limitOf, { timeout: 15_000 }).toBe(10)
-    await expect(page.getByText('خلص وقت الجلسة')).toHaveCount(0)
+    await expect(dialog.getByText('خلص وقت الجلسة')).toHaveCount(0)
     await page.screenshot({ path: 'test-results/zz15-extended.png', fullPage: true })
 
     // The limit comes around again; this time switch to open-ended.
-    await expect(page.getByText('خلص وقت الجلسة'), 'at-limit panel again').toBeVisible({ timeout: 360_000 })
-    await page.getByTestId('make-open-ended').click()
+    await expect(dialog.getByText('خلص وقت الجلسة'), 'at-limit panel again').toBeVisible({ timeout: 360_000 })
+    await dialog.getByTestId('make-open-ended').click()
     await expect.poll(limitOf, { timeout: 15_000 }).toBe(null)
-    await expect(page.getByText('خلص وقت الجلسة')).toHaveCount(0)
-    await expect(page.getByText(/اسأل اللاعب/)).toHaveCount(0)
+    await expect(dialog.getByText('خلص وقت الجلسة')).toHaveCount(0)
+    await expect(dialog.getByText(/اسأل اللاعب/)).toHaveCount(0)
     await page.screenshot({ path: 'test-results/zz15-open-ended.png', fullPage: true })
 
     // (a) end the session from the dialog; it bills like any other session.
-    await page.getByRole('button', { name: 'إنهاء الجلسة' }).click()
+    await dialog.getByRole('button', { name: 'إنهاء الجلسة' }).click()
     await page.getByRole('button', { name: 'نعم، أنهِ الجلسة' }).click()
     await expect(page.getByText('انتهت الجلسة')).toBeVisible()
     await page.getByRole('button', { name: 'لاحقًا' }).click()
