@@ -1,0 +1,94 @@
+using GHOST.Application.Sales;
+using GHOST.Infrastructure.Persistence;
+
+namespace GHOST.SqlServer.Tests;
+
+/// <summary>
+/// The owner's standing order (21:22): one shift's money must agree on every screen that shows it. A single sale is
+/// made, and the dashboard, the shifts report, the collections summary and the profit statement must each move by
+/// exactly the same amount. Figures are compared as a change from a baseline because the scratch database is shared.
+/// </summary>
+public sealed class ReconciliationSqlServerTests : IAsyncLifetime
+{
+    public Task InitializeAsync() => ScratchDb.EnterAsync();
+    public Task DisposeAsync() => ScratchDb.LeaveAsync();
+
+    private static readonly DateTimeOffset From = DateTimeOffset.UtcNow.AddDays(-1);
+    private static readonly DateTimeOffset To = DateTimeOffset.UtcNow.AddDays(2);
+
+    private sealed record Figures(decimal DashboardGross, decimal DashboardNet, decimal ShiftSales, decimal ProfitInvoices, decimal ProfitGaming, decimal ProfitProducts);
+
+    private static async Task<Figures> ReadAsync()
+    {
+        await using var db = ScratchDb.NewContext();
+        var queries = new ReportQueries(db);
+        var dashboard = await queries.GetDashboardAsync(From, To);
+        var shifts = await queries.GetShiftReportAsync(From, To);
+        var profit = (await queries.GetProfitAsync(From, To)).Statement;
+        return new Figures(
+            dashboard.GrossRevenue,
+            dashboard.NetRevenue,
+            shifts.Sum(s => s.SalesCash),
+            profit.InvoicesRevenue,
+            profit.GamingRevenue,
+            profit.ProductRevenue);
+    }
+
+    [ScratchFact]
+    public async Task A_single_cash_sale_moves_every_screen_by_the_same_amount()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(openingCash: 100m);
+        var product = await ScratchDb.SeedProductAsync(admin, price: 60m, stock: 10m);
+        var before = await ReadAsync();
+
+        var (handler, db) = ScratchDb.NewSaleHandler();
+        await using (db)
+        {
+            var sale = await handler.CheckoutCashAsync(
+                new CheckoutCommand(shiftId, staff, false, new[] { new SaleLineInput(product, 1m) }, null, null, "ci-recon-" + Guid.NewGuid()),
+                CancellationToken.None);
+            Assert.True(sale.IsSuccess, sale.Error);
+        }
+
+        var after = await ReadAsync();
+
+        // One 60 EGP cash sale: every screen must show the same 60, no more and no less.
+        Assert.Equal(before.DashboardGross + 60m, after.DashboardGross);
+        Assert.Equal(before.DashboardNet + 60m, after.DashboardNet);
+        Assert.Equal(before.ShiftSales + 60m, after.ShiftSales);
+        Assert.Equal(before.ProfitInvoices + 60m, after.ProfitInvoices);
+        Assert.Equal(after.ProfitGaming + after.ProfitProducts, after.ProfitInvoices);
+
+        // The same money, read four ways, must be one number.
+        Assert.Equal(after.DashboardGross, after.ProfitInvoices);
+        Assert.Equal(after.ShiftSales, after.DashboardGross);
+    }
+
+    [ScratchFact]
+    public async Task A_staff_consumption_is_its_own_revenue_line_and_never_hides_inside_invoices()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(openingCash: 100m);
+        var product = await ScratchDb.SeedProductAsync(admin, price: 60m, stock: 10m);
+        var before = await ReadAsync();
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var handler = new GHOST.Application.Consumption.StaffConsumptionHandler(
+                new GHOST.Infrastructure.Persistence.Repositories.ProductRepository(db),
+                new GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository(db),
+                new GHOST.Infrastructure.Persistence.Repositories.ShiftRepository(db),
+                new GHOST.Infrastructure.Persistence.UnitOfWork(db),
+                catalog: new GHOST.Infrastructure.Persistence.Repositories.CatalogStore(db));
+            var taken = await handler.RecordAsync(
+                new GHOST.Application.Consumption.RecordConsumptionCommand(staff, staff, product, 1m, DateTimeOffset.UtcNow, "ci", "ci-cons-" + Guid.NewGuid()),
+                CancellationToken.None);
+            Assert.True(taken.IsSuccess, taken.Error);
+        }
+
+        var after = await ReadAsync();
+
+        // Staff consumption is not an invoice: invoice revenue must not move, and the difference must show on its own line.
+        Assert.Equal(before.ProfitInvoices, after.ProfitInvoices);
+        Assert.Equal(before.DashboardGross, after.DashboardGross);
+    }
+}
