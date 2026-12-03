@@ -29,3 +29,51 @@ export function prepSteps(text: string | null | undefined): string[] {
   }
   return steps
 }
+
+/**
+ * The card the bar reads, in three parts: what goes in the cup, what goes on the tray, and the steps in order.
+ * The stored text is written that way (owner, 3 Dec 2026), so it is parsed once here and laid out by the component
+ * instead of being printed as one block.
+ */
+export type PrepCard = {
+  /** Each ingredient with its quantity split off, so the amount can be read at a glance. */
+  ingredients: { qty: string; name: string }[]
+  /** The serving kit (cup, lid, straw, napkin), shown as one quiet line. */
+  serving: string[]
+  steps: string[]
+}
+
+const INGREDIENT = /^[-•]\s*(.+?)\s+(جم|مل|فتلة|قطعة|كيس|مكعب)\s+(.+)$/
+
+export function prepCard(text: string | null | undefined): PrepCard {
+  const raw = (text ?? '').replace(/\r/g, '').trim()
+  if (!raw) return { ingredients: [], serving: [], steps: [] }
+
+  const ingredients: { qty: string; name: string }[] = []
+  const serving: string[] = []
+  let steps: string[] = []
+
+  const stepsPart = raw.split(/الخطوات\s*:/)
+  const head = stepsPart[0] ?? ''
+  if (stepsPart.length > 1) {
+    steps = stepsPart[1]
+      .split(/\n+/)
+      .map((l) => l.replace(/^\s*([0-9٠-٩]+)\s*[).\-–]\s*/, '').trim())
+      .filter(Boolean)
+  }
+
+  for (const line of head.split(/\n+/)) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    if (trimmed.startsWith('التقديم')) {
+      serving.push(...trimmed.replace(/^التقديم\s*:\s*/, '').split(/[،,]/).map((s) => s.trim()).filter(Boolean))
+      continue
+    }
+    const m = trimmed.match(INGREDIENT)
+    if (m) ingredients.push({ qty: `${m[1]} ${m[2]}`, name: m[3].trim() })
+    else if (/^[-•]/.test(trimmed)) ingredients.push({ qty: '', name: trimmed.replace(/^[-•]\s*/, '').trim() })
+  }
+
+  if (steps.length === 0) steps = prepSteps(raw)
+  return { ingredients, serving, steps }
+}
