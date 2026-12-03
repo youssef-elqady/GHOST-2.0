@@ -128,6 +128,18 @@ export function AdminProfit({ token, digits }: Props) {
         {thin.map((r) => `${r.name} (${n(r.marginPercent)}%)`).join(' · ')} — راجع سعر البيع أو سعر الشراء.
       </Alert>}
 
+      {(d.profit.staffConsumptions?.length ?? 0) > 0 && <div className="admin-table-card ui-card" data-testid="profit-staff-consumption">
+        <h2>مسحوبات الستاف</h2>
+        <p className="subheading">اللي الموظفين خدوه بسعر الستاف: بند إيراد لوحده، وبتكلفته. مش فاتورة، وعشان كده مش في عدد الفواتير.</p>
+        <div className="admin-table-scroll"><table className="admin-data-table" data-testid="profit-staff-table">
+          <thead><tr><th scope="col">الموظف</th><th scope="col">الصنف</th><th scope="col">الكمية</th><th scope="col">بسعر الستاف</th><th scope="col">التكلفة</th></tr></thead>
+          <tbody>{d.profit.staffConsumptions!.map((c) => <tr key={`${c.staffUserId}-${c.productId}`}>
+            <td><strong>{c.staffName || 'موظف'}</strong></td><td>{c.productName}</td><td className="admin-mono">{n(c.quantity)}</td>
+            <td className="admin-mono">{m(c.amount)}</td><td className="admin-mono">{m(c.cost)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </div>}
+
       {!s.productCostKnown && (s.productRevenue + s.staffRevenue) > 0 && <Alert variant="warning" data-testid="profit-cost-unknown">
         <strong>التكلفة مش مسجلة: </strong>المنتجات اتباعت بـ{s.productRevenue + s.staffRevenue} ج.م ومفيش تكلفة شراء مسجلة للخامات، فالهامش اللي ظاهر مش حقيقي. سجّل توريد الخامات بتكلفتها وبعدها الأرقام دي تبقى صح.
       </Alert>}
@@ -219,7 +231,7 @@ export function AdminProfit({ token, digits }: Props) {
       {rows.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-margins">
         <thead><tr><th scope="col">المنتج</th><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.productId}>
-          <td><strong>{r.name}</strong></td><td>{r.category}</td><td className="admin-mono">{n(r.units)}</td>
+          <td><strong>{r.name}</strong></td><td>{r.category}</td><td className="admin-mono">{n(r.units)}{(r.staffUnits ?? 0) > 0 ? <small data-testid={`staff-units-${r.productId}`}> (منها {n(r.staffUnits ?? 0)} ستاف)</small> : null}</td>
           <td className="admin-mono">{m(r.revenue)}</td><td className="admin-mono">{m(r.cost)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td>
         </tr>)}</tbody>
       </table></div>}

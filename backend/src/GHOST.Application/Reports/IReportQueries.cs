@@ -81,7 +81,19 @@ public sealed record ProfitReport(
     DateTimeOffset To,
     ProfitStatement Statement,
     IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory,
-    ProfitSpreadReport? Spread = null);
+    ProfitSpreadReport? Spread = null,
+    /// <summary>Who took what, at what price and at what cost. Staff consumption is a sale, so it is named here.</summary>
+    IReadOnlyList<StaffConsumptionRow>? StaffConsumptions = null);
+
+/// <summary>One line of what an employee took: the person, the product, the units, the price and what it cost the shop.</summary>
+public sealed record StaffConsumptionRow(
+    Guid StaffUserId,
+    string StaffName,
+    Guid ProductId,
+    string ProductName,
+    decimal Quantity,
+    decimal Amount,
+    decimal Cost);
 
 /// <summary>How one product sold and what it earned: units, revenue, the frozen cost, and the profit.</summary>
 public sealed record MarginRow(
@@ -92,7 +104,9 @@ public sealed record MarginRow(
     decimal Revenue,
     decimal Cost,
     decimal Profit,
-    decimal MarginPercent);
+    decimal MarginPercent,
+    /// <summary>How many of these units were taken by staff at the staff price (still a sale, shown so it is visible).</summary>
+    decimal StaffUnits = 0m);
 
 public interface IReportQueries
 {

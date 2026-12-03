@@ -31,13 +31,17 @@ export type SpreadCategoryRow = { category: string; totalAmount: number; months:
 
 export type ProfitSpread = { categories: SpreadCategoryRow[]; allocatedForPeriod: number; spreadBillsCountedInPeriod: number; adjustedNetApprox: number }
 
-export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[]; spread?: ProfitSpread | null }
+export type StaffConsumptionRow = { staffUserId: string; staffName: string; productId: string; productName: string; quantity: number; amount: number; cost: number }
+
+export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[]; spread?: ProfitSpread | null; staffConsumptions?: StaffConsumptionRow[] | null }
 
 export type MarginRow = {
   productId: string
   name: string
   category: string
   units: number
+  /** Units taken by staff at the staff price. They are part of `units` (a sale), shown separately so they are visible. */
+  staffUnits?: number
   revenue: number
   cost: number
   profit: number

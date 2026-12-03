@@ -150,9 +150,32 @@ public sealed class ReportQueries : IReportQueries
             .Select(c => new
             {
                 Amount = c.ReversalOfId == null ? c.Amount : -c.Amount,
-                Cost = c.ReversalOfId == null ? c.Cost : -c.Cost
+                Cost = c.ReversalOfId == null ? c.Cost : -c.Cost,
+                c.StaffUserId,
+                c.ProductId,
+                Quantity = c.ReversalOfId == null ? c.Quantity : -c.Quantity
             })
             .ToListAsync(cancellationToken);
+
+        // Named, not just totalled: the owner asked to see who took what, so a second cup shows next to the first.
+        var staffNames = await StaffNamesAsync(staff.Select(x => x.StaffUserId).Distinct(), cancellationToken);
+        var staffProducts = await _db.Products.AsNoTracking()
+            .Where(p => staff.Select(x => x.ProductId).Contains(p.Id))
+            .Select(p => new { p.Id, p.Name })
+            .ToListAsync(cancellationToken);
+        var staffRows = staff
+            .GroupBy(x => new { x.StaffUserId, x.ProductId })
+            .Select(g => new StaffConsumptionRow(
+                g.Key.StaffUserId,
+                staffNames.GetValueOrDefault(g.Key.StaffUserId, string.Empty),
+                g.Key.ProductId,
+                staffProducts.FirstOrDefault(p => p.Id == g.Key.ProductId)?.Name ?? string.Empty,
+                g.Sum(x => x.Quantity),
+                g.Sum(x => x.Amount),
+                g.Sum(x => x.Cost)))
+            .Where(r => r.Quantity != 0)
+            .OrderBy(r => r.StaffName)
+            .ToList();
 
         var statement = ProfitMath.Compute(new ProfitInputs(
             dashboard.GrossRevenue,
@@ -202,7 +225,8 @@ public sealed class ReportQueries : IReportQueries
                 .Select(g => new ExpenseCategoryRow(g.Key, g.Sum(x => x.Count), g.Sum(x => x.Amount)))
                 .OrderByDescending(e => e.Amount)
                 .ToList(),
-            spread);
+            spread,
+            staffRows);
     }
 
     public async Task<IReadOnlyList<ActivityProfitRow>> GetProfitByActivityAsync(
@@ -343,16 +367,51 @@ public sealed class ReportQueries : IReportQueries
             })
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Select(r => new MarginRow(
-                r.ProductId,
-                r.Name,
-                r.Category,
-                r.Units,
-                r.Revenue,
-                r.Cost,
-                r.Revenue - r.Cost,
-                ProfitMath.MarginPercent(r.Revenue, r.Revenue - r.Cost)))
+        // Staff consumption is a sale at the staff price (his decision), so its units belong in the same table, marked as
+        // staff: an iced coffee sold once and taken once shows two units, not one.
+        var staff = await _db.StaffConsumptions.AsNoTracking()
+            .Where(c => c.TakenAt >= from && c.TakenAt < to)
+            .Select(c => new
+            {
+                c.ProductId,
+                Quantity = c.ReversalOfId == null ? c.Quantity : -c.Quantity,
+                Amount = c.ReversalOfId == null ? c.Amount : -c.Amount,
+                Cost = c.ReversalOfId == null ? c.Cost : -c.Cost
+            })
+            .GroupBy(c => c.ProductId)
+            .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.Quantity), Revenue = g.Sum(x => x.Amount), Cost = g.Sum(x => x.Cost) })
+            .ToListAsync(cancellationToken);
+        var staffIds = staff.Select(x => x.ProductId).ToList();
+        var staffProducts = await _db.Products.AsNoTracking()
+            .Where(p => staffIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name, p.Category })
+            .ToListAsync(cancellationToken);
+
+        var merged = rows
+            .Select(r => (r.ProductId, r.Name, r.Category, r.Units, r.Revenue, r.Cost, StaffUnits: 0m))
+            .Concat(staff.Select(x =>
+            {
+                var known = rows.FirstOrDefault(r => r.ProductId == x.ProductId);
+                var product = staffProducts.FirstOrDefault(p => p.Id == x.ProductId);
+                return (x.ProductId,
+                        Name: known?.Name ?? product?.Name ?? string.Empty,
+                        Category: known?.Category ?? product?.Category ?? string.Empty,
+                        Units: 0m,
+                        Revenue: 0m,
+                        Cost: 0m,
+                        StaffUnits: x.Units);
+            }))
+            .GroupBy(r => new { r.ProductId, r.Name, r.Category })
+            .Select(g =>
+            {
+                var units = g.Sum(x => x.Units) + g.Sum(x => x.StaffUnits);
+                var revenue = g.Sum(x => x.Revenue) + staff.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Revenue);
+                var cost = g.Sum(x => x.Cost) + staff.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Cost);
+                return new MarginRow(g.Key.ProductId, g.Key.Name, g.Key.Category, units, revenue, cost, revenue - cost,
+                    ProfitMath.MarginPercent(revenue, revenue - cost), g.Sum(x => x.StaffUnits));
+            });
+
+        return merged
             .OrderByDescending(r => r.Profit)
             .ToList();
     }

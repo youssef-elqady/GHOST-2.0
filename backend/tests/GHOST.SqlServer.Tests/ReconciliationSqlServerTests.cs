@@ -65,6 +65,42 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
+    public async Task A_staff_consumption_shows_in_the_product_table_as_its_own_units_and_in_its_own_block()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(openingCash: 100m);
+        var product = await ScratchDb.SeedProductAsync(admin, price: 60m, stock: 10m);
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var handler = new GHOST.Application.Consumption.StaffConsumptionHandler(
+                new GHOST.Infrastructure.Persistence.Repositories.ProductRepository(db),
+                new GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository(db),
+                new GHOST.Infrastructure.Persistence.Repositories.ShiftRepository(db),
+                new GHOST.Infrastructure.Persistence.UnitOfWork(db),
+                catalog: new GHOST.Infrastructure.Persistence.Repositories.CatalogStore(db));
+            var taken = await handler.RecordAsync(
+                new GHOST.Application.Consumption.RecordConsumptionCommand(staff, staff, product, 1m, DateTimeOffset.UtcNow, "ci", "ci-cons-" + Guid.NewGuid()),
+                CancellationToken.None);
+            Assert.True(taken.IsSuccess, taken.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var queries = new ReportQueries(read);
+        var margin = (await queries.GetMarginsAsync(From, To)).Single(m => m.ProductId == product);
+        var profit = await queries.GetProfitAsync(From, To);
+
+        // The owner's decision A: the cup is a sale at the staff price, so it is a unit in the table, marked as staff.
+        Assert.Equal(1m, margin.StaffUnits);
+        Assert.True(margin.Units >= 1m, "the staff cup counts as a unit");
+        Assert.Equal(60m, margin.Revenue);
+        // And it is named on its own block, so he can see who took it.
+        var row = Assert.Single(profit.StaffConsumptions.Where(c => c.ProductId == product));
+        Assert.Equal(1m, row.Quantity);
+        Assert.Equal(60m, row.Amount);
+        Assert.False(string.IsNullOrWhiteSpace(row.StaffName));
+    }
+
+    [ScratchFact]
     public async Task A_staff_consumption_is_its_own_revenue_line_and_never_hides_inside_invoices()
     {
         var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(openingCash: 100m);

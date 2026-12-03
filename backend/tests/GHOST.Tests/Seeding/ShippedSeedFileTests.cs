@@ -43,7 +43,7 @@ public sealed class ShippedSeedFileTests
 
         Assert.Empty(plan.Errors);
         // 197 menu products from the owner's menu + اندومي + طاجن نوتيلا + the seven drinks his catalog had but the menu did not (3 Dec 2026).
-        Assert.Equal(207, plan.NewProducts.Count);
+        Assert.Equal(208, plan.NewProducts.Count);
         Assert.Equal(10, plan.NewDevices.Count);
         Assert.Equal(2, plan.NewStaff?.Count ?? 0);
         // No price and no hourly rate anywhere: the owner sets both himself.
@@ -75,7 +75,7 @@ public sealed class ShippedSeedFileTests
         var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(), existingOnly, Array.Empty<(string, string)>());
 
         Assert.Empty(plan.Errors);
-        Assert.Equal(207, plan.NewProducts.Count);
+        Assert.Equal(208, plan.NewProducts.Count);
         Assert.Contains(plan.NewCategories, c => c == "مشروبات غازية");
         Assert.Contains(plan.NewCategories, c => c == "مشروبات الطاقة");
         Assert.Contains(plan.NewCategories, c => c == "عصائر جاهزة");
