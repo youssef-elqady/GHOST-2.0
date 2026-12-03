@@ -1,4 +1,5 @@
 ﻿GHOST installer (one Windows PC, no internet needed after install)
+GHOST - developed by Youssef El Qady.
 
 1. Copy this whole folder to the PC (USB drive is fine). Do not move files out of it.
 2. If the PC has no SQL Server: put the Microsoft "SQL Server Express" installer file (SQLEXPR_x64_ENU.exe) into the prereq folder first.

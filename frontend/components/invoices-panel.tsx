@@ -1,6 +1,7 @@
 'use client'
 
 import { invoiceFlag, invoiceFlagLabel } from '@/lib/invoice-flags'
+import { useReceiptPageSize } from '@/lib/print-page'
 import { itemDescriptionLabel } from '@/lib/labels'
 import { formatMoney as money } from '@/lib/money'
 import { useEffect, useState } from 'react'
@@ -69,7 +70,8 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       setPrinted({ sale: r.sale, isCopy: r.isCopy, gaming: r.gaming ?? null })
       setTimeout(() => {
         document.body.classList.add('receipt-printing')
-        window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
+        const restorePageSize = useReceiptPageSize()
+        window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
         window.print()
       }, 50)
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.'); setErrorDetails(rawErrorDetails(e)) }

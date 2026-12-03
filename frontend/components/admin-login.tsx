@@ -78,7 +78,11 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
             <button className="admin-login-submit" type="submit" disabled={busy}>{busy ? 'جارٍ التحقق…' : step === 'login' ? 'تسجيل الدخول' : 'حفظ كلمة المرور'}{!busy && <ArrowLeft />}</button>
           </form>
           {step === 'password' && <button className="admin-back-login" onClick={() => { setStep('login'); setError(''); setPasswordToken('') }}>العودة لتسجيل الدخول</button>}
-          <p className="admin-login-credit">تطوير: يوسف القاضي</p>
+          <div className="admin-login-credit">
+            <span>تصميم وتطوير</span>
+            <strong>يوسف القاضي</strong>
+            <em>Developed by Youssef El Qady</em>
+          </div>
         </div>
       </section>
     </main>

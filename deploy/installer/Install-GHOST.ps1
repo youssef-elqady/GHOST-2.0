@@ -22,6 +22,7 @@ $pkg = Split-Path -Parent $PSScriptRoot
 $logDir = Join-Path $InstallDir 'logs'
 New-Item -ItemType Directory -Force $InstallDir, $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir ("install-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))) | Out-Null
+Write-Host 'GHOST - developed by Youssef El Qady.' -ForegroundColor DarkGray
 function Step($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
 function Fail($m) { Write-Host "STOPPED: $m" -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
 try {

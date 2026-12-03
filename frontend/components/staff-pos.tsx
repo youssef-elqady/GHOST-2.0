@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
+import { useReceiptPageSize } from '@/lib/print-page'
 import { posShortcut } from '@/lib/pos-shortcuts'
 import { parseMoney, formatMoney as money } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
@@ -177,7 +178,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setReceiptGaming(result.gaming ?? null)
       setTimeout(() => {
         document.body.classList.add('receipt-printing')
-        window.addEventListener('afterprint', () => document.body.classList.remove('receipt-printing'), { once: true })
+        // The slip is an 80mm roll, not an A4 page: the page size is swapped only for this print.
+        const restorePageSize = useReceiptPageSize()
+        window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
         window.print()
       }, 50)
     } catch (reason) {

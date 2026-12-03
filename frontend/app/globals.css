@@ -687,7 +687,11 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .admin-password-field button{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);height:32px;width:32px;padding:0;display:grid;place-items:center;border:0;background:transparent;color:var(--admin-muted,#6d7a75)}
 .admin-login-form-side{display:grid;place-items:center;padding:32px 20px;min-height:100vh}
 .admin-login-card{width:min(420px,100%)}
-.admin-login-credit{margin:22px 0 0;text-align:center;font-size:11px;color:var(--admin-muted,#7a8781);opacity:.8}
+.admin-login-credit{margin:24px 0 0;padding-top:14px;border-top:1px solid rgba(122,135,129,.18);display:flex;flex-direction:column;gap:2px;text-align:center;color:var(--admin-muted,#7a8781)}
+.admin-login-credit span{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.admin-login-credit strong{font-size:13.5px;font-weight:650;color:inherit;opacity:.95}
+.admin-login-credit em{font-style:normal;font-size:10.5px;letter-spacing:.02em;opacity:.65;direction:ltr}
+.admin-sidebar-credit,.sidebar-credit{margin:10px 0 0;text-align:center;font-size:10.5px;letter-spacing:.02em;color:inherit;opacity:.45}
 @media(max-width:820px){.admin-login-page{grid-template-columns:1fr}.admin-login-aside{min-height:auto;padding:22px 24px 26px;gap:22px}.admin-login-pitch h1{font-size:26px}.admin-login-geometry{display:none}.admin-login-form-side{min-height:auto;padding:24px 16px 36px}}
 
 /* In-app confirmation (replaces the browser's native confirm box) */
@@ -739,6 +743,7 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 .dark .admin-login-card input::placeholder{color:#6f8394}
 .dark .admin-login-card button:not([type=submit]){color:#93a3b0}
 .dark .admin-login-credit{color:#93a3b0}
+.admin-sidebar.is-collapsed .admin-sidebar-credit{display:none}
 .dark .admin-login-page .ghost-backdrop{opacity:.55}
 
 .recovery-screen{min-height:70vh;display:grid;place-items:center;padding:24px;background:var(--background);color:var(--foreground);font-family:Arial,sans-serif}

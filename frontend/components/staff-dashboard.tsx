@@ -194,7 +194,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
             return <button key={item.id} className={`nav-item ${activeNav === item.id ? 'active' : ''}`} onClick={() => { setActiveNav(item.id); setMobileNav(false) }}><Icon size={19} /><span>{item.label}</span></button>
           })}
         </nav>
-        <div className="sidebar-bottom"><div className="user-card"><div className="avatar">{(userName ?? '').trim().charAt(0) || 'م'}</div><div><strong>{userName}</strong><small>حساب الكاشير</small></div><MoreHorizontal size={18} /></div><button className="logout" onClick={onLogout}><LogOut size={17} /> تسجيل الخروج</button></div>
+        <div className="sidebar-bottom"><div className="user-card"><div className="avatar">{(userName ?? '').trim().charAt(0) || 'م'}</div><div><strong>{userName}</strong><small>حساب الكاشير</small></div><MoreHorizontal size={18} /></div><button className="logout" onClick={onLogout}><LogOut size={17} /> تسجيل الخروج</button></div><p className="sidebar-credit">تطوير يوسف القاضي</p>
       </aside>
 
       <section className="content-area">
