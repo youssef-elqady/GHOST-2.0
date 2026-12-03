@@ -38,8 +38,8 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
 
             var handler = new GHOST.Application.Sessions.CancelSessionHandler(
                 new GHOST.Infrastructure.Persistence.Repositories.SessionRepository(db),
-                new GHOST.Infrastructure.Persistence.Repositories.UnitOfWork(db),
-                new GHOST.Infrastructure.Persistence.Repositories.AuditTrail(db),
+                new GHOST.Infrastructure.Persistence.UnitOfWork(db),
+                new GHOST.Infrastructure.Persistence.AuditTrail(db),
                 new GHOST.Application.Sessions.SessionPolicy());
 
             var cancelled = await handler.HandleAsync(new GHOST.Application.Sessions.CancelSessionCommand(
