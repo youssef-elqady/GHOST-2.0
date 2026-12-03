@@ -9,7 +9,10 @@ public sealed record PayPersonDebtCommand(
     decimal Amount,
     Guid AdminUserId,
     string? Note,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    /// <summary>The balance the screen was showing. When another window changed it, the payment is refused instead of
+    /// quietly landing on a number the admin never saw (owner, 3 Dec 23:56).</summary>
+    decimal? ExpectedRemaining = null);
 
 /// <summary>
 /// What a payment against one person did, source by source, as it stands after the payment.
@@ -56,6 +59,9 @@ public sealed class PeopleDebtPaymentHandler
         if (command.Amount > person.Remaining)
             return Result<PersonDebtPaymentResult>.Failure(
                 $"The payment is more than the remaining debt ({person.Remaining:0.00}).");
+        if (command.ExpectedRemaining is { } shown && decimal.Round(shown, 2) != decimal.Round(person.Remaining, 2))
+            return Result<PersonDebtPaymentResult>.Failure(
+                $"The balance changed in another window: it is now {person.Remaining:0.00}. Refresh and check before paying.");
 
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
 

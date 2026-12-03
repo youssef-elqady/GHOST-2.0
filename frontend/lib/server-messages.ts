@@ -30,6 +30,7 @@ const RULES: [RegExp, string][] = [
   [/^The amount is more than what is left on this debt/, 'المبلغ أكبر من المتبقي على هذا الدين.'],
   [/^That person has no open debt/, 'مفيش دين مفتوح على الشخص ده.'],
   [/^The payment is more than the remaining debt/, 'المبلغ أكبر من المتبقي على الشخص.'],
+  [/^The balance changed in another window/, 'الرصيد اتغير في نافذة تانية. حدّث الصفحة وراجع قبل السداد.'],
   [/^Stopped at .*: /, 'توقف السداد عند أحد المصادر. اللي اتحصّل مسجل على مصدره، والباقي لم يُخصم.'],
   [/^This idempotency key was already used for a different cash movement/, 'تعذر تسجيل السداد: أعد المحاولة من جديد.'],
   [/^This debt is not open for settlement/, 'هذا الدين لم يعد مفتوحًا للتحصيل.'],

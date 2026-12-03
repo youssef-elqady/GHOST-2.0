@@ -27,7 +27,7 @@ public sealed class DebtsController : ControllerBase
 
     public sealed record RecordDebtPaymentRequest(decimal Amount, string? Note, string? IdempotencyKey, Guid? ShiftId = null);
 
-    public sealed record PayPersonRequest(string? Key, decimal Amount, string? Note, string? IdempotencyKey);
+    public sealed record PayPersonRequest(string? Key, decimal Amount, string? Note, string? IdempotencyKey, decimal? ExpectedRemaining = null);
 
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? search, CancellationToken ct)
@@ -40,7 +40,7 @@ public sealed class DebtsController : ControllerBase
         if (_currentUser.UserId is not { } adminId)
             return Unauthorized();
         var result = await _peoplePay.PayAsync(
-            new PayPersonDebtCommand(request.Key ?? string.Empty, request.Amount, adminId, request.Note, request.IdempotencyKey), ct);
+            new PayPersonDebtCommand(request.Key ?? string.Empty, request.Amount, adminId, request.Note, request.IdempotencyKey, request.ExpectedRemaining), ct);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
     }
 

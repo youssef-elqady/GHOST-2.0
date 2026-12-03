@@ -133,4 +133,37 @@ public sealed class PeopleDebtPaymentTests
         Assert.Equal(30m, (await verify.Set<ManualDebtSettlement>().ToListAsync()).Sum(s => s.Amount));
         Assert.Equal(530m, (await verify.Shifts.SingleAsync()).ExpectedCash);
     }
+
+    [Fact]
+    public async Task A_payment_based_on_a_balance_another_window_changed_is_refused()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var key = await Setup(db);
+
+        // This window still shows 125; another window already collected 30, so the balance is 95.
+        var other = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-window-1"));
+        Assert.True(other.IsSuccess, other.Error);
+
+        var stale = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-window-2", ExpectedRemaining: 125m));
+        Assert.False(stale.IsSuccess);
+        Assert.Contains("changed in another window", stale.Error);
+
+        await using var verify = new GHOSTDbContext(options);
+        Assert.Equal(30m, (await verify.Set<ManualDebtSettlement>().ToListAsync()).Sum(s => s.Amount));
+        Assert.Equal(530m, (await verify.Shifts.SingleAsync()).ExpectedCash);
+    }
+
+    [Fact]
+    public async Task A_payment_carries_the_balance_it_was_shown_and_goes_through_when_it_still_matches()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var key = await Setup(db);
+
+        var result = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-fresh", ExpectedRemaining: 125m));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(95m, result.Value!.Remaining);
+    }
 }

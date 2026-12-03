@@ -64,7 +64,25 @@ const ROLES = {
 }
 
 /** @type {Record<string, BrowserWindow|null>} */
-const roleWindows = { staff: null, admin: null }
+// One instance can hold as many windows as the owner opens (owner, 3 Dec 23:56), grouped by role. Every window of a role
+// shares that role's session store, so they are all on the same signed-in session.
+const roleWindows = { staff: [], admin: [] }
+
+function windowsOfRole(role) {
+  return (roleWindows[role] || []).filter((win) => win && !win.isDestroyed())
+}
+
+function allWindows() {
+  return Object.keys(ROLES).flatMap((key) => windowsOfRole(key))
+}
+
+/** Which role the person is looking at right now: the focused window, else the last one opened. */
+function roleOfFocusedWindow() {
+  const focused = BrowserWindow.getFocusedWindow()
+  if (focused && !focused.isDestroyed()) return roleByContents.get(focused.webContents.id) || ''
+  const last = allWindows().slice(-1)[0]
+  return last ? roleByContents.get(last.webContents.id) || '' : ''
+}
 /** webContents id -> role, so IPC can tell which window asked. */
 const roleByContents = new Map()
 /** @type {BrowserWindow|null} */
@@ -353,9 +371,7 @@ async function loadRolePage(win, role) {
 
 /** When the other role is already open, offset this window so both stay visible. */
 function cascadeFromOtherRole(bounds) {
-  const other = Object.keys(ROLES)
-    .map((key) => roleWindows[key])
-    .find((win) => win && !win.isDestroyed())
+  const other = allWindows()[0]
   if (!other) return bounds
   const area = screen.getPrimaryDisplay().workArea
   const step = 34
@@ -407,12 +423,16 @@ function createRoleWindow(role) {
   const contentsId = win.webContents.id
   roleByContents.set(contentsId, role)
   win.on('page-title-updated', (event) => event.preventDefault())
+  // Coming back to a window re-reads what it shows: two windows on the same screen must not disagree (owner, 3 Dec 23:56).
+  win.on('focus', () => {
+    if (!win.isDestroyed()) win.webContents.send('ghost:window-focus')
+  })
   win.on('close', () => saveWindowState(role, win))
   win.on('closed', () => {
     // webContents is already gone here: only the id captured at creation is safe.
     roleByContents.delete(contentsId)
-    roleWindows[role] = null
-    log(`window closed: ${role}`)
+    roleWindows[role] = windowsOfRole(role).filter((w) => w !== win)
+    log(`window closed: ${role} (${roleWindows[role].length} left)`)
   })
 
   win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
@@ -449,19 +469,31 @@ function createRoleWindow(role) {
   return win
 }
 
-function openRole(role) {
+/**
+ * Opening a role focuses the window it already has, unless a new one is asked for. `asNewWindow` opens another window of
+ * the same role: same session, same login, independent view (owner, 3 Dec 23:56: analytics and invoices side by side).
+ */
+function openRole(role, { asNewWindow = false } = {}) {
   const key = String(role || '').toLowerCase()
   if (!ROLES[key]) return false
-  const existing = roleWindows[key]
-  if (existing && !existing.isDestroyed()) {
+  const open = windowsOfRole(key)
+  if (!asNewWindow && open.length > 0) {
+    const existing = open[open.length - 1]
     if (existing.isMinimized()) existing.restore()
     existing.show()
     existing.focus()
     return true
   }
-  roleWindows[key] = createRoleWindow(key)
-  log(`window opened: ${key}`)
+  const win = createRoleWindow(key)
+  roleWindows[key].push(win)
+  log(`window opened: ${key} (${roleWindows[key].length} open)`)
   return true
+}
+
+/** Ctrl+N and the menu: another window of the role the person is looking at, or the admin screen if none. */
+function openNewWindow(focusedRole) {
+  const role = ROLES[focusedRole] ? focusedRole : 'admin'
+  return openRole(role, { asNewWindow: true })
 }
 
 function focusPicker() {
@@ -528,6 +560,8 @@ function buildMenu() {
     {
       label: 'الشاشات',
       submenu: [
+        { label: 'نافذة جديدة', accelerator: 'CmdOrCtrl+N', click: () => openNewWindow(roleOfFocusedWindow()) },
+        { type: 'separator' },
         ...roleItems,
         { type: 'separator' },
         { label: 'اختيار الشاشة', click: () => focusPicker() },
@@ -561,7 +595,7 @@ function buildMenu() {
             type: 'info',
             title: 'GHOST',
             message: `GHOST ${APP_VERSION}`,
-            detail: `الشاشة: ${config.frontendUrl}\nخدمة GHOST: ${config.apiUrl}\nالنوافذ: ${Object.keys(roleWindows).filter((key) => roleWindows[key]).join(', ') || 'مفيش'}`,
+            detail: `الشاشة: ${config.frontendUrl}\nخدمة GHOST: ${config.apiUrl}\nالنوافذ: ${Object.keys(ROLES).map((key) => `${key}:${windowsOfRole(key).length}`).join(' ') || 'مفيش'}`,
             buttons: ['تمام']
           })
         }
@@ -605,9 +639,8 @@ if (!gotLock) {
   app.on('before-quit', () => {
     quitting = true
     stopServiceWatch()
-    for (const key of Object.keys(roleWindows)) {
-      const win = roleWindows[key]
-      if (win && !win.isDestroyed()) saveWindowState(key, win)
+    for (const key of Object.keys(ROLES)) {
+      for (const win of windowsOfRole(key)) saveWindowState(key, win)
     }
   })
 
@@ -638,10 +671,17 @@ ipcMain.handle('ghost:state', async () => ({
   config,
   roles: Object.values(ROLES).map(({ key, label, description }) => ({ key, label, description })),
   services: lastServices || await checkServices(),
-  windowRoles: Object.keys(roleWindows).filter((key) => roleWindows[key] && !roleWindows[key].isDestroyed())
+  windowRoles: Object.keys(ROLES).flatMap((key) => windowsOfRole(key).map(() => key)),
+  windows: Object.keys(ROLES).map((key) => ({ role: key, count: windowsOfRole(key).length }))
 }))
 
-ipcMain.handle('ghost:open-role', (_event, role) => openRole(role))
+ipcMain.handle('ghost:open-role', (_event, role, options) => openRole(role, { asNewWindow: Boolean(options && options.newWindow) }))
+
+// Opening another window from inside the app, for the role the click came from.
+ipcMain.handle('ghost:new-window', (event) => {
+  const role = roleByContents.get(event.sender.id) || 'admin'
+  return openNewWindow(role)
+})
 
 ipcMain.handle('ghost:recheck', async () => {
   const state = await checkServices()

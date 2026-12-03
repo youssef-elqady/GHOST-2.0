@@ -56,7 +56,7 @@ function PersonDebtPage({ token, digits, timezone, personKey }: BaseProps & { pe
     if (value > p.remaining) { setError(`المبلغ أكبر من إجمالي المتبقي على ${p.name} (${m(p.remaining)}).`); return }
     setBusy(true)
     try {
-      const result = await payPersonDebt(token, { key: p.key, amount: value, note: note.trim() || undefined, idempotencyKey: keyRef.current })
+      const result = await payPersonDebt(token, { key: p.key, amount: value, note: note.trim() || undefined, idempotencyKey: keyRef.current, expectedRemaining: p.remaining })
       keyRef.current = newIdempotencyKey()
       setApplied(result)
       setAmount(''); setNote('')

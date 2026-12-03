@@ -14,12 +14,18 @@ contextBridge.exposeInMainWorld('ghostDesktop', {
   isDesktop,
   platform: process.platform,
   state: () => ipcRenderer.invoke('ghost:state'),
-  openRole: (role) => ipcRenderer.invoke('ghost:open-role', role),
+  openRole: (role, options) => ipcRenderer.invoke('ghost:open-role', role, options),
+  newWindow: () => ipcRenderer.invoke('ghost:new-window'),
   recheck: () => ipcRenderer.invoke('ghost:recheck'),
   retry: () => ipcRenderer.invoke('ghost:retry'),
   quit: () => ipcRenderer.invoke('ghost:quit'),
   closeWindow: () => ipcRenderer.invoke('ghost:close-window'),
   openLogs: () => ipcRenderer.invoke('ghost:open-logs'),
+  onWindowFocus: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('ghost:window-focus', listener)
+    return () => ipcRenderer.removeListener('ghost:window-focus', listener)
+  },
   onServices: (callback) => {
     const listener = (_event, state) => callback(state)
     ipcRenderer.on('ghost:services', listener)

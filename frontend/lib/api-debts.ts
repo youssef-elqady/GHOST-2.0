@@ -31,6 +31,6 @@ export function getDebtPeople(token: string, search?: string) {
 }
 
 /** Paying a person, not a row: the amount clears their oldest source first, and every source keeps its own history. */
-export function payPersonDebt(token: string, input: { key: string; amount: number; note?: string; idempotencyKey: string }) {
+export function payPersonDebt(token: string, input: { key: string; amount: number; note?: string; idempotencyKey: string; expectedRemaining?: number }) {
   return apiRequest<PersonDebtPaymentResult>('/api/debts/people/payments', { method: 'POST', body: JSON.stringify(input) }, token)
 }
