@@ -7,7 +7,7 @@ name: Desktop (Windows exe)
 on:
   workflow_dispatch:
   push:
-    branches: [feature/auth03-refresh-tokens]
+    branches: [feature/auth03-refresh-tokens, wip/v2-features]
     paths:
       - "desktop/**"
       - ".github/workflows/desktop-windows.yml"
