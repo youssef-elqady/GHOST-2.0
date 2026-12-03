@@ -930,3 +930,5 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .intake-mode { display: flex; gap: 8px; flex-wrap: wrap; }
 .intake-mode button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
 .intake-mode button:disabled { opacity: .5; cursor: not-allowed; }
+/* The close card sits in the same column as the cards above it: same width, same margins, no inline width. */
+.shift-close-card { width: 100%; max-width: 100%; margin: 0; }

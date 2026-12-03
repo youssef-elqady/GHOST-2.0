@@ -97,12 +97,13 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <p className="subheading">عُدّ النقدية في الدرج وأدخل المبلغ عند إغلاق الشيفت.</p>
     </section>}
     {!loading && shift && <StaffDrawerWithdrawals token={token} shiftId={shift.id} />}
-    {!loading && <form className="panel" style={{ width: "100%" }} onSubmit={submit}>
+    {!loading && <form className="panel shift-close-card" onSubmit={submit}>
       <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'الشيفت بيفتح برصيد الدرج المسجل، مفيش أرقام تتكتب هنا.'}</p></div></div>
       {!shift && <p className="subheading" data-testid="opening-drawer">{drawerHolds === null ? 'جاري تحميل رصيد الدرج…' : `الدرج فيه ${money(drawerHolds)} ج.م من آخر إغلاق، والشيفت هيفتح بيهم.`}</p>}
       {shift && <label>النقدية المعدودة (ج.م)<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>}
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
-      {shift && <label>سبب الفرق (مطلوب عند العجز فقط)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      {shift && <label>سبب الفرق (مطلوب عند العجز فقط، ولو علّمت «عليا» مش محتاج تكتبه)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      {shift && deficitOnMe && <p className="subheading" data-testid="deficit-note">هيتسجل العجز دين على اللي فتح الشيفت باسمه، ومش محتاج تكتب سبب.</p>}
       {shift && <label className="modal-note"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /> عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين</label>}
       <button type="submit" disabled={busy || (shift ? !validAmount : drawerHolds === null)}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
     </form>}

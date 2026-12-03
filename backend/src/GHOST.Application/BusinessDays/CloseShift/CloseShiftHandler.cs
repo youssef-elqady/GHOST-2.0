@@ -82,9 +82,21 @@ public sealed class CloseShiftHandler
 
         try
         {
-            shift.Close(command.ActualCash, command.ClosingReason);
+            // Ticking "عليا" is itself the explanation: the shortage becomes a debt on the person who opened the shift,
+            // so the system writes the reason and names them instead of asking the cashier to type it a second time.
+            string? openerName = null;
+            string? autoShortageReason = null;
+            if (command.DeficitAsStaffDebt && string.IsNullOrWhiteSpace(command.ClosingReason)
+                && command.ActualCash - shift.ExpectedCash < 0)
+            {
+                openerName = _names is null ? null : await _names.GetNameAsync(shift.StaffUserId, cancellationToken);
+                var opener = string.IsNullOrWhiteSpace(openerName) ? "الموظف الذي فتح الشيفت" : openerName;
+                autoShortageReason = $"عجز عند إغلاق الشيفت ({shift.OpenedAt:yyyy-MM-dd}) — دين على {opener}";
+            }
+
+            shift.Close(command.ActualCash, command.ClosingReason ?? autoShortageReason);
             OperationAudit.Record(_audit, _currentUser, "Shift.Closed", "Shift", shift.Id,
-                new { command.BusinessDayId, expectedCash = shift.ExpectedCash, actualCash = shift.ActualCash, difference = shift.CashDifference, reason = shift.ClosingReason });
+                new { command.BusinessDayId, expectedCash = shift.ExpectedCash, actualCash = shift.ActualCash, difference = shift.CashDifference, reason = shift.ClosingReason, openerId = shift.StaffUserId, openerName });
 
             // "عليا": the cashier chooses to carry the shortage as a personal debt instead of the house
             // absorbing it. Ledger-only: no cash moves; settlement later brings the money in.
@@ -97,9 +109,9 @@ public sealed class CloseShiftHandler
                 if (actor == Guid.Empty)
                     return Result<ClosedShiftSnapshot>.Failure("The acting user is required to record the deficit as a debt.");
 
-                var name = _names is null ? null : await _names.GetNameAsync(shift.StaffUserId, cancellationToken);
-                var reason = $"عجز عند إغلاق الشيفت ({shift.OpenedAt:yyyy-MM-dd})";
-                if (!string.IsNullOrWhiteSpace(shift.ClosingReason))
+                var name = openerName ?? (_names is null ? null : await _names.GetNameAsync(shift.StaffUserId, cancellationToken));
+                var reason = autoShortageReason ?? $"عجز عند إغلاق الشيفت ({shift.OpenedAt:yyyy-MM-dd})";
+                if (autoShortageReason is null && !string.IsNullOrWhiteSpace(shift.ClosingReason))
                     reason += $" — {shift.ClosingReason}";
 
                 var debt = ManualDebt.Create(
@@ -111,7 +123,7 @@ public sealed class CloseShiftHandler
                     recordedById: actor);
                 await _debts.AddAsync(debt, cancellationToken);
                 OperationAudit.Record(_audit, _currentUser, "ManualDebt.Recorded", "ManualDebt", debt.Id,
-                    new { debt.DebtorName, debt.Amount, source = "ShiftCloseDeficit", shiftId = shift.Id });
+                    new { debt.DebtorName, debt.Amount, source = "ShiftCloseDeficit", shiftId = shift.Id, openerId = shift.StaffUserId });
                 staffDebtId = debt.Id;
             }
 

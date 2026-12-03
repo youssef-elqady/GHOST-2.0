@@ -131,6 +131,52 @@ public sealed class CloseShiftHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_DeficitOnMeWithoutReason_ClosesAndNamesTheOpenerInTheDebt()
+    {
+        var opener = Guid.NewGuid();
+        var day = new BusinessDay(new DateOnly(2026, 10, 19));
+        var shift = day.OpenShift(opener, 250m);
+        var repository = new FakeBusinessDayRepository(day);
+        var unitOfWork = new FakeUnitOfWork();
+        var debts = new FakeManualDebtStore();
+        var names = new FakeStaffNameLookup("محمد روبي");
+        var currentUser = new FakeCurrentUser(Guid.NewGuid());
+        var handler = new CloseShiftHandler(repository, unitOfWork, currentUser: currentUser, debts: debts, names: names);
+
+        // Ticking "عليا" is his own explanation: the money is on him, so the system writes the reason and names him.
+        var result = await handler.HandleAsync(new CloseShiftCommand(
+            day.Id, shift.Id, 200m, null, DeficitAsStaffDebt: true));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("Closed", shift.Status.ToString());
+        var debt = Assert.Single(debts.Added);
+        Assert.Equal(50m, debt.Amount);
+        Assert.Equal("محمد روبي", debt.DebtorName);
+        Assert.Contains("محمد روبي", debt.Reason);
+        Assert.Contains("محمد روبي", shift.ClosingReason);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShortageWithoutReasonAndWithoutDeficitOnMe_IsStillRefused()
+    {
+        var day = new BusinessDay(new DateOnly(2026, 10, 19));
+        var shift = day.OpenShift(Guid.NewGuid(), 250m);
+        var repository = new FakeBusinessDayRepository(day);
+        var unitOfWork = new FakeUnitOfWork();
+        var debts = new FakeManualDebtStore();
+        var names = new FakeStaffNameLookup("محمد روبي");
+        var handler = new CloseShiftHandler(repository, unitOfWork, debts: debts, names: names);
+
+        var result = await handler.HandleAsync(new CloseShiftCommand(day.Id, shift.Id, 200m, null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("reason", result.Error);
+        Assert.Equal("Open", shift.Status.ToString());
+        Assert.Empty(debts.Added);
+        Assert.Equal(0, unitOfWork.SaveCalls);
+    }
+
+    [Fact]
     public async Task HandleAsync_DeficitFlagWithSurplus_RecordsNoDebt()
     {
         var day = new BusinessDay(new DateOnly(2026, 10, 19));
