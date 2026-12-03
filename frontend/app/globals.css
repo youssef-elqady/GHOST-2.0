@@ -976,3 +976,20 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
   .pos-cart-lines{max-height:none;overflow:visible}
 }
 .invoice-note{margin:2px 0 8px;font-size:11px;line-height:1.6;color:var(--muted)}
+
+/* The debt drawer holds everything on one screen at 1366x768 (his 23:36 screenshot: the form was cut off and the panel
+   had its own scrollbar). Wider panel, the six facts in two columns, tighter rows, and no inner scrollbar when the
+   content fits. */
+.drawer{width:min(460px,100%)}
+.drawer-body{gap:12px;padding:16px 18px}
+.drawer-body .calm-detail-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.drawer-body .calm-detail-list>div{margin:0}
+.drawer-body .calm-device-fields{gap:8px}
+.drawer-body label{font-size:13px}
+.drawer-body input{padding:8px 10px}
+@media(min-width:981px){.drawer-body{overflow-y:auto}.drawer-body>*{min-width:0}}
+@media(max-height:820px) and (min-width:981px){
+  .drawer-header{padding:12px 18px}
+  .drawer-body{gap:10px;padding:12px 18px}
+  .drawer-body h3{margin:4px 0 0;font-size:14px}
+}

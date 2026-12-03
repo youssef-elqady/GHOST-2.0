@@ -81,4 +81,18 @@ test('partial payment becomes a debt; the admin settles it later; staff never se
   await expect(page.getByRole('heading', { name: 'الديون' }).first()).toBeVisible()
   await expect(page.getByTestId('debt-row').filter({ hasText: 'أحمد علي' })).toBeVisible()
   await page.screenshot({ path: 'test-results/zz13-debts.png', fullPage: true })
+
+  // The debt drawer holds everything on one screen at the venue's size (his 23:36 screenshot): no scrollbar inside the
+  // panel, and the payment button and the payments list are both inside the screen.
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.getByTestId('debt-row').filter({ hasText: 'أحمد علي' }).getByRole('button', { name: 'تفاصيل وسداد' }).first().click()
+  const drawer = page.locator('.drawer').first()
+  await expect(drawer).toBeVisible()
+  const drawerBody = drawer.locator('.drawer-body')
+  expect(await drawerBody.evaluate((el) => el.scrollHeight - el.clientHeight), 'the debt drawer does not scroll inside').toBeLessThanOrEqual(2)
+  const payButton = drawer.getByRole('button', { name: 'تسجيل السداد' })
+  const box = await payButton.boundingBox()
+  expect((box?.y ?? 1e9) + (box?.height ?? 0), 'the payment button is inside the screen').toBeLessThanOrEqual(768)
+  await expect(drawer.getByText('سدادات هذا الدين')).toBeVisible()
+  await page.screenshot({ path: 'test-results/zz13-debt-drawer.png' })
 })
