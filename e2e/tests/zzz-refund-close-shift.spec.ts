@@ -52,6 +52,11 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   const again = await request.post(`${API}/api/sales/${onlyId}/refund`, { headers: A, data: { reason: 'تكرار', returnToStock: false } })
   expect(again.status(), 'second refund of the same invoice must be refused').toBeGreaterThanOrEqual(400)
 
+  // Earlier specs in this shared throwaway database start sessions and leave them running. The venue refuses to close a
+  // shift with open sessions, and that rule is right, so the test settles them before it asks the staff screen to close.
+  const running = await (await request.get(`${API}/api/sessions?status=Active&shiftId=${shift.id}&pageSize=50`, { headers: A })).json() as { items?: { id: string }[] }
+  for (const r of running.items ?? []) await request.post(`${API}/api/sessions/${r.id}/complete`, { headers: A, data: { endShiftId: shift.id } })
+
   const s = await staffPage(browser)
   s.page.on('pageerror', (e) => problems.push(e.message))
   s.page.on('dialog', (d) => void d.accept())

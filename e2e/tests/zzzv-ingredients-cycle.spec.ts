@@ -28,8 +28,9 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
   // 2. The recipe: a quarter kilo of the ingredient per cup.
   expect((await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: A, data: { quantity: 0.25 } })).status(), 'recipe line').toBeLessThan(300)
 
+  // Ingredients live in their own list now, not among the products the POS sells.
   const stockOf = async (id: string): Promise<number> => {
-    const body = await (await request.get(`${API}/api/products?search=${encodeURIComponent(ingredientName)}`, { headers: A })).json() as { items?: { id: string; stockQuantity: number }[] } | { id: string; stockQuantity: number }[]
+    const body = await (await request.get(`${API}/api/ingredients?search=${encodeURIComponent(ingredientName)}`, { headers: A })).json() as { items?: { id: string; stockQuantity: number }[] } | { id: string; stockQuantity: number }[]
     const rows = Array.isArray(body) ? body : body.items ?? []
     return rows.find((p) => p.id === id)?.stockQuantity ?? Number.NaN
   }

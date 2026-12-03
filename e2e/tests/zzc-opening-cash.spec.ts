@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { API, pw, staffPage, settle } from './support/helpers'
+import { API, openShiftWithDrawer, pw, staffPage, settle } from './support/helpers'
 
 // Owner's rule (3 Dec 2026): a shift opens with the cash the previous shift closed with. Less than that, the drawer does
 // not have it; more than that, the person is opening with money that is not in the drawer. Real API, throwaway DB (CI only).
@@ -12,7 +12,12 @@ test('the shift screen refuses an opening that does not match what the drawer ho
 
   // Make sure the venue's drawer number is known: close whatever is open with a counted 500, so the next opening must be 500.
   await request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: admin })
-  const cur = await request.get(`${API}/api/shifts/current`, { headers: staff })
+  let cur = await request.get(`${API}/api/shifts/current`, { headers: staff })
+  // Nothing open? Open one with the shared helper, so there is a close for the next opening to be measured against.
+  if (cur.status() !== 200) {
+    await openShiftWithDrawer(request, staff, admin)
+    cur = await request.get(`${API}/api/shifts/current`, { headers: staff })
+  }
   if (cur.status() === 200) {
     const open = await cur.json()
     await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, deficitOnMe: false } })

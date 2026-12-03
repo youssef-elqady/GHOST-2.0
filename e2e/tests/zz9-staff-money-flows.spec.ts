@@ -45,6 +45,9 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   const before = await expected()
   const stamp = Date.now().toString().slice(-6)
   const supplierName = `مورد الحساب ${stamp}`
+  // Read the supplier's balance before the receipt exists, otherwise the difference is measured against itself.
+  const bal0 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
+  const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === supplierName)?.balance ?? 0
   const pr = await request.post(`${API}/api/products`, { headers: S, data: { name: `منتج توريد على الحساب ${stamp}`, category: 'مشروبات', unit: 'قطعة', salePrice: 9, minStock: 0, trackStock: true } })
   expect(pr.status()).toBe(201)
   const productId = (await pr.json()).id as string
@@ -54,8 +57,6 @@ test('staff drawer withdrawals, blind close refusal, stock receipt on credit', a
   expect(receipt.paymentTerms).toBe('OnCredit')
   expect(receipt.supplierName).toBe(supplierName)
   expect(await expected(), 'drawer untouched by a staff receipt').toBe(before)
-  const bal0 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
-  const owed0 = (bal0.items as { name: string; balance: number }[]).find((r) => r.name === supplierName)?.balance ?? 0
   expect(receipt.status, 'a receipt is recorded approved').toBe('Approved')
   expect(receipt.totalCost, 'the receipt is worth 4 x 25').toBe(100)
   const bal1 = await (await request.get(`${API}/api/supplier-payments/balances`, { headers: A })).json()
