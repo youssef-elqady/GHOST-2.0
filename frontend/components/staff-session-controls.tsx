@@ -78,8 +78,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
             <button disabled={busy} data-testid="make-open-ended" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { makeOpenEnded: true }); setTlRefresh((k) => k + 1) }, true)}><strong>خلّيها مفتوحة</strong></button>
           </div>
           <div className="form-grid">
-            <div><label>زود وقت (دقائق)</label>
-              <input type="number" min={5} max={720} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} /></div>
+            <label>زود وقت (دقائق)
+              <input type="number" min={5} max={720} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} /></label>
           </div>
           <button className="primary-button" disabled={busy || !/^\d+$/.test(extraMinutes)} data-testid="extend-time" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { extraMinutes: Number(extraMinutes) }); setTlRefresh((k) => k + 1) }, true)}>زود الوقت</button>
         </div>
