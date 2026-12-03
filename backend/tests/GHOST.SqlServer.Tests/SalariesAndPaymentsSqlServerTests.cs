@@ -76,7 +76,8 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
                 shift!, staff, supplier,
                 new[] { new StockReceipt.Line(product, 10m, 5m, null) },
                 invoiceReference: "ci-inv", paymentTerms: StockReceiptPaymentTerms.OnCredit);
-            receipt.Approve(admin); // only approved credit receipts count toward what is owed to the supplier
+            // Receive now records the receipt as approved, so no separate Approve call is needed here.
+            Assert.Equal(StockReceiptStatus.Approved, receipt.Status); // only approved credit receipts count toward what is owed
             db.StockReceipts.Add(receipt);
             await db.SaveChangesAsync();
         }
