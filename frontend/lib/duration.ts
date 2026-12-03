@@ -21,3 +21,15 @@ export function hhmmss(rawSeconds: number): string {
   const total = Math.max(0, Math.round(rawSeconds))
   return `${String(Math.floor(total / 3600)).padStart(2, '0')}:${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
+
+/** Seconds left of the free-cancellation window, from the session's own start.
+ *
+ * Owner's ruling 3 Dec 22:35: a session can be cancelled free in its first minutes. The server decides; this only says
+ * whether the screen should still offer it. Zero is still inside the window, matching the server's "within" test.
+ */
+export function cancelSecondsLeft(startedAt: string, windowSeconds: number, now: number): number {
+  const start = Date.parse(startedAt)
+  if (!Number.isFinite(start)) return 0
+  const window = Math.max(0, Math.round(windowSeconds))
+  return Math.max(0, Math.ceil((start + window * 1000 - now) / 1000))
+}

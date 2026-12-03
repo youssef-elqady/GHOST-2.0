@@ -510,6 +510,79 @@ public sealed class ReportQueries : IReportQueries
             .ToList();
     }
 
+    public async Task<IReadOnlyList<SessionCancellationRow>> GetSessionCancellationsAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        // A cancelled session is never charged, so the amount column is zero by rule; the played time is kept so the
+        // owner can see how much play time was given away, and the audit row says who did it and when.
+        var sessions = await _db.Sessions.AsNoTracking()
+            .Include(s => s.Segments)
+            .Where(s => s.Status == SessionStatus.Cancelled && s.CancelledAt != null && s.CancelledAt >= from && s.CancelledAt < to)
+            .OrderByDescending(s => s.CancelledAt)
+            .Take(500)
+            .ToListAsync(cancellationToken);
+
+        if (sessions.Count == 0)
+            return Array.Empty<SessionCancellationRow>();
+
+        var sessionIds = sessions.Select(s => s.Id.ToString()).ToList();
+        var audits = await _db.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityType == "Session" && a.EntityId != null && sessionIds.Contains(a.EntityId)
+                        && (a.Action == "Session.Cancelled" || a.Action == "Session.Voided"))
+            .Select(a => new { a.EntityId, a.UserId })
+            .ToListAsync(cancellationToken);
+
+        var actorIds = audits.Where(a => a.UserId != null).Select(a => a.UserId!.Value).Distinct().ToList();
+        var actors = await _db.Users.AsNoTracking()
+            .Where(u => actorIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.UserName })
+            .ToListAsync(cancellationToken);
+
+        var deviceIds = sessions.SelectMany(s => s.Segments).Select(g => g.DeviceId).Distinct().ToList();
+        var devices = await _db.Devices.AsNoTracking()
+            .Where(d => deviceIds.Contains(d.Id))
+            .Select(d => new { d.Id, d.Name })
+            .ToListAsync(cancellationToken);
+
+        var shiftIds = sessions.Select(s => s.StartShiftId).Distinct().ToList();
+        var shifts = await _db.Shifts.AsNoTracking()
+            .Where(x => shiftIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.StaffUserId })
+            .ToListAsync(cancellationToken);
+
+        var staffIds = shifts.Select(x => x.StaffUserId).Distinct().ToList();
+        var staff = await _db.Users.AsNoTracking()
+            .Where(u => staffIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.UserName })
+            .ToListAsync(cancellationToken);
+
+        return sessions.Select(s =>
+        {
+            var cancelledAt = s.CancelledAt ?? s.CreatedAt;
+            var lastSegment = s.Segments.OrderByDescending(g => g.StartedAt).FirstOrDefault();
+            var deviceName = lastSegment is null ? null : devices.FirstOrDefault(d => d.Id == lastSegment.DeviceId)?.Name;
+            var shift = shifts.FirstOrDefault(x => x.Id == s.StartShiftId);
+            var staffUser = shift is null ? null : staff.FirstOrDefault(u => u.Id == shift.StaffUserId);
+            var audit = audits.FirstOrDefault(a => a.EntityId == s.Id.ToString());
+            var actor = audit?.UserId is { } actorId ? actors.FirstOrDefault(u => u.Id == actorId) : null;
+            var playedSeconds = (long)s.Segments.Sum(g => g.GetBillableDuration(cancelledAt).TotalSeconds);
+
+            return new SessionCancellationRow(
+                s.Id,
+                deviceName,
+                staffUser?.FullName ?? staffUser?.UserName,
+                s.CreatedAt,
+                cancelledAt,
+                s.CancellationReason,
+                s.IsVoided,
+                playedSeconds,
+                0m,
+                actor?.FullName ?? actor?.UserName);
+        }).ToList();
+    }
+
     public async Task<IReadOnlyList<DeviceReportRow>> GetDeviceReportAsync(
         DateTimeOffset from,
         DateTimeOffset to,

@@ -6,7 +6,8 @@ import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
-import { changePlayType, completeSession, pauseSession, resumeSession, transferSession, updateTimeLimit, type PlayTypeName } from '@/lib/ghost-api'
+import { cancelSecondsLeft as secondsLeftInWindow } from '@/lib/duration'
+import { cancelSession, changePlayType, completeSession, pauseSession, resumeSession, transferSession, updateTimeLimit, type PlayTypeName, type SessionCancelReason } from '@/lib/ghost-api'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -30,6 +31,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const [endedAt, setEndedAt] = useState<number | null>(null)
   const [tlRefresh, setTlRefresh] = useState(0)
   const [extraMinutes, setExtraMinutes] = useState('30')
+  const [cancelReason, setCancelReason] = useState<SessionCancelReason>('ChangedMind')
+  const [cancelDetails, setCancelDetails] = useState('')
   const [nowTick, setNowTick] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNowTick(Date.now()), 1000)
@@ -45,6 +48,11 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const playType: PlayTypeName = playTypeChoice ?? currentType ?? 'Single'
   const setPlayType = setPlayTypeChoice
   const paused = device.apiStatus.toLowerCase() === 'paused'
+  // Owner's ruling 3 Dec 22:35: any session can be cancelled free in its first minutes; after that it bills normally.
+  // The server owns the number and the decision; this only decides what the screen offers.
+  const cancelWindowSeconds = liveDetail?.cancelWindowSeconds ?? 300
+  const cancelSecondsLeft = liveDetail ? secondsLeftInWindow(liveDetail.startedAt, cancelWindowSeconds, nowTick) : 0
+  const canCancelFree = !ended && !!liveDetail && cancelSecondsLeft >= 0 && Date.now() - new Date(liveDetail.startedAt).getTime() <= cancelWindowSeconds * 1000
 
   async function run(action: () => Promise<unknown>, stay = false) {
     if (busy) return
@@ -56,6 +64,11 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   async function endSession() {
     if (!(await confirm({ title: 'إنهاء الجلسة', danger: true, confirmLabel: 'نعم، أنهِ الجلسة', message: `إنهاء جلسة ${device.name} الآن؟ سيتوقف الوقت ويُحسب المبلغ.` }))) return
     void run(async () => { await completeSession(token, sessionId!, shiftId!); setEndedAt(Date.now()) }, true)
+  }
+
+  async function cancelSessionFree() {
+    if (!(await confirm({ title: 'إلغاء الجلسة مجانًا', danger: true, confirmLabel: 'نعم، ألغِ الجلسة', message: `إلغاء جلسة ${device.name} بدون أي حساب؟ لن يُخصم منك شيء ولن يُسجَّل عجز.` }))) return
+    void run(async () => { await cancelSession(token, sessionId!, shiftId!, cancelReason, cancelReason === 'Other' ? cancelDetails : undefined); setEndedAt(Date.now()) }, true)
   }
 
   return <StaffDialog label={`إدارة جلسة ${device.name}`} onClose={onClose}>
@@ -95,6 +108,24 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
       {currentType && (types ?? []).filter((t) => t !== currentType).length > 0 && <div className="mode-buttons">
         {(types ?? []).filter((t) => t !== currentType).map((t) => <button key={t} disabled={busy || paused} data-testid={`switch-${t.toLowerCase()}`} onClick={() => run(() => changePlayType(token, sessionId, t))}><strong>{t === 'Movie' ? 'تحويل إلى فيلم' : t === 'Multi' ? 'تحويل إلى متعددة' : 'تحويل إلى فردية'}</strong></button>)}
       </div>}
+      {canCancelFree
+        ? <div className="cancel-session-box" data-testid="cancel-session-box">
+            <p><strong>إلغاء الجلسة مجانًا</strong> متاح {formatElapsed(cancelSecondsLeft)} أخرى. بعد كده الجلسة بتتحسب عادي.</p>
+            <div className="form-grid">
+              <div><label htmlFor="cancel-reason">سبب الإلغاء</label>
+                <select id="cancel-reason" data-testid="cancel-reason" value={cancelReason} onChange={(e) => setCancelReason(e.target.value as SessionCancelReason)}>
+                  <option value="ChangedMind">العميل غيّر رأيه</option>
+                  <option value="WrongDevice">جهاز غلط</option>
+                  <option value="MovedSeat">غيّر المكان</option>
+                  <option value="OperatorError">خطأ من الموظف</option>
+                  <option value="Other">سبب آخر</option>
+                </select></div>
+              {cancelReason === 'Other' && <div><label htmlFor="cancel-details">اكتب السبب</label>
+                <input id="cancel-details" data-testid="cancel-details" value={cancelDetails} maxLength={200} onChange={(e) => setCancelDetails(e.target.value)} /></div>}
+            </div>
+            <button type="button" className="secondary-button" data-testid="cancel-session-free" disabled={busy || !shiftId || (cancelReason === 'Other' && !cancelDetails.trim())} onClick={() => void cancelSessionFree()}>إلغاء الجلسة بدون حساب</button>
+          </div>
+        : <p className="ov-empty" data-testid="cancel-window-over">مهلة الإلغاء المجاني انتهت. أنهِ الجلسة وستُحسب المدة عادي.</p>}
       <div className="form-grid">
         <div><label>نقل إلى جهاز متاح</label>
           <select value={target} onChange={(e) => setTarget(e.target.value)}><option value="">اختر جهازًا</option>{targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>

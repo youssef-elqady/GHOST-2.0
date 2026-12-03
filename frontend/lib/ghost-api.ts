@@ -181,6 +181,14 @@ export function changePlayType(token: string, id: string, playType: PlayTypeName
 export function updateTimeLimit(token: string, id: string, body: { extraMinutes?: number; makeOpenEnded?: boolean }) { return request<{ timeLimitMinutes: number | null }>(`/api/sessions/${enc(id)}/time-limit`, { method: 'POST', body: JSON.stringify({ extraMinutes: body.extraMinutes ?? null, makeOpenEnded: body.makeOpenEnded ?? false }) }, token) }
 export function transferSession(token: string, id: string, newDeviceId: string, playType: PlayTypeName) { return request<unknown>(`/api/sessions/${enc(id)}/transfer`, { method: 'POST', body: JSON.stringify({ newDeviceId, playType }) }, token) }
 export function completeSession(token: string, id: string, endShiftId: string) { return request<unknown>(`/api/sessions/${enc(id)}/complete`, { method: 'POST', body: JSON.stringify({ endShiftId }) }, token) }
+export type SessionCancelReason = 'ChangedMind' | 'WrongDevice' | 'MovedSeat' | 'OperatorError' | 'Other'
+/** Free cancellation inside the session's first minutes (owner's ruling 3 Dec 22:35). The server enforces the window. */
+export function cancelSession(token: string, id: string, endShiftId: string, reason: SessionCancelReason, details?: string) { return request<{ sessionId: string; status: string; isVoided: boolean; amount: number; billableSeconds: number }>(`/api/sessions/${enc(id)}/cancel`, { method: 'POST', body: JSON.stringify({ endShiftId, reason, details: details ?? null }) }, token) }
+export type ApiSessionCancellation = { sessionId: string; deviceName: string | null; staffName: string | null; startedAt: string; cancelledAt: string; reason: string | null; isVoided: boolean; playedSeconds: number; amount: number; cancelledByName: string | null }
+export function listSessionCancellations(token: string, query: { from?: string; to?: string } = {}) {
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
+  return request<ApiSessionCancellation[]>(`/api/reports/session-cancellations${qs ? `?${qs}` : ''}`, undefined, token)
+}
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */
 export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token) }
 export function checkout(token: string, input: CheckoutInput) { return request<ApiSale>('/api/sales/checkout', { method: 'POST', body: JSON.stringify(input) }, token) }
@@ -247,7 +255,7 @@ export function getTreasuryPool(token: string) { return request<ApiTreasuryPool>
 export function collectFromTreasury(token: string, amount: number, reason: string, idempotencyKey: string) { return request<{ drawId: string; amount: number; poolAfter: number }>('/api/treasury/collect', { method: 'POST', body: JSON.stringify({ amount, reason, idempotencyKey }) }, token) }
 export function getShiftCash(token: string, id: string) { return request<ApiCashSummary>(`/api/shifts/${enc(id)}/cash`, undefined, token) }
 export type ApiSegment = { id: string; deviceId: string; playType: string; appliedHourlyRate: number; startedAt: string; endedAt: string | null; pauses: { startedAt: string; endedAt: string | null; reason: string | null }[] }
-export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; timeLimitMinutes?: number | null; segments: ApiSegment[] }
+export type ApiSessionDetail = { id: string; startShiftId: string; endShiftId: string | null; status: string; startedAt: string; cancelledAt: string | null; cancellationReason: string | null; isVoided: boolean; timeLimitMinutes?: number | null; cancelWindowSeconds?: number; segments: ApiSegment[] }
 export function getSession(token: string, id: string) { return request<ApiSessionDetail>(`/api/sessions/${enc(id)}`, undefined, token) }
 export function getSaleMovieAmount(token: string, id: string) { return request<{ amount: number }>(`/api/sales/${enc(id)}/movie-amount`, undefined, token) }
 export function getSale(token: string, id: string) { return request<ApiSale>(`/api/sales/${enc(id)}`, undefined, token) }

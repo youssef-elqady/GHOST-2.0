@@ -16,6 +16,54 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
     public Task InitializeAsync() => ScratchDb.EnterAsync();
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
+
+    /// <summary>
+    /// The owner's ruling of 3 Dec 22:35: a session cancelled inside its first five minutes costs nothing, is not a staff
+    /// shortage or debt, and the admin report says who cancelled it and when. Runs the real handler, then reads the report.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_cancelled_session_costs_nothing_and_the_report_says_who_and_when()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+
+        Guid sessionId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var device = new GHOST.Domain.Entities.Device("CI-CANCEL-" + Guid.NewGuid().ToString("N")[..6], "بلايستيشن");
+            db.Devices.Add(device);
+            var session = new GHOST.Domain.Entities.Session(shiftId, device.Id, GHOST.Domain.Enums.PlayType.Single, 60m);
+            db.Sessions.Add(session);
+            await db.SaveChangesAsync();
+            sessionId = session.Id;
+
+            var handler = new GHOST.Application.Sessions.CancelSessionHandler(
+                new GHOST.Infrastructure.Persistence.Repositories.SessionRepository(db),
+                new GHOST.Infrastructure.Persistence.Repositories.UnitOfWork(db),
+                new GHOST.Infrastructure.Persistence.Repositories.AuditTrail(db),
+                new GHOST.Application.Sessions.SessionPolicy());
+
+            var cancelled = await handler.HandleAsync(new GHOST.Application.Sessions.CancelSessionCommand(
+                sessionId, shiftId, staff, false, GHOST.Domain.Enums.SessionCancelReason.ChangedMind, "العميل غير رأيه"));
+            Assert.True(cancelled.IsSuccess, cancelled.Error);
+            Assert.Equal(0m, cancelled.Value!.Amount);
+            Assert.False(cancelled.Value.IsVoided);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var rows = await new GHOST.Infrastructure.Persistence.ReportQueries(read)
+            .GetSessionCancellationsAsync(DateTimeOffset.UtcNow.AddHours(-2), DateTimeOffset.UtcNow.AddHours(2));
+        var row = Assert.Single(rows, r => r.SessionId == sessionId);
+        Assert.Equal(0m, row.Amount);
+        Assert.False(row.IsVoided);
+        Assert.Contains("ChangedMind", row.Reason);
+        Assert.NotNull(row.CancelledByName);
+        Assert.True(row.CancelledAt > row.StartedAt.AddSeconds(-1));
+
+        // Nothing reached the drawer: the shift still expects exactly what it opened with.
+        var shift = await new GHOST.Infrastructure.Persistence.Repositories.ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Equal(100m, shift!.ExpectedCash);
+    }
+
     [ScratchFact]
     public async Task Salary_page_deducts_paid_salary_drawer_advance_and_staff_consumption()
     {

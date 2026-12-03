@@ -124,6 +124,19 @@ public sealed class ReportsController : ControllerBase
             : Ok(rows);
     }
 
+    /// <summary>Cancelled and voided sessions: who cancelled, when, why, and the play time given away.</summary>
+    [HttpGet("session-cancellations")]
+    public async Task<IActionResult> SessionCancellations(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryRange(from, to, out var start, out var end, out var error))
+            return BadRequest(new { error });
+
+        return Ok(await _queries.GetSessionCancellationsAsync(start, end, cancellationToken));
+    }
+
     /// <summary>Profit statement: revenue, cost of the products sold, expenses by category, net profit.</summary>
     [HttpGet("profit")]
     public async Task<IActionResult> Profit(

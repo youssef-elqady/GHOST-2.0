@@ -130,7 +130,12 @@ public sealed class UsersController : ControllerBase
 public sealed class SessionReadsController : ControllerBase
 {
     private readonly OperationsReadHandler _reads;
-    public SessionReadsController(OperationsReadHandler reads) => _reads = reads;
+    private readonly GHOST.Application.Sessions.SessionPolicy _policy;
+    public SessionReadsController(OperationsReadHandler reads, GHOST.Application.Sessions.SessionPolicy policy)
+    {
+        _reads = reads;
+        _policy = policy;
+    }
 
     /// <summary>Admin: all sessions. Staff: active sessions plus sessions started or ended in their own shifts.</summary>
     [HttpGet]
@@ -142,6 +147,12 @@ public sealed class SessionReadsController : ControllerBase
             new SessionFilter(shiftId, status, deviceId, from, to, needsReview), page, pageSize, ct));
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
-        ReadResponse.From(this, await _reads.GetSessionAsync(id, ct));
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        var result = await _reads.GetSessionAsync(id, ct);
+        // The staff screen needs the window to know when cancelling stops being free. It is a rule, not a secret.
+        return ReadResponse.From(this, result.Value is null
+            ? result
+            : result with { Value = result.Value with { CancelWindowSeconds = _policy.CancelWindowSeconds } });
+    }
 }

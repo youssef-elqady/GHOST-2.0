@@ -1,5 +1,18 @@
 namespace GHOST.Application.Reports;
 
+/// <summary>One cancelled session, with who cancelled it and when (owner's ruling, 3 Dec 22:35: logged and reported).</summary>
+public sealed record SessionCancellationRow(
+    Guid SessionId,
+    string? DeviceName,
+    string? StaffName,
+    DateTimeOffset StartedAt,
+    DateTimeOffset CancelledAt,
+    string? Reason,
+    bool IsVoided,
+    long PlayedSeconds,
+    decimal Amount,
+    string? CancelledByName);
+
 public sealed record TopProductRow(Guid ProductId, string Name, decimal Quantity, decimal Revenue, decimal Profit);
 
 public sealed record LowStockRow(Guid ProductId, string Name, decimal StockQuantity, decimal MinStock, string Level);
@@ -118,6 +131,9 @@ public interface IReportQueries
 
     Task<IReadOnlyList<EmployeeReportRow>> GetEmployeeReportAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+    /// <summary>Cancelled and voided sessions in a range, newest first, with who cancelled each one.</summary>
+    Task<IReadOnlyList<SessionCancellationRow>> GetSessionCancellationsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DeviceReportRow>> GetDeviceReportAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);

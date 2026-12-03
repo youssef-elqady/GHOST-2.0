@@ -26,7 +26,7 @@ public sealed record SessionSummaryDto(
 public sealed record SessionDetailDto(
     Guid Id, Guid StartShiftId, Guid? EndShiftId, SessionStatus Status, DateTimeOffset StartedAt,
     DateTimeOffset? CancelledAt, string? CancellationReason, bool IsVoided, IReadOnlyList<SegmentDto> Segments,
-    int? TimeLimitMinutes = null);
+    int? TimeLimitMinutes = null, int CancelWindowSeconds = 0);
 
 public sealed record AuditLogDto(
     Guid Id, Guid? UserId, string? UserName, string ActorType, string Action, string EntityType,
