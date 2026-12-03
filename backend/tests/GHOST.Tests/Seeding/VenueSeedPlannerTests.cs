@@ -54,7 +54,11 @@ public sealed class VenueSeedPlannerTests
     [Fact]
     public void Unknown_category_duplicates_and_bad_recipe_quantities_stop_the_run()
     {
-        Assert.NotEmpty(Run(Seed(p: [new("x", "غير موجود", null, 5, null)])).Errors);
+        // An unknown category is no longer an error: the seed creates it (3 Dec 2026). A missing one still is.
+        var unknownCategory = Run(Seed(p: [new("x", "غير موجود", null, 5, null)]));
+        Assert.Empty(unknownCategory.Errors);
+        Assert.Equal(["غير موجود"], unknownCategory.NewCategories);
+        Assert.NotEmpty(Run(Seed(p: [new("x", " ", null, 5, null)])).Errors);
         Assert.NotEmpty(Run(Seed(p: [new("x", "فريش", null, 5, null), new("X", "فريش", null, 6, null)])).Errors);
         var recipe = Seed(i: [new("سكر", "kg")], p: [new("شاي", "فريش", null, 5, null)]);
         Assert.Empty(Run(recipe with { Recipes = [new("شاي", "سكر", 0.015m)] }).Errors);

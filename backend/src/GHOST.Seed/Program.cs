@@ -90,6 +90,8 @@ var plan = VenueSeedPlanner.Plan(
     lines.Where(l => byId.ContainsKey(l.ProductId) && byId.ContainsKey(l.IngredientId)).Select(l => (byId[l.ProductId].Name, byId[l.IngredientId].Name)).ToList(),
     await db.Users.AsNoTracking().Where(u => u.NormalizedUserName != null).ToDictionaryAsync(u => u.NormalizedUserName!, u => u.WelcomeName));
 
+if (plan.NewCategories is { Count: > 0 })
+    Console.WriteLine($"Would add categories: {string.Join("، ", plan.NewCategories)}");
 Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines, {plan.NewStaff?.Count ?? 0} staff accounts, {plan.WelcomeNameFills?.Count ?? 0} empty welcome names to fill.");
 foreach (var s in plan.Skipped) Console.WriteLine($"  skip: {s}");
 if (plan.Errors.Count > 0)
@@ -153,6 +155,15 @@ try
         db.Products.Add(p);
     }
     var tileNames = categories.ToDictionary(c => c.NormalizedName, c => c.Name);
+    // Categories the file names but the database does not have yet: created here, before their products, so the
+    // owner's new sections (الغازية، الطاقة، العصائر الجاهزة) arrive with their items in one run.
+    var nextSort = categories.Count == 0 ? 1 : categories.Max(c => c.SortOrder) + 1;
+    foreach (var name in plan.NewCategories ?? [])
+    {
+        var category = ProductCategory.Create(name, null, nextSort++);
+        db.ProductCategories.Add(category);
+        tileNames[NameNormalizer.Fold(name)] = category.Name;
+    }
     foreach (var s in plan.NewProducts)
     {
         var category = tileNames[NameNormalizer.Fold(s.Category)];

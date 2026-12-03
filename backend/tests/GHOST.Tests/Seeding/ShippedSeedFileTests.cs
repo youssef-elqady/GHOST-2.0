@@ -60,6 +60,31 @@ public sealed class ShippedSeedFileTests
     }
 
     /// <summary>
+    /// The three bottle categories (غازية، طاقة، عصائر جاهزة) are new: the seed has to create them itself, otherwise
+    /// every product in them is refused and every recipe pouring a can fails with it. This is the exact dry-run failure
+    /// the owner hit on GHOST_DEV at 19:15.
+    /// </summary>
+    [Fact]
+    public void Categories_that_do_not_exist_yet_are_created_by_the_seed_instead_of_failing()
+    {
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(SeedPath()));
+        // Only the categories a database seeded before 3 Dec 2026 has.
+        var existingOnly = new[] { "فريش", "سموزي", "موهيتو", "ميلك شيك", "مشروبات باردة", "مشروبات ساخنة", "مشروبات جاهزة", "حلويات", "سناكس", "إضافات" }
+            .Select(NameNormalizer.Fold).ToHashSet();
+
+        var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(), existingOnly, Array.Empty<(string, string)>());
+
+        Assert.Empty(plan.Errors);
+        Assert.Equal(206, plan.NewProducts.Count);
+        Assert.Contains(plan.NewCategories, c => c == "مشروبات غازية");
+        Assert.Contains(plan.NewCategories, c => c == "مشروبات الطاقة");
+        Assert.Contains(plan.NewCategories, c => c == "عصائر جاهزة");
+        // A can poured into a drink is a product in the same run, and its recipe line must resolve.
+        Assert.Contains(plan.NewRecipeLines, l => l.Ingredient == "صودا ووتر");
+        Assert.Contains(plan.NewRecipeLines, l => l.Ingredient == "سفن أب");
+    }
+
+    /// <summary>
     /// The owner's can rule (3 Dec 2026): a fizzy drink poured into a recipe is a whole can, never millilitres,
     /// and the can it pours is the same product row the shop sells on its own.
     /// </summary>

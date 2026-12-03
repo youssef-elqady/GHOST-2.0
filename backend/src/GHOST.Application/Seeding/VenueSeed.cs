@@ -26,6 +26,7 @@ public sealed record SeedPlan(
     IReadOnlyList<SeedRecipeLine> NewRecipeLines,
     IReadOnlyList<string> Skipped,
     IReadOnlyList<string> Errors,
+    IReadOnlyList<string>? NewCategories = null,
     IReadOnlyList<SeedStaff>? NewStaff = null,
     IReadOnlyList<SeedStaff>? WelcomeNameFills = null)
 {
@@ -90,13 +91,22 @@ public static class VenueSeedPlanner
             ingredients.Add(i);
         }
 
+        // A product may name a category the database does not have yet: the seed creates it, in the order it first
+        // appears, instead of refusing every product in it (the three bottle categories, 3 Dec 2026).
+        var newCategories = new List<string>();
+        var categoryKeys = new HashSet<string>(categoryNames);
         var products = new List<SeedProduct>();
         var productKeys = new HashSet<string>();
         foreach (var p in seed.Products ?? [])
         {
             var key = F(p.Name);
             if (key.Length == 0) { errors.Add("A product has no name."); continue; }
-            if (!categoryNames.Contains(F(p.Category))) { errors.Add($"Product '{p.Name}': category '{p.Category}' is not one of the POS categories."); continue; }
+            if (F(p.Category).Length == 0) { errors.Add($"Product '{p.Name}': category is required."); continue; }
+            if (!categoryKeys.Contains(F(p.Category)))
+            {
+                categoryKeys.Add(F(p.Category));
+                newCategories.Add(p.Category.Trim());
+            }
             if (p.PrepSteps is { Length: > 4000 }) { errors.Add($"Product '{p.Name}': preparation steps are longer than 4000 characters."); continue; }
             if (p.Price is { } price && (price <= 0 || !Money(price))) errors.Add($"Product '{p.Name}': price must be above zero with at most two decimals, or left out (then it waits for pricing).");
             if (!productKeys.Add(key) || ingredientKeys.Contains(key)) { errors.Add($"Product name listed twice: '{p.Name}'."); continue; }
@@ -150,6 +160,6 @@ public static class VenueSeedPlanner
             newStaff.Add(clean);
         }
 
-        return new SeedPlan(devices, ingredients, products, recipeLines, skipped, errors, newStaff, fills);
+        return new SeedPlan(devices, ingredients, products, recipeLines, skipped, errors, newCategories, newStaff, fills);
     }
 }
