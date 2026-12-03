@@ -80,6 +80,13 @@ public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
     public Task<StaffConsumption?> GetConsumptionAsync(Guid consumptionId, CancellationToken cancellationToken = default)
         => _dbContext.StaffConsumptions.FirstOrDefaultAsync(c => c.Id == consumptionId, cancellationToken);
 
+    public Task<StaffConsumption?> GetConsumptionByKeyAsync(string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var key = (idempotencyKey ?? string.Empty).Trim();
+        if (key.Length == 0) return Task.FromResult<StaffConsumption?>(null);
+        return _dbContext.StaffConsumptions.FirstOrDefaultAsync(c => c.IdempotencyKey == key, cancellationToken);
+    }
+
     public Task<bool> ConsumptionAlreadyReversedAsync(Guid consumptionId, CancellationToken cancellationToken = default)
         => _dbContext.StaffConsumptions.AsNoTracking().AnyAsync(c => c.ReversalOfId == consumptionId, cancellationToken);
 }

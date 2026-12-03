@@ -200,6 +200,7 @@ public sealed class SaleHandler
         if (saleLines.Select(l => l.ProductId).Distinct().Count() != saleLines.Count)
             return Result<SaleQuoteDto>.Failure("Each product can appear only once per invoice.");
 
+        var warnings = new List<string>();
         decimal? gamingAmount = null;
         if (command.SessionId is { } sessionId)
         {
@@ -213,14 +214,17 @@ public sealed class SaleHandler
             if (await _sales.SessionIsInvoicedAsync(sessionId, cancellationToken))
                 return Result<SaleQuoteDto>.Failure("This session already has an invoice (a refunded invoice also counts, the session is not invoiced again).");
 
-            if (session.Status != SessionStatus.Completed)
+            // A running session can be previewed, so the cashier can tell the customer the amount before the session is
+            // closed. Checkout keeps its own rule and still refuses anything that is not Completed.
+            if (session.Status is not (SessionStatus.Completed or SessionStatus.Active))
                 return Result<SaleQuoteDto>.Failure("Only a completed session can be invoiced.");
 
             gamingAmount = session.GetTotalAmount();
+            if (session.Status == SessionStatus.Active)
+                warnings.Add("The session is still running: this amount is an estimate until the session is closed.");
         }
 
         var lines = new List<QuoteLineDto>();
-        var warnings = new List<string>();
         foreach (var line in saleLines)
         {
             var product = products[line.ProductId];

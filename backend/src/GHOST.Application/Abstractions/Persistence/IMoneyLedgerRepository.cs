@@ -33,5 +33,9 @@ public interface IMoneyLedgerRepository
 
     Task<StaffConsumption?> GetConsumptionAsync(Guid consumptionId, CancellationToken cancellationToken = default);
 
+    /// <summary>The take already recorded under this key, so a retry returns the first row instead of charging twice.</summary>
+    Task<StaffConsumption?> GetConsumptionByKeyAsync(string idempotencyKey, CancellationToken cancellationToken = default)
+        => Task.FromResult<StaffConsumption?>(null);
+
     Task<bool> ConsumptionAlreadyReversedAsync(Guid consumptionId, CancellationToken cancellationToken = default);
 }

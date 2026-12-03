@@ -18,6 +18,7 @@ public sealed class ProductCategoryConfiguration : IEntityTypeConfiguration<Prod
         builder.Property(x => x.NormalizedName).IsRequired().HasMaxLength(ProductCategory.MaxNameLength);
         builder.Property(x => x.IconKey).IsRequired().HasMaxLength(30);
         builder.Property(x => x.BuiltInKey).HasMaxLength(20);
+        builder.Property(x => x.PrepSteps).HasMaxLength(ProductCategory.MaxPrepStepsLength);
         builder.Property(x => x.CreatedAt).HasColumnType("datetimeoffset(7)");
         builder.Property(x => x.UpdatedAt).HasColumnType("datetimeoffset(7)");
         builder.HasIndex(x => x.NormalizedName).IsUnique().HasDatabaseName("UX_ProductCategories_NormalizedName");

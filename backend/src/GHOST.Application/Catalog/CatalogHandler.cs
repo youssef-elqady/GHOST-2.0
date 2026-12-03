@@ -8,7 +8,11 @@ using GHOST.Domain.Exceptions;
 
 namespace GHOST.Application.Catalog;
 
-public sealed record CategoryDto(Guid Id, string Name, string IconKey, int SortOrder, bool IsHidden, string? BuiltInKey);
+public sealed record CategoryDto(Guid Id, string Name, string IconKey, int SortOrder, bool IsHidden, string? BuiltInKey, string? PrepSteps = null);
+/// <summary>One line of a drink's recipe as the barista needs it: what and how much. No cost, by design.</summary>
+public sealed record ProductCardIngredientDto(string Name, string Unit, decimal Quantity);
+/// <summary>What the staff card shows for a product: how it is made and what goes in it. Prices and costs are never here.</summary>
+public sealed record ProductCardDto(Guid ProductId, string Name, string Category, string? PrepSteps, IReadOnlyList<ProductCardIngredientDto> Ingredients);
 public sealed record RecipeLineDto(Guid IngredientId, string IngredientName, string Unit, decimal Quantity, decimal UnitCost, decimal LineCost);
 public sealed record RecipeDto(Guid ProductId, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
 /// <summary>One drink with its recipe cost, for the Admin's cost list. Same math as the cost frozen on a sale.</summary>
@@ -53,7 +57,7 @@ public sealed class CatalogHandler
         _audit = audit;
     }
 
-    private static CategoryDto ToDto(ProductCategory c) => new(c.Id, c.Name, c.IconKey, c.SortOrder, c.IsHidden, c.BuiltInKey);
+    private static CategoryDto ToDto(ProductCategory c) => new(c.Id, c.Name, c.IconKey, c.SortOrder, c.IsHidden, c.BuiltInKey, c.PrepSteps);
 
     public async Task<IReadOnlyList<CategoryDto>> ListCategoriesAsync(CancellationToken cancellationToken = default)
         => (await _store.ListCategoriesAsync(cancellationToken)).Select(ToDto).ToList();
@@ -151,6 +155,49 @@ public sealed class CatalogHandler
             return Result<ProductDto2>.Success(new ProductDto2(ingredient.Id, ingredient.Name, ingredient.Unit));
         }
         catch (BusinessRuleValidationException ex) { return Result<ProductDto2>.Failure(ex.Message); }
+    }
+
+    /// <summary>
+    /// The staff card: the preparation steps of the product's category and the ingredients of one serving, in the
+    /// ingredient's own unit. Deliberately carries no cost and no price, so a Staff token can read it.
+    /// </summary>
+    public async Task<Result<ProductCardDto>> GetProductCardAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<ProductCardDto>.Failure("The product was not found.");
+
+        string? prepSteps = null;
+        var normalized = GHOST.Domain.Common.NameNormalizer.Fold(product.Category ?? string.Empty);
+        if (normalized.Length > 0)
+            prepSteps = (await _store.FindCategoryByNormalizedNameAsync(normalized, cancellationToken))?.PrepSteps;
+
+        var lines = await _store.GetRecipeAsync(productId, cancellationToken);
+        var ingredients = (await _products.GetManyAsync(lines.Select(l => l.IngredientId).ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        var items = lines
+            .Where(l => ingredients.ContainsKey(l.IngredientId))
+            .Select(l => new ProductCardIngredientDto(ingredients[l.IngredientId].Name, ingredients[l.IngredientId].Unit, l.Quantity))
+            .OrderBy(i => i.Name)
+            .ToList();
+
+        return Result<ProductCardDto>.Success(new ProductCardDto(product.Id, product.Name, product.Category ?? string.Empty, prepSteps, items));
+    }
+
+    /// <summary>The Admin writes how a family of drinks is made. Staff read it through the product card.</summary>
+    public async Task<Result<CategoryDto>> SetCategoryPrepStepsAsync(Guid id, string? steps, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var category = await _store.GetCategoryAsync(id, cancellationToken);
+        if (category is null)
+            return Result<CategoryDto>.Failure("The category was not found.");
+        try
+        {
+            category.SetPrepSteps(steps);
+            _audit.Record(actorUserId, "Category.PrepStepsSet", "Category", category.Id.ToString(),
+                JsonSerializer.Serialize(new { category.Name, length = category.PrepSteps?.Length ?? 0 }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CategoryDto>.Success(ToDto(category));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<CategoryDto>.Failure(ex.Message); }
     }
 
     public async Task<Result<RecipeDto>> GetRecipeAsync(Guid productId, CancellationToken cancellationToken = default)

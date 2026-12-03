@@ -18,12 +18,14 @@ namespace GHOST.API.Controllers;
 public sealed class ProductsController : ControllerBase
 {
     private readonly InventoryHandler _handler;
+    private readonly GHOST.Application.Catalog.CatalogHandler _catalog;
     private readonly StocktakeHandler _stocktakeHandler;
     private readonly ICurrentUser _currentUser;
 
-    public ProductsController(InventoryHandler handler, StocktakeHandler stocktakeHandler, ICurrentUser currentUser)
+    public ProductsController(InventoryHandler handler, GHOST.Application.Catalog.CatalogHandler catalog, StocktakeHandler stocktakeHandler, ICurrentUser currentUser)
     {
         _handler = handler;
+        _catalog = catalog;
         _stocktakeHandler = stocktakeHandler;
         _currentUser = currentUser;
     }
@@ -58,6 +60,17 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] string? search,
         CancellationToken cancellationToken)
         => Ok((await _handler.ListAsync(status, search, cancellationToken)).Select(p => p.ForCaller(_currentUser.IsAdmin)).ToList());
+
+    /// <summary>
+    /// What the staff card shows: how this drink is made and what goes into one serving.
+    /// Built so a Staff token can read it: no cost, no margin.
+    /// </summary>
+    [HttpGet("{id:guid}/card")]
+    public async Task<IActionResult> Card(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _catalog.GetProductCardAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
+    }
 
     [HttpGet("by-barcode/{barcode}")]
     public async Task<IActionResult> GetByBarcode(string barcode, CancellationToken cancellationToken)

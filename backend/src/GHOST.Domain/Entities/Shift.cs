@@ -131,6 +131,12 @@ public sealed class Shift : BaseEntity
             throw new BusinessRuleValidationException("Actual cash cannot be negative.");
         }
 
+        // Cash is money: two decimals, like every amount the system stores. More would be rounded silently by the column.
+        if (decimal.Round(actualCash, 2) != actualCash)
+        {
+            throw new BusinessRuleValidationException("Actual cash must have at most two decimals.");
+        }
+
         var difference = actualCash - ExpectedCash;
 
         // Only a shortage needs an explanation. Equal or more cash than expected closes without a reason (the Admin is told about a surplus).

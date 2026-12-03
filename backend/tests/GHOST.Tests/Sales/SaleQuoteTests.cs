@@ -191,6 +191,34 @@ public sealed class SaleQuoteTests
     }
 
     [Fact]
+    public async Task Quote_previews_a_running_session_but_checkout_still_refuses_it()
+    {
+        var w = new World();
+        var session = new Session(w.Shifts.Shift.Id, Guid.NewGuid(), PlayType.Single, 60m);
+        w.Sessions.One = session; // still Active: the customer has not left the device yet
+
+        var quote = await w.Handler.QuoteAsync(w.Quote(sessionId: session.Id, lines: new SaleLineInput(w.Cola.Id, 1)));
+
+        Assert.True(quote.IsSuccess, quote.Error);
+        Assert.NotNull(quote.Value!.GamingAmount);
+        Assert.Equal(20m + quote.Value.GamingAmount!.Value, quote.Value.Total);
+        Assert.Contains(quote.Value.Warnings, x => x.Contains("still running"));
+
+        // Preview only: nothing written, no stock or drawer moved, no invoice number taken.
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(0, w.Sales.Counter);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+        Assert.Equal(100m, w.Shifts.Shift.ExpectedCash);
+
+        // The money rule is untouched: checkout still refuses a session that is not closed.
+        var refused = await w.Handler.CheckoutCashAsync(w.Checkout(sessionId: session.Id, lines: new SaleLineInput(w.Cola.Id, 1)));
+        Assert.False(refused.IsSuccess);
+        Assert.Equal("Only a completed session can be invoiced.", refused.Error);
+        Assert.Empty(w.Sales.Rows);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+    }
+
+    [Fact]
     public async Task Quote_includes_the_gaming_charge_and_items_added_to_the_session()
     {
         var w = new World();

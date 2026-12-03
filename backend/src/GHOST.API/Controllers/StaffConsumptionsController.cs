@@ -26,7 +26,7 @@ public sealed class StaffConsumptionsController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record RecordConsumptionRequest(Guid ProductId, decimal Quantity, Guid? StaffUserId, string? Note);
+    public sealed record RecordConsumptionRequest(Guid ProductId, decimal Quantity, Guid? StaffUserId, string? Note, string? IdempotencyKey = null);
 
     public sealed record ReverseConsumptionRequest(string? Reason);
 
@@ -40,7 +40,7 @@ public sealed class StaffConsumptionsController : ControllerBase
         var staffUserId = _currentUser.IsAdmin ? request.StaffUserId ?? actorId : actorId;
 
         var result = await _handler.RecordAsync(
-            new RecordConsumptionCommand(actorId, staffUserId, request.ProductId, request.Quantity, null, request.Note),
+            new RecordConsumptionCommand(actorId, staffUserId, request.ProductId, request.Quantity, null, request.Note, request.IdempotencyKey),
             cancellationToken);
 
         // The shop's cost is for the Admin only.

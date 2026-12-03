@@ -11,6 +11,7 @@ namespace GHOST.Domain.Entities;
 public sealed class StaffConsumption : BaseEntity
 {
     public const int MaxNoteLength = 300;
+    public const int MaxIdempotencyKeyLength = 100;
 
     public Guid StaffUserId { get; private set; }
 
@@ -38,6 +39,12 @@ public sealed class StaffConsumption : BaseEntity
 
     public Guid? ReversalOfId { get; private set; }
 
+    /// <summary>
+    /// One key per recorded take, so a double tap or a retried request after a timeout cannot charge the person twice.
+    /// Null on rows written before this existed and on reversals.
+    /// </summary>
+    public string? IdempotencyKey { get; private set; }
+
     private StaffConsumption()
     {
     }
@@ -53,7 +60,8 @@ public sealed class StaffConsumption : BaseEntity
         DateTimeOffset takenAt,
         Guid createdById,
         Guid? shiftId = null,
-        string? note = null)
+        string? note = null,
+        string? idempotencyKey = null)
     {
         if (staffUserId == Guid.Empty)
             throw new BusinessRuleValidationException("A consumption needs a staff member.");
@@ -68,8 +76,13 @@ public sealed class StaffConsumption : BaseEntity
         if (trimmed is { Length: > MaxNoteLength })
             throw new BusinessRuleValidationException($"Note cannot exceed {MaxNoteLength} characters.");
 
+        var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+        if (key is { Length: > MaxIdempotencyKeyLength })
+            throw new BusinessRuleValidationException($"The idempotency key cannot exceed {MaxIdempotencyKeyLength} characters.");
+
         return new StaffConsumption
         {
+            IdempotencyKey = key,
             StaffUserId = staffUserId,
             ProductId = productId,
             Quantity = quantity,

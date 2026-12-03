@@ -17,6 +17,19 @@ public sealed class OutageRepository : IOutageRepository
             .Select(h => (DateTimeOffset?)h.BeatAt)
             .FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Staged on the tracked entity; the caller's SaveChanges commits it with its own changes.</summary>
+    public void SetHeartbeat(DateTimeOffset now)
+    {
+        var existing = _db.SystemHeartbeats.FirstOrDefault(h => h.Id == SystemHeartbeat.SingletonId);
+        if (existing is null)
+        {
+            _db.SystemHeartbeats.Add(new SystemHeartbeat(now));
+            return;
+        }
+
+        existing.Beat(now);
+    }
+
     public async Task SaveHeartbeatAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         // One UPDATE; insert only the first time. No tracked entity, so it never drags other pending changes along.

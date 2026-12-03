@@ -180,6 +180,9 @@ public sealed class PowerOutageTests
         public DateTimeOffset? Beat = beat;
         public Task<DateTimeOffset?> GetHeartbeatAsync(CancellationToken c = default) => Task.FromResult(Beat);
         public Task SaveHeartbeatAsync(DateTimeOffset now, CancellationToken c = default) { Beat = now; return Task.CompletedTask; }
+        // Staged by the recovery and committed by the same save as the sessions (review fix V2K).
+        public DateTimeOffset? Pending;
+        public void SetHeartbeat(DateTimeOffset now) => Pending = now;
         public Task<IReadOnlyList<Session>> ListActiveSessionsAsync(CancellationToken c = default)
             => Task.FromResult<IReadOnlyList<Session>>(sessions.Where(s => s.Status == SessionStatus.Active).ToList());
         public Task<IReadOnlyList<Session>> ListNeedingReviewAsync(CancellationToken c = default)
@@ -191,7 +194,13 @@ public sealed class PowerOutageTests
     private sealed class Uow : IUnitOfWork
     {
         public int Saves;
-        public Task<int> SaveChangesAsync(CancellationToken c = default) { Saves++; return Task.FromResult(1); }
+        public Outages? Outages;
+        public Task<int> SaveChangesAsync(CancellationToken c = default)
+        {
+            Saves++;
+            if (Outages?.Pending is { } beat) { Outages.Beat = beat; Outages.Pending = null; }
+            return Task.FromResult(1);
+        }
     }
 
     private sealed class Audit : IAuditTrail, ISystemAuditTrail
@@ -202,7 +211,10 @@ public sealed class PowerOutageTests
     }
 
     private static PowerOutageHandler Handler(Outages o, Uow u, Audit a, ISessionRepository? sessions = null)
-        => new(o, sessions!, u, a, a);
+    {
+        u.Outages = o;
+        return new(o, sessions!, u, a, a);
+    }
 
     [Fact]
     public async Task Recovery_flags_active_sessions_when_gap_exceeds_threshold_and_is_audited()

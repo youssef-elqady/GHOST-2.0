@@ -7,6 +7,7 @@ namespace GHOST.Domain.Entities;
 public sealed class ProductCategory : BaseEntity
 {
     public const int MaxNameLength = 100;
+    public const int MaxPrepStepsLength = 4000;
     public static readonly string[] AllowedIcons =
     [
         "citrus", "blend", "martini", "ice-cream", "snowflake", "coffee", "cup-soda", "cake", "cookie", "plus",
@@ -20,6 +21,8 @@ public sealed class ProductCategory : BaseEntity
     public bool IsHidden { get; private set; }
     /// <summary>Set only on the ten built-in tiles (fresh, smoothie...). Lets old products with the old category names still land on the right tile.</summary>
     public string? BuiltInKey { get; private set; }
+    /// <summary>How the drinks of this tile are made (steps, in the owner's words). Written by the Admin; read by Staff on the product card. Never money.</summary>
+    public string? PrepSteps { get; private set; }
 
     private ProductCategory()
     {
@@ -57,6 +60,19 @@ public sealed class ProductCategory : BaseEntity
     public void SetHidden(bool hidden)
     {
         IsHidden = hidden;
+        MarkAsUpdated();
+    }
+
+    /// <summary>The method the barista follows for this family of drinks. Free text; an empty value clears it.</summary>
+    public void SetPrepSteps(string? steps)
+    {
+        // One step per line, each trimmed, empty lines dropped: the card renders the lines as written.
+        var text = string.IsNullOrWhiteSpace(steps)
+            ? null
+            : string.Join("\n", steps.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+        if (text is { Length: > MaxPrepStepsLength })
+            throw new BusinessRuleValidationException($"The preparation steps cannot exceed {MaxPrepStepsLength} characters.");
+        PrepSteps = text;
         MarkAsUpdated();
     }
 

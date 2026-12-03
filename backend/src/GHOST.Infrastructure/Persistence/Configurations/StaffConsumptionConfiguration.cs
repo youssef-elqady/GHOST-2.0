@@ -23,6 +23,7 @@ public sealed class StaffConsumptionConfiguration : IEntityTypeConfiguration<Sta
         builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Cost).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Note).HasMaxLength(StaffConsumption.MaxNoteLength);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(StaffConsumption.MaxIdempotencyKeyLength);
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StaffUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
@@ -31,5 +32,6 @@ public sealed class StaffConsumptionConfiguration : IEntityTypeConfiguration<Sta
 
         builder.HasIndex(x => new { x.StaffUserId, x.TakenAt });
         builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
+        builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL").HasDatabaseName("UX_StaffConsumptions_IdempotencyKey");
     }
 }

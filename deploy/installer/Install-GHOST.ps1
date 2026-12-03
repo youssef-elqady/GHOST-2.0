@@ -279,7 +279,7 @@ try {
       if ($LASTEXITCODE -eq 0) { $hasAdmin = $true }
       Remove-Item Env:\GHOST_CONNECTION_STRING -ErrorAction SilentlyContinue
     }
-    # Starting data: devices and rates, menu, ingredients, recipes. Read from seed\venue-seed.json (ships empty).
+    # Starting data: devices and rates, menu, ingredients, recipes. Read from seed\venue-seed.json (ships with the venue's menu).
     $seedFile = Join-Path $app 'seed\venue-seed.json'
     $seedExe = Join-Path $app 'seed\GHOST.Seed.exe'
     if (-not (Test-Path $seedExe) -or -not (Test-Path $seedFile)) {
@@ -290,8 +290,9 @@ try {
     } else {
       Write-Host ''
       Write-Host 'Starting data (devices and prices, menu, ingredients, recipes) comes from seed\venue-seed.json.'
-      $s = Read-Host 'Load the starting data now? (y/N)'
-      if ($s -match '^(y|yes)$') {
+      # Default is YES: the shipped file is the venue's reviewed menu, so a plain Enter loads it.
+      $s = Read-Host 'Load the starting data now? (Y/n)'
+      if ($s -notmatch '^(n|no)$') {
         $env:GHOST_CONNECTION_STRING = $connStr
         & $seedExe $seedFile --apply --confirm-database $DatabaseName
         $seedCode = $LASTEXITCODE

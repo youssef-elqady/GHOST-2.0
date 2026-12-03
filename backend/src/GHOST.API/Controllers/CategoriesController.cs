@@ -24,6 +24,7 @@ public sealed class CategoriesController : ControllerBase
     public sealed record CreateCategoryRequest(string? Name, string? IconKey);
     public sealed record UpdateCategoryRequest(string? Name, string? IconKey, bool? IsHidden);
     public sealed record MoveProductsRequest(Guid ToCategoryId);
+    public sealed record PrepStepsRequest(string? PrepSteps);
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => Ok(await _handler.ListCategoriesAsync(ct));
@@ -43,6 +44,16 @@ public sealed class CategoriesController : ControllerBase
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var result = await _handler.UpdateCategoryAsync(id, request.Name, request.IconKey, request.IsHidden, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>How this family of drinks is made. The staff product card reads it; it never carries money.</summary>
+    [HttpPut("{id:guid}/prep-steps")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetPrepSteps(Guid id, [FromBody] PrepStepsRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.SetCategoryPrepStepsAsync(id, request.PrepSteps, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

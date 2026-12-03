@@ -30,10 +30,10 @@ public sealed class EndpointRoleMatrixTests
         ["DevicesController.Rename"] = A, ["DevicesController.Deactivate"] = A, ["DevicesController.Activate"] = A, ["DevicesController.Delete"] = A,
         ["ProductsController.List"] = S, ["ProductsController.GetByBarcode"] = S, ["ProductsController.Create"] = S,
         ["ProductsController.Rename"] = A, ["ProductsController.SetPrice"] = A, ["ProductsController.SetStaffPrice"] = A, ["ProductsController.Enable"] = A, ["ProductsController.Disable"] = A,
-        ["ProductsController.Movements"] = S, ["ProductsController.AdjustStock"] = S, ["ProductsController.GenerateBarcode"] = S,
+        ["ProductsController.Card"] = S, ["ProductsController.Movements"] = S, ["ProductsController.AdjustStock"] = S, ["ProductsController.GenerateBarcode"] = S,
         // v2 actions, roles chosen by the user on 2026-12-02 (see docs/v2/ROLE_MATRIX_v2_proposal.md)
         ["CustomersController.List"] = S, ["CustomersController.Create"] = S, ["CustomersController.Update"] = A, ["CustomersController.Deactivate"] = A, ["CustomersController.Reactivate"] = A,
-        ["CategoriesController.List"] = S, ["CategoriesController.Create"] = A, ["CategoriesController.Update"] = A, ["CategoriesController.MoveProducts"] = A, ["CategoriesController.Delete"] = A,
+        ["CategoriesController.List"] = S, ["CategoriesController.Create"] = A, ["CategoriesController.Update"] = A, ["CategoriesController.MoveProducts"] = A, ["CategoriesController.SetPrepSteps"] = A, ["CategoriesController.Delete"] = A,
         ["RecipesController.CreateIngredient"] = A, ["RecipesController.Get"] = A, ["RecipesController.ListCosts"] = A, ["RecipesController.SetLine"] = A, ["RecipesController.RemoveLine"] = A,
         ["StaffDebtsController.List"] = S, ["StaffDebtsController.RecordPayment"] = S,
         ["SpecialPricesController.List"] = A, ["SpecialPricesController.SetProduct"] = A, ["SpecialPricesController.SetRate"] = A, ["SpecialPricesController.Uses"] = A,

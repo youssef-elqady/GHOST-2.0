@@ -9,6 +9,13 @@ public interface IOutageRepository
     /// <summary>Persists the heartbeat immediately (its own save, no business change attached).</summary>
     Task SaveHeartbeatAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stages the heartbeat on the unit of work, so it is committed by the same SaveChanges as the sessions the
+    /// recovery closes. Never a separate write: a stale beat after a successful close would make the next start
+    /// treat a session started after the recovery as an outage casualty.
+    /// </summary>
+    void SetHeartbeat(DateTimeOffset now) { }
+
     Task<IReadOnlyList<Session>> ListActiveSessionsAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Session>> ListNeedingReviewAsync(CancellationToken cancellationToken = default);

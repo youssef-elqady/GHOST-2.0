@@ -77,6 +77,8 @@ const RULES: [RegExp, string][] = [
   [/^The note cannot exceed/, 'الملاحظة طويلة جدًا.'],
   [/^The payment is more than the remaining debt/, 'المبلغ أكبر من المتبقي من الدين.'],
   [/^The received amount can have at most two decimal places/, 'المبلغ المستلم يقبل خانتين عشريتين فقط.'],
+  [/^Actual cash must have at most two decimals/, 'النقدية الفعلية تقبل خانتين عشريتين فقط.'],
+  [/^The preparation steps cannot exceed/, 'طريقة التحضير طويلة جدًا.'],
   [/^The received amount cannot be negative/, 'المبلغ المستلم لا يمكن أن يكون أقل من صفر.'],
   [/^This debt is already settled/, 'هذا الدين مسدد بالكامل.'],
   [/^This invoice was refunded, so its debt is cancelled/, 'هذه الفاتورة مرتجعة، فالدين ملغى.'],

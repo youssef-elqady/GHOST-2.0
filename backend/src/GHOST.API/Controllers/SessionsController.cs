@@ -95,6 +95,9 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
     [HttpGet("{sessionId:guid}/items")]
     public async Task<IActionResult> ListItems(Guid sessionId, CancellationToken cancellationToken)
     {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
         var result = await _itemsHandler.ListAsync(sessionId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
     }
@@ -102,6 +105,9 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
     [HttpPost("{sessionId:guid}/items")]
     public async Task<IActionResult> AddItem(Guid sessionId, [FromBody] AddSessionItemRequest request, CancellationToken cancellationToken)
     {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var result = await _itemsHandler.AddAsync(sessionId, request.ProductId, request.Quantity, userId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
@@ -110,6 +116,9 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
     [HttpDelete("{sessionId:guid}/items/{itemId:guid}")]
     public async Task<IActionResult> RemoveItem(Guid sessionId, Guid itemId, CancellationToken cancellationToken)
     {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var result = await _itemsHandler.RemoveAsync(sessionId, itemId, userId, cancellationToken);
         return result.IsSuccess ? NoContent() : BadRequest(new { error = result.Error });

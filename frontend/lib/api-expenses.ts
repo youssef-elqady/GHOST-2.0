@@ -1,5 +1,5 @@
 import { withAttemptKey } from './attempt-key'
-import { apiRequest } from '@/lib/ghost-api'
+import { apiRequest, newIdempotencyKey } from '@/lib/ghost-api'
 
 /** Expenses under a named heading and staff salaries (GET/POST /api/expenses, /api/salaries). Admin only. */
 
@@ -102,10 +102,11 @@ export function getConsumptions(token: string, from: string, to: string) {
   return apiRequest<ConsumptionPage>(`/api/staff-consumptions?${range(from, to)}`, undefined, token)
 }
 
-export function recordConsumption(token: string, input: { productId: string; quantity: number; staffUserId?: string | null; note?: string | null }) {
+export function recordConsumption(token: string, input: { productId: string; quantity: number; staffUserId?: string | null; note?: string | null; idempotencyKey?: string }) {
+  // One key per take: a double tap or a retry after a timeout returns the first row instead of charging the person twice.
   return apiRequest<{ id: string; amount: number; unitPrice: number; stockAfter: number }>(
     '/api/staff-consumptions',
-    { method: 'POST', body: JSON.stringify(input) },
+    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: input.idempotencyKey ?? newIdempotencyKey() }) },
     token,
   )
 }

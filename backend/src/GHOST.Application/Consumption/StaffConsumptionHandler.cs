@@ -12,7 +12,8 @@ public sealed record RecordConsumptionCommand(
     Guid ProductId,
     decimal Quantity,
     DateTimeOffset? TakenAt,
-    string? Note);
+    string? Note,
+    string? IdempotencyKey = null);
 
 public sealed record ReverseConsumptionCommand(Guid ActorUserId, Guid ConsumptionId, string? Reason);
 
@@ -78,6 +79,12 @@ public sealed class StaffConsumptionHandler
         if (product is null)
             return Result<ConsumptionSnapshot>.Failure("Product not found.");
 
+        // Same key means the same take: a double tap or a retry after a timeout gets the first row back, never a second charge.
+        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey)
+            && await _ledger.GetConsumptionByKeyAsync(command.IdempotencyKey, cancellationToken) is { } already)
+            return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
+                already.Id, already.StaffUserId, already.ProductId, already.Quantity, already.UnitPrice, already.Amount, already.Cost, product.StockQuantity));
+
         // Charge the person the shift they are on right now, when they have one open.
         var open = await _shifts.GetOpenShiftsForUserWithCashAsync(command.StaffUserId, cancellationToken);
         var shiftId = open.Count == 1 ? open[0].Id : (Guid?)null;
@@ -102,7 +109,8 @@ public sealed class StaffConsumptionHandler
                 command.TakenAt ?? DateTimeOffset.UtcNow,
                 command.ActorUserId,
                 shiftId,
-                command.Note);
+                command.Note,
+                command.IdempotencyKey);
 
             if (recipes.Count == 0 || product.TrackStock)
                 product.ApplyMovement(

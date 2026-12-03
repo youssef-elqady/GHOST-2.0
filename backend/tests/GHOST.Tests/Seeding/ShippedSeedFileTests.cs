@@ -1,0 +1,60 @@
+using GHOST.Application.Seeding;
+using GHOST.Domain.Common;
+using GHOST.Domain.Entities;
+
+namespace GHOST.Tests.Seeding;
+
+/// <summary>
+/// The file the installer ships (deploy/seed/venue-seed.json) is the venue's starting data. It must plan clean:
+/// the owner's 197 products with no price, the default devices with no rates, and the two staff accounts.
+/// Nothing here invents a price: an unpriced product is created "waiting for pricing" and cannot be sold.
+/// </summary>
+public sealed class ShippedSeedFileTests
+{
+    private static string SeedPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "deploy", "seed")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return Path.Combine(dir!.FullName, "deploy", "seed", "venue-seed.json");
+    }
+
+    private static readonly string[] CategoryNames =
+    [
+        "فريش", "سموزي", "موهيتو", "ميلك شيك", "مشروبات باردة",
+        "مشروبات ساخنة", "مشروبات جاهزة", "حلويات", "سناكس", "إضافات"
+    ];
+
+    [Fact]
+    public void The_shipped_file_plans_with_no_errors()
+    {
+        var path = SeedPath();
+        Assert.True(File.Exists(path), $"missing seed file: {path}");
+
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(path));
+        var plan = VenueSeedPlanner.Plan(
+            seed,
+            new HashSet<string>(),
+            new HashSet<string>(),
+            CategoryNames.Select(NameNormalizer.Fold).ToHashSet(),
+            Array.Empty<(string, string)>());
+
+        Assert.Empty(plan.Errors);
+        Assert.Equal(197, plan.NewProducts.Count);
+        Assert.Equal(10, plan.NewDevices.Count);
+        Assert.Equal(2, plan.NewStaff?.Count ?? 0);
+        // No price and no hourly rate anywhere: the owner sets both himself.
+        Assert.All(plan.NewProducts, p => Assert.Null(p.Price));
+        Assert.All(plan.NewDevices, d => Assert.Null(d.SingleRate));
+        Assert.All(plan.NewDevices, d => Assert.Null(d.MultiRate));
+        Assert.Contains(plan.NewProducts, p => p.Name == "قهوة تركي سادة" && p.Category == "مشروبات ساخنة");
+    }
+
+    [Fact]
+    public void A_product_without_a_price_cannot_be_sold_until_the_admin_prices_it()
+    {
+        var pending = Product.CreatePendingPricing("قهوة تركي سادة", null, "مشروبات ساخنة", "كوب", Guid.NewGuid());
+        Assert.False(pending.IsSellable);
+    }
+}

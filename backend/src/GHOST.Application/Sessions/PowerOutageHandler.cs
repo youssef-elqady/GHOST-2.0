@@ -120,10 +120,10 @@ public sealed class PowerOutageHandler
                 sessionsFlagged = flagged
             }));
 
-        // Sessions, audit rows and the heartbeat move forward together: if this save fails the next start retries
-        // with the same outage window, so no session is skipped.
+        // Sessions, audit rows and the heartbeat move forward in ONE save (one transaction): if it fails the next start
+        // retries with the same outage window, so no session is skipped, and the beat can never move on its own.
+        _outages.SetHeartbeat(now);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        await _outages.SaveHeartbeatAsync(now, cancellationToken);
         return new OutageRecoveryResult(true, gap, flagged);
     }
 

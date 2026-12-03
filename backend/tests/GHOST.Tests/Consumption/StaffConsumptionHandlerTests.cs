@@ -65,6 +65,23 @@ public sealed class StaffConsumptionHandlerTests
     }
 
     [Fact]
+    public async Task The_same_idempotency_key_records_the_drink_once()
+    {
+        var cola = Stocked(20m, 10m);
+        var (db, handler) = Build(cola);
+        await using var _ = db;
+
+        var first = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cola.Id, 1m, null, null, "tap-1"));
+        var replay = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cola.Id, 1m, null, null, "tap-1"));
+
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.True(replay.IsSuccess, replay.Error);
+        Assert.Equal(first.Value!.Id, replay.Value!.Id);
+        Assert.Single(db.StaffConsumptions);
+        Assert.Equal(9m, db.Products.Single().StockQuantity);
+    }
+
+    [Fact]
     public async Task Record_DropsStock()
     {
         var cola = Stocked(20m, 10m);
