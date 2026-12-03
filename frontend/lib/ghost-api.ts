@@ -190,6 +190,10 @@ export function printInvoice(token: string, saleId: string) { return request<Api
 export type ApiGamingSegment = { deviceName: string; playType: string; hourlyRate: number; startedAt: string; endedAt: string | null; billableSeconds: number }
 export type ApiSaleGaming = { sessionId: string; startedAt: string; endedAt: string | null; billableSeconds: number; segments: ApiGamingSegment[] }
 export function newIdempotencyKey() { return globalThis.crypto.randomUUID() }
+/** The staff card for one product: how it is made and what goes into a serving. No cost, no margin (the server strips them). */
+export type ApiProductCardIngredient = { name: string; unit: string; quantity: number }
+export type ApiProductCard = { productId: string; name: string; category: string; prepSteps: string | null; ingredients: ApiProductCardIngredient[] }
+export function getProductCard(token: string, productId: string) { return request<ApiProductCard>(`/api/products/${enc(productId)}/card`, undefined, token) }
 export function getProducts(token: string, search?: string) { return request<ApiProduct[]>(`/api/products?status=Active${search ? `&search=${enc(search)}` : ''}`, undefined, token) }
 export type ApiOutageItem = { sessionId: string; deviceId: string | null; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; amountIfEndedAtOutageStart: number; billableSecondsSoFar: number }
 export type ApiOutageNotice = { sessionId: string; deviceName: string | null; startedAt: string; outageStartedAt: string; outageEndedAt: string; totalAmount: number; billableSeconds: number }

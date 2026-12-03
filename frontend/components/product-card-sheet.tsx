@@ -1,0 +1,38 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { ChefHat, X } from 'lucide-react'
+import { StaffDialog } from '@/components/staff-dialog'
+import { getProductCard, type ApiProduct, type ApiProductCard } from '@/lib/ghost-api'
+import { formatMoney as money } from '@/lib/money'
+
+/**
+ * The staff card for one product: what goes into a serving and how it is made.
+ *
+ * It exists so a cashier can answer "what is in this?" without asking the kitchen, and without ever seeing a cost or a
+ * margin: the server only sends name, unit and quantity per ingredient. Nothing here can be edited or sold.
+ */
+export function ProductCardSheet({ token, product, onClose }: { token: string; product: ApiProduct; onClose: () => void }) {
+  const [card, setCard] = useState<ApiProductCard | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    getProductCard(token, product.id).then((value) => { if (live) setCard(value) }).catch(() => { if (live) setError('تعذر تحميل بطاقة الصنف. جرّب مرة أخرى.') })
+    return () => { live = false }
+  }, [token, product.id])
+
+  const quantity = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+  return <StaffDialog label={`بطاقة ${product.name}`} onClose={onClose}>
+    <div className="panel-heading"><div><h2>{product.name}</h2><p className="ov-empty">{product.category || 'بدون تصنيف'} · {money(product.salePrice)}</p></div><button type="button" aria-label="إغلاق" className="pos-del" onClick={onClose}><X size={16} /></button></div>
+    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {!card && !error && <p aria-live="polite">جاري تحميل البطاقة…</p>}
+    {card && <>
+      {card.ingredients.length > 0
+        ? <div className="admin-table-scroll"><table className="admin-data-table" data-testid="product-card-ingredients"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية</th><th scope="col">الوحدة</th></tr></thead>
+          <tbody>{card.ingredients.map((i, n) => <tr key={n}><td>{i.name}</td><td>{quantity(i.quantity)}</td><td>{i.unit}</td></tr>)}</tbody></table></div>
+        : <p className="ov-empty">لا توجد مكوّنات مسجلة لهذا الصنف.</p>}
+      {card.prepSteps && <div className="product-card-prep" data-testid="product-card-prep"><h3><ChefHat size={15} /> طريقة التحضير</h3><p>{card.prepSteps}</p></div>}
+    </>}
+    <button type="button" className="primary-button" onClick={onClose}>تم</button>
+  </StaffDialog>
+}

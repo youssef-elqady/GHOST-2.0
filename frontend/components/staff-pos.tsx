@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
 import { useReceiptPageSize } from '@/lib/print-page'
 import { posShortcut } from '@/lib/pos-shortcuts'
@@ -16,12 +16,15 @@ import { IconByKey } from '@/components/product-thumb'
 import { DEFAULT_CATEGORIES, tileKeyOf } from '@/lib/tiles'
 import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { PosCategoryTiles } from '@/components/pos-category-tiles'
+import { ProductCardSheet } from '@/components/product-card-sheet'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
 export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, cashierName }: { cashierName?: string; initialSessionId?: string | null; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
+  // The staff card sheet: what goes into a serving and how it is made. Read-only, never a sale.
+  const [cardFor, setCardFor] = useState<ApiProduct | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
@@ -287,12 +290,15 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <div className="pos-grid">{gridItems.map((p) => {
       const out = p.trackStock && p.stockQuantity <= inCart(p.id)
       const reason = !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
-      return <button key={p.id} className={`pos-card ${out ? 'is-out' : ''}`} disabled={busy || !shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
-        <span className="pos-icon" aria-hidden="true"><IconByKey iconKey={iconOf(p)} size={20} /></span>
-        <span className="pos-name">{p.name}</span>
-        <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
-        {out && <small className="pos-reason">{reason}</small>}
-      </button>
+      return <div key={p.id} className="pos-card-wrap">
+        <button className={`pos-card ${out ? 'is-out' : ''}`} disabled={busy || !shiftId || out || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
+          <span className="pos-icon" aria-hidden="true"><IconByKey iconKey={iconOf(p)} size={20} /></span>
+          <span className="pos-name">{p.name}</span>
+          <span className="pos-foot"><strong>{money(p.salePrice)}</strong>{p.trackStock && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>
+          {out && <small className="pos-reason">{reason}</small>}
+        </button>
+        <button type="button" className="pos-card-info" aria-label={`تفاصيل ${p.name}`} title="المكوّنات وطريقة التحضير" data-testid="pos-card-info" onClick={() => setCardFor(p)}><ChevronLeft size={15} /></button>
+      </div>
     })}</div>
     </div>
     <div className="pos-side">
@@ -343,6 +349,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     </section>}
     </div>
     </div>
+    {cardFor && <ProductCardSheet token={token} product={cardFor} onClose={() => setCardFor(null)} />}
     {!cartInView && (lines.length > 0 || (runningId !== '' && sessionItems.length > 0)) && <button type="button" className="pos-cart-fab" data-testid="pos-cart-fab" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>{runningId ? 'منتجات الجلسة' : 'عرض السلة'} · {lines.reduce((n, l) => n + l.quantity, 0) || sessionItems.length}</span><b>{money(runningId ? sessionItemsTotal : dueTotal)}</b></button>}
   </div>
 }
