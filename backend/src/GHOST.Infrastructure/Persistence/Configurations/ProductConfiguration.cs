@@ -41,6 +41,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property<byte[]>("RowVersion").IsRowVersion();
 
         builder.Property(x => x.IsIngredient).HasDefaultValue(false);
+        builder.Property(x => x.UnitKind).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(x => x.IsSellable);
         builder.Ignore(x => x.StockLevel);
 

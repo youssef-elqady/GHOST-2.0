@@ -103,6 +103,17 @@ public sealed class Product : BaseEntity
     /// <summary>A raw material or packaging item used in recipes. Never sold directly; its stock may go below zero (sell and flag).</summary>
     public bool IsIngredient { get; private set; }
 
+    /// <summary>How this ingredient is measured. Null on a sellable product and on ingredients created before the rule.</summary>
+    public GHOST.Domain.Enums.IngredientUnitKind? UnitKind { get; private set; }
+
+    /// <summary>The base unit a kind is kept in: grams, millilitres or pieces.</summary>
+    public static string BaseUnitLabel(GHOST.Domain.Enums.IngredientUnitKind kind) => kind switch
+    {
+        GHOST.Domain.Enums.IngredientUnitKind.Weight => "جم",
+        GHOST.Domain.Enums.IngredientUnitKind.Volume => "مل",
+        _ => "قطعة"
+    };
+
     public IReadOnlyCollection<StockMovement> Movements => _movements.AsReadOnly();
 
     public IReadOnlyCollection<ProductPriceHistory> PriceHistory => _priceHistory.AsReadOnly();
@@ -147,13 +158,31 @@ public sealed class Product : BaseEntity
     }
 
     /// <summary>An ingredient (milk, cup, straw...). Tracked in its own unit, priced by purchases, never sold on its own.</summary>
-    public static Product CreateIngredient(string name, string unit, Guid createdById)
+    public static Product CreateIngredient(string name, string unit, Guid createdById, GHOST.Domain.Enums.IngredientUnitKind? unitKind = null)
     {
-        var product = Build(name, null, null, "خامات", unit, createdById, null, null, true);
+        var product = Build(name, null, null, "خامات", unitKind is { } kind ? BaseUnitLabel(kind) : unit, createdById, null, null, true);
         product.SalePrice = 0m;
         product.Status = ProductStatus.PendingPricing;
         product.IsIngredient = true;
+        product.UnitKind = unitKind;
         return product;
+    }
+
+    /// <summary>
+    /// Defines how an ingredient is measured: its kind (weight, volume, piece) and, when it arrives in one, its pack
+    /// (a carton of one litre, a pack of 250 g, a jar of 500 g). The base unit follows the kind, so the stock, the cost and
+    /// every recipe line are in grams, millilitres or pieces and never in two units at once.
+    /// </summary>
+    public void DefineIngredientUnit(GHOST.Domain.Enums.IngredientUnitKind kind, string? packName, decimal? packSize)
+    {
+        if (!IsIngredient)
+            throw new BusinessRuleValidationException("Only an ingredient is measured this way; a sellable product is sold by its own unit.");
+        if (!Enum.IsDefined(kind))
+            throw new BusinessRuleValidationException("The ingredient's unit kind is not valid.");
+        SetPack(packName, packSize);
+        UnitKind = kind;
+        Unit = BaseUnitLabel(kind);
+        MarkAsUpdated();
     }
 
     public void Rename(string name)

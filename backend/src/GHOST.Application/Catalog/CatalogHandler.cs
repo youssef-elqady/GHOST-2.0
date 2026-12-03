@@ -144,13 +144,13 @@ public sealed class CatalogHandler
         return Result<bool>.Success(true);
     }
 
-    public async Task<Result<ProductDto2>> CreateIngredientAsync(string? name, string? unit, Guid actorUserId, CancellationToken cancellationToken = default)
+    public async Task<Result<ProductDto2>> CreateIngredientAsync(string? name, string? unit, Guid actorUserId, CancellationToken cancellationToken = default, GHOST.Domain.Enums.IngredientUnitKind? unitKind = null)
     {
         try
         {
-            var ingredient = Product.CreateIngredient(name ?? string.Empty, unit ?? string.Empty, actorUserId);
+            var ingredient = Product.CreateIngredient(name ?? string.Empty, unit ?? string.Empty, actorUserId, unitKind);
             await _products.AddAsync(ingredient, cancellationToken);
-            _audit.Record(actorUserId, "Ingredient.Created", "Product", ingredient.Id.ToString(), JsonSerializer.Serialize(new { ingredient.Name, ingredient.Unit }));
+            _audit.Record(actorUserId, "Ingredient.Created", "Product", ingredient.Id.ToString(), JsonSerializer.Serialize(new { ingredient.Name, ingredient.Unit, unitKind = ingredient.UnitKind?.ToString() }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<ProductDto2>.Success(new ProductDto2(ingredient.Id, ingredient.Name, ingredient.Unit));
         }
@@ -276,6 +276,77 @@ public sealed class CatalogHandler
     }
 
     /// <summary>Every drink that has a recipe, with its cost lines. Admin only.</summary>
+    /// <summary>
+    /// The ingredients module's own list: every ingredient with the unit it is measured in, its pack, its stock, what one
+    /// base unit costs, and how many drinks use it. Not the products list with a flag on it (owner's ruling, 3 Dec 22:46).
+    /// </summary>
+    public async Task<IReadOnlyList<IngredientRowDto>> ListIngredientsAsync(CancellationToken cancellationToken = default)
+    {
+        var all = await _products.ListAsync(null, null, cancellationToken);
+        var ingredients = all.Where(p => p.IsIngredient).OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+        var drinks = all.Where(p => !p.IsIngredient).ToList();
+        var recipes = drinks.Count == 0
+            ? Array.Empty<RecipeLine>()
+            : (IReadOnlyList<RecipeLine>)await _store.GetRecipesAsync(drinks.Select(d => d.Id).ToList(), cancellationToken);
+        var usage = recipes.GroupBy(r => r.IngredientId).ToDictionary(g => g.Key, g => g.Count());
+        return ingredients.Select(i => new IngredientRowDto(
+            i.Id,
+            i.Name,
+            i.UnitKind?.ToString(),
+            i.Unit,
+            i.PackName,
+            i.PackSize,
+            i.StockQuantity,
+            i.AvgCost,
+            i.TrackStock,
+            usage.TryGetValue(i.Id, out var count) ? count : 0)).ToList();
+    }
+
+    /// <summary>Where one ingredient is used: each drink that has it, how much per serving, and what that much costs.</summary>
+    public async Task<Result<IReadOnlyList<IngredientUsageDto>>> GetIngredientUsageAsync(Guid ingredientId, CancellationToken cancellationToken = default)
+    {
+        var ingredient = await _products.GetAsync(ingredientId, cancellationToken);
+        if (ingredient is null || !ingredient.IsIngredient)
+            return Result<IReadOnlyList<IngredientUsageDto>>.Failure("Ingredient was not found.");
+
+        var drinks = (await _products.ListAsync(null, null, cancellationToken)).Where(p => !p.IsIngredient).ToList();
+        if (drinks.Count == 0)
+            return Result<IReadOnlyList<IngredientUsageDto>>.Success(Array.Empty<IngredientUsageDto>());
+
+        var recipes = await _store.GetRecipesAsync(drinks.Select(d => d.Id).ToList(), cancellationToken);
+        var byDrink = recipes.Where(r => r.IngredientId == ingredientId).GroupBy(r => r.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        var rows = drinks.Where(d => byDrink.ContainsKey(d.Id))
+            .Select(d => new IngredientUsageDto(
+                d.Id,
+                d.Name,
+                byDrink[d.Id],
+                ingredient.Unit,
+                decimal.Round(byDrink[d.Id] * ingredient.AvgCost, 4, MidpointRounding.AwayFromZero)))
+            .OrderBy(r => r.DrinkName, StringComparer.Ordinal)
+            .ToList();
+        return Result<IReadOnlyList<IngredientUsageDto>>.Success(rows);
+    }
+
+    /// <summary>Sets how an ingredient is measured, and its pack. Admin only, audited.</summary>
+    public async Task<Result<IngredientRowDto>> SetIngredientUnitAsync(Guid ingredientId, GHOST.Domain.Enums.IngredientUnitKind kind, string? packName, decimal? packSize, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var ingredient = await _products.GetAsync(ingredientId, cancellationToken);
+        if (ingredient is null || !ingredient.IsIngredient)
+            return Result<IngredientRowDto>.Failure("Ingredient was not found.");
+        try
+        {
+            var before = new { unit = ingredient.Unit, kind = ingredient.UnitKind?.ToString(), pack = ingredient.PackName, size = ingredient.PackSize };
+            ingredient.DefineIngredientUnit(kind, packName, packSize);
+            _audit.Record(actorUserId, "Ingredient.UnitDefined", "Product", ingredient.Id.ToString(),
+                JsonSerializer.Serialize(new { before, after = new { unit = ingredient.Unit, kind = ingredient.UnitKind?.ToString(), pack = ingredient.PackName, size = ingredient.PackSize } }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<IngredientRowDto>.Success(new IngredientRowDto(
+                ingredient.Id, ingredient.Name, ingredient.UnitKind?.ToString(), ingredient.Unit,
+                ingredient.PackName, ingredient.PackSize, ingredient.StockQuantity, ingredient.AvgCost, ingredient.TrackStock, 0));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<IngredientRowDto>.Failure(ex.Message); }
+    }
+
     public async Task<IReadOnlyList<DrinkCostDto>> ListDrinkCostsAsync(CancellationToken cancellationToken = default)
     {
         var drinks = (await _products.ListAsync(null, null, cancellationToken)).Where(p => !p.IsIngredient).ToList();
@@ -299,3 +370,19 @@ public sealed class CatalogHandler
 }
 
 public sealed record ProductDto2(Guid Id, string Name, string Unit);
+
+/// <summary>One row of the ingredients module: what it is measured in, its pack, its stock, its cost, and where it is used.</summary>
+public sealed record IngredientRowDto(
+    Guid Id,
+    string Name,
+    string? UnitKind,
+    string Unit,
+    string? PackName,
+    decimal? PackSize,
+    decimal StockQuantity,
+    decimal AvgCost,
+    bool TrackStock,
+    int UsedInDrinks);
+
+/// <summary>One drink that uses an ingredient, with the amount per serving and what that amount costs.</summary>
+public sealed record IngredientUsageDto(Guid DrinkId, string DrinkName, decimal Quantity, string Unit, decimal LineCost);

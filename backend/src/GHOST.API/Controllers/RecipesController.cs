@@ -21,14 +21,36 @@ public sealed class RecipesController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record CreateIngredientRequest(string? Name, string? Unit);
+    public sealed record CreateIngredientRequest(string? Name, string? Unit, GHOST.Domain.Enums.IngredientUnitKind? UnitKind = null);
+    public sealed record DefineIngredientUnitRequest(GHOST.Domain.Enums.IngredientUnitKind Kind, string? PackName, decimal? PackSize);
     public sealed record RecipeLineRequest(decimal Quantity);
 
     [HttpPost("ingredients")]
     public async Task<IActionResult> CreateIngredient([FromBody] CreateIngredientRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _handler.CreateIngredientAsync(request.Name, request.Unit, userId, ct);
+        var result = await _handler.CreateIngredientAsync(request.Name, request.Unit, userId, ct, request.UnitKind);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>The ingredients module: every ingredient with its unit, pack, stock, cost and where it is used.</summary>
+    [HttpGet("ingredients")]
+    public async Task<IActionResult> ListIngredients(CancellationToken ct) => Ok(await _handler.ListIngredientsAsync(ct));
+
+    /// <summary>The drinks that use one ingredient, with the amount per serving and its cost.</summary>
+    [HttpGet("ingredients/{ingredientId:guid}/usage")]
+    public async Task<IActionResult> IngredientUsage(Guid ingredientId, CancellationToken ct)
+    {
+        var result = await _handler.GetIngredientUsageAsync(ingredientId, ct);
+        return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
+    }
+
+    /// <summary>How an ingredient is measured (weight, volume, piece) and its pack.</summary>
+    [HttpPut("ingredients/{ingredientId:guid}/unit")]
+    public async Task<IActionResult> SetIngredientUnit(Guid ingredientId, [FromBody] DefineIngredientUnitRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.SetIngredientUnitAsync(ingredientId, request.Kind, request.PackName, request.PackSize, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
