@@ -13,16 +13,43 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   // The specs before this one close the shift (zzc closes it to test the opening screen), and a refund needs an open one.
   await openShiftWithDrawer(request, S, A)
 
-  const sales = await (await request.get(`${API}/api/sales`, { headers: A })).json()
-  const list = Array.isArray(sales) ? sales : sales.items
-  const paid = list.find((s: { status: string; debtAmount?: number }) => s.status === 'Paid' && !(s.debtAmount && s.debtAmount > 0)) // a debt sale with payments cannot be refunded (by design)
-  expect(paid, 'a paid invoice from the earlier flow').toBeTruthy()
+  // His decision of 3 Dec 23:21: an invoice that carries play time is never refundable. A product-only invoice is
+  // refundable inside the five-minute window by every role. Both are built here so the spec tests the rule, not luck.
+  const H = { 'X-GHOST-Request': '1' }
+  const shift = await (await request.get(`${API}/api/shifts/current`, { headers: S })).json() as { id: string }
+  const stamp = Date.now().toString().slice(-6)
+  const product = await (await request.post(`${API}/api/products`, { headers: A, data: { name: `صنف استرداد ${stamp}`, category: 'سناكس', unit: 'قطعة', salePrice: 20, trackStock: false } })).json() as { id: string }
+  expect(product.id, 'a product to sell on its own').toBeTruthy()
 
-  const rf = await request.post(`${API}/api/sales/${paid.id}/refund`, { headers: A, data: { reason: 'اختبار استرداد', returnToStock: false } })
+  const productsOnly = await request.post(`${API}/api/sales/checkout`, { headers: S, data: { shiftId: shift.id, items: [{ productId: product.id, quantity: 1 }], idempotencyKey: `refund-only-${stamp}` } })
+  expect(productsOnly.status(), 'a product-only invoice').toBeLessThan(300)
+  const onlyId = (await productsOnly.json()).id as string
+
+  // A mixed invoice: a real session, a product on it, then billed together.
+  const devices = await (await request.get(`${API}/api/devices`, { headers: S })).json() as { id: string; status: string; rates: { playType: string }[] }[]
+  const device = devices.find((d) => d.status === 'Available' && d.rates.length > 0)
+  expect(device, 'a free device with a rate is needed for the mixed invoice').toBeTruthy()
+  const started = await request.post(`${API}/api/sessions`, { headers: S, data: { shiftId: shift.id, deviceId: device!.id, playType: device!.rates[0].playType } })
+  expect(started.status(), 'start session for the mixed invoice').toBeLessThan(300)
+  const mixedSession = (await started.json()).sessionId as string
+  expect((await request.post(`${API}/api/sessions/${mixedSession}/items`, { headers: S, data: { productId: product.id, quantity: 1 } })).status(), 'item on the running session').toBeLessThan(300)
+  expect((await request.post(`${API}/api/sessions/${mixedSession}/complete`, { headers: S, data: { endShiftId: shift.id } })).status(), 'complete the session').toBeLessThan(300)
+  const mixed = await request.post(`${API}/api/sales/checkout`, { headers: S, data: { shiftId: shift.id, items: [], sessionId: mixedSession, idempotencyKey: `refund-mixed-${stamp}` } })
+  expect(mixed.status(), 'an invoice carrying play time').toBeLessThan(300)
+  const mixedId = (await mixed.json()).id as string
+
+  // Play time is never refundable, in any role: the mixed invoice is refused and the message says why.
+  const refusedMixed = await request.post(`${API}/api/sales/${mixedId}/refund`, { headers: A, data: { reason: 'وقت لعب', returnToStock: false } })
+  expect(refusedMixed.status(), 'an invoice with play time cannot be refunded').toBeGreaterThanOrEqual(400)
+  expect(await refusedMixed.text(), 'the refusal says play time is not refundable').toMatch(/play time/i)
+  const mixedAfter = await (await request.get(`${API}/api/sales/${mixedId}`, { headers: A })).json() as { status: string }
+  expect(mixedAfter.status, 'the mixed invoice is untouched').toBe('Paid')
+
+  // The product-only invoice is refundable, and only once.
+  const rf = await request.post(`${API}/api/sales/${onlyId}/refund`, { headers: A, data: { reason: 'اختبار استرداد', returnToStock: false } })
   console.log('refund status', rf.status(), rf.status() >= 400 ? await rf.text() : '')
-  expect(rf.status(), 'refund of a paid invoice with a shift open').toBeLessThan(300)
-
-  const again = await request.post(`${API}/api/sales/${paid.id}/refund`, { headers: A, data: { reason: 'تكرار', returnToStock: false } })
+  expect(rf.status(), 'refund of a product-only invoice with a shift open').toBeLessThan(300)
+  const again = await request.post(`${API}/api/sales/${onlyId}/refund`, { headers: A, data: { reason: 'تكرار', returnToStock: false } })
   expect(again.status(), 'second refund of the same invoice must be refused').toBeGreaterThanOrEqual(400)
 
   const s = await staffPage(browser)
