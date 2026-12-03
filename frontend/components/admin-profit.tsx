@@ -77,10 +77,12 @@ export function AdminProfit({ token, digits }: Props) {
   function exportCsv() {
     if (!d || !s) return
     const body: (string | number | null)[][] = [
-      ['إيراد الفواتير', s.grossRevenue], ['مرتجعات', -s.refunds], ['صافي الإيراد', s.netRevenue],
+      ['إيراد الفواتير', s.invoicesRevenue], ['منه وقت اللعب', s.gamingRevenue], ['منه منتجات', s.productRevenue],
+      ['مسحوبات الستاف (سعر الستاف)', s.staffRevenue], ['تكلفة مسحوبات الستاف', -s.staffCost],
+      ['مرتجعات', -s.refunds], ['صافي الإيراد', s.netRevenue], ['التكلفة مسجلة؟', s.productCostKnown ? 'نعم' : 'لا'],
       ['تكلفة المنتجات المباعة', -s.productCost], ['مجمل الربح', s.grossProfit],
       ['مصروفات التشغيل', -s.operatingExpenses], ['صافي الربح', s.netProfit], ['هامش صافي الربح %', s.netMarginPercent],
-      ['إيراد الألعاب', s.gamingRevenue], ['إيراد المنتجات', s.productRevenue], ['الخصومات', s.discounts],
+      ['الخصومات', s.discounts],
       ['مسحوبات المالك (خارج قائمة الدخل)', s.withdrawals], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', s.stockPurchases],
       ['', ''], ['المصروفات حسب البند', ''],
       ...d.profit.expensesByCategory.map((e) => [e.category, e.amount] as (string | number)[]),
@@ -114,8 +116,8 @@ export function AdminProfit({ token, digits }: Props) {
 
     {s && d && <>
       <div className="admin-stat-grid">
-        <Stat label="صافي الإيراد" value={m(s.netRevenue)} hint={`فواتير ${m(s.grossRevenue)} − مرتجعات ${m(s.refunds)}`} />
-        <Stat label="تكلفة المنتجات المباعة" value={m(s.productCost)} hint="بتكلفة مخزّنة وقت البيع" />
+        <Stat label="صافي الإيراد" value={m(s.netRevenue)} hint={`فواتير ${m(s.grossRevenue)}${s.staffRevenue > 0 ? ` + ستاف ${m(s.staffRevenue)}` : ''} − مرتجعات ${m(s.refunds)}`} />
+        <Stat label="تكلفة المنتجات المباعة" value={s.productCostKnown ? m(s.productCost) : 'مش مسجلة'} hint={s.productCostKnown ? 'بتكلفة مخزّنة وقت البيع' : 'مفيش تكلفة مسجلة للمنتجات المبيعة'} tone={s.productCostKnown ? undefined : 'bad'} />
         <Stat label="مجمل الربح" value={m(s.grossProfit)} hint={`هامش ${n(s.netRevenue === 0 ? 0 : Math.round((s.grossProfit / s.netRevenue) * 10000) / 100)}%`} tone={s.grossProfit >= 0 ? 'good' : 'bad'} />
         <Stat label="مصروفات التشغيل" value={m(s.operatingExpenses)} hint={`${n(d.profit.expensesByCategory.length)} بند`} />
         <Stat label="صافي الربح" value={m(s.netProfit)} hint={`هامش ${n(s.netMarginPercent)}%`} tone={s.netProfit >= 0 ? 'good' : 'bad'} />
@@ -126,15 +128,22 @@ export function AdminProfit({ token, digits }: Props) {
         {thin.map((r) => `${r.name} (${n(r.marginPercent)}%)`).join(' · ')} — راجع سعر البيع أو سعر الشراء.
       </Alert>}
 
+      {!s.productCostKnown && (s.productRevenue + s.staffRevenue) > 0 && <Alert variant="warning" data-testid="profit-cost-unknown">
+        <strong>التكلفة مش مسجلة: </strong>المنتجات اتباعت بـ{s.productRevenue + s.staffRevenue} ج.م ومفيش تكلفة شراء مسجلة للخامات، فالهامش اللي ظاهر مش حقيقي. سجّل توريد الخامات بتكلفتها وبعدها الأرقام دي تبقى صح.
+      </Alert>}
+
       <div className="admin-table-card ui-card">
         <h2>قائمة الدخل</h2>
         <div className="admin-table-scroll"><table className="admin-data-table" data-testid="profit-statement">
           <thead><tr><th scope="col">البند</th><th scope="col">القيمة</th><th scope="col">من أين</th></tr></thead>
           <tbody>
-            <tr><td>إيراد الفواتير</td><td className="admin-mono">{m(s.grossRevenue)}</td><td>فواتير مدفوعة في الفترة</td></tr>
+            <tr><td>إيراد الفواتير</td><td className="admin-mono" data-testid="profit-invoices">{m(s.invoicesRevenue)}</td><td>فواتير مدفوعة في الفترة</td></tr>
+            <tr><td>منه وقت اللعب</td><td className="admin-mono" data-testid="profit-gaming">{m(s.gamingRevenue)}</td><td>جلسات ألعاب اتفوترت في الفترة</td></tr>
+            <tr><td>منه منتجات</td><td className="admin-mono" data-testid="profit-products">{m(s.productRevenue)}</td><td>منتجات على الفواتير</td></tr>
+            {s.staffRevenue > 0 && <tr><td>مسحوبات الستاف (سعر الستاف)</td><td className="admin-mono" data-testid="profit-staff">{m(s.staffRevenue)}</td><td>اللي الموظفين خدوه، بتكلفة {m(s.staffCost)}</td></tr>}
             <tr><td>مرتجعات</td><td className="admin-mono">{m(-s.refunds)}</td><td>مرتجعات مسجلة في الفترة</td></tr>
-            <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>إيراد − مرتجعات</td></tr>
-            <tr><td>تكلفة المنتجات المباعة</td><td className="admin-mono">{m(-s.productCost)}</td><td>تكلفة الوحدة المحفوظة على بند البيع</td></tr>
+            <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>الألعاب + المنتجات{ s.staffRevenue > 0 ? ' + الستاف' : '' } − المرتجعات</td></tr>
+            <tr><td>تكلفة المنتجات المباعة</td><td className="admin-mono">{s.productCostKnown ? m(-s.productCost) : 'مش مسجلة'}</td><td>{s.productCostKnown ? 'تكلفة الوحدة المحفوظة على بند البيع' : 'مفيش توريد مسجل بتكلفة، فالتكلفة صفر مش حقيقية'}</td></tr>
             <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة</td></tr>
             <tr><td>مصروفات تشغيل</td><td className="admin-mono">{m(-s.operatingExpenses)}</td><td>مصروفات مسجلة على الشيفتات</td></tr>
             <tr><td><strong>صافي الربح</strong></td><td className="admin-mono"><strong data-testid="profit-net">{m(s.netProfit)}</strong></td><td>مجمل الربح − المصروفات</td></tr>

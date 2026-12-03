@@ -29,7 +29,11 @@ public sealed record ProfitStatement(
     decimal Withdrawals,
     decimal StockPurchases,
     decimal StaffRevenue,
-    decimal StaffCost);
+    decimal StaffCost,
+    /// <summary>Revenue from invoices alone (play time + products). Staff consumption is its own line, never folded in here.</summary>
+    decimal InvoicesRevenue = 0m,
+    /// <summary>False when products were sold but no cost was ever recorded for them: a margin is then unknown, not 100%.</summary>
+    bool ProductCostKnown = true);
 
 /// <summary>
 /// The profit statement as plain arithmetic, so the rule is testable without a database:
@@ -62,7 +66,9 @@ public static class ProfitMath
             inputs.Withdrawals,
             inputs.StockPurchases,
             inputs.StaffRevenue,
-            inputs.StaffCost);
+            inputs.StaffCost,
+            inputs.GrossRevenue,
+            inputs.ProductCost + inputs.StaffCost > 0 || inputs.ProductRevenue + inputs.StaffRevenue == 0);
     }
 
     /// <summary>Profit per sold unit and its margin, for one product. Zero revenue means no margin to report.</summary>

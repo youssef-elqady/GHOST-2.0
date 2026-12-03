@@ -71,4 +71,31 @@ public sealed class ProfitMathStaffTests
         Assert.Equal(70m, statement.GrossProfit);
         Assert.Equal(30m, statement.StaffRevenue);
     }
+
+    [Fact]
+    public void His_shift_lines_add_up_and_a_missing_cost_is_reported_as_unknown()
+    {
+        // His real numbers: one invoice of 49 play time + 60 products = 109, plus a 40 staff cup, no refunds.
+        // The statement must show the three revenue lines that add up to the net, and must say the cost is unknown
+        // when nothing was ever priced in (so a 100% margin is never presented as a real one).
+        var statement = ProfitMath.Compute(new ProfitInputs(
+            GrossRevenue: 109m, Refunds: 0m, GamingRevenue: 49m, ProductRevenue: 60m, Discounts: 0m,
+            ProductCost: 0m, Expenses: 0m, Withdrawals: 0m, StockPurchases: 0m,
+            StaffRevenue: 40m, StaffCost: 0m));
+
+        Assert.Equal(109m, statement.GamingRevenue + statement.ProductRevenue);
+        Assert.Equal(109m, statement.InvoicesRevenue);
+        Assert.Equal(149m, statement.NetRevenue);
+        Assert.Equal(statement.NetRevenue, statement.GamingRevenue + statement.ProductRevenue + statement.StaffRevenue - statement.Refunds);
+        Assert.False(statement.ProductCostKnown, "a zero cost with sold products means the cost was never recorded");
+    }
+
+    [Fact]
+    public void A_recorded_cost_is_reported_as_known()
+    {
+        var statement = ProfitMath.Compute(new ProfitInputs(
+            109m, 0m, 49m, 60m, 0m, ProductCost: 18m, 0m, 0m, 0m, StaffRevenue: 0m, StaffCost: 0m));
+
+        Assert.True(statement.ProductCostKnown);
+    }
 }

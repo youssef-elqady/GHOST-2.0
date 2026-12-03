@@ -16,6 +16,13 @@ export type ProfitStatement = {
   netMarginPercent: number
   withdrawals: number
   stockPurchases: number
+  /** Staff consumption: its own revenue line at the staff price, with the cost of the goods it took. */
+  staffRevenue: number
+  staffCost: number
+  /** Invoices alone (play time + products). Staff consumption is never folded into it. */
+  invoicesRevenue: number
+  /** False when products were sold but nothing was ever priced in, so a margin is unknown rather than 100%. */
+  productCostKnown: boolean
 }
 
 export type ExpenseCategoryRow = { category: string; count: number; amount: number }
