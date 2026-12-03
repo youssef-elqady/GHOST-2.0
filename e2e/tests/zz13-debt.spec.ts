@@ -79,20 +79,21 @@ test('partial payment becomes a debt; the admin settles it later; staff never se
   await page.waitForURL(/\/admin$/)
   await page.goto('/admin/debts')
   await expect(page.getByRole('heading', { name: 'الديون' }).first()).toBeVisible()
+  // The ledger is the second tab now: people first, invoices under it.
+  await page.getByRole('tab', { name: 'بالفواتير' }).click()
   await expect(page.getByTestId('debt-row').filter({ hasText: 'أحمد علي' })).toBeVisible()
   await page.screenshot({ path: 'test-results/zz13-debts.png', fullPage: true })
 
-  // The debt drawer holds everything on one screen at the venue's size (his 23:36 screenshot): no scrollbar inside the
-  // panel, and the payment button and the payments list are both inside the screen.
+  // The invoice debt opens as its own full page, not a side panel (owner, 3 Dec 23:46): no drawer, no sideways scroll,
+  // and the payment button and the payments list are both on the page.
   await page.setViewportSize({ width: 1366, height: 768 })
-  await page.getByTestId('debt-row').filter({ hasText: 'أحمد علي' }).getByRole('button', { name: 'تفاصيل وسداد' }).first().click()
-  const drawer = page.locator('.drawer').first()
-  await expect(drawer).toBeVisible()
-  const drawerBody = drawer.locator('.drawer-body')
-  expect(await drawerBody.evaluate((el) => el.scrollHeight - el.clientHeight), 'the debt drawer does not scroll inside').toBeLessThanOrEqual(2)
-  const payButton = drawer.getByRole('button', { name: 'تسجيل السداد' })
-  const box = await payButton.boundingBox()
-  expect((box?.y ?? 1e9) + (box?.height ?? 0), 'the payment button is inside the screen').toBeLessThanOrEqual(768)
-  await expect(drawer.getByText('سدادات هذا الدين')).toBeVisible()
-  await page.screenshot({ path: 'test-results/zz13-debt-drawer.png' })
+  await page.getByTestId('debt-row').filter({ hasText: 'أحمد علي' }).getByRole('link', { name: 'تفاصيل وسداد' }).first().click()
+  await page.waitForURL(/\/admin\/debts\//)
+  await expect(page.locator('.drawer')).toHaveCount(0)
+  await expect(page.getByTestId('debt-detail')).toBeVisible()
+  const overflowX = await page.evaluate(() => document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0)
+  expect(overflowX, 'no sideways scroll at 1366x768').toBeLessThanOrEqual(2)
+  await expect(page.getByRole('button', { name: 'تسجيل السداد' })).toBeVisible()
+  await expect(page.getByText('سدادات هذا الدين')).toBeVisible()
+  await page.screenshot({ path: 'test-results/zz13-debt-page.png', fullPage: true })
 })

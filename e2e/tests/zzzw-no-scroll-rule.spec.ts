@@ -58,19 +58,17 @@ test('dialogs and drawers fit the screen at 1366x768', async ({ page, request })
   await page.waitForURL(/\/admin$/)
   expect(token).toBeTruthy()
 
-  // The debt drawer: the one he photographed.
+  // Debts: the panel he photographed is a full page now, so nothing opens sideways on this screen at all.
   await page.goto('/admin/debts')
   await page.waitForLoadState('networkidle')
-  const detail = page.getByRole('button', { name: 'تفاصيل وسداد' }).first()
+  const detail = page.getByRole('link', { name: 'تفاصيل وسداد' }).first()
   if (await detail.count() > 0) {
     await detail.click()
-    const drawerBody = page.locator('.drawer-body').first()
-    await expect(drawerBody).toBeVisible()
-    // A detail view is a full page now, not a narrow side panel: it uses the whole screen and the page scrolls normally.
-    const drawerBox = await page.locator('.drawer').first().boundingBox()
-    expect(drawerBox?.width ?? 0, 'the detail view uses the whole screen').toBeGreaterThanOrEqual(1200)
-    expect(await drawerBody.evaluate((el) => el.scrollHeight - el.clientHeight), 'the detail view does not scroll inside itself').toBeLessThanOrEqual(2)
-    await page.keyboard.press('Escape')
+    await page.waitForURL(/\/admin\/debts\//)
+    await expect(page.locator('.drawer')).toHaveCount(0)
+    const overflowX = await page.evaluate(() => document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0)
+    expect(overflowX, 'the detail page does not scroll sideways').toBeLessThanOrEqual(2)
+    await page.goBack()
   }
 
   // The device dialog: the start-a-session card.

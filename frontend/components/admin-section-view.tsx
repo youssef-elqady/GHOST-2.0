@@ -15,6 +15,7 @@ import { AdminTasks } from '@/components/admin-tasks'
 import { AdminUsers } from '@/components/admin-users'
 import { AdminInventory, AdminProducts } from '@/components/admin-products'
 import { AdminDebts } from '@/components/admin-debts'
+import { AdminDebtDetail } from '@/components/admin-debt-detail'
 import { AdminCatalog } from '@/components/admin-catalog'
 import { AdminIngredients } from '@/components/admin-ingredients'
 import { AdminSpecialPrices } from '@/components/admin-special-prices'
@@ -58,7 +59,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'cash-reconciliation': return <AdminShiftList {...common} mode="cash" />
     case 'sessions': return recordId ? <AdminSessionDetail {...common} sessionId={recordId} /> : <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminOutageReview token={token} timezone={timezone} /></div><AdminSessionList {...common} /></>
     case 'sales': return recordId ? <AdminSaleDetail {...common} saleId={recordId} /> : <AdminSaleList {...common} />
-    case 'debts': return <AdminDebts {...common} />
+    case 'debts': return recordId ? <AdminDebtDetail {...common} debtId={recordId} /> : <AdminDebts {...common} />
     case 'catalog': return <AdminCatalog {...common} />
     case 'ingredients': return <AdminIngredients {...common} />
     case 'special-prices': return <AdminSpecialPrices {...common} />

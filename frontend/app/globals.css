@@ -1010,3 +1010,9 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
   .drawer-body>.calm-detail-list{grid-template-columns:repeat(3,minmax(0,1fr))}
   .session-modal{max-width:1200px}
 }
+
+/* Tabs on a page: sections of one screen, not a drawer (owner, 3 Dec 23:46). */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 4px 10px; }
+.admin-tabs button { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.admin-tabs button.is-active { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); color: var(--gold); }
+a.ui-button { text-decoration: none; }
