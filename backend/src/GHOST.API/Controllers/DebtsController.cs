@@ -13,11 +13,13 @@ namespace GHOST.API.Controllers;
 public sealed class DebtsController : ControllerBase
 {
     private readonly DebtsHandler _handler;
+    private readonly IPeopleDebtQueries _people;
     private readonly ICurrentUser _currentUser;
 
-    public DebtsController(DebtsHandler handler, ICurrentUser currentUser)
+    public DebtsController(DebtsHandler handler, IPeopleDebtQueries people, ICurrentUser currentUser)
     {
         _handler = handler;
+        _people = people;
         _currentUser = currentUser;
     }
 
@@ -26,6 +28,11 @@ public sealed class DebtsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? search, CancellationToken ct)
         => Ok(await _handler.ListAsync(status, search, ct));
+
+    /// <summary>Every person who owes, with one total over every source and the breakdown under it.</summary>
+    [HttpGet("people")]
+    public async Task<IActionResult> People([FromQuery] string? search, CancellationToken ct)
+        => Ok(await _people.ListAsync(search, ct));
 
     [HttpGet("{saleId:guid}")]
     public async Task<IActionResult> Get(Guid saleId, CancellationToken ct)
