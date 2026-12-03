@@ -36,7 +36,7 @@ test('POS shows the server quote for an ended session and the invoice charges th
     await expect(serverTotal, 'the POS shows the server total').toBeVisible({ timeout: 15_000 })
     // The quote arrives from the server; wait for a real figure instead of reading a placeholder.
     await expect(serverTotal.locator('b')).toContainText(/[0-9٠-٩]/)
-    const shown = (await serverTotal.locator('b').innerText()).replace(/[^0-9.]/g, '')
+    const shown = (await serverTotal.locator('b').innerText()).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9.]/g, '')
     expect(Number(shown), 'the POS total equals the API quote').toBe(quoted.total)
     await expect(page.getByText(/لا يشمل وقت اللعب/), 'the old disclaimer is gone').toHaveCount(0)
     await page.screenshot({ path: 'test-results/zz9y-pos-quote-total.png', fullPage: true })
