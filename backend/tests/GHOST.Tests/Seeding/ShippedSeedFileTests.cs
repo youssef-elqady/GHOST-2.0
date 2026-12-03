@@ -59,6 +59,29 @@ public sealed class ShippedSeedFileTests
         Assert.Contains(plan.NewProducts, p => !string.IsNullOrWhiteSpace(p.PrepSteps));
     }
 
+    /// <summary>
+    /// The owner's can rule (3 Dec 2026): a fizzy drink poured into a recipe is a whole can, never millilitres,
+    /// and the can it pours is the same product row the shop sells on its own.
+    /// </summary>
+    [Fact]
+    public void Every_fizzy_line_in_the_shipped_recipes_pours_exactly_one_whole_can()
+    {
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(SeedPath()));
+        var plan = VenueSeedPlanner.Plan(
+            seed, new HashSet<string>(), new HashSet<string>(),
+            CategoryNames.Select(NameNormalizer.Fold).ToHashSet(), Array.Empty<(string, string)>());
+        Assert.Empty(plan.Errors);
+
+        var canNames = plan.NewProducts.Where(p => p.Unit == "كانز").Select(p => NameNormalizer.Fold(p.Name)).ToHashSet();
+        var ingredientNames = plan.NewIngredients.Select(i => NameNormalizer.Fold(i.Name)).ToHashSet();
+        var fizzyLines = plan.NewRecipeLines.Where(l => canNames.Contains(NameNormalizer.Fold(l.Ingredient))).ToList();
+
+        Assert.NotEmpty(fizzyLines);
+        Assert.All(fizzyLines, l => Assert.Equal(1m, l.Quantity));
+        // The can a recipe pours is a sold product, never a separate ingredient row.
+        Assert.All(fizzyLines, l => Assert.DoesNotContain(NameNormalizer.Fold(l.Ingredient), ingredientNames));
+    }
+
     [Fact]
     public void A_product_without_a_price_cannot_be_sold_until_the_admin_prices_it()
     {
