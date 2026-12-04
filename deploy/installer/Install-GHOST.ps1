@@ -55,6 +55,16 @@ function Get-ReadyState([string]$Url) {
     }
 }
 
+# An upgrade stops the API, so an open shift loses the till mid-shift with no warning. The decision is kept separate from
+# the prompt so it can be tested without a database (scripts\release\tests\Test-InstallerUpgrade.ps1): the phrase has to
+# match exactly, because this is the one place where the installer stops a shop that is in the middle of trading
+# (reviewer #1, round 15).
+function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer) {
+  if ($OpenShifts -le 0) { return [pscustomobject]@{ Proceed = $true; Message = $null } }
+  if ($Answer -ceq 'UPGRADE WITH OPEN SHIFT') { return [pscustomobject]@{ Proceed = $true; Message = 'Continuing with the shift open, as confirmed.' } }
+  return [pscustomobject]@{ Proceed = $false; Message = 'Stopped: the shift is still open and nothing was changed. Close the shift in GHOST, then run the installer again.' }
+}
+
 # Registers a scheduled task and tries once more if the first attempt throws. A failed registration used to abort the whole
 # install at step 7, after the API service had already been created, which left the machine half installed with no
 # instructions; the caller now gets a plain result and prints what to do (reviewer #1, round 15).
@@ -204,6 +214,22 @@ function Merge-ServiceEnvironment {
     if ($LASTEXITCODE -ne 0) { Fail 'Schema setup failed. The new empty database was left in place for inspection (it holds no business data).' }
     $freshInstall = $true
   } else { Write-Host "Using the existing database '$DatabaseName' as is. No schema change is made. If /health/ready says migrations are pending, apply them yourself after your approval." }
+
+  # An open shift means someone is trading right now: stopping the API would take the till away mid-shift.
+  if ($isUpgrade) {
+    $openShifts = 0
+    try { $openShifts = [int](Invoke-Sql $DatabaseName "SELECT COUNT(*) FROM Shifts WHERE Status = 1" -Scalar) } catch { $openShifts = 0 }
+    if ($openShifts -gt 0) {
+      Write-Host ''
+      Write-Host "There is an open shift in '$DatabaseName'." -ForegroundColor Yellow
+      Write-Host 'An upgrade stops the API and the screen, so that shift cannot be closed until the upgrade is finished.' -ForegroundColor Yellow
+    }
+    $answer = ''
+    if ($openShifts -gt 0) { $answer = Read-Host 'Type UPGRADE WITH OPEN SHIFT to go ahead anyway, or press Enter to stop' }
+    $decision = Get-OpenShiftDecision -OpenShifts $openShifts -Answer $answer
+    if (-not $decision.Proceed) { Fail $decision.Message }
+    if ($decision.Message) { Write-Host $decision.Message -ForegroundColor Yellow }
+  }
 
   # Safety copy of the database BEFORE anything is stopped or replaced. If it cannot be made and verified, the installer stops and nothing has changed.
   # Written to the SQL Server default backup folder: the SQL Server service account is always allowed to write there.
