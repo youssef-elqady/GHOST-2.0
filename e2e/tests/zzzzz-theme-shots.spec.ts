@@ -111,6 +111,17 @@ for (const vp of SIZES) {
       const b = page.getByRole('button', { name: re }).first()
       if (await b.count()) { await b.click({ timeout: 8000 }); await page.waitForTimeout(400); await shoot(page, size, `staff-${key}`, shot) }
     }
+    // Open (never confirm) a staff dialog: the close-shift or any dialog a staff button opens, then Escape.
+    const sh = page.getByRole('button', { name: /شيفتي/ }).first()
+    if (await sh.count()) await sh.click().catch(() => undefined)
+    await page.waitForTimeout(400)
+    for (const re of [/إغلاق الشيفت|قفل الشيفت|اغلاق الشيفت/, /سحب|مسحوب/, /تسجيل/]) {
+      const b = page.getByRole('button', { name: re }).first()
+      if (await b.count() && await b.isEnabled().catch(() => false)) {
+        await b.click({ timeout: 4000 }).catch(() => undefined); await page.waitForTimeout(600)
+        if (await page.locator('[role=dialog],[aria-modal=true]').count()) { await shoot(page, size, 'staff-modal', shot); await page.keyboard.press('Escape'); break }
+      }
+    }
     await ctx.close()
     const actx = await browser.newContext({ viewport: vp })
     await actx.addInitScript(() => window.localStorage.setItem('ghost-theme', 'dark'))
@@ -130,6 +141,10 @@ for (const vp of SIZES) {
     await a.goto('/admin/debts')
     await settle(a)
     const det = a.getByRole('button', { name: /تفاصيل وسداد/ }).first()
+    await a.goto('/admin/devices'); await settle(a)
+    const dd = a.getByRole('button', { name: /^تفاصيل$/ }).first()
+    if (await dd.count()) { await dd.click({ timeout: 8000 }).catch(() => undefined); await a.waitForTimeout(600); await shoot(a, size, 'admin-modal-device-drawer', shot); await a.keyboard.press('Escape') }
+    await a.goto('/admin/debts'); await settle(a)
     if (await det.count()) { await det.click({ timeout: 8000 }).catch(() => undefined); await a.waitForTimeout(600); await shoot(a, size, 'admin-modal-debt-detail', shot) }
     await actx.close()
     writeFileSync(`${OUT}/audit-${size}.json`, JSON.stringify(rows.filter((x) => x.size === size), null, 1))

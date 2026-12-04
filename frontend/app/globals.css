@@ -1344,7 +1344,7 @@ html.dark{
 }
 html.dark.admin-theme-dark .admin-v2{
   --admin-bg:#080604;--admin-surface:#14100a;--admin-text:#f6efe0;--admin-muted:#cdbf9f;--admin-line:#3d3120;
-  --admin-green:#e0bb6a;--admin-green-soft:#2d2412;--admin-gold:#e3bf6e;--admin-navy:#050403;
+  --admin-green:#e0bb6a;--admin-green-ink:#ecc979;--admin-green-soft:#2d2412;--admin-gold:#e3bf6e;--admin-navy:#050403;
   --background:#080604;--foreground:#f6efe0;--card:#14100a;--card-foreground:#f6efe0;--muted:#cdbf9f;--line:#3d3120;--focus-ring:#f4cf80;
 }
 html.dark body,html.dark .app-shell,html.dark .admin-v2,html.dark .admin-main-column{background-color:var(--background);background-image:var(--dark-glow);background-attachment:fixed}
