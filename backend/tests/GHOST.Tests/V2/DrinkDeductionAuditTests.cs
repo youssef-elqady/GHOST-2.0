@@ -276,7 +276,7 @@ public sealed class DrinkDeductionAuditTests
     public async Task A_sellable_can_named_by_a_recipe_stops_the_sale_when_the_shelf_is_empty()
     {
         var w = new World();
-        var can = w.Drink("كولا معبأة", 15m);      // sellable, tracks stock, never bought
+        var can = w.Drink("كولا معبأة", 15m, trackStock: true);      // sellable, tracks stock, never bought
         var mojito = w.Drink("موهيتو", 45m);
         w.Recipe(mojito.Id, can.Id, 1m);
 
