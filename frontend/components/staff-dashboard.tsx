@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { StaffDialog } from '@/components/staff-dialog'
 import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
+import { showsAttendanceCard } from '@/lib/staff-attendance-placement'
 import { StaffTasks } from '@/components/staff-tasks'
 import { GhostMark } from '@/components/ghost-mark'
 import { useEffect, useMemo, useState } from 'react'
@@ -204,8 +205,9 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
 
         {shiftError && <div className="notice-bar" role="alert"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر التحقق من الشيفت المفتوح</strong><p>قد لا تظهر حالة الشيفت بشكل صحيح. تأكد من الاتصال ثم أعد المحاولة.</p><button type="button" className="link-button" onClick={refresh}>إعادة المحاولة</button></div></div>}
 
-        {/* Pinned until every day-rate worker is answered (owner, 4 Dec 2026). It shows itself only when a shift is open. */}
-        <WorkerAttendanceCard token={token} />
+        {/* Pinned until every day-rate worker is answered (owner, 4 Dec 2026). It shows itself only when a shift is open,
+            it is the first thing on his home screen, and it is not on the till screen where the pay button wins. */}
+        {showsAttendanceCard(activeNav) && <WorkerAttendanceCard token={token} />}
 
         {activeNav === 'overview' && <>
           <StaffTasks token={token} />
