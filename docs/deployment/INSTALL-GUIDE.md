@@ -15,7 +15,7 @@ STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) 
    - With a backup drive: open PowerShell as administrator in the `installer` folder and run `.\Install-GHOST.ps1 -ExternalBackupDir E:\GhostBackups -ExternalDriveId <id>`.
 3. The installer checks the PC, verifies the files, installs SQL Server Express if needed (10 to 20 minutes), then asks you to type `CREATE GHOST` to make a NEW empty database. If a database named GHOST already exists it stops and changes nothing.
 4. When it says the API is READY, answer `y` to create the first Admin account and follow the prompts (it asks you to type a confirmation phrase and a password).
-5. Two icons on the Desktop: **GHOST Staff** and **GHOST Admin**. Each opens its own screen, and both can be open at once on the one PC (one window per screen, one shared backend and database, the two logins stay separate). The GHOST icon in the Start Menu opens the picker that asks which screen to open, and GHOST opens by itself when a user signs in to Windows.
+5. Two icons on the Desktop: **GHOST Staff** and **GHOST Admin**. Each opens its own screen, and both can be open at once on the one PC (one window per screen, one shared backend and database, the two logins stay separate). The GHOST icon in the Start Menu, and the shortcut that starts with Windows, open the picker: it asks which screen to open and then opens that screen. Nothing opens a screen on its own.
 
 ## Upgrade (a newer package on a PC that already runs GHOST)
 1. Copy the new release folder to the PC (anywhere; do not move files out of it).

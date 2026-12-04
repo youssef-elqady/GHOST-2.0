@@ -192,6 +192,31 @@ try {
   Set-ItemProperty -Path $regPath -Name Environment -Value $envList -Type MultiString
   $jwtKey = $null; $envList = $null
 
+  # The API service runs as LocalSystem and connects with Integrated Security, so that Windows identity needs a login on
+  # this instance and rights in the database. Without it the service starts and every request fails on a login error, which
+  # looks like "the program is broken" on the counter (reviewer #2, 4 Dec 2026). Grant it here and stop loudly if we cannot.
+  $svcAccount = 'NT AUTHORITY\SYSTEM'
+  try {
+    $mcn = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Database=master;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15"
+    $mcn.Open(); $cmd = $mcn.CreateCommand()
+    $cmd.CommandText = "IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'$svcAccount') CREATE LOGIN [$svcAccount] FROM WINDOWS;"
+    $cmd.ExecuteNonQuery() | Out-Null; $mcn.Close()
+    $dcn = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Database=$DatabaseName;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=15"
+    $dcn.Open(); $cmd = $dcn.CreateCommand()
+    $cmd.CommandText = "IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'$svcAccount') CREATE USER [$svcAccount] FOR LOGIN [$svcAccount]; ALTER ROLE db_owner ADD MEMBER [$svcAccount];"
+    $cmd.ExecuteNonQuery() | Out-Null; $dcn.Close()
+    Write-Host "The service account '$svcAccount' can open database '$DatabaseName'."
+  } catch {
+    Write-Host '' 
+    Write-Host "STOPPED: the API service account '$svcAccount' cannot be given access to '$DatabaseName'." -ForegroundColor Red
+    Write-Host "Reason: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'The screen would open and every sale would fail. Run these once in SQL Server Management Studio as an administrator, then run this installer again:' -ForegroundColor Yellow
+    Write-Host "  CREATE LOGIN [$svcAccount] FROM WINDOWS;" -ForegroundColor Yellow
+    Write-Host "  -- then, inside database $DatabaseName :" -ForegroundColor Yellow
+    Write-Host "  CREATE USER [$svcAccount] FOR LOGIN [$svcAccount]; ALTER ROLE db_owner ADD MEMBER [$svcAccount];" -ForegroundColor Yellow
+    throw "Service account '$svcAccount' has no access to database '$DatabaseName'. Nothing was started."
+  }
+
   Step '7/9 Screen (frontend) startup task'
   $task = 'GHOST Frontend'
   $arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Start-GHOST-Frontend.ps1`" -AppDir `"$app`" -LogDir `"$logDir`""
@@ -199,6 +224,16 @@ try {
   $trigger = New-ScheduledTaskTrigger -AtStartup
   $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+
+  # Watchdog: every 2 minutes, if the API service stopped or stopped answering, start it again. The service's own failure
+  # recovery only acts when the process dies; a hung process or a stopped service needs someone to notice (reviewer #2).
+  $wdTask = 'GHOST API Watchdog'
+  $wdArg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Watch-GHOST-API.ps1`" -ServiceName `"$svc`" -LogDir `"$logDir`""
+  $wdAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $wdArg
+  $wdTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
+  $wdTrigger.RepetitionDuration = ([TimeSpan]::MaxValue)
+  $wdSettings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+  Register-ScheduledTask -TaskName $wdTask -Action $wdAction -Trigger $wdTrigger -Settings $wdSettings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
 
   Step '8/9 Shortcuts'
   $wsh = New-Object -ComObject WScript.Shell
@@ -265,6 +300,15 @@ try {
     if ($isUpgrade) { Write-Host 'Upgrade finished. The database, its data, the users and the backups were not changed.' -ForegroundColor Green }
   } else {
     Write-Host 'API is NOT ready. Run Check-GHOST.ps1 and read the log in C:\GHOST\logs.' -ForegroundColor Yellow
+    try {
+      $h = Invoke-RestMethod -Uri 'http://localhost:5153/health/ready' -TimeoutSec 5
+      $detail = ($h | ConvertTo-Json -Depth 4 -Compress)
+      if ($detail -match 'login failed|Cannot open database|Login failed') {
+        Write-Host "The database refused the service account '$svcAccount'. Grant it access (see the CREATE LOGIN lines above) and start the service again." -ForegroundColor Red
+      } elseif ($h.migrationsApplied -eq $false) {
+        Write-Host 'The database is behind this version: the schema needs an update. The owner approves it, then runs it.' -ForegroundColor Yellow
+      }
+    } catch { }
     if ($isUpgrade) {
       Write-Host 'An upgrade never applies schema changes by itself. Open http://localhost:5153/health/ready: if it reports pending migrations, they stay unapplied until the owner approves applying them.' -ForegroundColor Yellow
     }

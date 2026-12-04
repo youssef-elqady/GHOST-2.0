@@ -39,7 +39,26 @@ function saveAttempts() {
 
 let attempts = loadAttempts()
 
-function paintAttempts() {
+function paintAttempts()
+
+// A database that needs an upgrade is not "still starting up" (reviewer #2, 4 Dec 2026): the API answers /health/ready with
+// migrationsApplied:false, and no amount of waiting will fix it. Say so plainly instead of spinning forever.
+async function checkSchema() {
+  const api = (params.get('api') || '').replace(/\/health\/ready$/, '')
+  if (!api) return
+  try {
+    const r = await fetch(`${api}/health/ready`, { cache: 'no-store' })
+    const body = await r.json()
+    if (body && body.migrationsApplied === false) {
+      document.querySelector('.waiting-card h1').textContent = 'قاعدة البيانات محتاجة تحديث'
+      document.querySelector('.waiting-card p').innerHTML =
+        'النسخة الجديدة محتاجة تحديث لقاعدة البيانات، والشاشة مش هتفتح قبل كده.<br />افتح Check-GHOST.ps1 وابعت النتيجة للمسؤول، وما تعملش التحديث من غير موافقته المكتوبة.'
+      attemptLabel.textContent = 'بانتظار تحديث قاعدة البيانات'
+    }
+  } catch { /* the service is down: the normal waiting message already covers that */ }
+}
+
+void checkSchema() {
   attemptLabel.textContent = attempts > 0
     ? `محاولة رقم ${attempts} — بيعيد لوحده كل 5 ثواني`
     : 'بيحاول تلقائيًا كل 5 ثواني'

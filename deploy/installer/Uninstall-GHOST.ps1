@@ -5,6 +5,8 @@ $ErrorActionPreference = 'Continue'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Write-Host 'Run as administrator.'; exit 1 }
 Stop-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
 Unregister-ScheduledTask -TaskName 'GHOST Frontend' -Confirm:$false -ErrorAction SilentlyContinue
+Stop-ScheduledTask -TaskName 'GHOST API Watchdog' -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'GHOST API Watchdog' -Confirm:$false -ErrorAction SilentlyContinue
 if (Get-Service 'GHOST API' -ErrorAction SilentlyContinue) { Stop-Service 'GHOST API' -Force; & sc.exe delete 'GHOST API' | Out-Null }
 Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
 Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$InstallDir\app\*" } | Stop-Process -Force
