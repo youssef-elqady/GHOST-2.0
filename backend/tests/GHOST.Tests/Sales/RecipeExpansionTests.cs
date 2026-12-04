@@ -61,6 +61,45 @@ public sealed class RecipeExpansionTests
     }
 
     [Fact]
+    public async Task A_mixed_cup_sold_next_to_one_of_its_own_juices_is_not_a_cycle()
+    {
+        // The mix names mango juice, and mango juice is on the same invoice as a starting product. One global visited set
+        // treated that as a drink referring back to itself and refused the sale, blaming a recipe that is correct.
+        var mangoJuice = Guid.NewGuid(); var strawberryJuice = Guid.NewGuid(); var mix = Guid.NewGuid(); var strawberry = Guid.NewGuid();
+
+        var leaves = await RecipeExpansion.ToIngredientsAsync(
+            new Dictionary<Guid, decimal> { [mix] = 1m, [mangoJuice] = 0.5m },
+            Catalog(mangoJuice, strawberryJuice, mix, strawberry));
+
+        Assert.Equal(100m, leaves[Mango]);      // 0.5 x 100 from the mix + 0.5 x 100 for the juice sold on its own
+        Assert.Equal(40m, leaves[strawberry]);  // 0.5 x 80 from the mix
+        Assert.Equal(70m, leaves[Water]);       // 0.5 x 50 + 0.5 x 40 from the mix, plus 0.5 x 50 from the juice
+        Assert.Equal(3, leaves.Count);
+    }
+
+    [Fact]
+    public async Task The_same_ingredient_reached_twice_inside_one_drink_is_not_a_cycle()
+    {
+        // A diamond inside one drink: mojito = 0.3 soda + 0.7 mix, mix = 0.5 soda + 0.5 lime. Soda is reached by two
+        // paths and is a leaf both times, so the drink is fine and used to be refused.
+        var mojito = Guid.NewGuid(); var mix = Guid.NewGuid(); var soda = Guid.NewGuid(); var lime = Guid.NewGuid();
+
+        var leaves = await RecipeExpansion.ToIngredientsAsync(
+            new Dictionary<Guid, decimal> { [mojito] = 1m },
+            (ids, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(new List<RecipeLine>
+            {
+                Line(mojito, soda, 0.3m),
+                Line(mojito, mix, 0.7m),
+                Line(mix, soda, 0.5m),
+                Line(mix, lime, 0.5m),
+            }.Where(l => ids.Contains(l.ProductId)).ToList()));
+
+        Assert.Equal(0.65m, leaves[soda]);  // 0.3 + 0.7 x 0.5
+        Assert.Equal(0.35m, leaves[lime]);  // 0.7 x 0.5
+        Assert.Equal(2, leaves.Count);
+    }
+
+    [Fact]
     public async Task An_ingredient_without_a_recipe_is_its_own_stock()
     {
         var can = Guid.NewGuid();

@@ -18,40 +18,53 @@ public static class RecipeExpansion
         Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<RecipeLine>>> loadRecipes,
         CancellationToken cancellationToken = default)
     {
-        var leaves = new Dictionary<Guid, decimal>();
-        var visited = new HashSet<Guid>(startingQuantities.Keys);
-        var current = new Dictionary<Guid, decimal>(startingQuantities);
-
-        for (var depth = 0; depth < MaxDepth && current.Count > 0; depth++)
+        // One load per level, as before: walk the graph first, then expand it. The recipes are read level by level so a
+        // wide invoice still costs one round trip per depth, not one per product.
+        var graph = new Dictionary<Guid, List<RecipeLine>>();
+        var frontier = startingQuantities.Keys.ToHashSet();
+        for (var depth = 0; depth < MaxDepth && frontier.Count > 0; depth++)
         {
-            var recipes = await loadRecipes(current.Keys.ToList(), cancellationToken);
+            var recipes = await loadRecipes(frontier.ToList(), cancellationToken);
             var byProduct = recipes.GroupBy(r => r.ProductId).ToDictionary(g => g.Key, g => g.ToList());
-            var next = new Dictionary<Guid, decimal>();
-
-            foreach (var (productId, quantity) in current)
+            var next = new HashSet<Guid>();
+            foreach (var id in frontier)
             {
-                // No recipe: this is a real stock item, so its own row is what the sale consumes.
-                if (!byProduct.TryGetValue(productId, out var lines))
-                {
-                    leaves[productId] = leaves.GetValueOrDefault(productId) + quantity;
+                if (!byProduct.TryGetValue(id, out var lines))
                     continue;
-                }
+                graph[id] = lines;
                 foreach (var line in lines)
-                {
-                    var needed = line.Quantity * quantity;
-                    next[line.IngredientId] = next.GetValueOrDefault(line.IngredientId) + needed;
-                }
+                    next.Add(line.IngredientId);
             }
-
-            foreach (var id in next.Keys)
-                if (!visited.Add(id))
-                    throw new BusinessRuleValidationException("A drink's recipe refers back to itself. Fix the recipe before selling it.");
-
-            current = next;
+            frontier = next.Where(id => !graph.ContainsKey(id)).ToHashSet();
         }
 
-        if (current.Count > 0)
+        if (frontier.Count > 0)
             throw new BusinessRuleValidationException($"A drink's recipe is nested more than {MaxDepth} levels deep. Simplify it before selling it.");
+
+        // The cycle check belongs to the branch being expanded, not to the whole walk (review: one global set refused
+        // legitimate menus). A drink that is sold on its own and also poured into a mix is not a cycle; a drink that
+        // appears inside its own recipe is. Two ordinary shapes used to be refused with a message blaming the owner's
+        // recipe: a mixed cup sold next to one of its own juices, and a diamond inside one drink (mojito -> soda + mix,
+        // mix -> soda + lime).
+        var leaves = new Dictionary<Guid, decimal>();
+        var ancestors = new List<Guid>(MaxDepth + 1);
+        void Expand(Guid id, decimal quantity)
+        {
+            if (!graph.TryGetValue(id, out var lines))
+            {
+                leaves[id] = leaves.GetValueOrDefault(id) + quantity;
+                return;
+            }
+            if (ancestors.Contains(id))
+                throw new BusinessRuleValidationException("A drink's recipe refers back to itself. Fix the recipe before selling it.");
+            ancestors.Add(id);
+            foreach (var line in lines)
+                Expand(line.IngredientId, line.Quantity * quantity);
+            ancestors.RemoveAt(ancestors.Count - 1);
+        }
+
+        foreach (var (productId, quantity) in startingQuantities)
+            Expand(productId, quantity);
 
         // One rounding, at the end, on the total the sale really consumes.
         return leaves.ToDictionary(
