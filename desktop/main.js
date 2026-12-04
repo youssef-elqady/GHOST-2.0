@@ -466,6 +466,90 @@ function requestStaffExit(win) {
   confirm.loadFile(path.join(__dirname, 'renderer', 'confirm.html'))
 }
 
+/**
+ * The visible, deliberate way to put the staff screen down to the taskbar: a small tab in
+ * the corner that has to be held for 1.5 seconds. A tap or a brush does nothing. It
+ * minimizes only; the window, the staff session and the app stay alive, and the taskbar
+ * button (or the staff shortcut) brings the screen back.
+ */
+const MINIMIZE_TAB_W = 40
+const MINIMIZE_TAB_H = 26
+const minimizeTabs = new Map()
+
+function attachStaffMinimize(win) {
+  if (!win || win.isDestroyed() || minimizeTabs.has(win)) return
+  const b = win.getBounds()
+  const tab = new BrowserWindow({
+    width: MINIMIZE_TAB_W,
+    height: MINIMIZE_TAB_H,
+    x: b.x,
+    y: b.y,
+    parent: win,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    focusable: false,
+    backgroundColor: '#12120f',
+    title: 'GHOST',
+    webPreferences: {
+      preload: path.join(__dirname, 'renderer', 'minimize-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: false
+    }
+  })
+  tab.setOpacity(0.4)
+  minimizeTabs.set(win, tab)
+  tab.once('ready-to-show', () => {
+    if (!tab.isDestroyed() && !win.isMinimized()) tab.showInactive()
+  })
+  tab.on('closed', () => minimizeTabs.delete(win))
+  win.on('closed', () => {
+    if (!tab.isDestroyed()) tab.destroy()
+  })
+  win.on('restore', () => {
+    // Back from the taskbar: the screen is a kiosk again and the tab is back in its corner.
+    if (win.isDestroyed()) return
+    win.setMinimizable(false)
+    win.setKiosk(true)
+    log('staff window restored')
+    if (!tab.isDestroyed()) tab.showInactive()
+  })
+  tab.loadFile(path.join(__dirname, 'renderer', 'minimize.html'))
+}
+
+function minimizeStaff(win) {
+  if (!win || win.isDestroyed() || win.isMinimized()) return
+  const tab = minimizeTabs.get(win)
+  if (tab && !tab.isDestroyed()) tab.hide()
+  // A kiosk window is not minimizable by the user; the shell allows it for this one call.
+  // Leave kiosk first (a full-screen window ignores minimize on some systems), then
+  // minimize; 'restore' below puts the kiosk back.
+  win.setMinimizable(true)
+  win.setKiosk(false)
+  setTimeout(() => {
+    if (win.isDestroyed()) return
+    win.minimize()
+    setTimeout(() => {
+      if (!win.isDestroyed()) log(`staff window minimized (isMinimized=${win.isMinimized()})`)
+    }, 400)
+  }, 250)
+}
+
+ipcMain.on('ghost:staff-minimize', (event) => {
+  for (const [win, tab] of minimizeTabs) {
+    if (!tab.isDestroyed() && tab.webContents === event.sender) minimizeStaff(win)
+  }
+})
+
 function createRoleWindow(role) {
   const meta = ROLES[role]
   const fallback = { width: 1440, height: 900 }
@@ -503,7 +587,10 @@ function createRoleWindow(role) {
 
   win.once('ready-to-show', () => {
     win.show()
-    if (kiosk) win.setKiosk(true)
+    if (kiosk) {
+      win.setKiosk(true)
+      attachStaffMinimize(win)
+    }
     else if (windowState[role] && windowState[role].maximized) win.maximize()
   })
 

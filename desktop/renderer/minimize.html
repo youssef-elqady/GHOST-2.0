@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>GHOST</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #12120f; overflow: hidden; user-select: none; }
+  #b { position: relative; width: 100%; height: 100%; cursor: pointer; }
+  #fill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: #c8a96a; opacity: .55; }
+  #dash { position: absolute; left: 11px; right: 11px; bottom: 12px; height: 3px; background: #c8a96a; border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="b" title="اضغط مطولاً للتصغير"><div id="fill"></div><div id="dash"></div></div>
+<script>
+  // Press and hold for 1.5 seconds. A tap, or a hold that is let go early, does nothing.
+  const HOLD = 1500
+  const fill = document.getElementById('fill')
+  let start = 0, raf = 0
+  function tick() {
+    const p = Math.min(1, (performance.now() - start) / HOLD)
+    fill.style.height = (p * 100) + '%'
+    if (p >= 1) { stop(); window.ghostMinimize.done(); return }
+    raf = requestAnimationFrame(tick)
+  }
+  function stop() { cancelAnimationFrame(raf); raf = 0; fill.style.height = '0' }
+  const b = document.getElementById('b')
+  b.addEventListener('pointerdown', (e) => { if (e.button !== 0 || raf) return; start = performance.now(); raf = requestAnimationFrame(tick) })
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, stop)
+</script>
+</body>
+</html>
