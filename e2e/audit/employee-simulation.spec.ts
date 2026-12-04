@@ -133,8 +133,12 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     products.push({ id: p.body.id, name, price, stock: 0, sold: 0 })
   }
   const ing = await call('A', 'post', '/api/recipes/ingredients', { name: 'بن أوديت', unit: 'كجم' })
-  const ingredientId: string | null = ing.status < 300 ? (ing.body?.id ?? ing.body?.productId ?? null) : null
   if (ing.status >= 300) failures.push(`create ingredient: ${ing.status} ${JSON.stringify(ing.body)}`)
+  let ingredientId: string | null = ing.status < 300 ? (ing.body?.id ?? ing.body?.productId ?? null) : null
+  if (!ingredientId) {
+    const rows = (await call('A', 'get', '/api/recipes/ingredients')).body as any[]
+    ingredientId = Array.isArray(rows) ? (rows.find((r) => String(r.name).includes('بن أوديت'))?.id ?? null) : null
+  }
   const recipePer = 0.02
   if (ingredientId) {
     const drink = await call('A', 'post', '/api/products', { name: 'كابتشينو أوديت', category: 'مشروبات ساخنة', unit: 'كوب', salePrice: 30, minStock: 0, trackStock: true })
@@ -369,7 +373,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
         const id = st.body.id ?? st.body.stocktakeId
         const current = await productStock()
         const counts = stockable.map((p) => ({ productId: p.id, quantity: Math.max(0, (current[p.id] ?? 0) - (p === stockable[0] ? 1 : 0)) }))
-        const c1 = await call(who, 'post', `/api/stocktakes/${id}/counts`, { counts })
+        const c1 = await call(who, 'put', `/api/stocktakes/${id}/counts`, { counts })
         const sub = await call(who, 'post', `/api/stocktakes/${id}/submit`)
         const ap = await call('A', 'post', `/api/stocktakes/${id}/approve`, { note: 'جرد أوديت' })
         stocktakes.push(`day ${d}: counts ${c1.status}, submit ${sub.status}, approve ${ap.status}`)

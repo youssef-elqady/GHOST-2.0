@@ -274,7 +274,7 @@ test('adversarial phase', async ({ playwright }) => {
 
   // ---------- 9. history stays frozen
   const dashBefore = (await call('A', 'get', `/api/reports/dashboard?from=${encodeURIComponent(new Date(now - 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(now + 86_400_000).toISOString())}`)).body
-  await call('A', 'put', `/api/products/${cheap}/price`, { salePrice: 99 })
+  await call('A', 'put', `/api/products/${cheap}/price`, { price: 99, reason: 'test' })
   const dashAfter = (await call('A', 'get', `/api/reports/dashboard?from=${encodeURIComponent(new Date(now - 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(now + 86_400_000).toISOString())}`)).body
   record('raising a product price must not change what past invoices reported', 'revenue unchanged', 200, `before ${dashBefore?.grossRevenue}, after ${dashAfter?.grossRevenue}`, dashBefore?.grossRevenue === dashAfter?.grossRevenue, 'Critical')
 
