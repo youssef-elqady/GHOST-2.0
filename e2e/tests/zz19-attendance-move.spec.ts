@@ -69,7 +69,13 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   // The audit keeps the move with the reason the admin typed.
   const audited = await (await request.get(`${API}/api/audit-logs?action=Worker.AttendanceMoved&entityId=${workerId}&pageSize=10`, { headers: admin })).json() as { items: { newValues: string | null }[] }
   expect(audited.items.length, 'the move is in the audit').toBeGreaterThan(0)
-  expect(audited.items[0].newValues ?? '', 'the audit carries both days and the reason').toContain(reason)
+  // The audit keeps the move as JSON and the server escapes Arabic to \uXXXX, so the fields are read the way the screen
+  // reads them rather than matched against the raw text.
+  const logged = JSON.parse(audited.items[0].newValues ?? '{}') as { from?: string; to?: string; status?: string; reason?: string }
+  expect(logged.from, 'the audit names the day the answer came from').toBe(day)
+  expect(logged.to, 'and the day it went to').toBe(yesterday)
+  expect(logged.status, 'and what the answer was').toBe('Present')
+  expect(logged.reason, 'and the reason the admin typed').toBe(reason)
 
   // The money follows the day, and a move never counts a day twice: one attended day at 70 across both months.
   const month = (d: string) => d.slice(0, 7)
@@ -132,7 +138,9 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
     await form.getByLabel('سبب النقل').fill(`رجّعته بالشاشة ${stamp}`)
     await adminCtx.page.screenshot({ path: 'test-results/attendance-move-2-form.png', fullPage: true })
     await form.getByTestId('admin-attendance-move-confirm').click()
-    await expect(row, 'the row leaves the day it moved from').toHaveCount(0, { timeout: 20_000 })
+    // The admin's day view lists every day-rate worker on the day, answered or not, so the row stays and goes back to
+    // "not recorded yet" - the answer left the day, which is what the move means.
+    await expect(row.getByTestId('admin-attendance-day-status'), 'the answer leaves the day it moved from').toHaveText('لسه ما اتسجلش', { timeout: 20_000 })
     await expect(panel.getByTestId('admin-attendance-error')).toHaveCount(0)
 
     await panel.getByLabel('اليوم', { exact: true }).fill(day)
