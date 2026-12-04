@@ -418,7 +418,7 @@ function Merge-ServiceEnvironment {
   try {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
     $trigger = New-ScheduledTaskTrigger -AtStartup
-    $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartOnBatteries -DontStopIfGoingOnBatteries
+    $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     $r = Register-GhostTaskSafe -TaskName $task -Register { Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null }
     $screenTaskOk = $r.Ok; $screenTaskError = $r.Error
   } catch { $screenTaskOk = $false; $screenTaskError = $_.Exception.Message }
@@ -439,7 +439,7 @@ function Merge-ServiceEnvironment {
   try {
     $wdAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $wdArg
     $wdTrigger = New-GhostWatchdogTrigger -StartAt (Get-Date).AddMinutes(1) -EveryMinutes 2
-    $wdSettings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+    $wdSettings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
     $r2 = Register-GhostTaskSafe -TaskName $wdTask -Register { Register-ScheduledTask -TaskName $wdTask -Action $wdAction -Trigger $wdTrigger -Settings $wdSettings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null }
     $watchdogOk = $r2.Ok; $watchdogError = $r2.Error
   } catch { $watchdogOk = $false; $watchdogError = $_.Exception.Message }
