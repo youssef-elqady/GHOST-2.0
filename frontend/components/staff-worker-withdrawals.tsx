@@ -26,6 +26,8 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const keyRef = useRef(newIdempotencyKey())
+  // A different person, amount or note is a different withdrawal (reviewer #2, 4 Dec 2026): new key. Same form retried keeps it.
+  useEffect(() => { keyRef.current = newIdempotencyKey() }, [workerId, amount, note])
   const toast = useToast()
   const value = parseMoney(amount)
   const valid = workerId !== '' && amount.trim() !== '' && Number.isFinite(value) && value > 0

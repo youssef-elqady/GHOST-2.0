@@ -49,6 +49,15 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
     return () => clearTimeout(timer)
   }, [load])
 
+  // An outage review left open on the desk went stale: it now refreshes when the window regains focus and every 45 seconds
+  // (reviewer #2, 4 Dec 2026), so a new outage shows up without a manual reload.
+  useEffect(() => {
+    const onFocus = () => { void load() }
+    window.addEventListener('focus', onFocus)
+    const every = setInterval(() => { void load() }, 45_000)
+    return () => { window.removeEventListener('focus', onFocus); clearInterval(every) }
+  }, [load])
+
   if (items.length === 0 && notices.length === 0 && !error) return null
 
   async function seen(sessionId: string) {

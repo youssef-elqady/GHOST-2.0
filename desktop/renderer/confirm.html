@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'">
+  <title>GHOST</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; display: grid; place-items: center;
+      background: #12120f; color: #f2efe6;
+      font-family: "Cairo", "Segoe UI", system-ui, sans-serif;
+      border: 1px solid #3a3a33; border-radius: 14px; overflow: hidden;
+      -webkit-app-region: no-drag; user-select: none;
+    }
+    .card { padding: 22px 24px; text-align: center; width: 100%; }
+    h1 { margin: 0 0 8px; font-size: 19px; font-weight: 700; }
+    p { margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #b9b5a8; }
+    .row { display: flex; gap: 10px; justify-content: center; }
+    button {
+      flex: 1; min-height: 46px; border-radius: 10px; font: inherit; font-size: 15px;
+      font-weight: 600; cursor: pointer; border: 1px solid transparent;
+    }
+    .cancel { background: #d9b26a; color: #1b1a15; }
+    .cancel:focus-visible { outline: 3px solid #f0d59b; outline-offset: 2px; }
+    .exit { background: transparent; color: #e0b3a8; border-color: #5b3a33; }
+    .exit:focus-visible { outline: 3px solid #8a5347; outline-offset: 2px; }
+    .hint { margin: 14px 0 0; font-size: 12px; color: #7d7a70; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>الخروج من شاشة الموظف؟</h1>
+    <p>هتقفل الشاشة وترجع لشاشة اختيار الشاشات.</p>
+    <div class="row">
+      <button class="cancel" id="cancel" autofocus>إلغاء</button>
+      <button class="exit" id="exit">خروج من الشاشة</button>
+    </div>
+    <p class="hint">Enter للإلغاء · Esc للإلغاء</p>
+  </div>
+  <script>
+    const answer = (value) => {
+      if (window.ghostConfirm) window.ghostConfirm.answer(value)
+      else window.close()
+    }
+    document.getElementById('cancel').addEventListener('click', () => answer('cancel'))
+    document.getElementById('exit').addEventListener('click', () => answer('exit'))
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); answer('cancel') }
+      else if (event.key === 'Enter') { event.preventDefault(); answer('cancel') }
+      else if (event.key === 'Tab') { event.preventDefault() }
+    })
+    window.focus()
+  </script>
+</body>
+</html>

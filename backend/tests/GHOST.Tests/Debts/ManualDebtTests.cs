@@ -105,6 +105,23 @@ public sealed class ManualDebtTests
     private static Shift OpenShift(decimal opening) => new BusinessDay(new DateOnly(2026, 11, 21)).OpenShift(Admin, opening);
 
     [Fact]
+    public async Task The_same_key_with_a_different_amount_is_refused_not_answered_with_the_first_debt()
+    {
+        // Backend review, 4 Dec 2026, P3: the key found the earlier debt and returned it whatever the caller sent, so a
+        // mistyped amount or a reused key would silently answer with the wrong debt. A different debt is refused instead.
+        var parts = Build();
+        var first = await parts.Handler.RecordAsync(new RecordManualDebtCommand("عميل تجريبي", null, null, 100m, "سبب", Admin, "same-key"));
+        Assert.True(first.IsSuccess);
+
+        var reused = await parts.Handler.RecordAsync(new RecordManualDebtCommand("عميل تجريبي", null, null, 500m, "سبب", Admin, "same-key"));
+
+        Assert.False(reused.IsSuccess);
+        Assert.Contains("different debt", reused.Error);
+        Assert.Single(parts.Store.Debts);
+        Assert.Equal(100m, parts.Store.Debts[0].Amount);
+    }
+
+    [Fact]
     public async Task Record_IsLedgerOnly_NoCashMoves()
     {
         var open = OpenShift(500m);

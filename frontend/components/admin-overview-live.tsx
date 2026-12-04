@@ -1,6 +1,7 @@
 'use client'
 
 import { greetingText } from '@/lib/greeting'
+import { parseMoney } from '@/lib/money'
 import { useAdminAuth } from '@/lib/admin-auth'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -188,7 +189,7 @@ function Collect({ token, pool, m, onDone }: { token: string; pool: ApiTreasuryP
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const key = useRef(newIdempotencyKey())
-  const value = Number(amount)
+  const value = parseMoney(amount)
   const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= pool.poolTotal && reason.trim().length > 0
   const submit = async () => {
     if (!valid || busy) return

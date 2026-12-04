@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
 import { RECEIPT_PROFILES, readReceiptProfile, readReceiptWatermark, saveReceiptProfile, saveReceiptWatermark, watermarkOn } from '@/lib/print-profile'
 import { useReceiptPageSize } from '@/lib/print-page'
+import { settingLabel } from '@/lib/setting-labels'
 
 type Props = {
   token: string; digits: DigitMode; timezone: string; dark: boolean
@@ -21,19 +22,6 @@ type Props = {
 }
 
 /** Server settings (GET/PUT /api/settings, validated by the server within min/max), backups, and local display preferences. */
-const settingLabels: Record<string, [string, string]> = {
-  'Sessions:CancelWindowSeconds': ['مهلة إلغاء الجلسة', 'عدد الثواني بعد بدء الجلسة التي يستطيع فيها الموظف إلغاءها دون المدير.'],
-  'Alerts:WithdrawalAmount': ['تنبيه السحب', 'تنبيه عندما يساوي سحب واحد هذا المبلغ أو أكثر.'],
-  'Alerts:CashShortageAmount': ['تنبيه عجز الخزينة', 'يظهر تنبيه لأي عجز عند إغلاق الشيفت، ويصبح عاجلًا عندما يبلغ العجز ثلاثة أضعاف هذا المبلغ.'],
-  'Alerts:PausedSessionMinutes': ['تنبيه الإيقاف المؤقت', 'تنبيه عندما تبقى جلسة موقوفة مؤقتًا هذا العدد من الدقائق أو أكثر، ويصبح عاجلًا عند ثلاثة أضعافه.'],
-  'Alerts:DiscountPercent': ['تنبيه الخصم', 'تنبيه عندما يبلغ خصم الفاتورة هذه النسبة من إجماليها أو أكثر.'],
-  'Alerts:CancellationsPerShift': ['تنبيه الإلغاءات', 'تنبيه عندما يلغي شيفت واحد هذا العدد من الجلسات أو أكثر.'],
-  'Alerts:StocktakeLossValue': ['تنبيه خسارة الجرد', 'تنبيه عندما يخسر جرد معتمد هذه القيمة بسعر التكلفة أو أكثر.'],
-  'Sales:MaxProductDiscountPercent': ['أقصى خصم على المنتجات (%)', 'أكبر خصم مسموح على منتجات الفاتورة. المدير دائمًا، والموظف كمان لو فعّلت له الخصم.'],
-  'Sales:MaxGamingDiscountPercent': ['أقصى خصم على وقت اللعب (%)', 'أكبر خصم مسموح على وقت اللعب في الفاتورة. المدير دائمًا، والموظف كمان لو فعّلت له الخصم.'],
-  'Sales:AllowZeroTotalInvoice': ['السماح بفاتورة إجماليها صفر', '1 يسمح للمدير بخصم الفاتورة حتى يصبح إجماليها صفرًا. 0 (الافتراضي) يمنع ذلك.'],
-  'Sales:AllowStaffDiscount': ['السماح للموظف بالخصم', '1 يظهر للموظف خصم في الكاشير بحد أقصى نفس حدود المدير. 0 (الافتراضي) يجعل الخصم للمدير فقط.'],
-}
 
 export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, onPreferencesSaved }: Props) {
   const confirm = useConfirm()
@@ -76,10 +64,10 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
       <div className="admin-table-scroll"><table className="admin-data-table admin-settings-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
-          return <tr key={s.key}><td>{settingLabels[s.key]?.[0] ?? s.key}</td><td>{settingLabels[s.key]?.[1] ?? s.description}</td>
-            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabels[s.key]?.[0] ?? s.key} /></td>
+          return <tr key={s.key}><td>{settingLabel(s.key)[0]}</td><td>{settingLabel(s.key)[1] || s.description}</td>
+            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabel(s.key)[0]} /></td>
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
-            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabels[s.key]?.[0] ?? s.key} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
+            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabel(s.key)[0]} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
       <h2>النسخ الاحتياطي</h2>
       <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>

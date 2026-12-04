@@ -31,6 +31,9 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
   const toast = useToast()
   const [entries, setEntries] = useState<ApiDrawerWithdrawal[]>([])
   const keyRef = useRef(crypto.randomUUID())
+  // The key identifies this one entry (reviewer #2, 4 Dec 2026): amount, kind, label or note changing makes it a different
+  // entry, so it gets a new key. Leaving the form alone and retrying keeps the key, so a lost response is not recorded twice.
+  useEffect(() => { keyRef.current = crypto.randomUUID() }, [kind, label, amount, note])
   const value = parseMoney(amount)
   const valid = amount.trim() !== '' && Number.isFinite(value) && value > 0
   const needsNote = kind === 'purchase'

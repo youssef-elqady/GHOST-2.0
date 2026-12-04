@@ -17,12 +17,14 @@ import { DEFAULT_CATEGORIES, tileKeyOf } from '@/lib/tiles'
 import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { PosCategoryTiles } from '@/components/pos-category-tiles'
 import { ProductCardSheet } from '@/components/product-card-sheet'
+import { cartFingerprint, checkoutKeyFor, clearCheckoutKey } from '@/lib/checkout-key'
+import { confirmBlockedReason } from '@/lib/confirm-gate'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 import { formatClock, VENUE_TZ } from '@/lib/dates'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
-export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, cashierName }: { cashierName?: string; initialSessionId?: string | null; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
+export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, onSessionConsumed, cashierName }: { cashierName?: string; initialSessionId?: string | null; onSessionConsumed?: () => void; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   // The staff card sheet: what goes into a serving and how it is made. Read-only, never a sale.
   const [cardFor, setCardFor] = useState<ApiProduct | null>(null)
@@ -43,6 +45,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // One key per cart content: a retry after a timeout reuses it, so the server can never charge twice.
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId && !initialSessionId.startsWith('run:') ? initialSessionId : '')
+  // The dashboard hands the session over once (reviewer #2, 4 Dec 2026). Leaving it set made the POS come back with an
+  // already-invoiced session and a live confirm button.
+  useEffect(() => { if (initialSessionId) onSessionConsumed?.() }, [initialSessionId, onSessionConsumed])
+  const [billedSessions, setBilledSessions] = useState<string[]>([])
   // A running session cannot be invoiced yet, but products can be added to it. They join its invoice when it ends.
   const [runningId, setRunningId] = useState(initialSessionId?.startsWith('run:') ? initialSessionId.slice(4) : '')
   const [runningSessions, setRunningSessions] = useState<ApiSessionSummary[]>([])
@@ -89,6 +95,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountCap, setDiscountCap] = useState<{ products: number; gaming: number } | null>(null)
   const [printing, setPrinting] = useState(false)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
+  // A session list that failed to load used to be swallowed, and the dropdown quietly showed "بدون جلسة" only
+  // (reviewer #2, 4 Dec 2026). Now it says so and offers a retry.
+  const [sessionsError, setSessionsError] = useState(false)
+  const [sessionsRetry, setSessionsRetry] = useState(0)
   const itemsSessionId = runningId || sessionId
   useEffect(() => {
     if (!itemsSessionId) return
@@ -98,9 +108,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   }, [token, itemsSessionId, itemsRevision])
   useEffect(() => {
     let cancelled = false
-    listSessions(token, { status: 'Active', pageSize: 100 }).then((page) => { if (!cancelled) setRunningSessions(page.items.filter((x) => !x.needsReview && !x.isVoided)) }).catch(() => undefined)
+    listSessions(token, { status: 'Active', pageSize: 100 })
+      .then((page) => { if (!cancelled) { setRunningSessions(page.items.filter((x) => !x.needsReview && !x.isVoided)); setSessionsError(false) } })
+      .catch(() => { if (!cancelled) setSessionsError(true) })
     return () => { cancelled = true }
-  }, [token, receipt, itemsRevision])
+  }, [token, receipt, itemsRevision, sessionsRetry])
   const sessionItemsShown = itemsSessionId ? sessionItems : []
   const sessionItemsTotal = sumMoney(sessionItemsShown.map((i) => i.lineTotal))
 
@@ -108,11 +120,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     if (!shiftId) return
     let cancelled = false
     listSessions(token, { status: 'Completed', shiftId, pageSize: 100 })
-      .then((page) => { if (!cancelled) setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)) })
-      .catch(() => undefined)
+      .then((page) => { if (!cancelled) { setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)); setSessionsError(false) } })
+      .catch(() => { if (!cancelled) setSessionsError(true) })
     getDevices(token).then((d) => { if (!cancelled) setDeviceNames(Object.fromEntries(d.map((x) => [x.id, x.name]))) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [token, shiftId, receipt])
+  }, [token, shiftId, receipt, sessionsRetry])
 
   useEffect(() => {
     let cancelled = false
@@ -142,6 +154,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // The client-side figure above is only a fallback while the quote is loading or unavailable.
   const [quote, setQuote] = useState<ApiSaleQuote | null>(null)
   const [quoteError, setQuoteError] = useState('')
+  const [quoteRetry, setQuoteRetry] = useState(0)
   const cartSignature = `${shiftId ?? ''}|${sessionId}|${lines.map((l) => `${l.product.id}:${l.quantity}`).join(',')}|${discountType}|${discountValue}|${discountReason}|${special}`
   useEffect(() => {
     let cancelled = false
@@ -156,7 +169,22 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     }, 400)
     return () => { cancelled = true; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, cartSignature])
+  }, [token, cartSignature, quoteRetry])
+  // The key this sale is billed with lives in sessionStorage, bound to what is being sold (reviewer #2, 4 Dec 2026).
+  // A reload after a lost response therefore retries with the key the server already saw, and a changed sale gets a new one.
+  const saleFingerprint = cartFingerprint({
+    items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
+    sessionId,
+    customerId: customer?.id ?? null,
+    special,
+    discount: canDiscount && discountType !== 'None' && Number.isFinite(discountNumber) && discountNumber > 0 && discountReason.trim().length > 0
+      ? { type: discountType, value: discountNumber, reason: discountReason.trim() }
+      : null,
+  })
+  useEffect(() => {
+    const storage = typeof window !== 'undefined' ? window.sessionStorage : null
+    keyRef.current = checkoutKeyFor(storage, saleFingerprint, newIdempotencyKey)
+  }, [saleFingerprint])
   // What the customer is asked to pay: the server's number when we have it; else cart lines plus session items summed in piasters.
   const dueTotal = quote?.total ?? sumMoney([total, sessionItemsTotal])
   const [tile, setTile] = useState<string | null>(null)
@@ -174,7 +202,15 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // Any change to what is being sold is a different checkout, so it gets a new key. Only a retry of the same checkout reuses it.
   const toNumber = parseMoney
   const shortPay = changeFor(received, dueTotal).kind === 'short'
-  function touchCheckout() { keyRef.current = newIdempotencyKey() }
+  // Confirm is unavailable while the server's total for this sale is missing or failed (reviewer #2, 4 Dec 2026): a
+  // products-only fallback is not the amount the customer owes once play time or a discount is part of the sale.
+  const confirmReason = confirmBlockedReason({
+    hasShift: !!shiftId, hasLines: lines.length > 0 || !!sessionId, discountValid, shortPay, allowDebt,
+    quoteReady: !!quote, quoteFailed: quoteError !== '',
+    sessionAlreadyBilled: !!sessionId && billedSessions.includes(sessionId),
+  })
+  // The key follows the sale, not the click (reviewer #2, 4 Dec 2026): it is rotated by the fingerprint effect above.
+  function touchCheckout() { setReceipt(null); setError('') }
   // The debt choice is explicit and only holds for the amounts on screen: any change of received amount or total clears it.
   useEffect(() => { setAllowDebt(false) }, [received, dueTotal])
 
@@ -236,7 +272,6 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   function change(id: string, delta: number) {
     if (busy) return
-    keyRef.current = newIdempotencyKey() // cart changed: this is a different sale
     setReceipt(null)
     setError('')
     setPriceNotice('')
@@ -250,6 +285,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
 
   async function pay() {
     if (busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid) return
+    if (!quote) { setError('انتظر حتى يظهر الإجمالي المستحق من النظام. لا يمكن تأكيد البيع بمبلغ محسوب على الشاشة فقط.'); return }
     if (missingIds.length > 0) { setError(`لم يعد متاحًا للبيع: ${missingIds.map((id) => knownNames[id] ?? 'منتج').join('، ')}. احذفه من السلة قبل تأكيد البيع.`); return }
     if (shortPay && discountType === 'None' && !customer) { setError('اختر العميل من القائمة أو أضفه: المبلغ المستلم أقل من الإجمالي وسيُسجَّل الباقي دينًا عليه.'); return }
     if (special && !customer) { setError('السعر الخاص يحتاج اسم المستفيد: اختر العميل أو أضفه.'); return }
@@ -285,10 +321,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setReceivedForReceipt(received)
       setReceived('')
       setCustomer(null); setSpecial(false)
-      if (sessionId) setDoneSessions((list) => list.filter((x) => x.id !== sessionId))
+      if (sessionId) { setDoneSessions((list) => list.filter((x) => x.id !== sessionId)); setBilledSessions((list) => [...list, sessionId]) }
       setCart({})
       setSessionId('')
       setDiscountType('None'); setDiscountValue(''); setDiscountReason('')
+      clearCheckoutKey(typeof window !== 'undefined' ? window.sessionStorage : null)
       keyRef.current = newIdempotencyKey()
       onSold?.()
       getProducts(token, undefined, true).then((items) => { setKnownNames((current) => ({ ...current, ...Object.fromEntries(items.map((p) => [p.id, p.name])) })); setProducts(items) }).catch(() => undefined)
@@ -361,6 +398,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <section ref={cartRef} className={`panel pos-cart${cartOverflow ? ' is-overflowing' : ''}`} aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" disabled={busy} onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
+        {sessionsError && <p role="alert" className="ov-empty" data-testid="pos-sessions-error">تعذر تحميل الجلسات، أعد المحاولة. <button type="button" className="link-button" disabled={busy} onClick={() => setSessionsRetry((n) => n + 1)}>إعادة المحاولة</button></p>}
         <select disabled={busy} value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
           <option value="">بدون جلسة (بيع مباشر)</option>
           {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
@@ -405,7 +443,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         {special && <small>يُطبَّق السعر الخاص على الأصناف المعتمدة فقط. الباقي بسعره العادي. السعر النهائي يظهر على الفاتورة بعد التأكيد.</small>}
         {sessionId && !quote && <small>هذا المبلغ المبدئي لا يشمل وقت اللعب. الإجمالي النهائي يظهر بعد تأكيد البيع.</small>}
       </div>
-      <button ref={confirmRef} className="primary-button" disabled={busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid || (shortPay && !allowDebt)} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
+      {confirmReason && <p role="alert" className="ov-empty" data-testid="pos-confirm-blocked">{confirmReason}{quoteError && <button type="button" className="link-button" disabled={busy} onClick={() => { setQuoteError(''); setQuoteRetry((n) => n + 1) }}>إعادة المحاولة</button>}</p>}
+      <button ref={confirmRef} className="primary-button" disabled={busy || !!confirmReason} onClick={pay}>{busy ? 'جارٍ الدفع…' : 'تأكيد البيع نقدًا'}</button>
     </section>}
     </div>
     </div>

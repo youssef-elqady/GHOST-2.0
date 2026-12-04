@@ -1,3 +1,4 @@
+import { validExtraMinutes } from './session-extension.ts'
 /**
  * Reminder alarms for timed sessions. A reminder only: it never ends a session and never touches billing.
  * Plans live in this browser's storage, so they are lost on another PC or after clearing browser data.
@@ -10,12 +11,13 @@ export type SessionLike = { id: string; startedAt: string; status: string }
 export const ALARM_STORAGE_KEY = 'ghost.session-alarms.v1'
 export const MAX_ALARM_MINUTES = 24 * 60
 
-/** Whole minutes from 1 to 24h, or null for anything else (empty, zero, negative, fractions, text). Arabic digits are accepted. */
+/**
+ * The session limit is the same rule everywhere (reviewer #2, 4 Dec 2026): whole minutes from 5 to 720, Arabic digits
+ * accepted, and null for anything else. It used to accept 1..1440 here while the server only applies a limit for 5..720,
+ * so "3" started a session with no limit at all and the countdown never appeared.
+ */
 export function parseAlarmMinutes(raw: string): number | null {
-  const ascii = raw.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-  if (!/^\d{1,4}$/.test(ascii)) return null
-  const n = Number(ascii)
-  return n >= 1 && n <= MAX_ALARM_MINUTES ? n : null
+  return validExtraMinutes(raw)
 }
 
 export function loadPlans(storage: Pick<Storage, 'getItem'>): AlarmPlans {

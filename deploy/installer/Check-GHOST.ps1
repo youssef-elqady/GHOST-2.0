@@ -6,7 +6,12 @@ Line 'GHOST API service' ($api -and $api.Status -eq 'Running') ($api.Status)
 $t = Get-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
 Line 'Screen startup task' ($null -ne $t) ($t.State)
 try { $l = Invoke-RestMethod 'http://localhost:5153/health/live' -TimeoutSec 5; Line 'API alive' $true '' } catch { Line 'API alive' $false $_.Exception.Message }
-try { $r = Invoke-RestMethod 'http://localhost:5153/health/ready' -TimeoutSec 5; Line 'Database and schema ready' ($r.status -eq 'Ready') ($r | ConvertTo-Json -Compress) } catch { Line 'Database and schema ready' $false 'not ready (database down or schema not current)' }
+try {
+    $r = Invoke-RestMethod 'http://localhost:5153/health/ready' -TimeoutSec 5
+    Line 'Database and schema ready' ($r.status -eq 'Ready') ($r | ConvertTo-Json -Compress)
+    # A schema that needs an upgrade is its own answer: waiting will not fix it, and the owner must approve the update.
+    if ($r.migrationsApplied -eq $false) { Line 'Schema needs updating' $false 'migrationsApplied = false: the database is behind this version. The owner approves the update before anything runs it.' }
+} catch { Line 'Database and schema ready' $false 'not ready (database down or schema not current)' }
 try { Invoke-WebRequest 'http://localhost:3000' -UseBasicParsing -TimeoutSec 5 | Out-Null; Line 'Screen answers' $true '' } catch { Line 'Screen answers' $false $_.Exception.Message }
 
 # Egypt summer time: GHOST reads the shop's day on the Cairo rules that come with the Windows updates on this PC.
