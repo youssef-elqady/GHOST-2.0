@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import * as fs from 'node:fs'
+import * as path from 'node:path'
 
 /**
  * PHASE 1 — employee simulation, 30 simulated business days through the REAL API on a throwaway SQL Server database.
@@ -16,6 +17,38 @@ import * as fs from 'node:fs'
  * no second process.
  */
 const API = 'http://localhost:5153'
+// The controllers' own route table, read from the source next to this spec: method + path, with route parameters
+// normalised to :id so a real guid matches the declaration.
+let routeCache: Set<string> | null = null
+function routeTable(): Set<string> {
+  if (routeCache) return routeCache
+  const table = new Set<string>()
+  try {
+    const dir = path.resolve(process.cwd(), '..', 'backend', 'src', 'GHOST.API', 'Controllers')
+    for (const file of fs.readdirSync(dir)) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8')
+      const base = /\[Route\("([^"]+)"\)\]/.exec(text)?.[1] ?? ''
+      for (const m of text.matchAll(/\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]/g)) {
+        const verb = m[1].toUpperCase()
+        const seg = m[2] ?? ''
+        table.add(normalise(`${verb} ${base}${seg ? '/' + seg : ''}`))
+      }
+    }
+  } catch { /* the table is a hint, never a reason to fail the run by itself */ }
+  routeCache = table
+  return table
+}
+function normalise(route: string): string {
+  const [verb, ...rest] = route.split(' ')
+  return `${verb} ${rest.join(' ').replace(/\{[^}]+\}/g, ':id').replace(/\/+$/, '')}`
+}
+function routeExists(method: string, path: string): boolean {
+  const table = routeTable()
+  if (table.size === 0) return true
+  const wanted = normalise(`${method.toUpperCase()} ${path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')}`)
+  return table.has(wanted)
+}
+
 const pw = process.env.E2E_PASSWORD ?? ''
 const DAYS = Number(process.env.AUDIT_DAYS ?? 30)
 const SEED = Number(process.env.AUDIT_SEED ?? 20261204)
@@ -74,6 +107,19 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     try { body = await res.json() } catch { body = null }
     return { status: res.status(), body }
   }
+
+  // A body is only handed back when the call succeeded. A missing route, a refused request or an empty reply fails
+  // here with the method, the path and the status - never later as a TypeError from .filter on a null body, which is
+  // how a real answer got lost twice tonight. A 404 is also checked against the controllers' own route table, so a
+  // path this spec guessed fails where it is guessed instead of accusing the product of returning nothing.
+  const ok = async (who: 'A' | 'S1' | 'S2', method: 'get' | 'post' | 'put', path: string, data?: unknown): Promise<any> => {
+    const r = await call(who, method, path, data)
+    if (r.status >= 300) {
+      const guessed = r.status === 404 && !routeExists(method, path) ? ' (no controller declares this route - the path is guessed)' : ''
+      throw new Error(`${method.toUpperCase()} ${path} answered ${r.status}${guessed}: ${JSON.stringify(r.body)}`)
+    }
+    return r.body
+  }
   const login = async (who: 'A' | 'S1' | 'S2', user: string, password: string) => {
     const req = who === 'A' ? adminReq : who === 'S1' ? staffReq : staff2Req
     const res = await req.post(`${API}/api/auth/login`, { data: { username: user, password }, headers: { 'X-GHOST-Request': '1' } })
@@ -95,7 +141,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   // ---------- identities
   A = await login('A', 'e2e_admin', pw)
   S1 = await login('S1', 'e2e_staff', pw)
-  const users = (await call('A', 'get', '/api/users?pageSize=50')).body
+  const users = await ok('A', 'get', '/api/users?pageSize=50')
   const staff1 = users.items.find((u: any) => u.userName === 'e2e_staff')
   if (!staff1) throw new Error('e2e_staff not found in the user list')
   const cashier2Name = 'audit_cashier2'
@@ -104,14 +150,14 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   if (!staff2) {
     const created = await call('A', 'post', '/api/users/staff', { userName: cashier2Name, fullName: 'موظف وردية ثانية', initialPassword: cashier2Password, welcomeName: 'أحمد' })
     if (created.status >= 300) failures.push(`could not create the second cashier: ${created.status} ${JSON.stringify(created.body)}`)
-    staff2 = (await call('A', 'get', '/api/users?pageSize=50')).body.items.find((u: any) => u.userName === cashier2Name)
+    staff2 = (await ok('A', 'get', '/api/users?pageSize=50')).items.find((u: any) => u.userName === cashier2Name)
   }
   if (staff2) S2 = await login('S2', cashier2Name, cashier2Password)
 
   // ---------- catalogue
   await setClock(dayStart(1))
   await call('A', 'post', '/api/devices/seed-defaults')
-  const devices = (await call('A', 'get', '/api/devices')).body.filter((d: any) => d.isActive)
+  const devices = (await ok('A', 'get', '/api/devices')).filter((d: any) => d.isActive)
   for (const d of devices) {
     const r = await call('A', 'put', `/api/devices/${d.id}/rates`, { rates: [{ playType: 'Single', hourlyRate: 40 }, { playType: 'Multi', hourlyRate: 55 }] })
     if (r.status >= 300) failures.push(`device rates ${d.name ?? d.id}: ${r.status} ${JSON.stringify(r.body)}`)
@@ -141,7 +187,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   if (ing.status >= 300) failures.push(`create ingredient: ${ing.status} ${JSON.stringify(ing.body)}`)
   let ingredientId: string | null = ing.status < 300 ? (ing.body?.id ?? ing.body?.productId ?? null) : null
   if (!ingredientId) {
-    const rows = (await call('A', 'get', '/api/ingredients')).body as any[]
+    const rows = (await ok('A', 'get', '/api/ingredients')) as any[]
     ingredientId = Array.isArray(rows) ? (rows.find((r) => String(r.name).includes('بن أوديت'))?.id ?? null) : null
   }
   const recipePer = 0.02
@@ -182,7 +228,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   }
 
   const productStock = async () => {
-    const list = (await call('A', 'get', '/api/products')).body as any[]
+    const list = (await ok('A', 'get', '/api/products')) as any[]
     return Object.fromEntries(list.map((p) => [p.id, p.stockQuantity as number]))
   }
   const ingredientStockNow = async () => {
@@ -212,7 +258,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     const businessDayId = openDay.body.businessDayId
     // The drawer carries from one shift to the next: the day opens with exactly what the previous close left.
     const ledgerCarry = lastCloseActual ?? 0
-    const openingScreen = await call('A', 'get', '/api/business-days/expected-opening')
+    const openingScreen = await call('A', 'get', '/api/shifts/expected-opening')
     const screenAmount = typeof (openingScreen.body as any)?.amount === 'number' ? ((openingScreen.body as any).amount as number) : null
     if (screenAmount === null)
       note(`A-EO-${d}`, 'Low', 'cash', `day ${d}: the expected-opening screen returned no amount (HTTP ${openingScreen.status}, body ${JSON.stringify(openingScreen.body)}) while the previous close left ${ledgerCarry}`)
@@ -309,7 +355,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
 
     // ---- sessions
     for (let s = 0; s < sessionCount; s++) {
-      const freeNow = (await call(who, 'get', '/api/devices')).body.filter((x: any) => x.status === 'Available')
+      const freeNow = (await ok(who, 'get', '/api/devices')).filter((x: any) => x.status === 'Available')
       if (!freeNow.length) break
       const dev = pick(freeNow)
       const playType = pick(['Single', 'Multi'])
@@ -441,7 +487,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       const drawer1 = await readDrawer(shiftId)
       const serverExpected1 = drawer1.expected
       const ledger1 = r2(cash.opening + cash.cashSales - cash.refunds - cash.expenses - cash.withdrawals - cash.cashReceipts)
-      check(`day ${d}: the drawer the server expects equals the independent ledger (handover close)`, serverExpected1 !== null && Math.abs(serverExpected1 - ledger1) < 0.011, `drawer call HTTP ${drawer1.status}, server ${serverExpected1} vs ledger ${ledger1}`)
+      check(`day ${d}: the drawer the server expects equals the independent ledger (handover close)`, serverExpected1 !== null && Math.abs(serverExpected1 - ledger1) < 0.011, `drawer call HTTP ${drawer1.status}, server ${serverExpected1} vs ledger ${ledger1} | server opening ${(drawer1.body as any)?.openingCash} in ${(drawer1.body as any)?.totalIn} out ${(drawer1.body as any)?.totalOut} | ledger opening ${cash.opening} sales ${cash.cashSales} refunds ${cash.refunds} expenses ${cash.expenses} withdrawals ${cash.withdrawals} receipts ${cash.cashReceipts}`)
       const close1 = await call(who, 'post', `/api/business-days/${businessDayId}/shifts/${shiftId}/close`, { actualCash: serverExpected1 ?? ledger1 })
       if (close1.status >= 300) {
         stopped = `day ${d}: the handover close was refused (${close1.status} ${JSON.stringify(close1.body)}). The run stops here rather than leave a shift open for the next day to trip over.`
@@ -494,7 +540,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     const drawer = await readDrawer(shiftId)
     const serverExpected = drawer.expected
     const ledger = r2(cash.opening + cash.cashSales - cash.refunds - cash.expenses - cash.withdrawals - cash.cashReceipts)
-    check(`day ${d}: the drawer the server expects equals the independent ledger`, serverExpected !== null && Math.abs(serverExpected - ledger) < 0.011, `drawer call HTTP ${drawer.status}, server ${serverExpected} vs ledger ${ledger}`)
+    check(`day ${d}: the drawer the server expects equals the independent ledger`, serverExpected !== null && Math.abs(serverExpected - ledger) < 0.011, `drawer call HTTP ${drawer.status}, server ${serverExpected} vs ledger ${ledger} | server opening ${(drawer.body as any)?.openingCash} in ${(drawer.body as any)?.totalIn} out ${(drawer.body as any)?.totalOut} | ledger opening ${cash.opening} sales ${cash.cashSales} refunds ${cash.refunds} expenses ${cash.expenses} withdrawals ${cash.withdrawals} receipts ${cash.cashReceipts}`)
     const countedDiff = rand() < 0.2 ? pick([-15, -5, 5, 10]) : 0
     const actual = r2((serverExpected ?? ledger) + countedDiff)
     const close = await call(who, 'post', `/api/business-days/${businessDayId}/shifts/${shiftId}/close`, { actualCash: actual, closingReason: countedDiff ? 'فرق في العد' : undefined })

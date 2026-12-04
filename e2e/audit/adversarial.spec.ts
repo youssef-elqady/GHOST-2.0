@@ -11,6 +11,38 @@ import * as fs from 'node:fs'
  * test clock, no second physical machine. Those stay unexecuted and are listed in the report as unexecuted.
  */
 const API = 'http://localhost:5153'
+// The controllers' own route table, read from the source next to this spec: method + path, with route parameters
+// normalised to :id so a real guid matches the declaration.
+let routeCache: Set<string> | null = null
+function routeTable(): Set<string> {
+  if (routeCache) return routeCache
+  const table = new Set<string>()
+  try {
+    const dir = path.resolve(process.cwd(), '..', 'backend', 'src', 'GHOST.API', 'Controllers')
+    for (const file of fs.readdirSync(dir)) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8')
+      const base = /\[Route\("([^"]+)"\)\]/.exec(text)?.[1] ?? ''
+      for (const m of text.matchAll(/\[Http(Get|Post|Put|Patch|Delete)(?:\("([^"]*)"\))?\]/g)) {
+        const verb = m[1].toUpperCase()
+        const seg = m[2] ?? ''
+        table.add(normalise(`${verb} ${base}${seg ? '/' + seg : ''}`))
+      }
+    }
+  } catch { /* the table is a hint, never a reason to fail the run by itself */ }
+  routeCache = table
+  return table
+}
+function normalise(route: string): string {
+  const [verb, ...rest] = route.split(' ')
+  return `${verb} ${rest.join(' ').replace(/\{[^}]+\}/g, ':id').replace(/\/+$/, '')}`
+}
+function routeExists(method: string, path: string): boolean {
+  const table = routeTable()
+  if (table.size === 0) return true
+  const wanted = normalise(`${method.toUpperCase()} ${path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')}`)
+  return table.has(wanted)
+}
+
 const pw = process.env.E2E_PASSWORD ?? ''
 
 type Outcome = { id: string; attack: string; expected: string; status: number; actual: string; protected: boolean; severity: string }
@@ -36,6 +68,19 @@ test('adversarial phase', async ({ playwright }) => {
     try { body = await res.json() } catch { body = null }
     return { status: res.status(), body }
   }
+
+  // A body is only handed back when the call succeeded. A missing route, a refused request or an empty reply fails
+  // here with the method, the path and the status - never later as a TypeError from .filter on a null body, which is
+  // how a real answer got lost twice tonight. A 404 is also checked against the controllers' own route table, so a
+  // path this spec guessed fails where it is guessed instead of accusing the product of returning nothing.
+  const ok = async (who: 'A' | 'S' | 'NONE', method: 'get' | 'post' | 'put', path: string, data?: unknown): Promise<any> => {
+    const r = await call(who, method, path, data)
+    if (r.status >= 300) {
+      const guessed = r.status === 404 && !routeExists(method, path) ? ' (no controller declares this route - the path is guessed)' : ''
+      throw new Error(`${method.toUpperCase()} ${path} answered ${r.status}${guessed}: ${JSON.stringify(r.body)}`)
+    }
+    return r.body
+  }
   const login = async (user: string, password: string) => {
     const res = await staffReq.post(`${API}/api/auth/login`, { data: { username: user, password }, headers: { 'X-GHOST-Request': '1' } })
     const body = await res.json().catch(() => null)
@@ -54,7 +99,7 @@ test('adversarial phase', async ({ playwright }) => {
   S = await login('e2e_staff', pw)
   await setClock(now)
   await call('A', 'post', '/api/devices/seed-defaults')
-  const devices = (await call('A', 'get', '/api/devices')).body.filter((d: any) => d.isActive)
+  const devices = (await ok('A', 'get', '/api/devices')).filter((d: any) => d.isActive)
   for (const d of devices) await call('A', 'put', `/api/devices/${d.id}/rates`, { rates: [{ playType: 'Single', hourlyRate: 60 }, { playType: 'Multi', hourlyRate: 80 }] })
   const mk = async (name: string, price: number, stock: number) => {
     const p = await call('A', 'post', '/api/products', { name, category: 'اختبار', unit: 'قطعة', salePrice: price, minStock: 1, trackStock: true })
