@@ -91,8 +91,9 @@ public sealed class IngredientLedgerHandler
 
         decimal? InPacks(decimal value) => source.PackSize is > 0m ? Math.Round(value / source.PackSize.Value, 3) : null;
 
-        var rows = source.Rows
-            .OrderByDescending(r => r.CreatedAt)
+        // Oldest first in the order the balances chain, so the screen never shows a balance that does not add up.
+        var chain = OrderByChain(source.Rows, source.OpeningBalance);
+        var rows = Enumerable.Reverse(chain)
             .Select(r =>
             {
                 var (referenceKind, reference) = ReferenceOf(r);
@@ -102,9 +103,7 @@ public sealed class IngredientLedgerHandler
             })
             .ToList();
 
-        var closing = source.Rows.Count == 0
-            ? source.OpeningBalance
-            : source.Rows.OrderBy(r => r.CreatedAt).Last().BalanceAfter;
+        var closing = chain.Count == 0 ? source.OpeningBalance : chain[^1].BalanceAfter;
 
         return new IngredientLedgerDto(
             source.IngredientId, source.Name, source.Unit, source.PackName, source.PackSize, source.CurrentStock,
@@ -112,6 +111,29 @@ public sealed class IngredientLedgerHandler
             source.Rows.Where(r => r.QtyDelta > 0).Sum(r => r.QtyDelta),
             -source.Rows.Where(r => r.QtyDelta < 0).Sum(r => r.QtyDelta),
             source.Truncated, rows);
+    }
+
+    /// <summary>
+    /// Oldest first. Movements at the same instant (one sale naming an ingredient on two lines) are put in the order in which
+    /// each one satisfies previous balance + quantity = balance after, starting from the balance before the group. Rows that
+    /// cannot be chained (should not happen) keep their stored order at the end of their group.
+    /// </summary>
+    public static IReadOnlyList<IngredientLedgerSourceRow> OrderByChain(IReadOnlyList<IngredientLedgerSourceRow> rows, decimal opening)
+    {
+        var result = new List<IngredientLedgerSourceRow>(rows.Count);
+        var previous = opening;
+        foreach (var group in rows.Select((row, index) => (row, index)).GroupBy(x => x.row.CreatedAt).OrderBy(g => g.Key))
+        {
+            var pending = group.OrderBy(x => x.index).Select(x => x.row).ToList();
+            while (pending.Count > 0)
+            {
+                var next = pending.FirstOrDefault(r => previous + r.QtyDelta == r.BalanceAfter) ?? pending[0];
+                pending.Remove(next);
+                result.Add(next);
+                previous = next.BalanceAfter;
+            }
+        }
+        return result;
     }
 
     /// <summary>A staff drink and a sale both arrive as a recipe consumption: the source tells them apart.</summary>

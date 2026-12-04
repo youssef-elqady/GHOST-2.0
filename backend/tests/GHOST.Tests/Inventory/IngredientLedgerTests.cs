@@ -123,4 +123,28 @@ public sealed class IngredientLedgerTests
 
         Assert.Equal("أحمد", Assert.Single(ledger!.Rows).UserName);
     }
+
+    [Fact]
+    public async Task Movements_at_the_same_instant_are_shown_in_the_order_their_balances_chain()
+    {
+        // One sale whose recipe names the ingredient on two lines: same instant, 1000 -> 900 -> 850. The store may hand them in any order.
+        var first = Row(StockMovementType.RecipeConsumption, -100m, 900m, 5, "Sale 2026-0002", "Sale", sale: "2026-0002");
+        var second = Row(StockMovementType.RecipeConsumption, -50m, 850m, 5, "Sale 2026-0002", "Sale", sale: "2026-0002");
+        var before = Row(StockMovementType.Purchase, 1000m, 1000m, 0);
+
+        foreach (var order in new[] { new[] { before, first, second }, new[] { before, second, first }, new[] { second, first, before } })
+        {
+            var ledger = await Handler(Source(0m, order)).GetAsync(IngredientId, null, null);
+
+            var oldestFirst = ledger!.Rows.Reverse().ToList();
+            decimal previous = 0m;
+            foreach (var row in oldestFirst)
+            {
+                Assert.Equal(row.BalanceAfter, previous + row.Quantity);
+                previous = row.BalanceAfter;
+            }
+            Assert.Equal(850m, ledger.Rows[0].BalanceAfter);
+            Assert.Equal(850m, ledger.ClosingBalance);
+        }
+    }
 }
