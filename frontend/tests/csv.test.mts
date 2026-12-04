@@ -35,3 +35,19 @@ test('report-shaped export writes money at two decimals and leaves counts alone'
   assert.match(out, /ساعات اللعب,41\.75/)
   assert.match(out, /صافي الإيراد,60\.60/)
 })
+
+// Negative money is a number, not text: the formula guard used to apostrophe-prefix "-1400.00", and Excel then
+// skipped it in every SUM (the owner's profit export understated cost by exactly the losses).
+test('a negative money cell stays a number the spreadsheet can sum', () => {
+  const out = toCsv(['البند', 'القيمة'], [['مرتجعات', toMoney2(-1400)], ['تكلفة', toMoney2(-0.5)], ['صافي', toMoney2(200)]])
+  assert.match(out, /مرتجعات,-1400\.00/)
+  assert.match(out, /تكلفة,-0\.50/)
+  assert.doesNotMatch(out, /'-/)
+  const cells = out.split('\r\n')[1].split(',')
+  assert.equal(Number(cells[1]), -1400)
+  // A real formula is still neutralised, so the guard still does its job.
+  const guarded = toCsv(['a'], [['-1+1'], ['=SUM(A1)'], ['@cmd']])
+  assert.match(guarded, /'-1\+1/)
+  assert.match(guarded, /'=SUM\(A1\)/)
+  assert.match(guarded, /'@cmd/)
+})
