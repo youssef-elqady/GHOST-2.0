@@ -50,7 +50,10 @@ const ROLES = {
     route: '/',
     partition: 'ghost-staff',
     icon: 'icon-staff.png',
-    windowTitle: 'GHOST — شاشة الموظف'
+    windowTitle: 'GHOST — شاشة الموظف',
+    // The staff screen is the venue's own world: full screen, no frame, no taskbar,
+    // no window controls. Leaving it takes the deliberate exit below.
+    kiosk: true
   },
   admin: {
     key: 'admin',
@@ -59,7 +62,10 @@ const ROLES = {
     route: '/admin',
     partition: 'ghost-admin',
     icon: 'icon-admin.png',
-    windowTitle: 'GHOST — شاشة الإدارة'
+    windowTitle: 'GHOST — شاشة الإدارة',
+    // The admin screen is a normal, resizable window: the owner moves it between the
+    // two screens and works in it with the keyboard (F11 for full screen).
+    kiosk: false
   }
 }
 
@@ -392,13 +398,177 @@ function cascadeFromOtherRole(bounds) {
   return { ...bounds, x, y, width, height }
 }
 
+/**
+ * The only way out of the staff screen: Ctrl+Shift+Q, or the window close Windows still
+ * sends (Alt+F4). It asks in the shell's own window, centred over the screen it covers,
+ * with إلغاء as the default answer; a confirmed exit goes back to the screen picker
+ * instead of leaving the PC with nothing on it.
+ */
+let exitConfirmWindow = null
+
+function requestStaffExit(win) {
+  if (!win || win.isDestroyed() || exitConfirmWindow) return
+  const width = 460
+  const height = 236
+  const parent = win.getBounds()
+  exitConfirmWindow = new BrowserWindow({
+    width,
+    height,
+    x: parent.x + Math.round((parent.width - width) / 2),
+    y: parent.y + Math.round((parent.height - height) / 2),
+    parent: win,
+    modal: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    backgroundColor: '#12120f',
+    title: 'GHOST',
+    webPreferences: {
+      preload: path.join(__dirname, 'renderer', 'confirm-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: false
+    }
+  })
+  const confirm = exitConfirmWindow
+  const settle = (value) => {
+    if (!exitConfirmWindow) return
+    exitConfirmWindow = null
+    if (!confirm.isDestroyed()) confirm.destroy()
+    if (value !== 'exit' || win.isDestroyed()) {
+      log('staff exit cancelled')
+      if (!win.isDestroyed()) win.focus()
+      return
+    }
+    win.__ghostExitAllowed = true
+    const others = allWindows().filter((other) => other !== win)
+    if (others.length === 0) createPickerWindow()
+    log('staff exit confirmed')
+    win.close()
+  }
+  ipcMain.once('ghost:staff-exit-answer', (_event, value) => settle(value))
+  confirm.on('closed', () => {
+    exitConfirmWindow = null
+    if (!win.isDestroyed() && !win.__ghostExitAllowed) win.focus()
+  })
+  confirm.once('ready-to-show', () => {
+    confirm.show()
+    confirm.focus()
+  })
+  confirm.loadFile(path.join(__dirname, 'renderer', 'confirm.html'))
+}
+
+/**
+ * The visible, deliberate way to put the staff screen down to the taskbar: a small tab in
+ * the corner that has to be held for 1.5 seconds. A tap or a brush does nothing. It
+ * minimizes only; the window, the staff session and the app stay alive, and the taskbar
+ * button (or the staff shortcut) brings the screen back.
+ */
+const MINIMIZE_TAB_W = 40
+const MINIMIZE_TAB_H = 26
+const minimizeTabs = new Map()
+
+function attachStaffMinimize(win) {
+  if (!win || win.isDestroyed() || minimizeTabs.has(win)) return
+  const b = win.getBounds()
+  const tab = new BrowserWindow({
+    width: MINIMIZE_TAB_W,
+    height: MINIMIZE_TAB_H,
+    x: b.x,
+    y: b.y,
+    parent: win,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    focusable: false,
+    backgroundColor: '#12120f',
+    title: 'GHOST',
+    webPreferences: {
+      preload: path.join(__dirname, 'renderer', 'minimize-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: false
+    }
+  })
+  tab.setOpacity(0.4)
+  minimizeTabs.set(win, tab)
+  tab.once('ready-to-show', () => {
+    if (!tab.isDestroyed() && !win.isMinimized()) tab.showInactive()
+  })
+  tab.on('closed', () => minimizeTabs.delete(win))
+  win.on('closed', () => {
+    if (!tab.isDestroyed()) tab.destroy()
+  })
+  win.on('restore', () => {
+    // Back from the taskbar: the screen is a kiosk again and the tab is back in its corner.
+    if (win.isDestroyed()) return
+    win.setMinimizable(false)
+    win.setKiosk(true)
+    log('staff window restored')
+    if (!tab.isDestroyed()) tab.showInactive()
+  })
+  tab.loadFile(path.join(__dirname, 'renderer', 'minimize.html'))
+}
+
+function minimizeStaff(win) {
+  if (!win || win.isDestroyed() || win.isMinimized()) return
+  const tab = minimizeTabs.get(win)
+  if (tab && !tab.isDestroyed()) tab.hide()
+  // A kiosk window is not minimizable by the user; the shell allows it for this one call.
+  // Leave kiosk first (a full-screen window ignores minimize on some systems), then
+  // minimize; 'restore' below puts the kiosk back.
+  win.setMinimizable(true)
+  win.setKiosk(false)
+  setTimeout(() => {
+    if (win.isDestroyed()) return
+    win.minimize()
+    setTimeout(() => {
+      if (!win.isDestroyed()) log(`staff window minimized (isMinimized=${win.isMinimized()})`)
+    }, 400)
+  }, 250)
+}
+
+ipcMain.on('ghost:staff-minimize', (event) => {
+  for (const [win, tab] of minimizeTabs) {
+    if (!tab.isDestroyed() && tab.webContents === event.sender) minimizeStaff(win)
+  }
+})
+
 function createRoleWindow(role) {
   const meta = ROLES[role]
   const fallback = { width: 1440, height: 900 }
+  const kiosk = Boolean(meta.kiosk)
+  const screenBounds = screen.getPrimaryDisplay().bounds
   const win = new BrowserWindow({
-    ...cascadeFromOtherRole(boundsOnScreen(role, fallback)),
-    minWidth: 1024,
-    minHeight: 680,
+    ...(kiosk
+      ? { x: screenBounds.x, y: screenBounds.y, width: screenBounds.width, height: screenBounds.height }
+      : cascadeFromOtherRole(boundsOnScreen(role, fallback))),
+    minWidth: kiosk ? undefined : 1024,
+    minHeight: kiosk ? undefined : 680,
+    frame: !kiosk,
+    kiosk,
+    fullscreen: kiosk,
+    fullscreenable: !kiosk,
+    resizable: !kiosk,
+    movable: !kiosk,
+    minimizable: !kiosk,
+    maximizable: !kiosk,
     show: false,
     backgroundColor: '#0e0e0d',
     title: meta.windowTitle,
@@ -417,7 +587,11 @@ function createRoleWindow(role) {
 
   win.once('ready-to-show', () => {
     win.show()
-    if (windowState[role] && windowState[role].maximized) win.maximize()
+    if (kiosk) {
+      win.setKiosk(true)
+      attachStaffMinimize(win)
+    }
+    else if (windowState[role] && windowState[role].maximized) win.maximize()
   })
 
   const contentsId = win.webContents.id
@@ -427,7 +601,29 @@ function createRoleWindow(role) {
   win.on('focus', () => {
     if (!win.isDestroyed()) win.webContents.send('ghost:window-focus')
   })
-  win.on('close', () => saveWindowState(role, win))
+  if (!kiosk) {
+    // A PC that loses power should still open where the owner left the admin window.
+    let saveTimer = null
+    const saveSoon = () => {
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(() => saveWindowState(role, win), 800)
+    }
+    win.on('resize', saveSoon)
+    win.on('move', saveSoon)
+    win.on('maximize', saveSoon)
+    win.on('unmaximize', saveSoon)
+    win.on('closed', () => clearTimeout(saveTimer))
+  }
+  // Closing the staff screen is not a click away: it asks first, and the safe answer is
+  // the default one. The admin window keeps the normal behaviour and remembers its place.
+  win.on('close', (event) => {
+    if (kiosk && !quitting && !win.__ghostExitAllowed) {
+      event.preventDefault()
+      requestStaffExit(win)
+      return
+    }
+    if (!kiosk) saveWindowState(role, win)
+  })
   win.on('closed', () => {
     // webContents is already gone here: only the id captured at creation is safe.
     roleByContents.delete(contentsId)
@@ -451,6 +647,20 @@ function createRoleWindow(role) {
 
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return
+    const pressed = String(input.key || '').toLowerCase()
+    if (kiosk) {
+      // The deliberate way out. Everything that would open another screen or drop the
+      // full screen from the keyboard is swallowed here.
+      if (input.control && input.shift && pressed === 'q') {
+        event.preventDefault()
+        requestStaffExit(win)
+        return
+      }
+      if (input.alt || input.key === 'F11' || (input.control && (pressed === 'n' || pressed === 'w'))) {
+        event.preventDefault()
+        return
+      }
+    }
     if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
       event.preventDefault()
       loadRolePage(win, role)
@@ -640,6 +850,7 @@ if (!gotLock) {
     quitting = true
     stopServiceWatch()
     for (const key of Object.keys(ROLES)) {
+      if (ROLES[key].kiosk) continue
       for (const win of windowsOfRole(key)) saveWindowState(key, win)
     }
   })
