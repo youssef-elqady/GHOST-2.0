@@ -43,17 +43,27 @@ foreach (var role in new[] { "Admin", "Staff" })
         Check(await roles.CreateAsync(new IdentityRole<Guid> { Id = Guid.NewGuid(), Name = role }), "role " + role);
 }
 
-await CreateAsync("e2e_admin", "E2E Admin", "Admin");
-await CreateAsync("e2e_staff", "E2E Staff", "Staff");
+await CreateAsync("e2e_admin", "E2E Admin", "Admin", password!);
+await CreateAsync("e2e_staff", "E2E Staff", "Staff", password!);
+
+// The audit job walks a month of trading with a second cashier. That cashier is created without the forced first-login
+// password change, because the audit measures the system rather than the first-login flow; a spec that had to change a
+// password before every scenario would blur what it is testing. Only the audit workflow sets this flag.
+if (Environment.GetEnvironmentVariable("GHOST_SEED_AUDIT_USERS") == "1")
+{
+    await CreateAsync("audit_cashier2", "موظف وردية ثانية", "Staff", "Audit!Cashier2026");
+    Console.WriteLine("Seeded audit_cashier2 in " + builder.InitialCatalog);
+}
+
 Console.WriteLine("Seeded e2e_admin and e2e_staff in " + builder.InitialCatalog);
 return 0;
 
-async Task CreateAsync(string userName, string fullName, string role)
+async Task CreateAsync(string userName, string fullName, string role, string userPassword)
 {
     if (await users.FindByNameAsync(userName) is not null)
         return;
     var user = new ApplicationUser { UserName = userName, FullName = fullName, IsActive = true, MustChangePassword = false };
-    Check(await users.CreateAsync(user, password!), "user " + userName);
+    Check(await users.CreateAsync(user, userPassword), "user " + userName);
     Check(await users.AddToRoleAsync(user, role), "role of " + userName);
 }
 

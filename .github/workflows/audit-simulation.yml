@@ -70,7 +70,7 @@ jobs:
       - name: Seed the CI-only test users
         run: |
           set -euo pipefail
-          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+          GHOST_SEED_AUDIT_USERS=1 GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
 
       - name: Start the API
         run: |
