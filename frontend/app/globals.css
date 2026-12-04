@@ -1301,8 +1301,9 @@ a.ui-button { text-decoration: none; }
 /* A list that scrolls inside a card says so (owner, 4 Dec 2026): the last visible row fades while there is more below.
    It is a mask on the scroll region, so nothing is added to the list, no scroll height changes and no measurement moves.
    The class is set from the DOM, so the fade is only there while the list actually has more to show. */
-/* The length is measured by the component and passed in --fade-len, so the run ends exactly where the first whole row
-   or tab begins; --fade-dir follows the side the strip is actually cut on. */
+/* The length is measured by the component and passed in --fade-len, so the run ends where the first whole row or tab
+   begins, up to a cap (48px for the tab strip, 24px for the cart). A wide half-visible tab therefore fades for the cap
+   and not all the way to its edge; --fade-dir follows the side the strip is actually cut on. */
 .pos-cart.is-overflowing .pos-cart-lines {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-len, 28px)), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-len, 28px)), transparent);
