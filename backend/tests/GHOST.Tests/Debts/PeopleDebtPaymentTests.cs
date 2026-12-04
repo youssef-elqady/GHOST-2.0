@@ -2,6 +2,7 @@ using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Customers;
 using GHOST.Application.Debts;
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Persistence;
 using GHOST.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -247,5 +248,42 @@ public sealed class PeopleDebtPaymentTests
 
         Assert.True(result.IsSuccess, result.Error);
         Assert.Equal(95m, result.Value!.Remaining);
+    }
+
+    // Reviewer round 5, 4 Dec 2026 (P2): the refunded invoice was still listed as a debt and sat first as the oldest source,
+    // so paying the person 10 was refused by the debt handler and the whole payment rolled back.
+    [Fact]
+    public async Task A_person_payment_succeeds_when_a_refunded_invoice_is_still_around()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var customer = Customer.Create("رضا", null, Admin);
+        await db.Customers.AddAsync(customer);
+        var day = new BusinessDay(new DateOnly(2026, 12, 4));
+        var shift = day.OpenShift(Admin, 500m);
+        await db.BusinessDays.AddAsync(day);
+        var cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 100m, Admin);
+        cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 1m);
+        await db.Products.AddAsync(cola);
+        await db.SaveChangesAsync();
+
+        // Sold for 100, 40 received: a 60 debt. Refunded inside the window, which cancels the debt but keeps the columns.
+        var sale = Sale.CheckoutCash(shift, Admin, "GS-R5-0002", new[] { new Sale.ProductLine(cola, 1) }, null, null, null,
+            amountReceived: 40m, debtCustomerName: "رضا", customerId: customer.Id, allowDebt: true);
+        await db.Sales.AddAsync(sale);
+        await db.SaveChangesAsync();
+        sale.RefundAll(Admin, "غلط في الفاتورة", false, shift, new Dictionary<Guid, Product> { [cola.Id] = cola });
+        await db.SaveChangesAsync();
+
+        await Task.Delay(10);
+        await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("رضا", customer.Id, null, 25m, "دين يدوي", Admin));
+        await db.SaveChangesAsync();
+
+        var handler = Handler(db);
+        var result = await handler.PayAsync(new PayPersonDebtCommand($"customer:{customer.Id}", 10m, Admin, null, "r5-pay"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        var manual = await db.Set<ManualDebt>().SingleAsync();
+        Assert.Equal(10m, manual.SettledAmount);
     }
 }

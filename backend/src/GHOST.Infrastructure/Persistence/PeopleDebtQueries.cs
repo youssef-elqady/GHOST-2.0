@@ -1,6 +1,7 @@
 using GHOST.Application.Debts;
 using GHOST.Domain.Common;
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.Infrastructure.Persistence;
@@ -22,7 +23,10 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
 
         // Invoice debts: the unpaid part of a sale, with the name the cashier wrote or the customer it belongs to.
         var invoiceDebts = await _db.Sales.AsNoTracking()
-            .Where(s => s.DebtAmount > 0 && s.DebtAmount - s.DebtPaid > 0)
+            // A refunded sale is not a debt (reviewer round 5, 4 Dec 2026, P2). Refunding cancels the unpaid part but the
+            // amount columns keep their values, so without this the person stayed in the list and the oldest-first payment
+            // tried to pay a cancelled debt - which the handler refuses, rolling back the whole person payment.
+            .Where(s => s.DebtAmount > 0 && s.DebtAmount - s.DebtPaid > 0 && s.Status != SaleStatus.Refunded)
             .Select(s => new { s.Id, s.InvoiceNumber, s.DebtCustomerName, s.CustomerId, s.DebtAmount, s.DebtPaid, At = s.PaidAt ?? s.CreatedAt })
             .ToListAsync(cancellationToken);
 

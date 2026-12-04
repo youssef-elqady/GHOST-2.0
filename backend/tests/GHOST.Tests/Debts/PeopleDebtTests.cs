@@ -1,3 +1,4 @@
+using GHOST.Domain.Common;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Persistence;
@@ -173,5 +174,44 @@ public sealed class PeopleDebtTests
 
         var person = Assert.Single(people);
         Assert.Equal(25m, person.Remaining);
+    }
+
+    // Reviewer round 5, 4 Dec 2026 (P2): a sale refunded inside the five-minute window kept its debt rows, because the
+    // query filtered on the amount and never on the status. The person stayed in the people-debt list and the oldest-first
+    // payment tried to pay a cancelled debt, which the handler refuses, so the whole person payment rolled back.
+    private static async Task<Guid> AddRefundedDebtSale(GHOSTDbContext db, Guid customerId, decimal total, decimal received)
+    {
+        var day = new BusinessDay(new DateOnly(2026, 12, 4));
+        var shift = day.OpenShift(Admin, 500m);
+        await db.BusinessDays.AddAsync(day);
+        var cola = Product.CreateActive("Cola", null, null, "Drinks", "can", total, Admin);
+        cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 1m);
+        await db.Products.AddAsync(cola);
+        await db.SaveChangesAsync();
+
+        var sale = Sale.CheckoutCash(shift, Admin, "GS-R5-0001", new[] { new Sale.ProductLine(cola, 1) }, null, null, null,
+            amountReceived: received, debtCustomerName: "رضا", customerId: customerId, allowDebt: true);
+        // The refund of the unpaid part: the debt is cancelled, the status is the only thing that says so.
+        sale.RefundAll(Admin, "غلط في الفاتورة", false, shift, new Dictionary<Guid, Product> { [cola.Id] = cola });
+        await db.Sales.AddAsync(sale);
+        await db.SaveChangesAsync();
+        return sale.Id;
+    }
+
+    [Fact]
+    public async Task A_refunded_sale_is_not_a_debt_any_more()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var customerId = await AddCustomer(db, "رضا");
+        await AddRefundedDebtSale(db, customerId, 100m, 40m);
+        await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("رضا", customerId, null, 25m, "دين يدوي", Admin));
+        await db.SaveChangesAsync();
+
+        var people = await new PeopleDebtQueries(db).ListAsync(null);
+
+        var person = Assert.Single(people);
+        Assert.Equal(25m, person.Total);
+        Assert.DoesNotContain(person.Sources, s => s.Kind == "Invoice");
     }
 }
