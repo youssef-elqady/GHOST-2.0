@@ -7,9 +7,10 @@ import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 import { sumMoney } from '@/lib/money-sum'
 
 const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
-const stamp = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
+const stamp = (iso: string) => formatDayTime(iso, VENUE_TZ)
+const clock = (iso: string) => formatClock(iso, VENUE_TZ)
 import { mmss, playedSeconds } from '@/lib/duration'
+import { formatClock, formatDayTime, VENUE_TZ } from '@/lib/dates'
 const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 

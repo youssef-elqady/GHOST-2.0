@@ -6,6 +6,7 @@ import { useLoad } from '@/components/admin-common'
 import { getCurrentBusinessDay, getVenueToday, openBusinessDay } from '@/lib/ghost-api'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
+import { formatDay } from '@/lib/dates'
 
 /** A business day may span midnight while its last shift is still open. The venue's date comes from the server (one Cairo clock), never from the browser's clock or display time zone. */
 export function AdminBusinessDay({ token }: { token: string }) {
@@ -29,7 +30,7 @@ export function AdminBusinessDay({ token }: { token: string }) {
     <div className="bd-icon">{day ? <CalendarCheck size={22} /> : <CalendarX size={22} />}</div>
     <div className="bd-text">
       <strong>{day ? (previousDay ? 'يوم عمل سابق ما زال مفتوحًا' : 'يوم العمل مفتوح') : 'لا يوجد يوم عمل مفتوح'}</strong>
-      <p>{day ? `تاريخ يوم العمل ${new Date(day.businessDate).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full', timeZone: 'UTC' })}. ${previousDay ? 'يبدأ يوم جديد عند فتح أول شيفت اليوم، بعد إغلاق أي شيفت قديمة. تغيير التاريخ وحده لا يغلق الشيفت.' : 'يمكن للموظفين فتح الشيفتات.'}` : 'يُفتح يوم العمل تلقائيًا مع أول شيفت، أو يمكنك فتحه الآن.'}</p>
+      <p>{day ? `تاريخ يوم العمل ${formatDay(day.businessDate, 'UTC')}. ${previousDay ? 'يبدأ يوم جديد عند فتح أول شيفت اليوم، بعد إغلاق أي شيفت قديمة. تغيير التاريخ وحده لا يغلق الشيفت.' : 'يمكن للموظفين فتح الشيفتات.'}` : 'يُفتح يوم العمل تلقائيًا مع أول شيفت، أو يمكنك فتحه الآن.'}</p>
       {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     </div>
     {!day && <button type="button" className="primary-button" disabled={busy} onClick={() => void open(venue.date)}>{busy ? 'جارٍ الفتح…' : 'فتح يوم عمل اليوم'}</button>}

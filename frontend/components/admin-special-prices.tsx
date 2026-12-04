@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad, when } from '@/components/admin-common'
+import { DateField } from '@/components/date-field'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
@@ -37,7 +38,7 @@ function Uses({ token, digits, timezone }: Props) {
   const names = [...new Set((list.data?.items ?? []).map((x) => x.customerName))]
   return <>
     <div className="admin-table-tools no-print">
-      <label>اليوم<input type="date" value={date} onChange={(e) => { setDate(e.target.value); setWho('') }} aria-label="اليوم" /></label>
+      <DateField label="اليوم" ariaLabel="اليوم" value={date} timezone={timezone} digits={digits} onChange={(v) => { setDate(v); setWho('') }} />
       <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="المستفيد"><option value="">كل المستفيدين</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select>
     </div>
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />

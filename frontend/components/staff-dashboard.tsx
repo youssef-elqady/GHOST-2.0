@@ -26,6 +26,7 @@ import { InvoicesPanel } from '@/components/invoices-panel'
 import { StaffIntake } from '@/components/staff-intake'
 import { StaffShiftView } from '@/components/staff-shift'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { formatClock, formatDay, formatDayTime, VENUE_TZ } from '@/lib/dates'
 import {
   ArrowLeftRight,
   Bell,
@@ -241,7 +242,7 @@ type HistoryRow = { at: string; kind: 'sale' | 'session'; title: string; detail:
 const dayLabel = (iso: string) => {
   const d = new Date(iso); const t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1)
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
-  return same(d, t) ? 'اليوم' : same(d, y) ? 'أمس' : d.toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'full' })
+  return same(d, t) ? 'اليوم' : same(d, y) ? 'أمس' : formatDay(d.toISOString(), VENUE_TZ)
 }
 function HistoryView({ token }: { token: string }) {
   const [selected, setSelected] = useState<HistoryRow | null>(null)
@@ -274,12 +275,12 @@ function HistoryView({ token }: { token: string }) {
       <h3 className="tl-day">{g.label}</h3>
       <ol className="calm-history-list">{g.rows.map((r, i) => <li key={i} className="calm-device-row">
         <strong>{r.title}</strong><Badge tone={r.tone}>{r.badge}</Badge>
-        <time className="calm-device-rate" dateTime={r.at}>{new Date(r.at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}</time>
+        <time className="calm-device-rate" dateTime={r.at}>{formatClock(r.at, VENUE_TZ)}</time>
         <Button variant="secondary" size="sm" onClick={() => setSelected(r)}>تفاصيل</Button>
       </li>)}</ol>
     </section>)}
     {selected && <Drawer title={selected.title} onClose={() => setSelected(null)}>
-      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{selected.badge}</dd></div><div><dt>الوقت</dt><dd>{new Date(selected.at).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}</dd></div></dl>
+      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{selected.badge}</dd></div><div><dt>الوقت</dt><dd>{formatDayTime(selected.at, VENUE_TZ)}</dd></div></dl>
       <DrawerMore><p>{selected.detail}</p></DrawerMore>
     </Drawer>}
   </div>

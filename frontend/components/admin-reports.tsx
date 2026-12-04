@@ -8,6 +8,9 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
+import { dayInstant, formatDay, formatDayMonth } from '@/lib/dates'
+import { formatHours, formatSpan } from '@/lib/span'
+import { DateField } from '@/components/date-field'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
 import { sessionCancelReasonLabel } from '@/lib/labels'
@@ -18,17 +21,20 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const venueDay = (at: Date, timezone: string) => { const z = zonedYmd(at, timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` }
 const dayStart = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day, timezone).toISOString() }
 const dayEnd = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day + 1, timezone).toISOString() }
-const dayLabel = (iso: string, digits: DigitMode) => formatDigits(iso.slice(0, 10).split('-').reverse().join('/'), digits)
+// A calendar day in a table reads as "4 ديسمبر 2026" (owner, 4 Dec 2026); it used to be a reordered numeric pair.
+const dayLabel = (iso: string, digits: DigitMode, timezone: string) => formatDay(dayInstant(iso.slice(0, 10)), timezone, digits)
+// A chart axis keeps the compact day and month, which the analytics axis already used.
+const axisDay = (iso: string, digits: DigitMode) => formatDayMonth(dayInstant(iso.slice(0, 10)), 'UTC', digits)
 const tooltipStyle = { contentStyle: { background: 'var(--admin-surface)', border: '1px solid var(--admin-line)', borderRadius: 8, color: 'var(--admin-text)' }, itemStyle: { color: 'var(--admin-text)' }, labelStyle: { color: 'var(--admin-text)' } }
 const axisTick = { fill: 'var(--admin-muted)', fontSize: 12 }
 
-function useRange(timezone: string) {
+function useRange(timezone: string, digits: DigitMode) {
   const [from, setFrom] = useState(() => venueDay(new Date(Date.now() - 6 * 86_400_000), timezone))
   const [to, setTo] = useState(() => venueDay(new Date(), timezone))
   const valid = !!from && !!to && to >= from
   const picker = <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} className="no-print report-bar">
-    <label>من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-    <label>إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+    <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
+    <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
     {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
   </div>
   return { picker, valid, rangeFrom: valid ? dayStart(from, timezone) : '', rangeTo: valid ? dayEnd(to, timezone) : '', label: `${from}_${to}` }
@@ -40,7 +46,7 @@ function Actions({ onCsv }: { onCsv: () => void }) {
 
 /** Reports: dashboard totals, daily revenue, shifts, employees, devices. All from GET /api/reports/*. */
 export function AdminReports({ token, digits, timezone }: Props) {
-  const r = useRange(timezone)
+  const r = useRange(timezone, digits)
   const state = useLoad<{ dash: ApiDashboard; daily: ApiDailyRow[]; shifts: ApiShiftReportRow[]; devices: ApiDeviceReportRow[]; cancellations: ApiSessionCancellation[] } | null>(async () => {
     if (!r.valid) return null
     const [dash, daily, shifts, devices, cancellations] = await Promise.all([getDashboard(token, r.rangeFrom, r.rangeTo), getDailyReport(token, r.rangeFrom, r.rangeTo), getShiftReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo), listSessionCancellations(token, { from: r.rangeFrom, to: r.rangeTo })])
@@ -76,23 +82,23 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div><dt>المصروفات</dt><dd className="admin-mono">{m(d.dash.expenses)}</dd></div>
         <div><dt>المسحوبات</dt><dd className="admin-mono">{m(d.dash.withdrawals)}</dd></div>
         <div><dt>مشتريات المخزون</dt><dd className="admin-mono">{m(d.dash.stockPurchases)}</dd></div>
-        <div><dt>ساعات اللعب</dt><dd>{formatDigits(String(d.dash.gamingHours), digits)}</dd></div>
+        <div><dt>ساعات اللعب</dt><dd>{formatHours(d.dash.gamingHours)}</dd></div>
       </dl></section>
       <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الإيراد اليومي</h2>
       {d.daily.length === 0 ? <p>لا توجد مبيعات في الفترة.</p> : <>
-        <p className="subheading">قيمة الإيراد بالجنيه المصري. الأعمدة الخضراء تعرض إجمالي كل يوم.</p><div dir="ltr" style={{ height: 260 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => dayLabel(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} formatter={(v) => m(Number(v))} labelFormatter={(v) => dayLabel(String(v), digits)} /><Bar maxBarSize={64} isAnimationActive={false} dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
+        <p className="subheading">قيمة الإيراد بالجنيه المصري. الأعمدة الخضراء تعرض إجمالي كل يوم.</p><div dir="ltr" style={{ height: 260 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => axisDay(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} formatter={(v) => m(Number(v))} labelFormatter={(v) => dayLabel(String(v), digits, timezone)} /><Bar maxBarSize={64} isAnimationActive={false} dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
-          <tbody>{d.daily.map((x) => <tr key={x.date}><td>{dayLabel(x.date, digits)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
+          <tbody>{d.daily.map((x) => <tr key={x.date}><td>{dayLabel(x.date, digits, timezone)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">مدفوعات الموردين</th><th scope="col">سداد الديون</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.supplierPayments ?? 0)}</td><td className="admin-mono">{m(x.debtPayments ?? 0)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأجهزة</h2><p className="subheading">وقت التشغيل دون الإيقاف المؤقت. إيراد الأجهزة تقديري حسب الوقت وسعر الساعة قبل تقريب الفاتورة.</p>
       {d.devices.length === 0 ? <p>لا توجد بيانات أجهزة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الجلسات</th><th scope="col">الساعات</th><th scope="col">الإيراد</th></tr></thead>
-        <tbody>{d.devices.map((x) => <tr key={x.deviceId}><td>{x.name}</td><td>{formatDigits(String(x.sessions), digits)}</td><td>{formatDigits(String(x.hours), digits)}</td><td className="admin-mono">{m(x.revenue)}</td></tr>)}</tbody></table></div>}
+        <tbody>{d.devices.map((x) => <tr key={x.deviceId}><td>{x.name}</td><td>{formatDigits(String(x.sessions), digits)}</td><td>{formatHours(x.hours)}</td><td className="admin-mono">{m(x.revenue)}</td></tr>)}</tbody></table></div>}
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }} data-testid="report-cancellations"><h2>الجلسات الملغاة</h2>
       <p className="subheading">كل جلسة أُلغيت أو أُلغيت إداريًا في الفترة: مين ألغاها، إمتى، وليه، ووقت اللعب اللي اتنازلنا عنه. الإلغاء داخل أول دقائق مجاني بالكامل ولا يُسجَّل عجز على الموظف.</p>
       {d.cancellations.length === 0 ? <p>لا توجد جلسات ملغاة في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الموظف</th><th scope="col">بدأت</th><th scope="col">أُلغيت</th><th scope="col">ألغاها</th><th scope="col">السبب</th><th scope="col">وقت اللعب</th><th scope="col">المبلغ</th></tr></thead>
-        <tbody>{d.cancellations.map((x) => <tr key={x.sessionId}><td>{x.deviceName ?? '—'}</td><td>{x.staffName ?? '—'}</td><td>{when(x.startedAt, timezone)}</td><td>{when(x.cancelledAt, timezone)}</td><td>{x.cancelledByName ?? '—'}{x.isVoided ? ' (إلغاء إداري)' : ''}</td><td>{sessionCancelReasonLabel(x.reason)}</td><td dir="ltr">{formatDigits(String(Math.floor(x.playedSeconds / 60)), digits)}:{formatDigits(String(x.playedSeconds % 60).padStart(2, '0'), digits)}</td><td className="admin-mono">{m(x.amount)}</td></tr>)}</tbody></table></div>}
+        <tbody>{d.cancellations.map((x) => <tr key={x.sessionId}><td>{x.deviceName ?? '—'}</td><td>{x.staffName ?? '—'}</td><td>{when(x.startedAt, timezone)}</td><td>{when(x.cancelledAt, timezone)}</td><td>{x.cancelledByName ?? '—'}{x.isVoided ? ' (إلغاء إداري)' : ''}</td><td>{sessionCancelReasonLabel(x.reason)}</td><td>{formatSpan(x.playedSeconds)}</td><td className="admin-mono">{m(x.amount)}</td></tr>)}</tbody></table></div>}
       </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأكثر مبيعًا</h2>
       {d.dash.topProducts.length === 0 ? <p>لا توجد مبيعات منتجات.</p> : <ul>{d.dash.topProducts.map((p) => <li key={p.productId}>{p.name} × {formatDigits(String(p.quantity), digits)} · {m(p.revenue)}</li>)}</ul>}
     </section></>}
@@ -101,7 +107,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
 
 /** Employees page: per-employee totals from GET /api/reports/employees. */
 export function AdminEmployees({ token, digits, timezone }: Props) {
-  const r = useRange(timezone)
+  const r = useRange(timezone, digits)
   const state = useLoad<ApiEmployeeReportRow[] | null>(async () => r.valid ? getEmployeeReport(token, r.rangeFrom, r.rangeTo) : null, [token, r.rangeFrom, r.rangeTo])
   const rows = state.data ?? []
   const m = (v: number) => formatCurrency(v, digits)
@@ -119,7 +125,7 @@ export function AdminEmployees({ token, digits, timezone }: Props) {
 
 /** Analytics: revenue split and device usage charts from the same report endpoints. No invented figures. */
 export function AdminAnalytics({ token, digits, timezone }: Props) {
-  const r = useRange(timezone)
+  const r = useRange(timezone, digits)
   const state = useLoad<{ daily: ApiDailyRow[]; devices: ApiDeviceReportRow[] } | null>(async () => {
     if (!r.valid) return null
     const [daily, devices] = await Promise.all([getDailyReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo)])
@@ -129,8 +135,8 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
   const hasRevenue = !!d?.daily.some((row) => row.gamingRevenue !== 0 || row.productRevenue !== 0)
   const usedDevices = d?.devices.filter((row) => row.hours > 0) ?? []
   const money = (v: number) => formatCurrency(v, digits)
-  const duration = (hours: number) => hours === 0 ? 'بدون استخدام' : hours < 1 / 60 ? 'أقل من دقيقة' : `${formatDigits(String(Math.round(hours * 60)), digits)} دقيقة`
-  const date = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString(digits === 'arabic' ? 'ar-EG' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  const duration = (hours: number) => hours === 0 ? 'بدون استخدام' : formatHours(hours)
+  const date = (iso: string) => formatDayMonth(dayInstant(iso.slice(0, 10)), 'UTC', digits)
   return <div className="admin-page-content">
     <PageHeader title="التحليلات" description="تابع مصادر الإيراد ووقت تشغيل كل جهاز خلال الفترة المختارة." />
     {r.picker}

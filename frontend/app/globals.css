@@ -1136,3 +1136,12 @@ a.ui-button { text-decoration: none; }
 /* a search box in a table toolbar takes the free width instead of sitting at a fixed 284px */
 .admin-table-tools>input{flex:1 1 240px;min-width:190px;height:34px;padding:0 10px;border:1px solid var(--admin-line,#dfe6e3);border-radius:7px;background:var(--admin-bg,#f3f6f5);color:var(--admin-text,inherit);font:inherit;font-size:12px;outline:0}
 .admin-table-tools>input:focus{border-color:var(--admin-green,#1f7a5c)}
+/* One date shape for every screen (owner, 4 Dec 2026): the input keeps a fixed Arabic mask, and the app's own
+   formatted day sits under it, so the venue PC's Windows language cannot change what the cashier reads. */
+.date-field { display:inline-flex;flex-direction:column;gap:3px;align-items:flex-start;font-size:10px;color:var(--admin-muted,var(--muted)); }
+.date-field-label { font-size:10px;color:var(--admin-muted,var(--muted)); }
+.date-field input { min-height:34px;padding:0 8px;border:1px solid var(--admin-line,var(--line));border-radius:7px;background:var(--admin-surface,var(--card));color:var(--admin-text,var(--foreground));font:inherit;font-size:11px; }
+.date-field input:focus-visible { outline:2px solid var(--focus-ring);outline-offset:1px; }
+.date-field-echo { font-size:9px;color:var(--admin-muted,var(--muted));white-space:nowrap; }
+/* A percentage or a signed amount keeps its own direction, so the sign and the % never jump to the other end of the cell. */
+.num-ltr { direction:ltr;unicode-bidi:isolate;display:inline-block; }

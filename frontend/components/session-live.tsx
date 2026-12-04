@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react'
 import { getSession, type ApiSessionDetail } from '@/lib/ghost-api'
 
 import { formatMoney } from '@/lib/money'
+import { formatSpan } from '@/lib/span'
 export { formatMoney }
+/** An elapsed length of play, in the product's one time shape (owner, 4 Dec 2026): "5 س 12 د", never a bare "02:13". */
 export function formatElapsed(totalSeconds: number) {
-  const s = Math.max(0, Math.floor(totalSeconds))
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`
+  return formatSpan(totalSeconds)
 }
 
 /** Seconds actually played and the running cost estimate (rate x played time; the server computes the final bill). */

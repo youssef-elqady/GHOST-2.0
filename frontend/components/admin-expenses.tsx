@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField, MonthField } from '@/components/date-field'
+import { formatDay } from '@/lib/dates'
 import { useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
@@ -46,7 +48,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
  * Expenses and salaries: every pound that leaves the shop under a named heading (salaries, rent, utilities, maintenance,
  * supplies or a heading the admin types), paid from the drawer or from outside it, plus each staff member's monthly salary.
  */
-export function AdminExpenses({ token, digits }: Props) {
+export function AdminExpenses({ token, digits, timezone }: Props) {
   const [from, setFrom] = useState(() => localDay(new Date(new Date().getFullYear(), new Date().getMonth(), 1)))
   const [to, setTo] = useState(() => localDay(new Date()))
   const [month, setMonth] = useState(() => currentMonth())
@@ -144,8 +146,8 @@ export function AdminExpenses({ token, digits }: Props) {
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
       <div className="admin-table-tools" style={{ marginTop: 12 }}>
-        <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
+        <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
       </div>
 
       <div className="admin-stat-grid" data-testid="expense-totals">
@@ -167,7 +169,7 @@ export function AdminExpenses({ token, digits }: Props) {
             <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
           </label>
           <label>التاريخ
-            <input type="date" value={form.paidAt} onChange={(e) => setForm({ ...form, paidAt: e.target.value })} />
+            <DateField value={form.paidAt} timezone={timezone} digits={digits} onChange={(v) => setForm({ ...form, paidAt: v })} />
           </label>
           <label>مصدر الدفع
             <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as MoneySource })}>
@@ -202,7 +204,7 @@ export function AdminExpenses({ token, digits }: Props) {
             <thead><tr><th scope="col">التاريخ</th><th scope="col">البند</th><th scope="col">المبلغ</th><th scope="col">المصدر</th><th scope="col">الموظف</th><th scope="col">ملاحظة</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.page.items.map((row) => <tr key={row.id}>
-                <td>{new Date(row.paidAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+                <td>{formatDay(row.paidAt, timezone, digits)}</td>
                 <td><strong>{row.category}</strong></td>
                 <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
                 <td>{row.source === 'Drawer' ? 'من الدرج' : row.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
@@ -234,7 +236,7 @@ export function AdminExpenses({ token, digits }: Props) {
 
       <h3>المرتبات</h3>
       <div className="admin-table-tools">
-        <label className="admin-filter">الشهر <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+        <MonthField label="الشهر" value={month} digits={digits} onChange={setMonth} />
         <label className="admin-filter">تعيين مرتب
           <select value={salaryForm.staffUserId} onChange={(e) => setSalaryForm({ ...salaryForm, staffUserId: e.target.value })}>
             <option value="">اختر الموظف</option>
@@ -288,7 +290,7 @@ export function AdminExpenses({ token, digits }: Props) {
             <thead><tr><th scope="col">التاريخ</th><th scope="col">الموظف</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المبلغ</th><th scope="col">التكلفة علينا</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.taken.items.map((row) => <tr key={row.id}>
-                <td>{new Date(row.takenAt).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+                <td>{formatDay(row.takenAt, timezone, digits)}</td>
                 <td><strong>{row.staffName}</strong></td>
                 <td>{row.productName}</td>
                 <td className="admin-mono">{n(row.quantity)}</td>

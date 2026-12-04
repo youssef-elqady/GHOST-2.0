@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Status, useLoad, when } from '@/components/admin-common'
+import { DateField } from '@/components/date-field'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import {
   getSupplierAccount,
@@ -126,7 +127,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
 
       <form className="admin-table-tools no-print" onSubmit={submit} aria-label="تسجيل سداد لمورد">
         <label className="admin-filter">المبلغ (ج.م) <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="مبلغ السداد" /></label>
-        <label className="admin-filter">التاريخ <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} aria-label="تاريخ السداد" /></label>
+        <DateField label="التاريخ" ariaLabel="تاريخ السداد" value={paidOn} timezone={timezone} digits={digits} onChange={setPaidOn} />
         <label className="admin-filter">من أين <select value={source} onChange={(e) => setSource(e.target.value === 'Outside' ? 'Outside' : e.target.value === 'Treasury' ? 'Treasury' : 'Drawer')} aria-label="مصدر السداد">
           <option value="Drawer">من درج الشيفت المفتوح</option>
           <option value="Outside">من برة (جيب المالك / بنك)</option>

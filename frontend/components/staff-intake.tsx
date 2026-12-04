@@ -10,9 +10,10 @@ import { getSupplierNames } from '@/lib/api-suppliers'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
-const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
+const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /**
  * Staff stock intake: register received goods (existing product), see own receipts, correct a mistaken quantity.

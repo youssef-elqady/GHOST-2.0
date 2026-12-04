@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { listAlerts, type ApiAlert } from '@/lib/ghost-api'
 import { alertHref, isPersistentAlert, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
 const SEEN_KEY = 'ghost-admin-alerts-seen'
 const REFRESH_MS = 60_000
@@ -52,7 +53,7 @@ export function AdminBell({ token, digits }: { token: string; digits: DigitMode 
         <div className="admin-bell-panel" role="dialog" aria-label="التنبيهات">
           <strong>التنبيهات</strong>
           {latest.length === 0 ? <p>لا توجد تنبيهات.</p> : <ul>{latest.map((a, i) => (
-            <li key={i}><Link href={alertHref(a)} onClick={() => setOpen(false)}><span>{alertText(a, money)}</span><small>{SEVERITY_AR[a.severity] ?? a.severity} · {new Date(a.occurredAt).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })}</small></Link></li>
+            <li key={i}><Link href={alertHref(a)} onClick={() => setOpen(false)}><span>{alertText(a, money)}</span><small>{SEVERITY_AR[a.severity] ?? a.severity} · {formatDayTime(a.occurredAt, VENUE_TZ)}</small></Link></li>
           ))}</ul>}
         </div>
       )}

@@ -12,8 +12,10 @@ export function formatDigits(value: string | number, mode: DigitMode = 'western'
 }
 
 export function formatCurrency(value: number, mode: DigitMode = 'western') {
+  // A negative amount must not lose its minus to bidi: "-20 ج.م", never "20- ج.م" (owner, 4 Dec 2026).
   const formatted = amountNumber(value)
-  return `${formatDigits(formatted, mode)} ج.م`
+  const sign = value < 0 ? '\u200E' : ''
+  return `${sign}${formatDigits(formatted, mode)} ج.م`
 }
 
 export function formatDate(value: string, timezone: string, mode: DigitMode = 'western') {

@@ -8,6 +8,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { acknowledgeOutage, approveOutage, getCurrentShift, getOutageNotices, getOutageReview, type ApiOutageItem, type ApiOutageNotice } from '@/lib/ghost-api'
+import { formatDayTime } from '@/lib/dates'
 
 function toLocalInput(iso: string) {
   const d = new Date(iso)
@@ -71,7 +72,7 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
     } finally { setBusy(null) }
   }
 
-  const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short', timeZone: timezone })
+  const when = (iso: string) => formatDayTime(iso, timezone)
   return (
     <section id="outage-notices" aria-label="مراجعة انقطاع الكهرباء" style={{ margin: '0 0 16px' }} data-testid="outage-review">
       {items.length > 0 && <Alert variant="warning">

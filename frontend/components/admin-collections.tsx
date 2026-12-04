@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool } from '@/lib/ghost-api'
@@ -73,8 +74,8 @@ export function AdminCollections({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="التحصيل" description="الفلوس اللي دخلت واللي خرجت، كل فترة لوحدها ومقارنة باللي قبلها. رصيد أول الشيفت فلوس منقولة، مش دخل." />
     <div className="admin-table-tools no-print">
-      <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" /></label>
-      <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" /></label>
+      <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
+      <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(2))); setTo(localDay(new Date())) }}>آخر 3 شهور</button>
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(5))); setTo(localDay(new Date())) }}>آخر 6 شهور</button>

@@ -5,13 +5,14 @@ import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { getIntakeReport, type IntakeReportRow } from '@/lib/ghost-api'
 import { sumMoney } from '@/lib/money-sum'
+import { DateField } from '@/components/date-field'
 
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
 const today = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
 
 /** Admin report: stock intake per employee and product for a date range (corrections are netted by the server). */
-export function AdminIntakeReport({ token }: { token: string }) {
+export function AdminIntakeReport({ token, timezone = 'Africa/Cairo' }: { token: string; timezone?: string }) {
   const [from, setFrom] = useState(today())
   const [to, setTo] = useState(today())
   const [rows, setRows] = useState<IntakeReportRow[] | null>(null)
@@ -41,8 +42,8 @@ export function AdminIntakeReport({ token }: { token: string }) {
       <section className="panel" aria-label="تقرير التوريد" data-testid="intake-report">
         <div className="panel-heading"><div><h2>تقرير التوريد</h2><p>ما سجّله كل موظف من توريدات خلال الفترة المختارة</p></div></div>
         <div className="admin-table-tools">
-          <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من" /></label>
-          <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى" /></label>
+          <DateField label="من" ariaLabel="من" value={from} timezone={timezone} onChange={setFrom} />
+          <DateField label="إلى" ariaLabel="إلى" value={to} timezone={timezone} onChange={setTo} />
           <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void load()}>{busy ? 'جارٍ التحميل…' : 'عرض'}</button>
         </div>
         {error && <Alert variant="warning">{error}</Alert>}

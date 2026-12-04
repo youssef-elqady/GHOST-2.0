@@ -6,9 +6,12 @@ import { useMemo, useState } from 'react'
 import { Download, Printer, TrendingDown, TrendingUp } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
+import { percentText } from '@/lib/span'
+import { sumMoney } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
@@ -32,7 +35,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
 }
 
 /** Profit page: a real income statement from invoices, product cost and recorded expenses, plus margins per item. */
-export function AdminProfit({ token, digits }: Props) {
+export function AdminProfit({ token, digits, timezone }: Props) {
   const [from, setFrom] = useState(() => localDay(daysAgo(29)))
   const [to, setTo] = useState(() => localDay(new Date()))
   const valid = !!from && !!to && to >= from
@@ -106,8 +109,8 @@ export function AdminProfit({ token, digits }: Props) {
       </>}
     />
     <div className="admin-table-tools no-print">
-      <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" /></label>
-      <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" /></label>
+      <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
+      <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(new Date())); setTo(localDay(new Date())) }}>اليوم</button>
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(6))); setTo(localDay(new Date())) }}>آخر 7 أيام</button>
       <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
@@ -120,14 +123,14 @@ export function AdminProfit({ token, digits }: Props) {
       <div className="admin-stat-grid">
         <Stat label="صافي الإيراد" value={m(s.netRevenue)} hint={`فواتير ${m(s.grossRevenue)}${s.staffRevenue > 0 ? ` + ستاف ${m(s.staffRevenue)}` : ''} − مرتجعات ${m(s.refunds)}`} />
         <Stat label="تكلفة المنتجات المباعة" value={s.productCostKnown ? m(s.productCost) : 'مش مسجلة'} hint={s.productCostKnown ? 'بتكلفة مخزّنة وقت البيع' : 'مفيش تكلفة مسجلة للمنتجات المبيعة'} tone={s.productCostKnown ? undefined : 'bad'} />
-        <Stat label="مجمل الربح" value={m(s.grossProfit)} hint={`هامش ${n(s.netRevenue === 0 ? 0 : Math.round((s.grossProfit / s.netRevenue) * 10000) / 100)}%`} tone={s.grossProfit >= 0 ? 'good' : 'bad'} />
+        <Stat label="مجمل الربح" value={m(s.grossProfit)} hint={`هامش ${percentText(s.netRevenue === 0 ? 0 : (s.grossProfit / s.netRevenue) * 100)}`} tone={s.grossProfit >= 0 ? 'good' : 'bad'} />
         <Stat label="مصروفات التشغيل" value={m(s.operatingExpenses)} hint={`${n(d.profit.expensesByCategory.length)} بند`} />
-        <Stat label="صافي الربح" value={m(s.netProfit)} hint={`هامش ${n(s.netMarginPercent)}%`} tone={s.netProfit >= 0 ? 'good' : 'bad'} />
+        <Stat label="صافي الربح" value={m(s.netProfit)} hint={`هامش ${percentText(s.netMarginPercent)}`} tone={s.netProfit >= 0 ? 'good' : 'bad'} />
       </div>
 
       {thin.length > 0 && <Alert variant="warning" data-testid="thin-margins">
         <strong>منتجات هامشها أقل من ١٠٪: </strong>
-        {thin.map((r) => `${r.name} (${n(r.marginPercent)}%)`).join(' · ')} — راجع سعر البيع أو سعر الشراء.
+        {thin.map((r) => `${r.name} (${percentText(r.marginPercent)})`).join(' · ')} — راجع سعر البيع أو سعر الشراء.
       </Alert>}
 
       {(d.profit.staffConsumptions?.length ?? 0) > 0 && <div className="admin-table-card ui-card" data-testid="profit-staff-consumption">
@@ -161,7 +164,7 @@ export function AdminProfit({ token, digits }: Props) {
             <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة</td></tr>
             <tr><td>مصروفات تشغيل</td><td className="admin-mono">{m(-s.operatingExpenses)}</td><td>مصروفات مسجلة على الشيفتات</td></tr>
             <tr><td><strong>صافي الربح</strong></td><td className="admin-mono"><strong data-testid="profit-net">{m(s.netProfit)}</strong></td><td>مجمل الربح − المصروفات</td></tr>
-            <tr><td>هامش صافي الربح</td><td className="admin-mono">{n(s.netMarginPercent)}%</td><td>صافي الربح ÷ صافي الإيراد</td></tr>
+            <tr><td>هامش صافي الربح</td><td className="admin-mono">{percentText(s.netMarginPercent)}</td><td>صافي الربح ÷ صافي الإيراد</td></tr>
           </tbody>
         </table></div>
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
@@ -178,7 +181,7 @@ export function AdminProfit({ token, digits }: Props) {
               <tbody>{list.map((r) => <tr key={r.activity}>
                 <td><strong>{activityName(r.activity)}</strong></td><td className="admin-mono">{m(r.revenue)}</td>
                 <td className="admin-mono">{m(r.directCost)}</td><td className="admin-mono">{m(r.grossProfit)}</td>
-                <td className="admin-mono">{n(r.marginPercent)}%</td>
+                <td className="admin-mono">{percentText(r.marginPercent)}</td>
               </tr>)}</tbody>
             </table></div>
           </div>
@@ -192,7 +195,7 @@ export function AdminProfit({ token, digits }: Props) {
           <thead><tr><th scope="col">البند</th><th scope="col">عدد الحركات</th><th scope="col">المبلغ</th><th scope="col">النسبة من المصروفات</th></tr></thead>
           <tbody>{d.profit.expensesByCategory.map((e) => <tr key={e.category}>
             <td>{e.category}</td><td className="admin-mono">{n(e.count)}</td><td className="admin-mono">{m(e.amount)}</td>
-            <td className="admin-mono">{n(s.operatingExpenses === 0 ? 0 : Math.round((e.amount / s.operatingExpenses) * 10000) / 100)}%</td>
+            <td className="admin-mono">{percentText(s.operatingExpenses === 0 ? 0 : (e.amount / s.operatingExpenses) * 100)}</td>
           </tr>)}</tbody>
         </table></div>}
 
@@ -220,12 +223,12 @@ export function AdminProfit({ token, digits }: Props) {
       <div className={styles.cards}>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h2><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h2>
-          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
         <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
           <h2><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h2>
           {worst.length > 0 && worst.every((r) => r.cost === 0) && <p className={styles.empty} data-testid="no-cost-note">منتجات بلا تكلفة شراء مسجلة هامشها 100٪ دائمًا. سجّل التوريد بتكلفته ليظهر الترتيب الحقيقي.</p>}
-          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{n(r.marginPercent)}% · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
       </div>
 
@@ -234,7 +237,7 @@ export function AdminProfit({ token, digits }: Props) {
         <thead><tr><th scope="col">المنتج</th><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.productId}>
           <td><strong>{r.name}</strong></td><td>{r.category}</td><td className="admin-mono">{n(r.units)}{(r.staffUnits ?? 0) > 0 ? <small data-testid={`staff-units-${r.productId}`}> (منها {n(r.staffUnits ?? 0)} ستاف)</small> : null}</td>
-          <td className="admin-mono">{m(r.revenue)}</td><td className="admin-mono">{m(r.cost)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{n(r.marginPercent)}%</td>
+          <td className="admin-mono">{m(r.revenue)}</td><td className="admin-mono">{m(r.cost)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{percentText(r.marginPercent)}</td>
         </tr>)}</tbody>
       </table></div>}
       <p className="subheading">الهامش محسوب على الفواتير غير المرتجعة، وبتكلفة الوحدة المحفوظة وقت البيع، فلا يتغير رقم قديم إذا تغيرت تكلفة الشراء اليوم.</p>

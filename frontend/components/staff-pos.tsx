@@ -18,6 +18,7 @@ import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { PosCategoryTiles } from '@/components/pos-category-tiles'
 import { ProductCardSheet } from '@/components/product-card-sheet'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { formatClock, VENUE_TZ } from '@/lib/dates'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
@@ -229,7 +230,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     touchCheckout()
   }
   const deviceOf = (s?: ApiSessionSummary) => (s?.currentDeviceId && deviceNames[s.currentDeviceId]) || 'جلسة'
-  const timeOf = (s: ApiSessionSummary) => new Date(s.startedAt).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
+  const timeOf = (s: ApiSessionSummary) => formatClock(s.startedAt, VENUE_TZ)
 
   function change(id: string, delta: number) {
     if (busy) return

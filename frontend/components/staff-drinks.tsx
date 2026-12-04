@@ -10,8 +10,9 @@ import { getConsumptions, recordConsumption, type ConsumptionRow } from '@/lib/a
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatMoney as money, parseMoney } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })
+const time = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /** What a staff member takes for themselves (a drink, a snack). It is charged to them at the staff price the Admin set. */
 export function StaffDrinks({ token }: { token: string }) {
