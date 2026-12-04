@@ -1,3 +1,4 @@
+using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Debts;
 using GHOST.Domain.Entities;
 using GHOST.Infrastructure.Persistence;
@@ -17,10 +18,24 @@ public sealed class PeopleDebtPaymentTests
     private static DbContextOptions<GHOSTDbContext> NewDatabase()
         => new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
 
-    private static PeopleDebtPaymentHandler Handler(GHOSTDbContext db) => new(
+    private static PeopleDebtPaymentHandler Handler(GHOSTDbContext db, IAtomicUnitOfWork? atomic = null) => new(
         new PeopleDebtQueries(db),
         new DebtsHandler(new DebtStore(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
-        new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)));
+        new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
+        atomic);
+
+    private sealed class CountingAtomic : IAtomicUnitOfWork
+    {
+        public int Runs { get; private set; }
+        public bool Commit { get; private set; }
+        public async Task<(bool Commit, T Value)> InTransactionAsync<T>(Func<CancellationToken, Task<(bool Commit, T Value)>> work, CancellationToken cancellationToken = default)
+        {
+            Runs++;
+            var result = await work(cancellationToken);
+            Commit = result.Commit;
+            return result;
+        }
+    }
 
     private static async Task<string> Setup(GHOSTDbContext db)
     {
@@ -62,6 +77,47 @@ public sealed class PeopleDebtPaymentTests
         Assert.Equal(30m, settlements.Sum(s => s.Amount));
         Assert.Equal(530m, (await verify.Shifts.SingleAsync()).ExpectedCash);
         Assert.Equal(95m, (await new PeopleDebtQueries(verify).ListAsync(null)).Single().Remaining);
+    }
+
+    [Fact]
+    public async Task Replaying_an_exact_settlement_answers_the_original_amount_instead_of_a_fresh_zero()
+    {
+        // Review P1-4 / P2-5. The first tap settles the person exactly, so the second tap found nothing open and answered
+        // "no open debt" (or, after the first fix, "paid 0"). A replay must answer what the first tap actually paid.
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var key = await Setup(db);
+
+        var first = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 125m, Admin, "سداد كامل", "pay-exact"));
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.Equal(0m, first.Value!.Remaining);
+
+        var replay = await Handler(db).PayAsync(new PayPersonDebtCommand(key, 125m, Admin, "سداد كامل", "pay-exact"));
+
+        Assert.True(replay.IsSuccess, replay.Error);
+        Assert.True(replay.Value!.Replay);
+        Assert.Equal(125m, replay.Value.Paid);
+        await using var verify = new GHOSTDbContext(options);
+        Assert.Equal(125m, (await verify.Set<ManualDebtSettlement>().ToListAsync()).Sum(s => s.Amount));
+    }
+
+    [Fact]
+    public async Task The_whole_person_payment_runs_inside_one_transaction()
+    {
+        // Review P1-4. Before this, every slice saved itself: a failure on the second source left the first one paid. The
+        // handler now hands the whole plan to the atomic unit of work, which rolls all of it back unless the plan finished.
+        // The rollback itself can only be proven on SQL Server (the in-memory provider has no transactions); this pins the
+        // wiring that makes the rollback possible.
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var key = await Setup(db);
+        var atomic = new CountingAtomic();
+
+        var result = await Handler(db, atomic).PayAsync(new PayPersonDebtCommand(key, 30m, Admin, null, "pay-atomic"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(1, atomic.Runs);
+        Assert.True(atomic.Commit);
     }
 
     [Fact]

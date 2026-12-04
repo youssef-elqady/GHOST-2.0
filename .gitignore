@@ -35,3 +35,6 @@ dist/
 # Frontend generated
 *.tsbuildinfo
 next-env.d.ts
+
+# the browser run publishes its own report artifact; never commit it
+e2e/playwright-report/

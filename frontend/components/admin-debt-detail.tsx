@@ -105,10 +105,14 @@ function PersonDebtPage({ token, digits, timezone, personKey }: BaseProps & { pe
       {applied && <section data-testid="payment-applied" className="calm-device-fields">
         <h2>{applied.replay ? 'هذا السداد مسجل بالفعل' : 'ما تم بعد السداد'}</h2>
         <p>{applied.replay ? 'لم يُخصم مبلغ إضافي. الرصيد كما هو:' : `المتبقي على ${person.name}: ${m(applied.remaining)}`}</p>
-        <ul className="calm-invoice-lines">{applied.sources.map((s) => <li key={`${s.kind}-${s.id}`}>
-          <strong className="admin-mono">{m(s.paid)}</strong>
-          <p>{s.label}{s.remaining > 0 ? ` · متبقي ${m(s.remaining)}` : ' · سُدد بالكامل'}</p>
-        </li>)}</ul>
+        <div className="record-table-wrap"><table className="record-table" aria-label="مصادر الدين بعد السداد">
+          <thead><tr><th scope="col">المصدر</th><th scope="col">المدفوع</th><th scope="col">المتبقي</th></tr></thead>
+          <tbody>{applied.sources.map((s) => <tr key={`${s.kind}-${s.id}`}>
+            <td>{s.label}</td>
+            <td className="admin-mono num">{m(s.paid)}</td>
+            <td className="admin-mono num">{s.remaining > 0 ? m(s.remaining) : 'سُدد بالكامل'}</td>
+          </tr>)}</tbody>
+        </table></div>
       </section>}
     </>}
   </div>
@@ -166,7 +170,16 @@ function InvoiceDebtPage({ token, digits, timezone, saleId }: BaseProps & { sale
         <Button type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</Button>
       </form>}
       <h3>سدادات هذا الدين</h3>
-      {detail.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : <ul className="calm-invoice-lines">{detail.payments.map((p) => <li key={p.id}><strong className="admin-mono">{m(p.amount)}</strong><p>{when(p.createdAt, timezone)}{p.note ? ` · ${p.note}` : ''}</p></li>)}</ul>}
+      {detail.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : (
+        <div className="record-table-wrap"><table className="record-table" aria-label="سدادات هذا الدين">
+          <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">ملاحظة</th></tr></thead>
+          <tbody>{detail.payments.map((p) => <tr key={p.id}>
+            <td className="admin-mono num">{m(p.amount)}</td>
+            <td className="num">{when(p.createdAt, timezone)}</td>
+            <td className="rec-note">{p.note || '—'}</td>
+          </tr>)}</tbody>
+        </table></div>
+      )}
     </div>}
   </div>
 }

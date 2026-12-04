@@ -112,8 +112,10 @@ public sealed class PeopleDebtTests
     /// typed by hand with the same name had no customer id, so the same person stood there twice. One name, one person.
     /// </summary>
     [Fact]
-    public async Task A_hand_written_debt_joins_the_customer_with_the_same_name()
+    public async Task A_typed_name_never_attaches_to_a_customer_with_the_same_text()
     {
+        // Youssef, 4 Dec 2026 (P2-8): a hand-typed debt name attaches to a customer record ONLY when the customer was
+        // picked from the list. A free-typed name is its own balance, even when the text matches a customer exactly.
         var options = NewDatabase();
         await using var db = new GHOSTDbContext(options);
         var customerId = await AddCustomer(db, "سامي فتحي");
@@ -125,14 +127,35 @@ public sealed class PeopleDebtTests
             shift, Admin, "GS-2026-000004", new[] { new Sale.ProductLine(cola, 2m) }, null, null,
             "k-people", 10m, "سامي فتحي", customerId: customerId, allowDebt: true);
         await db.Sales.AddAsync(sale);
-        // Typed by hand, no customer picked, and a different spelling of the same name.
-        await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("سامى فتحى", null, null, 40m, "سلفة", Admin));
+        // Typed by hand with the same text as the customer, and no customer picked.
+        await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("سامي فتحي", null, null, 40m, "سلفة", Admin));
+        await db.SaveChangesAsync();
+
+        var people = await new PeopleDebtQueries(db).ListAsync(null);
+
+        Assert.Equal(2, people.Count);
+        var picked = people.Single(p => p.Key.StartsWith("customer:"));
+        Assert.Equal(sale.DebtAmount, picked.Total);
+        var typed = people.Single(p => p.Key == "name:سامي فتحي");
+        Assert.Equal(40m, typed.Total);
+        Assert.Single(typed.Sources);
+    }
+
+    [Fact]
+    public async Task Two_typed_entries_of_the_same_folded_name_are_one_balance()
+    {
+        // The other half of P2-8: folding still groups typed names, so a second hand-written debt for the same person is
+        // one balance and not two look-alikes.
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        await db.Set<ManualDebt>().AddRangeAsync(
+            ManualDebt.Create("سامي فتحي", null, null, 40m, "سلفة", Admin),
+            ManualDebt.Create("سامى فتحى", null, null, 25m, "سلفة تانية", Admin));
         await db.SaveChangesAsync();
 
         var person = Assert.Single(await new PeopleDebtQueries(db).ListAsync(null));
 
-        Assert.StartsWith("customer:", person.Key);
-        Assert.Equal(sale.DebtAmount + 40m, person.Total);
+        Assert.Equal(65m, person.Total);
         Assert.Equal(2, person.Sources.Count);
     }
 

@@ -52,12 +52,30 @@ public sealed class AttendanceHandler
         _audit = audit;
     }
 
-    /// <summary>The venue day an answer belongs to: the open business day, or today in Cairo when no day is open.</summary>
+    /// <summary>After this hour a shift left open overnight no longer owns yesterday: it is a shift nobody closed.</summary>
+    public const int OvernightCutoffHour = 6;
+
+    /// <summary>The venue's calendar day right now, in Cairo.</summary>
+    public static DateOnly CalendarDay(DateTimeOffset now) => ReportDays.LocalDay(now, ReportDays.Cairo());
+
+    /// <summary>
+    /// The day an answer belongs to (review P1-1). The open business day while it is still current: the same calendar day,
+    /// or one night behind before the morning cutoff, so a shift that runs past midnight keeps its evening's day. A business
+    /// day left open for longer than that is stale, and today's answer goes to today instead of silently landing on an old
+    /// day - which is how a tap used to credit yesterday and, worse, rewrite an answer that was already there.
+    /// </summary>
     public async Task<DateOnly> CurrentDayAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
+        var calendar = CalendarDay(now);
         if (await _businessDays.GetOpenAsync(cancellationToken) is { } open)
-            return open.BusinessDate;
-        return ReportDays.LocalDay(now, ReportDays.Cairo());
+        {
+            if (open.BusinessDate == calendar)
+                return calendar;
+            var localHour = TimeZoneInfo.ConvertTime(now, ReportDays.Cairo()).Hour;
+            if (open.BusinessDate == calendar.AddDays(-1) && localHour < OvernightCutoffHour)
+                return open.BusinessDate;
+        }
+        return calendar;
     }
 
     /// <summary>The card only exists on a day a shift was opened: no shift, nothing to answer.</summary>
@@ -98,17 +116,9 @@ public sealed class AttendanceHandler
         return new AttendanceDayDto(day.ToString("yyyy-MM-dd"), await ShiftIsOpenAsync(cancellationToken), rows.Count(r => r.Status == "NotAnswered"), rows);
     }
 
-    /// <summary>The rate in force on a day: the newest row that starts on or before it. Null when the person has no day rate.</summary>
+    /// <summary>The rate in force on a day. One implementation, in WorkerPay, so the balance and the card cannot disagree.</summary>
     public static decimal? RateOn(IReadOnlyList<WorkerDayRate> rates, Guid workerId, DateOnly day)
-    {
-        decimal? found = null;
-        var from = DateOnly.MinValue;
-        foreach (var rate in rates.Where(r => r.WorkerId == workerId && r.EffectiveFrom <= day))
-        {
-            if (found is null || rate.EffectiveFrom >= from) { found = rate.DailyRate; from = rate.EffectiveFrom; }
-        }
-        return found;
-    }
+        => WorkerPay.RateOn(rates, workerId, day);
 
     public async Task<Result<AttendanceRowDto>> AnswerAsync(AnswerAttendanceCommand command, Guid actorUserId, bool actorIsAdmin, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
@@ -121,13 +131,16 @@ public sealed class AttendanceHandler
             return Result<AttendanceRowDto>.Failure("The worker was not found.");
 
         var today = await CurrentDayAsync(now, cancellationToken);
+        // "Has not happened yet" is measured against the calendar, not the open business day: a shift nobody closed must not
+        // make today look like the future and refuse the admin's correction for it (review P1-1).
+        var calendar = CalendarDay(now);
         var day = today;
         if (!string.IsNullOrWhiteSpace(command.Day) && TryParseDay(command.Day, out var wanted) && wanted != today)
         {
             // Answering another day is a correction: only the admin may, and never for a day that has not happened yet.
             if (!actorIsAdmin)
                 return Result<AttendanceRowDto>.Failure("Only the Admin can answer for another day.");
-            if (wanted > today)
+            if (wanted > calendar)
                 return Result<AttendanceRowDto>.Failure("A day that has not happened yet cannot be answered.");
             day = wanted;
         }
@@ -139,7 +152,7 @@ public sealed class AttendanceHandler
         var rate = RateOn(await _attendance.DayRatesAsync(day, cancellationToken), worker.Id, day);
         if (rate is null)
             return Result<AttendanceRowDto>.Failure("This person is not on a day rate.");
-        if (status == WorkerAttendanceStatus.Present && day > today)
+        if (status == WorkerAttendanceStatus.Present && day > calendar)
             return Result<AttendanceRowDto>.Failure("A day that has not happened yet cannot be counted.");
 
         try
@@ -171,8 +184,23 @@ public sealed class AttendanceHandler
         var worker = await _workers.GetAsync(workerId, cancellationToken);
         if (worker is null || !worker.IsActive)
             return Result<bool>.Failure("The worker was not found.");
-        if (await _attendance.GetDayRateStartingAsync(workerId, from, cancellationToken) is not null)
-            return Result<bool>.Failure("A day rate already starts on that date. Pick a later date; history is never rewritten.");
+        if (await _attendance.GetDayRateStartingAsync(workerId, from, cancellationToken) is { } sameDate)
+        {
+            // A typo on the day the rate was entered must be fixable (review P1-3): a rate can be corrected while the day it
+            // starts on is today or later. A day already settled keeps the rate it was paid at - history is never rewritten.
+            if (from < CalendarDay(GhostClock.UtcNow))
+                return Result<bool>.Failure("A day rate already starts on that date. Pick a later date; history is never rewritten.");
+            try
+            {
+                var before = sameDate.Correct(dailyRate, adminUserId);
+                _audit.Record(adminUserId, "Worker.DayRateCorrected", "Worker", workerId.ToString(),
+                    JsonSerializer.Serialize(new { day = from.ToString("yyyy-MM-dd"), before, dailyRate }));
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                return Result<bool>.Success(true);
+            }
+            catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+            catch (PersistenceConflictException) { return Result<bool>.Failure("The rate changed at the same moment. Refresh and try again."); }
+        }
         try
         {
             await _attendance.AddDayRateAsync(WorkerDayRate.Set(workerId, dailyRate, from, adminUserId), cancellationToken);
@@ -191,10 +219,7 @@ public sealed class AttendanceHandler
         var next = first.AddMonths(1);
         var rates = await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
         var present = (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.WorkerId == workerId && a.IsPresent);
-        var total = 0m;
-        foreach (var row in present)
-            total += RateOn(rates, workerId, row.Day) ?? 0m;
-        return decimal.Round(total, 2, MidpointRounding.AwayFromZero);
+        return WorkerPay.EarnedByAttendance(rates, present, workerId);
     }
 
     private static bool TryParseDay(string? text, out DateOnly day)

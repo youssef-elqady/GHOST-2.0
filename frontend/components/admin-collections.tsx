@@ -92,11 +92,14 @@ export function AdminCollections({ token, digits, timezone }: Props) {
       <p className="subheading" data-testid="collections-shortage-note">العجز مش نقدية: بيتسجل دين على اللي فتح الشيفت، وبيتحصل بعدين. الصافي النقدي بيتحسب على المعدود مش على المتوقع.{s.openCount > 0 ? ` في ${s.openCount} شيفت مفتوح الآن فيه ${m(s.openDrawers)} مش داخلة في المعدود.` : ''}</p>
       {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ، محسوبة مع المعدود.</p>}
       <CollectFromDrawer token={token} m={m} onDone={() => setReload((k) => k + 1)} />
-      <ul className="calm-invoice-lines" data-testid="collections-lines">
-        <li><strong className="admin-mono">{m(s.salesCash)}</strong><p>مبيعات نقدية</p></li>
-        {s.debtPayments > 0 && <li><strong className="admin-mono">{m(s.debtPayments)}</strong><p>سداد ديون</p></li>}
-        {s.outs.filter((o) => o.amount > 0).map((o) => <li key={o.key}><strong className="admin-mono">−{m(o.amount)}</strong><p>{OUT_LABELS[o.key]}</p></li>)}
-      </ul>
+      <div className="record-table-wrap"><table className="record-table" data-testid="collections-lines" aria-label="ملخص التحصيل">
+        <thead><tr><th scope="col">البند</th><th scope="col">المبلغ</th></tr></thead>
+        <tbody>
+        <tr><td>مبيعات نقدية</td><td className="admin-mono num">{m(s.salesCash)}</td></tr>
+        {s.debtPayments > 0 && <tr><td>سداد ديون</td><td className="admin-mono num">{m(s.debtPayments)}</td></tr>}
+        {s.outs.filter((o) => o.amount > 0).map((o) => <tr key={o.key}><td>{OUT_LABELS[o.key]}</td><td className="admin-mono num">−{m(o.amount)}</td></tr>)}
+        </tbody>
+      </table></div>
 
       <div className="admin-table-tools no-print" role="group" aria-label="تقسيم الفترات">
         {GRANULARITY_LABELS.map((g) => <button key={g.key} type="button" className={granularity === g.key ? 'admin-secondary-button selected' : 'admin-secondary-button'} aria-pressed={granularity === g.key} onClick={() => setGranularity(g.key)}>{g.label}</button>)}

@@ -33,4 +33,10 @@ public interface IPeopleDebtQueries
 
     /// <summary>Whether a payment on any source already carries this idempotency key (invoice payment or manual settlement).</summary>
     Task<bool> HasPaymentWithKeyAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What a payment already recorded under this idempotency key moved, or null when the key was never used. A retry of a
+    /// person payment answers with the original amount instead of a fresh zero (review P1-4, P2-5).
+    /// </summary>
+    Task<decimal?> PaidWithKeyAsync(string key, CancellationToken cancellationToken = default);
 }

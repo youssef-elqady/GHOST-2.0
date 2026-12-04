@@ -12,6 +12,7 @@ import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
 import { AdminBell } from '@/components/admin-bell'
 import { AdminSectionView } from '@/components/admin-section-view'
+import { AdminTabs } from '@/components/admin-tabs'
 
 const items = [
   { key: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
@@ -48,6 +49,7 @@ const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
+const adminTabPages = items.map((i) => ({ href: i.key === 'overview' ? '/admin' : `/admin/${i.key}`, label: i.label }))
 const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
@@ -114,6 +116,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
       <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{user?.roles?.join('، ') || 'موظف'}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div><p className="admin-sidebar-credit">تطوير يوسف القاضي</p>
     </aside>
     <section className="admin-main-column">
+      <AdminTabs current={section === 'overview' ? '/admin' : `/admin/${section}`} label={title} pages={adminTabPages} />
       <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><AdminBell token={token} digits={digits} /><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
       <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone) }} />
       

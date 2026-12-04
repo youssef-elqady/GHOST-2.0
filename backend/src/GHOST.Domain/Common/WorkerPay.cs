@@ -16,4 +16,32 @@ public static class WorkerPay
     public static decimal Shifts(decimal minutes) => decimal.Round(minutes / (ShiftHours * 60m), 2, MidpointRounding.AwayFromZero);
 
     public static decimal Earned(decimal monthlySalary, decimal shifts) => decimal.Round(monthlySalary * shifts / MonthDays, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>The day rate in force on a day: the newest row that starts on or before it. Null when the person has none.</summary>
+    public static decimal? RateOn(IReadOnlyList<Entities.WorkerDayRate> rates, Guid workerId, DateOnly day)
+    {
+        decimal? found = null;
+        var from = DateOnly.MinValue;
+        foreach (var rate in rates.Where(r => r.WorkerId == workerId && r.EffectiveFrom <= day))
+        {
+            if (found is null || rate.EffectiveFrom >= from) { found = rate.DailyRate; from = rate.EffectiveFrom; }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// What the attended days of one worker earned: each present day at the rate in force on that day. This is the only
+    /// copy of the rule - the month balance and the single-month helper both come through here.
+    /// </summary>
+    public static decimal EarnedByAttendance(IReadOnlyList<Entities.WorkerDayRate> rates, IEnumerable<Entities.WorkerAttendance> present, Guid workerId)
+        => decimal.Round(present.Where(a => a.WorkerId == workerId && a.IsPresent).Sum(a => RateOn(rates, workerId, a.Day) ?? 0m), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>The first day a day rate applies from, or null when the person has never had one.</summary>
+    public static DateOnly? FirstDayRateFrom(IReadOnlyList<Entities.WorkerDayRate> rates, Guid workerId)
+    {
+        DateOnly? first = null;
+        foreach (var rate in rates.Where(r => r.WorkerId == workerId))
+            if (first is null || rate.EffectiveFrom < first) first = rate.EffectiveFrom;
+        return first;
+    }
 }

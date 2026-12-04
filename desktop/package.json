@@ -1,6 +1,6 @@
 {
   "name": "ghost-desktop",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "GHOST desktop shell (Electron) for the single venue PC: Staff and Admin windows side by side.",
   "author": "GHOST",

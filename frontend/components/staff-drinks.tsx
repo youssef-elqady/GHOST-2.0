@@ -24,6 +24,7 @@ export function StaffDrinks({ token }: { token: string }) {
   const toast = useToast()
   const q = parseMoney(qty)
   const valid = productId !== '' && Number.isFinite(q) && q > 0
+  const dayTotal = rows.reduce((sum, x) => sum + x.amount, 0)
 
   const load = useCallback(async () => {
     try {
@@ -58,7 +59,27 @@ export function StaffDrinks({ token }: { token: string }) {
         <Button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'سجّل عليّ'}</Button>
       </form>
       <h3>اللي سجلته النهارده</h3>
-      {rows.length === 0 ? <p className="subheading">لا يوجد شيء مسجل بعد.</p> : <ul className="calm-invoice-lines">{rows.map((x) => <li key={x.id}><strong>{x.productName}{x.isReversal ? ' (ملغي)' : ''}</strong><span>{x.quantity} × {money(x.unitPrice)}</span><span>{money(x.amount)}</span><small>{time(x.takenAt)}</small></li>)}</ul>}
+      {rows.length === 0 ? <p className="subheading">لا يوجد شيء مسجل بعد.</p> : (
+        <div className="record-table-wrap">
+          <table className="record-table" data-testid="drinks-day-table" aria-label="اللي سجلته النهارده">
+            <thead><tr>
+              <th scope="col">الصنف</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th><th scope="col">الوقت</th>
+            </tr></thead>
+            <tbody>{rows.map((x) => <tr key={x.id} data-testid="drinks-day-row">
+              <td>{x.productName}{x.isReversal ? ' (ملغي)' : ''}</td>
+              <td className="num">{x.quantity}</td>
+              <td className="num">{money(x.unitPrice)}</td>
+              <td className="num">{money(x.amount)}</td>
+              <td className="rec-time">{time(x.takenAt)}</td>
+            </tr>)}</tbody>
+            <tfoot><tr>
+              <td colSpan={3}>إجمالي اليوم ({rows.length} سجل)</td>
+              <td className="num" data-testid="drinks-day-total">{money(dayTotal)}</td>
+              <td />
+            </tr></tfoot>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

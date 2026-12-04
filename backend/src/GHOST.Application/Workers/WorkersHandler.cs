@@ -12,7 +12,11 @@ namespace GHOST.Application.Workers;
 
 public sealed record WorkerDto(Guid Id, string Name);
 public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal Amount, string? Note, DateTimeOffset CreatedAt);
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0);
+/// <summary>
+/// One person's month. <paramref name="Earned"/> is the whole month: the salary part for the days before a day rate started
+/// plus the attended days at their rate (review P1-2: the part before the switch used to disappear silently).
+/// </summary>
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0, decimal SalaryEarned = 0, decimal DayEarned = 0, decimal? SalaryMonthly = null);
 public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
@@ -278,13 +282,40 @@ public sealed class WorkersHandler
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
-            var dayRate = _attendance is null ? (decimal?)null : AttendanceHandler.RateOn(dayRates, w.Id, next.AddDays(-1));
+            var dayRate = _attendance is null ? (decimal?)null : WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1));
             if (dayRate is { } rate)
             {
                 var hisDays = present.Where(a => a.WorkerId == w.Id).ToArray();
-                var dayEarned = decimal.Round(hisDays.Sum(a => AttendanceHandler.RateOn(dayRates, w.Id, a.Day) ?? 0m), 2, MidpointRounding.AwayFromZero);
+                var dayEarned = WorkerPay.EarnedByAttendance(dayRates, hisDays, w.Id);
+                // A day rate that started in the middle of the month does not erase the salary the person earned before it:
+                // the salary part is paid for the days up to the day before the first rate, the day rate from that day on.
+                var firstRate = WorkerPay.FirstDayRateFrom(dayRates, w.Id);
+                var salaryEarned = 0m;
+                decimal? salaryMonthly = null;
+                if (firstRate is { } started && started > first)
+                {
+                    var wageBeforeRate = await _workers.GetWageInForceAsync(w.Id, started.AddDays(-1), cancellationToken);
+                    salaryMonthly = wageBeforeRate?.MonthlySalary;
+                    if (salaryMonthly is { } monthly)
+                    {
+                        if (w.LinkedUserId is { } account)
+                        {
+                            // A cashier earns by open hours, so only the hours before the switch belong to the salary.
+                            var upto = new DateTimeOffset(started.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(started.ToDateTime(TimeOnly.MinValue)));
+                            var beforeMinutes = (await _workers.ShiftMinutesByUserAsync(from, upto, now, cancellationToken)).GetValueOrDefault(account);
+                            salaryEarned = WorkerPay.Earned(monthly, WorkerPay.Shifts(beforeMinutes));
+                        }
+                        else
+                        {
+                            // A helper's days are the admin's own count for the month; he enters the days before the switch.
+                            salaryEarned = WorkerPay.Earned(monthly, days.GetValueOrDefault(w.Id));
+                        }
+                    }
+                }
+                var earnedByDay = decimal.Round(salaryEarned + dayEarned, 2, MidpointRounding.AwayFromZero);
                 var takenByDay = withdrawn.GetValueOrDefault(w.Id);
-                rows.Add(new WorkerBalanceDto(w.Id, w.Name, null, 0m, hisDays.Length, false, dayEarned, takenByDay, dayEarned - takenByDay, w.LinkedUserId is not null, rate, hisDays.Length));
+                rows.Add(new WorkerBalanceDto(w.Id, w.Name, salaryMonthly, 0m, hisDays.Length, false, earnedByDay, takenByDay, earnedByDay - takenByDay,
+                    w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly));
                 continue;
             }
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.

@@ -214,7 +214,14 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     {selected && <Drawer title="تفاصيل الاستلام" onClose={() => { setSelectedId(null); setRejectFor(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>المورد</dt><dd>{selected.supplierName ?? 'مورد غير مسجل'}</dd></div><div><dt>الحالة</dt><dd>{receiptStatus(selected.status)}</dd></div><div><dt>الإجمالي</dt><dd>{formatCurrency(selected.totalCost, digits)}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div></dl>
-      <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب العكس: {selected.rejectionReason}</p>}<ul className="calm-invoice-lines">{selected.items.map((it, i) => <li key={i}>{names.get(it.productId) ?? 'منتج'} × {formatDigits(String(it.quantity), digits)} بسعر {formatCurrency(it.unitCost, digits)}</li>)}</ul></DrawerMore>
+      <DrawerMore>{selected.invoiceReference && <p>مرجع الفاتورة: {selected.invoiceReference}</p>}{selected.rejectionReason && <p>سبب العكس: {selected.rejectionReason}</p>}<div className="record-table-wrap"><table className="record-table" aria-label="بنود الاستلام">
+          <thead><tr><th scope="col">الصنف</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th></tr></thead>
+          <tbody>{selected.items.map((it, i) => <tr key={i}>
+            <td>{names.get(it.productId) ?? 'منتج'}</td>
+            <td className="num">{formatDigits(String(it.quantity), digits)}</td>
+            <td className="num">{formatCurrency(it.unitCost, digits)}</td>
+          </tr>)}</tbody>
+        </table></div></DrawerMore>
       {[selected].map((r) => <div key={r.id} className="calm-device-fields">
       {(r.status === 'Approved' || r.status === 'Pending') && <>
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setRejectFor(rejectFor === r.id ? null : r.id); setReason(''); setOutcome('ReverseCash') }}>عكس التوريد</Button>

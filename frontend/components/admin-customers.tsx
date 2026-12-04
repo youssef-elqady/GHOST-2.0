@@ -55,23 +55,28 @@ export function AdminCustomers({ token }: { token: string }) {
       </div>
       <Status loading={list.loading} error={list.error} />
       {rows.length === 0 && !list.loading ? <p className="subheading">لا توجد أسماء.</p> : (
-        <ul className="calm-invoice-lines">
-          {rows.map((c) => <li key={c.id}>
+        <div className="record-table-wrap"><table className="record-table" aria-label="الأسماء">
+          <thead><tr><th scope="col">الاسم</th><th scope="col">التليفون</th><th scope="col">إجراءات</th></tr></thead>
+          <tbody>
+          {rows.map((c) => <tr key={c.id}>
+            <td><strong>{c.name}</strong></td>
+            <td className="num">{c.phone ?? ''}</td>
+            <td className="rec-actions">
             {editId === c.id ? (
-              <form onSubmit={(e) => void save(e)} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <form onSubmit={(e) => void save(e)}>
                 <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-label="الاسم" />
                 <input value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} placeholder="تليفون (اختياري)" aria-label="التليفون" />
                 <Button type="submit" disabled={busy || !name.trim()}>حفظ</Button>
                 <Button type="button" variant="secondary" onClick={() => setEditId('')}>إلغاء</Button>
               </form>
             ) : <>
-              <strong>{c.name}</strong>
-              <span>{c.phone ?? ''}</span>
               <Button type="button" variant="secondary" size="sm" onClick={() => { setEditId(c.id); setName(c.name); setPhone(c.phone ?? '') }}>تعديل</Button>
               <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void toggle(c)}>{c.isActive === false ? 'إرجاع' : 'إخفاء'}</Button>
             </>}
-          </li>)}
-        </ul>
+            </td>
+          </tr>)}
+          </tbody>
+        </table></div>
       )}
     </div>
   </details>

@@ -76,7 +76,15 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
       <DrawerMore>
         <dl className="calm-detail-list"><div><dt>المجموع قبل الخصم</dt><dd>{formatCurrency(selected.subtotal, digits)}</dd></div><div><dt>الخصم</dt><dd>{formatCurrency(selected.discountAmount, digits)}</dd></div></dl>
         <h3>البنود</h3>
-        <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>{formatDigits(item.quantity, digits)} × {formatCurrency(item.unitPrice, digits)} · {formatCurrency(item.lineTotal, digits)}</p></li>)}</ul>
+        <div className="record-table-wrap"><table className="record-table" aria-label="بنود الفاتورة">
+          <thead><tr><th scope="col">الصنف</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">الإجمالي</th></tr></thead>
+          <tbody>{selected.items.map((item, i) => <tr key={i}>
+            <td>{itemDescriptionLabel(item.description)}</td>
+            <td className="num">{formatDigits(item.quantity, digits)}</td>
+            <td className="num">{formatCurrency(item.unitPrice, digits)}</td>
+            <td className="num">{formatCurrency(item.lineTotal, digits)}</td>
+          </tr>)}</tbody>
+        </table></div>
         <Link prefetch={false} href={`/admin/sales/${selected.id}`}>سجل الفاتورة والطباعة</Link>
       </DrawerMore>
     </Drawer>}

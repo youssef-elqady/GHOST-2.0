@@ -110,7 +110,16 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
-      {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <ul className="calm-invoice-lines">{entries.map((x) => <li key={x.id}><strong className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</strong><p>{new Date(x.createdAt).toLocaleString('ar-EG')}{x.cashierName ? ` · الكاشير ${x.cashierName}` : ''}{x.note ? ` · ${x.note}` : ''}{x.reason ? ` · السبب: ${x.reason}` : ''}</p></li>)}</ul>)}
+      {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
+        <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
+        <tbody>{entries.map((x) => <tr key={x.id}>
+          <td className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</td>
+          <td className="num">{new Date(x.createdAt).toLocaleString('ar-EG')}</td>
+          <td>{x.cashierName || '—'}</td>
+          <td className="rec-note">{x.note || '—'}</td>
+          <td className="rec-note">{x.reason || '—'}</td>
+        </tr>)}</tbody>
+      </table></div>)}
       <div className="worker-edit">
         <input placeholder="اسم جديد" value={names[w.workerId] ?? ''} onChange={(e) => setNames((d) => ({ ...d, [w.workerId]: e.target.value }))} maxLength={100} aria-label={`اسم جديد لـ ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>

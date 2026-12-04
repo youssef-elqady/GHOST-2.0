@@ -102,7 +102,13 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
         <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{statusAr[selected.status] ?? 'حالة غير معروفة'}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt)}</dd></div>{isAdmin && <div><dt>الإجمالي</dt><dd>{money(selected.total)}</dd></div>}{selected.status === 'Paid' && (selected.debtAmount ?? 0) > 0 && <div data-testid="invoice-debt-line"><dt>عليها دين</dt><dd>{money(selected.debtAmount ?? 0)}</dd></div>}</dl>
         {selected.status === 'Paid' && <Button variant="secondary" disabled={printingId === selected.id} onClick={() => void reprint(selected)}>طباعة نسخة</Button>}
         <DrawerMore>
-          <ul className="calm-invoice-lines">{selected.items.map((item, i) => <li key={i}><strong>{itemDescriptionLabel(item.description)}</strong><p>الكمية: {item.quantity}</p></li>)}</ul>
+          <div className="record-table-wrap"><table className="record-table" aria-label="بنود الفاتورة">
+            <thead><tr><th scope="col">الصنف</th><th scope="col">الكمية</th></tr></thead>
+            <tbody>{selected.items.map((item, i) => <tr key={i}>
+              <td>{itemDescriptionLabel(item.description)}</td>
+              <td className="num">{item.quantity}</td>
+            </tr>)}</tbody>
+          </table></div>
           {isAdmin && selected.status === 'Paid' && !refundable && <p className="subheading" data-testid="refund-not-allowed">{refundBlockedReason}</p>}
           {isAdmin && selected.status === 'Paid' && refundable && <div className="calm-device-fields">
             <label>سبب الاسترداد (إجباري)<input value={reasons[selected.id] ?? ''} onChange={(e) => setReasons((p) => ({ ...p, [selected.id]: e.target.value }))} maxLength={300} aria-label="سبب الاسترداد" /></label>

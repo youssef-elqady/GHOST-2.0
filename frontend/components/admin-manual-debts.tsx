@@ -108,21 +108,25 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
       <label className="modal-note"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> عرض المخفي أيضًا</label>
       <Status loading={list.loading} error={list.error} />
       {rows.length === 0 && !list.loading ? <p className="subheading">لا توجد ديون مسجلة.</p> : (
-        <ul className="calm-invoice-lines">
-          {rows.map((row) => <li key={row.id} data-testid={`md-row-${row.id}`}>
-            <strong>{row.debtorName}</strong>
-            <span>{m(row.remaining)} متبقي من {m(row.amount)}</span>
-            <span>{statusLabel[row.status] ?? row.status}</span>
+        <div className="record-table-wrap"><table className="record-table" aria-label="الديون المسجلة">
+          <thead><tr><th scope="col">الاسم</th><th scope="col">المتبقي</th><th scope="col">الإجمالي</th><th scope="col">الحالة</th><th scope="col">إجراءات</th></tr></thead>
+          <tbody>
+          {rows.map((row) => <tr key={row.id} data-testid={`md-row-${row.id}`}>
+            <td><strong>{row.debtorName}</strong></td>
+            <td className="num">{m(row.remaining)}</td>
+            <td className="num">{m(row.amount)}</td>
+            <td>{statusLabel[row.status] ?? row.status}</td>
+            <td className="rec-actions">
             {row.status === 'Open' && <>
               {settleId === row.id ? (
-                <form onSubmit={(e) => void settle(row, e)} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <form onSubmit={(e) => void settle(row, e)}>
                   <input inputMode="decimal" dir="ltr" placeholder="المبلغ" value={settleAmount} onChange={(e) => { setSettleAmount(e.target.value); settleKey.current = newIdempotencyKey() }} aria-label="مبلغ التحصيل" />
                   <input placeholder="ملاحظة (اختياري)" value={settleNote} onChange={(e) => setSettleNote(e.target.value)} maxLength={300} aria-label="ملاحظة التحصيل" />
                   <Button type="submit" disabled={busy}>تحصيل</Button>
                   <Button type="button" variant="secondary" onClick={() => setSettleId('')}>إلغاء</Button>
                 </form>
               ) : reverseId === row.id ? (
-                <form onSubmit={(e) => void reverse(row, e)} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <form onSubmit={(e) => void reverse(row, e)}>
                   <input placeholder="سبب الإلغاء" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} maxLength={500} aria-label="سبب الإلغاء" />
                   <Button type="submit" disabled={busy || !reverseReason.trim()}>تأكيد الإلغاء</Button>
                   <Button type="button" variant="secondary" onClick={() => setReverseId('')}>رجوع</Button>
@@ -133,8 +137,10 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
                 <Button type="button" variant="secondary" size="sm" onClick={() => void hide(row)}>إخفاء</Button>
               </>}
             </>}
-          </li>)}
-        </ul>
+            </td>
+          </tr>)}
+          </tbody>
+        </table></div>
       )}
     </div>
   </details>

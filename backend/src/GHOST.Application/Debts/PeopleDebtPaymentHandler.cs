@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Common.Result;
 
 namespace GHOST.Application.Debts;
@@ -38,12 +39,14 @@ public sealed class PeopleDebtPaymentHandler
     private readonly IPeopleDebtQueries _people;
     private readonly DebtsHandler _invoices;
     private readonly ManualDebtsHandler _manual;
+    private readonly IAtomicUnitOfWork? _atomic;
 
-    public PeopleDebtPaymentHandler(IPeopleDebtQueries people, DebtsHandler invoices, ManualDebtsHandler manual)
+    public PeopleDebtPaymentHandler(IPeopleDebtQueries people, DebtsHandler invoices, ManualDebtsHandler manual, IAtomicUnitOfWork? atomic = null)
     {
         _people = people;
         _invoices = invoices;
         _manual = manual;
+        _atomic = atomic;
     }
 
     public async Task<Result<PersonDebtPaymentResult>> PayAsync(PayPersonDebtCommand command, CancellationToken cancellationToken = default)
@@ -53,17 +56,16 @@ public sealed class PeopleDebtPaymentHandler
         if (command.Amount <= 0 || decimal.Round(command.Amount, 2) != command.Amount)
             return Result<PersonDebtPaymentResult>.Failure("The amount must be greater than zero with at most two decimal places.");
 
+        // The same tap sent twice is answered before anything is measured against the balance or looked up as an open debt:
+        // after the first tap the remaining has moved (or the person has nothing open at all), and a replay must return the
+        // original outcome, never a stale-balance refusal and never a fresh zero (browser run zz14; review P1-4, P2-5).
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is not null && await _people.HasPaymentWithKeyAsync(SliceKey(key, 0), cancellationToken))
+            return Result<PersonDebtPaymentResult>.Success(await ReplayAsync(command.Key, key, cancellationToken));
+
         var person = (await _people.ListAsync(null, cancellationToken)).FirstOrDefault(p => p.Key == command.Key);
         if (person is null)
             return Result<PersonDebtPaymentResult>.Failure("That person has no open debt.");
-
-        // The same tap sent twice is answered before anything is measured against the balance: after the first tap the
-        // remaining has moved, and a replay must return the original outcome, not a stale-balance refusal (browser run,
-        // zz14: the second tap of one payment came back as an error instead of the replay it is).
-        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
-        if (key is not null && await _people.HasPaymentWithKeyAsync(SliceKey(key, 0), cancellationToken))
-            return Result<PersonDebtPaymentResult>.Success(
-                new PersonDebtPaymentResult(command.Key, 0m, person.Remaining, person.Sources, Replay: true));
 
         if (command.Amount > person.Remaining)
             return Result<PersonDebtPaymentResult>.Failure(
@@ -86,31 +88,13 @@ public sealed class PeopleDebtPaymentHandler
             left -= part;
         }
 
-        var paid = new Dictionary<Guid, decimal>();
-        for (var index = 0; index < plan.Count; index++)
-        {
-            var (source, part) = plan[index];
-            var sourceKey = key is null ? null : SliceKey(key, index);
-
-            if (source.Kind == "Invoice")
-            {
-                var applied = await _invoices.RecordPaymentAsync(
-                    new RecordDebtPaymentCommand(source.Id, part, command.AdminUserId, command.Note, sourceKey), cancellationToken);
-                if (!applied.IsSuccess)
-                    return Result<PersonDebtPaymentResult>.Failure(
-                        $"Stopped at {source.Label}: {applied.Error} What was already paid is recorded against its own source.");
-            }
-            else
-            {
-                var applied = await _manual.SettleAsync(
-                    new SettleManualDebtCommand(source.Id, part, command.AdminUserId, command.Note, sourceKey), cancellationToken);
-                if (!applied.IsSuccess)
-                    return Result<PersonDebtPaymentResult>.Failure(
-                        $"Stopped at {source.Label}: {applied.Error} What was already paid is recorded against its own source.");
-            }
-
-            paid[source.Id] = part;
-        }
+        // Every slice is a normal payment, and the whole person payment is one transaction: if one source refuses, nothing
+        // of the payment stays behind (review P1-4). Before this, the slices that had already been saved stayed saved, and a
+        // retry with the same key then answered "paid 0" while the rest of the money never moved.
+        var outcome = await ApplySlicesAsync(command, plan, key, cancellationToken);
+        if (!outcome.Commit)
+            return Result<PersonDebtPaymentResult>.Failure(outcome.Error!);
+        var paid = outcome.Paid;
 
         var after = person.Sources
             .Select(s => paid.TryGetValue(s.Id, out var part)
@@ -120,6 +104,67 @@ public sealed class PeopleDebtPaymentHandler
 
         return Result<PersonDebtPaymentResult>.Success(new PersonDebtPaymentResult(
             command.Key, command.Amount, person.Remaining - command.Amount, after));
+    }
+
+    private async Task<(bool Commit, Dictionary<Guid, decimal> Paid, string? Error)> ApplySlicesAsync(
+        PayPersonDebtCommand command,
+        IReadOnlyList<(DebtSourceRow Source, decimal Part)> plan,
+        string? key,
+        CancellationToken cancellationToken)
+    {
+        async Task<(bool Commit, (Dictionary<Guid, decimal> Paid, string? Error) Value)> Work(CancellationToken ct)
+        {
+            var applied = new Dictionary<Guid, decimal>();
+            for (var index = 0; index < plan.Count; index++)
+            {
+                var (source, part) = plan[index];
+                var sourceKey = key is null ? null : SliceKey(key, index);
+                string? error = null;
+                if (source.Kind == "Invoice")
+                {
+                    var appliedInvoice = await _invoices.RecordPaymentAsync(
+                        new RecordDebtPaymentCommand(source.Id, part, command.AdminUserId, command.Note, sourceKey), ct);
+                    if (!appliedInvoice.IsSuccess) error = appliedInvoice.Error;
+                }
+                else
+                {
+                    var appliedManual = await _manual.SettleAsync(
+                        new SettleManualDebtCommand(source.Id, part, command.AdminUserId, command.Note, sourceKey), ct);
+                    if (!appliedManual.IsSuccess) error = appliedManual.Error;
+                }
+                if (error is not null)
+                    return (false, (applied, $"Stopped at {source.Label}: {error} Nothing of this payment was recorded."));
+                applied[source.Id] = part;
+            }
+            return (true, (applied, null));
+        }
+
+        if (_atomic is null)
+        {
+            var plain = await Work(cancellationToken);
+            return (plain.Commit, plain.Value.Paid, plain.Value.Error);
+        }
+        var transacted = await _atomic.InTransactionAsync<(Dictionary<Guid, decimal> Paid, string? Error)>(Work, cancellationToken);
+        return (transacted.Commit, transacted.Value.Paid, transacted.Value.Error);
+    }
+
+    /// <summary>
+    /// The original outcome of a payment already recorded under this key: the amount it actually moved, summed from the
+    /// slices it wrote. The person may have nothing open any more (an exact settlement), in which case the balance is zero
+    /// and there is no breakdown to show - but it is still a replay, not a new payment.
+    /// </summary>
+    private async Task<PersonDebtPaymentResult> ReplayAsync(string personKey, string key, CancellationToken cancellationToken)
+    {
+        var paid = 0m;
+        for (var index = 0; index < 64; index++)
+        {
+            var amount = await _people.PaidWithKeyAsync(SliceKey(key, index), cancellationToken);
+            if (amount is null)
+                break;
+            paid += amount.Value;
+        }
+        var person = (await _people.ListAsync(null, cancellationToken)).FirstOrDefault(p => p.Key == personKey);
+        return new PersonDebtPaymentResult(personKey, paid, person?.Remaining ?? 0m, person?.Sources ?? Array.Empty<DebtSourceRow>(), Replay: true);
     }
 
     /// <summary>

@@ -61,7 +61,19 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
         <Button type="submit" disabled={busy || !valid || !shiftId}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السحب'}</Button>
       </form>
       <h3>سحوباتك في هذا الشيفت</h3>
-      {entries.length === 0 ? <p className="subheading">لا توجد سحوبات مسجلة بعد.</p> : <ul className="calm-invoice-lines">{entries.map((x) => <li key={x.id}><strong>{x.workerName} · {money(x.amount)}</strong><p>{time(x.createdAt)}{x.note ? ` · ${x.note}` : ''}</p></li>)}</ul>}
+      {entries.length === 0 ? <p className="subheading">لا توجد سحوبات مسجلة بعد.</p> : (
+        <div className="record-table-wrap">
+          <table className="record-table" aria-label="سحوباتك في هذا الشيفت">
+            <thead><tr><th scope="col">الشخص</th><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">ملاحظة</th></tr></thead>
+            <tbody>{entries.map((x) => <tr key={x.id}>
+              <td>{x.workerName}</td>
+              <td className="num">{money(x.amount)}</td>
+              <td className="num">{time(x.createdAt)}</td>
+              <td className="rec-note">{x.note || '—'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

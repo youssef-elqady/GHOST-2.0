@@ -185,13 +185,63 @@ public sealed class WorkerAttendanceTests
     }
 
     [Fact]
-    public async Task A_rate_cannot_start_on_a_date_that_already_has_one()
+    public async Task A_day_rate_typed_today_is_corrected_the_same_day_instead_of_being_stuck_wrong()
     {
+        // Review P1-3. A mistyped rate (700 instead of 70) used to be uncorrectable for the day it was entered: the only
+        // way out was a later rate, so the wrong number stayed on today forever. Now the same date corrects it.
         var (handler, _, _, _, worker) = Build();
+        var today = AttendanceHandler.CalendarDay(GhostNow(Day1)).ToString("yyyy-MM-dd");
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 700m, today, Admin)).IsSuccess);
+
+        var fixedUp = await handler.SetDayRateAsync(worker.Id, 70m, today, Admin);
+
+        Assert.True(fixedUp.IsSuccess, fixedUp.Error);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+        Assert.Equal(70m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+    }
+
+    [Fact]
+    public async Task A_day_rate_already_settled_on_a_past_day_is_never_rewritten()
+    {
+        // The other half of P1-3: correcting today is allowed, rewriting a day that was already paid at its rate is not.
+        var (handler, _, _, _, worker) = Build();
+        var past = AttendanceHandler.CalendarDay(GhostNow(Day1)).AddDays(-3).ToString("yyyy-MM-dd");
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, past, Admin)).IsSuccess);
+
+        var rewrite = await handler.SetDayRateAsync(worker.Id, 900m, past, Admin);
+
+        Assert.False(rewrite.IsSuccess);
+        Assert.Contains("history is never rewritten", rewrite.Error);
+    }
+
+    [Fact]
+    public async Task A_stale_open_business_day_does_not_take_todays_answer()
+    {
+        // Review P1-1. A shift left open overnight (nobody closed it) used to keep sending every later answer to that old
+        // business day, silently overwriting an answer that was already there. Today's answer belongs to today.
+        var (handler, attendance, _, days, worker) = Build();
         Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
-        var again = await handler.SetDayRateAsync(worker.Id, 90m, Day1.ToString("yyyy-MM-dd"), Admin);
-        Assert.False(again.IsSuccess);
-        Assert.Contains("already starts on that date", again.Error);
+        var nextDay = Day1.AddDays(1); // the open business day is still Day1, and it is now noon the next day
+
+        var answer = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(nextDay));
+
+        Assert.True(answer.IsSuccess, answer.Error);
+        Assert.Equal(nextDay, attendance.Rows.Single().Day);
+        Assert.Equal(nextDay, (await handler.CurrentDayAsync(GhostNow(nextDay))));
+    }
+
+    [Fact]
+    public async Task A_shift_running_past_midnight_keeps_its_evening_day_before_the_morning_cutoff()
+    {
+        // The overnight case still works: at 2am the answer belongs to the evening that opened the shift.
+        var (handler, attendance, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        var afterMidnight = new DateTimeOffset(Day1.AddDays(1).ToDateTime(new TimeOnly(2, 0)), TimeSpan.FromHours(2));
+
+        var answer = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, afterMidnight);
+
+        Assert.True(answer.IsSuccess, answer.Error);
+        Assert.Equal(Day1, attendance.Rows.Single().Day);
     }
 
     [Fact]

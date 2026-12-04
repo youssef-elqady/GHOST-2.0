@@ -33,22 +33,17 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
             .Select(c => new { c.Id, c.Name })
             .ToListAsync(cancellationToken);
         var customerNames = allCustomers.ToDictionary(c => c.Id, c => c.Name);
-        var customerIdByName = allCustomers
-            .Where(c => !string.IsNullOrWhiteSpace(c.Name))
-            .GroupBy(c => NameNormalizer.Fold(c.Name))
-            .Where(g => g.Count() == 1)
-            .ToDictionary(g => g.Key, g => g.First().Id);
 
+        // Owner, 4 Dec 2026 04:50: a typed name never attaches to a customer record. Only a customer picked from the list
+        // groups under that person; a free-typed name is its own entry, grouped only with typed entries of the same folded
+        // name. Name matching here used to attach a typed debt to a customer silently, which is exactly what he ruled out.
         string KeyOf(Guid? customerId, Guid? workerId, string? name)
         {
             if (customerId is { } cid)
                 return $"customer:{cid}";
             if (workerId is { } wid)
                 return $"worker:{wid}";
-            var folded = NameNormalizer.Fold(name ?? string.Empty);
-            if (!string.IsNullOrEmpty(folded) && customerIdByName.TryGetValue(folded, out var matched))
-                return $"customer:{matched}";
-            return $"name:{folded}";
+            return $"name:{NameNormalizer.Fold(name ?? string.Empty)}";
         }
 
         foreach (var d in invoiceDebts)
@@ -99,5 +94,15 @@ public sealed class PeopleDebtQueries : IPeopleDebtQueries
 
         return await _db.Set<DebtPayment>().AsNoTracking().AnyAsync(p => p.IdempotencyKey == key, cancellationToken)
             || await _db.Set<ManualDebtSettlement>().AsNoTracking().AnyAsync(s => s.IdempotencyKey == key, cancellationToken);
+    }
+
+    public async Task<decimal?> PaidWithKeyAsync(string key, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return null;
+        var onInvoice = await _db.Set<DebtPayment>().AsNoTracking().Where(p => p.IdempotencyKey == key).Select(p => (decimal?)p.Amount).FirstOrDefaultAsync(cancellationToken);
+        if (onInvoice is not null)
+            return onInvoice;
+        return await _db.Set<ManualDebtSettlement>().AsNoTracking().Where(s => s.IdempotencyKey == key).Select(s => (decimal?)s.Amount).FirstOrDefaultAsync(cancellationToken);
     }
 }

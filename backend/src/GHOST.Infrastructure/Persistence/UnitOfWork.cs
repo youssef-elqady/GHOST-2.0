@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.Infrastructure.Persistence;
 
-public sealed class UnitOfWork : IUnitOfWork
+public sealed class UnitOfWork : IUnitOfWork, IAtomicUnitOfWork
 {
     private readonly GHOSTDbContext _dbContext;
 
@@ -33,6 +33,27 @@ public sealed class UnitOfWork : IUnitOfWork
                 "This operation conflicts with an existing record. Refresh the data and try again.",
                 exception);
         }
+    }
+
+    /// <summary>
+    /// Runs the work inside one transaction when the provider is a real database, and commits only when the work says so.
+    /// The in-memory provider has no transactions, so it runs the work as it is; every test that needs the rollback proof
+    /// runs on SQL Server.
+    /// </summary>
+    public async Task<(bool Commit, T Value)> InTransactionAsync<T>(
+        Func<CancellationToken, Task<(bool Commit, T Value)>> work,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_dbContext.Database.IsRelational())
+            return await work(cancellationToken);
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var (commit, value) = await work(cancellationToken);
+        if (commit)
+            await transaction.CommitAsync(cancellationToken);
+        else
+            await transaction.RollbackAsync(cancellationToken);
+        return (commit, value);
     }
 
     private static bool IsUniqueConstraintViolation(Exception exception)
