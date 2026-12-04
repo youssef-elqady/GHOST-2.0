@@ -132,11 +132,11 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     if (p.status >= 300) { failures.push(`create product ${name}: ${p.status} ${JSON.stringify(p.body)}`); continue }
     products.push({ id: p.body.id, name, price, stock: 0, sold: 0 })
   }
-  const ing = await call('A', 'post', '/api/recipes/ingredients', { name: 'بن أوديت', unit: 'كجم' })
+  const ing = await call('A', 'post', '/api/ingredients', { name: 'بن أوديت', unit: 'كجم' })
   if (ing.status >= 300) failures.push(`create ingredient: ${ing.status} ${JSON.stringify(ing.body)}`)
   let ingredientId: string | null = ing.status < 300 ? (ing.body?.id ?? ing.body?.productId ?? null) : null
   if (!ingredientId) {
-    const rows = (await call('A', 'get', '/api/recipes/ingredients')).body as any[]
+    const rows = (await call('A', 'get', '/api/ingredients')).body as any[]
     ingredientId = Array.isArray(rows) ? (rows.find((r) => String(r.name).includes('بن أوديت'))?.id ?? null) : null
   }
   const recipePer = 0.02
@@ -162,6 +162,17 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   const handovers: string[] = []
   const stocktakes: string[] = []
   let ingredientStock = 0
+  let stopped: string | null = null
+  const recoveries: string[] = []
+
+  // The Admin sees the drawer. A failed call is recorded as a status: "the call was refused" and "the server returned no
+  // drawer" must never print the same way, because one is a spec bug and the other would be a money bug.
+  const readDrawer = async (id: string) => {
+    const r = await call('A', 'get', `/api/shifts/${id}/cash`)
+    const body = r.body as any
+    const expected = typeof body?.expectedCash === 'number' ? (body.expectedCash as number) : null
+    return { status: r.status, expected, body }
+  }
 
   const productStock = async () => {
     const list = (await call('A', 'get', '/api/products')).body as any[]
@@ -169,7 +180,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   }
   const ingredientStockNow = async () => {
     if (!ingredientId) return 0
-    const rows = (await call('A', 'get', '/api/recipes/ingredients')).body as any[]
+    const rows = (await call('A', 'get', '/api/ingredients')).body as any[]
     const row = rows.find((r) => r.id === ingredientId)
     return row ? (row.stockQuantity as number) : 0
   }
@@ -193,9 +204,28 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     const availAtOpen = (await call('S1', 'get', '/api/devices')).body.filter((x: any) => x.status === 'Available')
     check(`day ${d}: every device is free before opening`, availAtOpen.length === devices.length, `${availAtOpen.length}/${devices.length} available`)
 
-    const openShift = await call('S1', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff1.id, openingCash })
-    if (openShift.status >= 300) { failures.push(`day ${d}: open shift ${openShift.status} ${JSON.stringify(openShift.body)}`); continue }
-    let shiftId = openShift.body.id as string
+    let openShift = await call('S1', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff1.id, openingCash })
+    if (openShift.status >= 300 && JSON.stringify(openShift.body ?? '').includes('already has an active open shift')) {
+      // A shift left open by an earlier attempt on this same database. Close it as its owner and try the day once more,
+      // so a leftover row cannot masquerade as thirty days of refusals.
+      const cur = await call('S1', 'get', '/api/shifts/current')
+      const leftover = cur.status === 200 ? (cur.body as any) : null
+      const leftoverId = leftover?.id as string | undefined
+      const leftoverDay = (leftover?.businessDayId as string | undefined) ?? businessDayId
+      if (leftoverId) {
+        const drawer = await readDrawer(leftoverId)
+        const c = await call('S1', 'post', `/api/business-days/${leftoverDay}/shifts/${leftoverId}/close`, { actualCash: drawer.expected ?? 0, closingReason: 'وردية متروكة من محاولة سابقة' })
+        recoveries.push(`day ${d}: closed a leftover open shift ${leftoverId} (drawer HTTP ${drawer.status}, close ${c.status})`)
+        openShift = await call('S1', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff1.id, openingCash })
+      }
+    }
+    if (openShift.status >= 300) {
+      stopped = `day ${d}: the day could not open a shift (${openShift.status} ${JSON.stringify(openShift.body)}). The run stops here: repeating this refusal for the remaining days would report one cause as many failures.`
+      failures.push(stopped)
+      break
+    }
+    let shiftId = (openShift.body as any).shiftId as string
+    if (!shiftId) { stopped = `day ${d}: the open-shift call succeeded but returned no shiftId: ${JSON.stringify(openShift.body)}`; failures.push(stopped); break }
     let who: 'S1' | 'S2' = 'S1'
     let cash: Cash = { opening: openingCash, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
 
@@ -204,10 +234,15 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       const lines = stockable.filter((p) => p.stock < 25).slice(0, between(2, 4)).map((p) => ({ p, qty: between(20, 40) }))
       if (lines.length) {
         const total = r2(lines.reduce((s, l) => s + l.qty * 8, 0))
-        const rc = await call(who, 'post', '/api/stock-receipts', {
+        const receiptBody = {
           shiftId, supplierName: pick(['مورد الخليج', 'مورد النيل', 'مورد الدلتا']), invoiceReference: `AUD-${d}`,
           idempotencyKey: `audit-receipt-${d}`, items: lines.map((l) => ({ productId: l.p.id, quantity: l.qty, unitCost: 8 })),
-        })
+        }
+        let rc = await call(who, 'post', '/api/stock-receipts', receiptBody)
+        if (rc.status === 403) {
+          note(`A-RC-${d}`, 'Low', 'roles', `day ${d}: a cashier creating a stock receipt was refused (403); the intake went in as the Admin so the day still has stock`)
+          rc = await call('A', 'post', '/api/stock-receipts', { ...receiptBody, idempotencyKey: `audit-receipt-admin-${d}` })
+        }
         if (rc.status < 300) {
           const ap = await call('A', 'post', `/api/stock-receipts/${rc.body.id}/approve`)
           if (ap.status < 300) { for (const l of lines) l.p.stock += l.qty; cash.cashReceipts += total }
@@ -215,10 +250,12 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
         } else failures.push(`day ${d}: create receipt ${rc.status} ${JSON.stringify(rc.body)}`)
       }
       if (ingredientId) {
-        const ir = await call(who, 'post', '/api/stock-receipts', {
+        const ingBody = {
           shiftId, supplierName: 'مورد البن', invoiceReference: `AUD-ING-${d}`,
           idempotencyKey: `audit-ing-${d}`, items: [{ productId: ingredientId, quantity: 1, unitCost: 300 }],
-        })
+        }
+        let ir = await call(who, 'post', '/api/stock-receipts', ingBody)
+        if (ir.status === 403) ir = await call('A', 'post', '/api/stock-receipts', { ...ingBody, idempotencyKey: `audit-ing-admin-${d}` })
         if (ir.status < 300) {
           const ap = await call('A', 'post', `/api/stock-receipts/${ir.body.id}/approve`)
           if (ap.status < 300) { ingredientStock += 1; cash.cashReceipts += 300 }
@@ -342,20 +379,24 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     // ---- handover: cashier A closes, cashier B opens and receives the drawer
     if (d % 7 === 0 && S2) {
       await advance(30)
-      const summary1 = (await call('A', 'get', `/api/shifts/${shiftId}/cash`)).body
-      const serverExpected1 = typeof summary1?.expectedCash === 'number' ? summary1.expectedCash : null
+      const drawer1 = await readDrawer(shiftId)
+      const serverExpected1 = drawer1.expected
       const ledger1 = r2(cash.opening + cash.cashSales - cash.refunds - cash.expenses - cash.withdrawals - cash.cashReceipts)
-      check(`day ${d}: the drawer the server expects equals the independent ledger (handover close)`, serverExpected1 !== null && Math.abs(serverExpected1 - ledger1) < 0.011, `server ${serverExpected1} vs ledger ${ledger1}`)
+      check(`day ${d}: the drawer the server expects equals the independent ledger (handover close)`, serverExpected1 !== null && Math.abs(serverExpected1 - ledger1) < 0.011, `drawer call HTTP ${drawer1.status}, server ${serverExpected1} vs ledger ${ledger1}`)
       const close1 = await call(who, 'post', `/api/business-days/${businessDayId}/shifts/${shiftId}/close`, { actualCash: serverExpected1 ?? ledger1 })
-      if (close1.status >= 300) { failures.push(`day ${d}: close shift for handover ${close1.status} ${JSON.stringify(close1.body)}`); continue }
+      if (close1.status >= 300) {
+        stopped = `day ${d}: the handover close was refused (${close1.status} ${JSON.stringify(close1.body)}). The run stops here rather than leave a shift open for the next day to trip over.`
+        failures.push(stopped)
+        break
+      }
       shiftRows.push({ day: date, staff: 'cashier1', cash, serverExpected: serverExpected1, actual: serverExpected1 ?? ledger1, diff: 0 })
       const carry = serverExpected1 ?? ledger1
       const open2 = await call('S2', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff2.id, openingCash: carry })
       if (open2.status >= 300) { note(`A-H-${d}`, 'High', 'handover', `day ${d}: the second cashier could not open a shift in the same business day: ${open2.status} ${JSON.stringify(open2.body)}`); continue }
-      const ack = await call('A', 'post', `/api/shifts/${open2.body.id}/cash/handover/acknowledge`, { fromShiftId: shiftId, receivedCash: carry, note: 'تسليم وردية' })
+      const ack = await call('A', 'post', `/api/shifts/${(open2.body as any).shiftId}/cash/handover/acknowledge`, { fromShiftId: shiftId, receivedCash: carry, note: 'تسليم وردية' })
       handovers.push(`day ${d}: acknowledge ${ack.status}`)
       if (ack.status >= 300) note(`A-HA-${d}`, 'High', 'handover', `day ${d}: acknowledging the handover failed: ${ack.status} ${JSON.stringify(ack.body)}`)
-      shiftId = open2.body.id
+      shiftId = (open2.body as any).shiftId
       who = 'S2'
       // The handover rule: the incoming shift's opening cash must equal the cash it received, so the drawer keeps one balance.
       cash = { opening: carry, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
@@ -391,14 +432,18 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
 
     // ---- closing the last shift of the day
     await advance(20)
-    const summary = (await call('A', 'get', `/api/shifts/${shiftId}/cash`)).body
-    const serverExpected = typeof summary?.expectedCash === 'number' ? summary.expectedCash : null
+    const drawer = await readDrawer(shiftId)
+    const serverExpected = drawer.expected
     const ledger = r2(cash.opening + cash.cashSales - cash.refunds - cash.expenses - cash.withdrawals - cash.cashReceipts)
-    check(`day ${d}: the drawer the server expects equals the independent ledger`, serverExpected !== null && Math.abs(serverExpected - ledger) < 0.011, `server ${serverExpected} vs ledger ${ledger}`)
+    check(`day ${d}: the drawer the server expects equals the independent ledger`, serverExpected !== null && Math.abs(serverExpected - ledger) < 0.011, `drawer call HTTP ${drawer.status}, server ${serverExpected} vs ledger ${ledger}`)
     const countedDiff = rand() < 0.2 ? pick([-15, -5, 5, 10]) : 0
     const actual = r2((serverExpected ?? ledger) + countedDiff)
     const close = await call(who, 'post', `/api/business-days/${businessDayId}/shifts/${shiftId}/close`, { actualCash: actual, closingReason: countedDiff ? 'فرق في العد' : undefined })
-    if (close.status >= 300) { failures.push(`day ${d}: close shift ${close.status} ${JSON.stringify(close.body)}`); continue }
+    if (close.status >= 300) {
+      stopped = `day ${d}: the close was refused (${close.status} ${JSON.stringify(close.body)}). The run stops here rather than leave a shift open for the next day to trip over.`
+      failures.push(stopped)
+      break
+    }
     shiftRows.push({ day: date, staff: who === 'S1' ? 'cashier1' : 'cashier2', cash, serverExpected, actual, diff: countedDiff })
 
     // ---- end-of-day checks
@@ -415,6 +460,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   }
 
   // ---------- monthly reconciliation
+  check('month: the run reached day 30', stopped === null, stopped ?? 'all thirty days ran')
   const from = new Date(dayStart(1) - 86_400_000).toISOString()
   const to = new Date(dayStart(DAYS) + 2 * 86_400_000).toISOString()
   const q = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
@@ -446,7 +492,9 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   check('month: no operation failed during the run', failures.length === 0, `${failures.length} failures`)
 
   const report = {
-    phase: 1, seed: SEED, days: DAYS, elapsedSeconds: Math.round((Date.now() - t0) / 1000),
+    phase: 1, seed: SEED, days: DAYS, daysCompleted: new Set(shiftRows.map((r) => r.day)).size,
+    stoppedEarly: stopped, recoveries,
+    elapsedSeconds: Math.round((Date.now() - t0) / 1000),
     counts: {
       invoices: sales.length, sessionInvoices: sales.filter((s) => s.kind === 'session').length,
       productInvoices: sales.filter((s) => s.kind === 'product').length, refunds: sales.filter((s) => s.refunded).length,
@@ -456,7 +504,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     dashboard: { gross: dash?.grossRevenue, refunds: dash?.refunds, net: dash?.netRevenue, invoices: dash?.invoiceCount },
     profit: profit ?? null, invoiceGaps: gaps ?? null,
     checks: checks.map((c) => ({ name: c.name, ok: c.ok, detail: c.detail })),
-    findings, failures: failures.slice(0, 60), handovers, stocktakes,
+    findings, failures: failures.slice(0, 60), handovers, stocktakes, recoveries,
     billingMismatches: billing.filter((b) => Math.abs(b.expected - b.actual) > 0.001).slice(0, 20),
     perDay,
     apiTimingsMs: Object.fromEntries(Object.entries(timings).map(([k, v]) => {

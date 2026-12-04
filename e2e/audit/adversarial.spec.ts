@@ -71,7 +71,10 @@ test('adversarial phase', async ({ playwright }) => {
   const businessDayId = day.body.businessDayId
   const shiftRes = await call('S', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: me.id, openingCash: 1000 })
   if (shiftRes.status >= 300) throw new Error(`open shift: ${shiftRes.status} ${JSON.stringify(shiftRes.body)}`)
-  const shiftId = shiftRes.body.id as string
+  // The open-shift route answers { shiftId }. Reading .id here is what made every shift-scoped call answer 403 in the
+  // first Phase 1 run: an undefined shift id fails the ownership check before the handler is ever reached.
+  const shiftId = shiftRes.body.shiftId as string
+  if (!shiftId) throw new Error(`open shift returned no shiftId: ${JSON.stringify(shiftRes.body)}`)
 
   // stock in
   const rc = await call('S', 'post', '/api/stock-receipts', { shiftId, supplierName: 'مورد اختبار', invoiceReference: 'ADV-1', idempotencyKey: 'adv-receipt-1', items: [{ productId: cheap, quantity: 10, unitCost: 3 }, { productId: scarce, quantity: 1, unitCost: 10 }, { productId: big, quantity: 5, unitCost: 12 }] })
