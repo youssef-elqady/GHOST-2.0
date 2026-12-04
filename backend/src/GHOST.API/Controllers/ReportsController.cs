@@ -37,7 +37,7 @@ public sealed class ReportsController : ControllerBase
         return Ok(await _queries.GetDashboardAsync(start, end, cancellationToken));
     }
 
-    /// <summary>Revenue per local calendar day. Without utcOffsetMinutes the day follows the real Cairo clock (UTC+2 winter, UTC+3 summer).</summary>
+    /// <summary>Revenue per venue business day: a sale belongs to the day its shift opened in, so a sale at 00:30 during a shift opened at 20:00 is that day's. Without utcOffsetMinutes the fallback day follows the real Cairo clock (UTC+2 winter, UTC+3 summer).</summary>
     [HttpGet("daily")]
     public async Task<IActionResult> Daily(
         [FromQuery] DateTimeOffset? from,

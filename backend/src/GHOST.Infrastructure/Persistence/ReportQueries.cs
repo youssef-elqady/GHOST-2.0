@@ -430,17 +430,36 @@ public sealed class ReportQueries : IReportQueries
             {
                 PaidAt = s.PaidAt!.Value,
                 s.Total,
+                s.ShiftId,
                 Gaming = s.Items.Where(i => i.ItemType == SaleItemType.Gaming).Sum(i => (decimal?)i.LineTotal) ?? 0m,
                 Products = s.Items.Where(i => i.ItemType == SaleItemType.Product).Sum(i => (decimal?)i.LineTotal) ?? 0m
             })
             .ToListAsync(cancellationToken);
 
-        // Group in memory by the local calendar day so the series matches the shop's clock.
+        // Group by the business day the sale's shift belongs to, so a drink sold at 00:30 in a shift that opened at
+        // 20:00 counts on the day the shift opened in - the same day collections, reconciliation and the shift's own
+        // totals use. A sale whose shift carries no business day falls back to the shop's calendar day.
+        var businessDates = await BusinessDateByShiftAsync(rows.Select(r => r.ShiftId), cancellationToken);
         return rows
-            .GroupBy(r => zone is not null ? GHOST.Application.Reports.ReportDays.LocalDay(r.PaidAt, zone) : DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
+            .GroupBy(r => businessDates.TryGetValue(r.ShiftId, out var businessDate)
+                ? businessDate
+                : zone is not null ? GHOST.Application.Reports.ReportDays.LocalDay(r.PaidAt, zone) : DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
             .OrderBy(g => g.Key)
             .Select(g => new DailyRow(g.Key, g.Count(), g.Sum(r => r.Total), g.Sum(r => r.Gaming), g.Sum(r => r.Products)))
             .ToList();
+    }
+
+    /// <summary>The business date behind each of these shifts. A shift whose business day row is gone is simply absent.</summary>
+    private async Task<Dictionary<Guid, DateOnly>> BusinessDateByShiftAsync(IEnumerable<Guid> shiftIds, CancellationToken cancellationToken)
+    {
+        var ids = shiftIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, DateOnly>();
+
+        return await _db.Shifts.AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .Join(_db.BusinessDays.AsNoTracking(), s => s.BusinessDayId, b => b.Id, (s, b) => new { s.Id, b.BusinessDate })
+            .ToDictionaryAsync(x => x.Id, x => x.BusinessDate, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ShiftReportRow>> GetShiftReportAsync(
