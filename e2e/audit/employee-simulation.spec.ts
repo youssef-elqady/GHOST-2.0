@@ -273,9 +273,12 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     const screenAmount = typeof (openingScreen.body as any)?.amount === 'number' ? ((openingScreen.body as any).amount as number) : null
     if (screenAmount === null)
       note(`A-EO-${d}`, 'Low', 'cash', `day ${d}: the expected-opening screen returned no amount (HTTP ${openingScreen.status}, body ${JSON.stringify(openingScreen.body)}) while the previous close left ${ledgerCarry}`)
-    else
+    else if (d > 1)
       check(`day ${d}: the opening screen shows what the previous close left`, Math.abs(screenAmount - ledgerCarry) < 0.011, `screen ${screenAmount} vs previous close ${ledgerCarry}`)
-    let openingCash = ledgerCarry
+    // Day 1 has no previous close inside this run, and the drawer can already hold money the register knows about (a
+    // seeded opening, or cash left before the audit started). Start the independent ledger from the screen's own amount
+    // so both sides begin on the same number instead of the harness assuming zero and then disagreeing all day.
+    let openingCash = d === 1 && screenAmount !== null ? screenAmount : ledgerCarry
     const availAtOpen = (await call('S1', 'get', '/api/devices')).body.filter((x: any) => x.status === 'Available')
     check(`day ${d}: every device is free before opening`, availAtOpen.length === devices.length, `${availAtOpen.length}/${devices.length} available`)
 
@@ -469,12 +472,14 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       for (const l of lines) { l.p.sold += l.qty; if (l.p.recipePer) ingredientStock = r2(ingredientStock - l.p.recipePer * l.qty); else l.p.stock -= l.qty }
 
       if (rand() < 0.08) {
-        const rf = await call(who, 'post', `/api/sales/${ck.body.id}/refund`, { reason: 'غلط في الطلب', returnToStock: true })
+        // The invoice's own creator refunds it, not whoever is holding the till: a discounted sale is written by the
+        // Admin, and the product refuses a refund from anyone else ("You can refund only your own invoices").
+        const rf = await call(pct ? 'A' : who, 'post', `/api/sales/${ck.body.id}/refund`, { reason: 'غلط في الطلب', returnToStock: true })
         if (rf.status < 300) {
           sales[sales.length - 1].refunded = true; perDay[date].refunds += total; cash.refunds += total
           // A refund returns packaged goods to stock. A made drink is not a stock item: nothing comes back for it.
           for (const l of lines) if (!l.p.recipePer) l.p.stock += l.qty
-        } else note(`A-SR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: the cashier's own quick refund was refused: ${rf.status} ${JSON.stringify(rf.body)}`)
+        } else note(`A-SR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: the invoice's own creator could not refund it: ${rf.status} ${JSON.stringify(rf.body)}`)
       } else if (rand() < 0.06) {
         const back = rand() < 0.5
         // Two minutes: inside his five-minute rule. The window itself is tested once a month below.
@@ -555,14 +560,28 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       const st = await call('A', 'post', '/api/stocktakes')
       if (st.status < 300) {
         const id = st.body.id ?? st.body.stocktakeId
-        const current = await productStock()
-        const counts = stockable.map((p) => ({ productId: p.id, quantity: Math.max(0, (current[p.id] ?? 0) - (p === stockable[0] ? 1 : 0)) }))
+        // Count every line the server put on the sheet, not a list the harness invented: a line the sheet asks for and
+        // the harness skips stays uncounted and blocks the approval. On a blind sheet the system quantity is hidden, so
+        // the register's own stock stands in for it.
+        const sheet = await call('A', 'get', `/api/stocktakes/${id}`)
+        const items = (((sheet.body as any)?.items ?? []) as any[])
+        const register = await productStock()
+        const counts = items.map((i) => ({
+          productId: i.productId as string,
+          quantity: Math.max(0, Number(i.systemQuantity ?? register[i.productId] ?? 0) - (i.productId === stockable[0]?.id ? 1 : 0)),
+        }))
         const c1 = await call(who, 'put', `/api/stocktakes/${id}/counts`, { counts })
         const sub = await call(who, 'post', `/api/stocktakes/${id}/submit`)
         const ap = await call('A', 'post', `/api/stocktakes/${id}/approve`, { note: 'جرد أوديت' })
-        stocktakes.push(`day ${d}: counts ${c1.status}, submit ${sub.status}, approve ${ap.status}`)
-        if (ap.status < 300) stockable[0].stock = Math.max(0, stockable[0].stock - 1)
-        else note(`A-ST-${d}`, 'High', 'inventory', `day ${d}: stocktake could not be approved: ${ap.status} ${JSON.stringify(ap.body)}`)
+        stocktakes.push(`day ${d}: ${counts.length} lines, counts ${c1.status}, submit ${sub.status}, approve ${ap.status}`)
+        if (ap.status < 300) {
+          if (stockable[0]) stockable[0].stock = Math.max(0, stockable[0].stock - 1)
+        } else {
+          note(`A-ST-${d}`, 'High', 'inventory', `day ${d}: stocktake could not be approved: ${ap.status} ${JSON.stringify(ap.body)}`)
+          // A sheet left behind blocks every later one. Clear it here so one bad stocktake cannot cost days 20 and 30.
+          const rj = await call('A', 'post', `/api/stocktakes/${id}/reject`, { reason: 'جرد أوديت لم يكتمل' })
+          if (rj.status >= 300) note(`A-STR-${d}`, 'High', 'inventory', `day ${d}: the unapproved stocktake could not be rejected either: ${rj.status} ${JSON.stringify(rj.body)}`)
+        }
       } else note(`A-STS-${d}`, 'High', 'inventory', `day ${d}: a stocktake could not be started: ${st.status} ${JSON.stringify(st.body)}`)
     }
 

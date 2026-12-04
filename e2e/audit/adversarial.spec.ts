@@ -124,7 +124,11 @@ test('adversarial phase', async ({ playwright }) => {
   const me = users.find((u: any) => u.userName === 'e2e_staff')
   const day = await call('A', 'post', '/api/business-days/ensure-open')
   const businessDayId = day.body.businessDayId
-  const shiftRes = await call('S', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: me.id, openingCash: 1000 })
+  // The drawer carries from the previous shift, so the shift opens with what the register says it holds. A literal here
+  // is what stopped this phase on "The drawer holds 7949.00 from the previous shift. Open with that amount."
+  const openingScreen = await call('A', 'get', '/api/shifts/expected-opening')
+  const openingCash = typeof (openingScreen.body as any)?.amount === 'number' ? ((openingScreen.body as any).amount as number) : 0
+  const shiftRes = await call('S', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: me.id, openingCash })
   if (shiftRes.status >= 300) throw new Error(`open shift: ${shiftRes.status} ${JSON.stringify(shiftRes.body)}`)
   // The open-shift route answers { shiftId }. Reading .id here is what made every shift-scoped call answer 403 in the
   // first Phase 1 run: an undefined shift id fails the ownership check before the handler is ever reached.
