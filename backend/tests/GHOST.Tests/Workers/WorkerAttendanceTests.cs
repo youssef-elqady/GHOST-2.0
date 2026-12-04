@@ -1,0 +1,234 @@
+using GHOST.Application.Abstractions.Auditing;
+using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Workers;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
+
+namespace GHOST.Tests.Workers;
+
+/// <summary>
+/// Attendance on a fixed day rate (owner, 4 Dec 2026): Mahmoud Sabry's day is 70 EGP. حاضر counts that day at the rate in
+/// force on that day and goes into his money; مجاش is recorded, adds nothing and deducts nothing; a day nobody answered
+/// adds nothing either. A new rate never rewrites a day already earned, and the card only exists on a day a shift is open.
+/// </summary>
+public sealed class WorkerAttendanceTests
+{
+    private static readonly Guid Admin = Guid.NewGuid();
+    private static readonly Guid Cashier = Guid.NewGuid();
+    private static readonly DateOnly Day1 = new(2026, 12, 4);
+
+    private sealed class Attendance : IAttendanceStore
+    {
+        public List<WorkerDayRate> Rates { get; } = new();
+        public List<WorkerAttendance> Rows { get; } = new();
+        public Task<IReadOnlyList<WorkerDayRate>> DayRatesAsync(DateOnly upTo, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<WorkerDayRate>>(Rates.Where(r => r.EffectiveFrom <= upTo).ToList());
+        public Task<WorkerDayRate?> GetDayRateStartingAsync(Guid workerId, DateOnly from, CancellationToken ct = default)
+            => Task.FromResult(Rates.FirstOrDefault(r => r.WorkerId == workerId && r.EffectiveFrom == from));
+        public Task AddDayRateAsync(WorkerDayRate rate, CancellationToken ct = default) { Rates.Add(rate); return Task.CompletedTask; }
+        public Task<IReadOnlyList<WorkerAttendance>> AttendanceAsync(DateOnly from, DateOnly toExclusive, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<WorkerAttendance>>(Rows.Where(a => a.Day >= from && a.Day < toExclusive).ToList());
+        public Task<WorkerAttendance?> GetAttendanceAsync(Guid workerId, DateOnly day, CancellationToken ct = default)
+            => Task.FromResult(Rows.FirstOrDefault(a => a.WorkerId == workerId && a.Day == day));
+        public Task AddAttendanceAsync(WorkerAttendance row, CancellationToken ct = default) { Rows.Add(row); return Task.CompletedTask; }
+    }
+
+    private sealed class Store : IWorkerStore
+    {
+        public List<Worker> Workers { get; } = new();
+        public List<WorkerWithdrawal> Withdrawals { get; } = new();
+        public Task<IReadOnlyList<Worker>> ListActiveAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Worker>>(Workers.Where(w => w.IsActive).ToList());
+        public Task<Worker?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Workers.FirstOrDefault(w => w.Id == id));
+        public Task<Worker?> FindByNormalizedNameAsync(string n, CancellationToken ct = default) => Task.FromResult(Workers.FirstOrDefault(w => w.NormalizedName == n));
+        public Task AddAsync(Worker w, CancellationToken ct = default) { Workers.Add(w); return Task.CompletedTask; }
+        public Task<bool> UserExistsAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(true);
+        public Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<WorkerWithdrawalRowDto>> ListForWorkerAsync(Guid a, DateTimeOffset b, DateTimeOffset c, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWithdrawal?> GetWithdrawalByKeyAsync(Guid u, string k, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWithdrawal?> GetWithdrawalAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> IsReversedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddWithdrawalAsync(WorkerWithdrawal w, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid a, Guid b, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWage?> GetWageInForceAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerWage?>(null);
+        public Task<WorkerWage?> GetWageStartingAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerWage?>(null);
+        public Task AddWageAsync(WorkerWage w, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerMonthDays?> GetDaysAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerMonthDays?>(null);
+        public Task AddDaysAsync(WorkerMonthDays d, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(Withdrawals.Where(x => x.CreatedAt >= a && x.CreatedAt < b).GroupBy(x => x.WorkerId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount)));
+        public Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly m, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
+        public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
+    }
+
+    private sealed class Days : IBusinessDayRepository
+    {
+        public BusinessDay? Open { get; set; }
+        public Task<BusinessDay?> GetForShiftOpeningAsync(Guid id, CancellationToken ct = default) => Task.FromResult<BusinessDay?>(null);
+        public Task<BusinessDay?> GetByDateAsync(DateOnly date, CancellationToken ct = default) => Task.FromResult<BusinessDay?>(null);
+        public Task<BusinessDay?> GetOpenAsync(CancellationToken ct = default) => Task.FromResult(Open);
+        public Task AddAsync(BusinessDay day, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class Names : IStaffNameLookup
+    {
+        public Task<string?> GetNameAsync(Guid userId, CancellationToken ct = default)
+            => Task.FromResult<string?>(userId == Admin ? "E2E Admin" : userId == Cashier ? "E2E Staff" : null);
+    }
+
+    private sealed class Uow : IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);
+    }
+
+    private sealed class Audit : IAuditTrail
+    {
+        public void Record(Guid actor, string action, string entityType, string entityId, string? json = null) { }
+    }
+
+    private static (AttendanceHandler handler, Attendance attendance, Store store, Days days, Worker worker) Build(bool shiftOpen = true)
+    {
+        var store = new Store();
+        var attendance = new Attendance();
+        var days = new Days { Open = shiftOpen ? new BusinessDay(Day1) : null };
+        var handler = new AttendanceHandler(attendance, store, days, new Names(), new Uow(), new Audit());
+        var worker = Worker.Create("محمود صبري", Admin);
+        store.Workers.Add(worker);
+        return (handler, attendance, store, days, worker);
+    }
+
+    [Fact]
+    public async Task A_present_day_counts_at_the_rate_in_force_that_day()
+    {
+        var (handler, _, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+
+        Assert.Equal(70m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+    }
+
+    [Fact]
+    public async Task A_later_rate_never_rewrites_a_day_already_earned()
+    {
+        var (handler, _, _, days, worker) = Build();
+        var later = Day1.AddDays(9);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 80m, later.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+        // the next venue day: the same open shift has moved on to it
+        days.Open = new BusinessDay(later);
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(later));
+
+        // 70 for the first day, 80 for the later one: the new rate did not re-price the old day.
+        Assert.Equal(150m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+    }
+
+    [Fact]
+    public async Task Absent_is_recorded_adds_nothing_and_never_deducts()
+    {
+        var (handler, attendance, store, days, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+        var absentDay = Day1.AddDays(1);
+        days.Open = new BusinessDay(absentDay);
+        var absent = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", null), Cashier, false, GhostNow(absentDay));
+        Assert.True(absent.IsSuccess);
+        Assert.Equal("Absent", absent.Value!.Status);
+
+        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var row = (await balances.BalancesAsync("2026-12", GhostNow(absentDay))).Value!.Single(r => r.WorkerId == worker.Id);
+        Assert.Equal(70m, row.Earned); // the absent day added nothing
+        Assert.Equal(70m, row.Balance); // and took nothing away
+        Assert.Equal(1m, row.DaysPresent);
+        Assert.Equal(70m, row.DayRate);
+    }
+
+    [Fact]
+    public async Task A_day_nobody_answered_adds_nothing()
+    {
+        var (handler, _, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        Assert.Equal(0m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+        var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.Equal(1, card.Unanswered);
+        Assert.Equal("NotAnswered", card.Rows.Single().Status);
+    }
+
+    [Fact]
+    public async Task Answering_again_changes_the_answer_instead_of_counting_a_second_day()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", null), Admin, true, GhostNow(Day1));
+
+        Assert.Single(attendance.Rows);
+        Assert.Equal(WorkerAttendanceStatus.Absent, attendance.Rows[0].Status);
+        Assert.Equal(0m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+        // the answer keeps who answered last, so a wrong tap is traceable
+        Assert.Equal(Admin, attendance.Rows[0].RecordedById);
+    }
+
+    [Fact]
+    public async Task Only_the_admin_answers_for_another_day()
+    {
+        var (handler, _, _, _, worker) = Build();
+        // the rate has been running since before yesterday, so an earlier day is a real correction and not a new person
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-2).ToString("yyyy-MM-dd"), Admin);
+        var yesterday = Day1.AddDays(-1).ToString("yyyy-MM-dd");
+
+        var refused = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", yesterday), Cashier, false, GhostNow(Day1));
+        Assert.False(refused.IsSuccess);
+        Assert.Contains("Only the Admin", refused.Error);
+
+        var allowed = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", yesterday), Admin, true, GhostNow(Day1));
+        Assert.True(allowed.IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_rate_cannot_start_on_a_date_that_already_has_one()
+    {
+        var (handler, _, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        var again = await handler.SetDayRateAsync(worker.Id, 90m, Day1.ToString("yyyy-MM-dd"), Admin);
+        Assert.False(again.IsSuccess);
+        Assert.Contains("already starts on that date", again.Error);
+    }
+
+    [Fact]
+    public async Task Without_an_open_shift_there_is_nothing_to_answer()
+    {
+        var (handler, _, _, _, worker) = Build(shiftOpen: false);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.False(card.ShiftOpen);
+
+        var refused = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+        Assert.False(refused.IsSuccess);
+        Assert.Contains("Open a shift first", refused.Error);
+    }
+
+    [Fact]
+    public async Task A_worker_without_a_day_rate_is_not_on_the_card()
+    {
+        var (handler, _, store, _, _) = Build();
+        store.Workers.Add(Worker.Create("سالي", Admin));
+        await handler.SetDayRateAsync(store.Workers[0].Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.Single(card.Rows);
+        Assert.Equal("محمود صبري", card.Rows[0].Name);
+    }
+
+    [Fact]
+    public async Task The_card_names_who_answered()
+    {
+        var (handler, _, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+        var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.Equal("E2E Staff", card.Rows.Single().AnsweredByName);
+    }
+
+    /// <summary>An instant that falls on the given venue day, so the test never depends on the clock.</summary>
+    private static DateTimeOffset GhostNow(DateOnly day)
+        => new(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(2));
+}

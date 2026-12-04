@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test'
+import { adminPage, API, openShiftWithDrawer, pw, settle, staffPage } from './support/helpers'
+
+// Owner, 4 Dec 2026: Mahmoud Sabry is on a fixed 70 EGP day. Every day a shift is open the screen asks whether he came.
+// حاضر counts that day at the rate in force that day and goes into his money; مجاش is recorded, adds nothing and takes
+// nothing away. The card stays pinned until every day-rate worker is answered, and it says who answered.
+const H = { 'X-GHOST-Request': '1' }
+
+test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes nothing', async ({ browser, request }) => {
+  test.setTimeout(180_000)
+  const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: H })).json()).accessToken as string
+  const admin = { Authorization: `Bearer ${await login('e2e_admin')}`, ...H }
+  const staff = { Authorization: `Bearer ${await login('e2e_staff')}`, ...H }
+  await request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: admin })
+  await openShiftWithDrawer(request, staff, admin)
+
+  const stamp = Date.now().toString().slice(-6)
+  const name = `محمود صبري ${stamp}`
+  const made = await request.post(`${API}/api/workers`, { headers: admin, data: { name } })
+  expect(made.status(), `create the worker: ${await made.text()}`).toBeLessThan(300)
+  const workerId = (await made.json()).id as string
+  const day = (await (await request.get(`${API}/api/business-days/current`, { headers: staff })).json()).businessDate as string
+  const rate = await request.put(`${API}/api/workers/${workerId}/day-rate`, { headers: admin, data: { dailyRate: 70, effectiveFrom: day } })
+  expect(rate.status(), `set the day rate: ${await rate.text()}`).toBeLessThan(300)
+
+  // The staff screen: the card is there for him, unanswered, and it names his rate.
+  const staffCtx = await staffPage(browser)
+  try {
+    const card = staffCtx.page.getByTestId('attendance-card')
+    await expect(card, 'the card is pinned while a shift is open').toBeVisible({ timeout: 20_000 })
+    const row = card.locator(`[data-testid="attendance-row"][data-worker="${name}"]`)
+    await expect(row).toBeVisible()
+    await expect(row).toContainText('70')
+    await expect(row.getByTestId('attendance-present')).toBeVisible()
+    await staffCtx.page.screenshot({ path: 'test-results/attendance-1-unanswered.png', fullPage: true })
+
+    // حاضر: the day counts for him at 70.
+    await row.getByTestId('attendance-present').click()
+    await expect(row.getByTestId('attendance-status')).toHaveText('حاضر')
+    await expect(row, 'the card says who answered').toContainText('سجّله')
+    await staffCtx.page.screenshot({ path: 'test-results/attendance-2-present.png', fullPage: true })
+
+    const month = day.slice(0, 7)
+    const balanceOf = async () => (await (await request.get(`${API}/api/workers/balances?month=${month}`, { headers: admin })).json() as { workerId: string; dayRate: number | null; daysPresent: number; earned: number; balance: number }[]).find((w) => w.workerId === workerId)!
+    const afterPresent = await balanceOf()
+    expect(afterPresent.dayRate, 'the rate is on his balance row').toBe(70)
+    expect(afterPresent.daysPresent, 'one attended day').toBe(1)
+    expect(afterPresent.earned, 'the attended day is 70').toBe(70)
+
+    // مجاش: recorded, adds nothing, and takes nothing away.
+    await row.getByTestId('attendance-change').click()
+    await expect(row.getByTestId('attendance-status')).toHaveText('مجاش')
+    const afterAbsent = await balanceOf()
+    expect(afterAbsent.earned, 'an absence adds nothing').toBe(0)
+    expect(afterAbsent.balance, 'and never deducts').toBe(0)
+    expect(afterAbsent.daysPresent, 'the absent day does not count as attended').toBe(0)
+    await staffCtx.page.screenshot({ path: 'test-results/attendance-3-absent.png', fullPage: true })
+  } finally { await staffCtx.ctx.close() }
+
+  // The admin sees the same person with his rate and his attended days.
+  const adminCtx = await adminPage(browser)
+  try {
+    await adminCtx.page.goto('/admin/workers')
+    await settle(adminCtx.page)
+    const workerCard = adminCtx.page.getByTestId('worker-card').filter({ hasText: name })
+    await expect(workerCard, 'the worker is on the admin page').toBeVisible({ timeout: 20_000 })
+    await workerCard.locator('.worker-head').click()
+    await expect(workerCard.getByTestId('worker-day-rate')).toContainText('70')
+    await expect(workerCard.getByTestId('worker-days-present')).toHaveText('0')
+    await adminCtx.page.screenshot({ path: 'test-results/attendance-4-admin.png', fullPage: true })
+  } finally { await adminCtx.ctx.close() }
+})

@@ -1058,3 +1058,16 @@ a.ui-button { text-decoration: none; }
   .prep-steps li { break-inside: avoid; background: none; border-color: #bbb; }
   .product-card-prep { border: 1px solid #999; }
 }
+
+/* The attendance card is pinned at the top until every day-rate worker is answered (owner, 4 Dec 2026). */
+.attendance-card{border:1px solid var(--brand-green,#1f7a57);box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.attendance-rows{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.attendance-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--admin-line,#cfd8d4);border-radius:10px;flex-wrap:wrap}
+.attendance-name{display:flex;flex-direction:column;gap:2px}
+.attendance-name small{color:var(--muted,#6d7a75);font-size:12px}
+.attendance-actions{display:flex;gap:8px}
+.attendance-answer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.attendance-answer small{color:var(--muted,#6d7a75);font-size:12px}
+.attendance-row.is-present{border-color:var(--brand-green,#1f7a57);background:rgba(31,122,87,.06)}
+.attendance-row.is-absent{border-color:#c0562f;background:rgba(192,86,47,.06)}
+@media(max-width:980px){.attendance-row{align-items:flex-start}}

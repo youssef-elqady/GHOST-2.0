@@ -12,7 +12,7 @@ namespace GHOST.Application.Workers;
 
 public sealed record WorkerDto(Guid Id, string Name);
 public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal Amount, string? Note, DateTimeOffset CreatedAt);
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false);
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0);
 public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
@@ -53,13 +53,15 @@ public sealed class WorkersHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IAttendanceStore? _attendance;
 
-    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit)
+    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, IAttendanceStore? attendance = null)
     {
         _workers = workers;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _attendance = attendance;
     }
 
     public async Task<Result<WorkerDto>> RenameAsync(Guid workerId, string? name, Guid actorUserId, CancellationToken cancellationToken = default)
@@ -268,9 +270,23 @@ public sealed class WorkersHandler
         var withdrawn = await _workers.WithdrawnByWorkerAsync(from, to, cancellationToken);
         var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
         var minutes = await _workers.ShiftMinutesByUserAsync(from, to, now, cancellationToken);
+        // A day-rate worker earns by attendance, each present day at the rate in force on that day (owner, 4 Dec 2026).
+        var dayRates = _attendance is null ? Array.Empty<WorkerDayRate>() : await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
+        var present = _attendance is null
+            ? Array.Empty<WorkerAttendance>()
+            : (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
+            var dayRate = _attendance is null ? (decimal?)null : AttendanceHandler.RateOn(dayRates, w.Id, next.AddDays(-1));
+            if (dayRate is { } rate)
+            {
+                var hisDays = present.Where(a => a.WorkerId == w.Id).ToArray();
+                var dayEarned = decimal.Round(hisDays.Sum(a => AttendanceHandler.RateOn(dayRates, w.Id, a.Day) ?? 0m), 2, MidpointRounding.AwayFromZero);
+                var takenByDay = withdrawn.GetValueOrDefault(w.Id);
+                rows.Add(new WorkerBalanceDto(w.Id, w.Name, null, 0m, hisDays.Length, false, dayEarned, takenByDay, dayEarned - takenByDay, w.LinkedUserId is not null, rate, hisDays.Length));
+                continue;
+            }
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
             var wage = await _workers.GetWageInForceAsync(w.Id, next.AddDays(-1), cancellationToken);
             var fromCashier = w.LinkedUserId is not null;

@@ -15,11 +15,13 @@ namespace GHOST.API.Controllers;
 public sealed class WorkersController : ControllerBase
 {
     private readonly WorkersHandler _handler;
+    private readonly AttendanceHandler _attendance;
     private readonly ICurrentUser _currentUser;
 
-    public WorkersController(WorkersHandler handler, ICurrentUser currentUser)
+    public WorkersController(WorkersHandler handler, AttendanceHandler attendance, ICurrentUser currentUser)
     {
         _handler = handler;
+        _attendance = attendance;
         _currentUser = currentUser;
     }
 
@@ -28,6 +30,7 @@ public sealed class WorkersController : ControllerBase
     public sealed record WageRequest(decimal MonthlySalary, string? EffectiveFrom);
     public sealed record ReverseRequest(string? Reason);
     public sealed record DaysRequest(string? Month, decimal DaysWorked);
+    public sealed record DayRateRequest(decimal DailyRate, string? EffectiveFrom);
 
     [HttpGet("api/workers")]
     [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
@@ -113,6 +116,16 @@ public sealed class WorkersController : ControllerBase
     {
         if (_currentUser.UserId is not { } adminId) return Unauthorized();
         var result = await _handler.SetWageAsync(workerId, request.MonthlySalary, request.EffectiveFrom, adminId, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Admin only. A fixed rate for one working day, starting on a date: earlier days keep the rate they earned.</summary>
+    [HttpPut("api/workers/{workerId:guid}/day-rate")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> SetDayRate(Guid workerId, [FromBody] DayRateRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _attendance.SetDayRateAsync(workerId, request.DailyRate, request.EffectiveFrom, adminId, ct);
         return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
     }
 

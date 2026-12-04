@@ -37,6 +37,36 @@ public sealed class WorkerWageConfiguration : IEntityTypeConfiguration<WorkerWag
     }
 }
 
+public sealed class WorkerDayRateConfiguration : IEntityTypeConfiguration<WorkerDayRate>
+{
+    public void Configure(EntityTypeBuilder<WorkerDayRate> builder)
+    {
+        builder.ToTable("WorkerDayRates", table => table.HasCheckConstraint("CK_WorkerDayRates_Rate", "[DailyRate] > 0"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.DailyRate).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.EffectiveFrom).HasColumnType("date");
+        builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.EffectiveFrom }).IsUnique().HasDatabaseName("UX_WorkerDayRates_Worker_From");
+    }
+}
+
+public sealed class WorkerAttendanceConfiguration : IEntityTypeConfiguration<WorkerAttendance>
+{
+    public void Configure(EntityTypeBuilder<WorkerAttendance> builder)
+    {
+        builder.ToTable("WorkerAttendance", table => table.HasCheckConstraint("CK_WorkerAttendance_Status", "[Status] IN (1, 2)"));
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Day).HasColumnType("date");
+        builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.Day }).IsUnique().HasDatabaseName("UX_WorkerAttendance_Worker_Day");
+        builder.HasIndex(x => x.Day).HasDatabaseName("IX_WorkerAttendance_Day");
+    }
+}
+
 public sealed class WorkerMonthDaysConfiguration : IEntityTypeConfiguration<WorkerMonthDays>
 {
     public void Configure(EntityTypeBuilder<WorkerMonthDays> builder)

@@ -16,6 +16,8 @@ public sealed class GHOSTDbContext
     public DbSet<Worker> Workers => Set<Worker>();
     public DbSet<WorkerWage> WorkerWages => Set<WorkerWage>();
     public DbSet<WorkerMonthDays> WorkerMonthDays => Set<WorkerMonthDays>();
+    public DbSet<WorkerDayRate> WorkerDayRates => Set<WorkerDayRate>();
+    public DbSet<WorkerAttendance> WorkerAttendance => Set<WorkerAttendance>();
     public DbSet<WorkerWithdrawal> WorkerWithdrawals => Set<WorkerWithdrawal>();
     public DbSet<DeviceRate> DeviceRates => Set<DeviceRate>();
     public DbSet<BusinessDay> BusinessDays => Set<BusinessDay>();

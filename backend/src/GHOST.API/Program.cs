@@ -134,6 +134,8 @@ builder.Services.AddScoped<GHOST.Application.SpecialPrices.SpecialPricesHandler>
 builder.Services.AddScoped<GHOST.Application.SpecialPrices.ISpecialPriceStore, GHOST.Infrastructure.Persistence.Repositories.SpecialPriceStore>();
 builder.Services.AddScoped<GHOST.Application.Workers.WorkersHandler>();
 builder.Services.AddScoped<GHOST.Application.Workers.IWorkerStore, GHOST.Infrastructure.Persistence.Repositories.WorkerStore>();
+builder.Services.AddScoped<GHOST.Application.Workers.IAttendanceStore, GHOST.Infrastructure.Persistence.Repositories.AttendanceStore>();
+builder.Services.AddScoped<GHOST.Application.Workers.AttendanceHandler>();
 builder.Services.AddScoped<GHOST.Application.Consumption.StaffConsumptionHandler>();
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IMoneyLedgerRepository, GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository>();
 builder.Services.AddScoped<GHOST.Application.Expenses.IExpenseQueries, GHOST.Infrastructure.Persistence.ExpenseQueries>();

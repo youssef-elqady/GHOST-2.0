@@ -10,6 +10,8 @@ import { useToast } from '@/components/toast'
 import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
+import { setWorkerDayRate } from '@/lib/api-worker-attendance'
+import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
@@ -24,6 +26,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [month, setMonth] = useState(() => todayYmd(timezone).slice(0, 7))
   const [tick, setTick] = useState(0)
   const [wage, setWage] = useState<Record<string, string>>({})
+  const [dayRate, setDayRate] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
@@ -68,6 +71,12 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     void run(id + 'n', 'اتحفظ الاسم الجديد.', async () => { await renameWorker(token, id, name); setNames((d) => { const n = { ...d }; delete n[id]; return n }) })
   }
 
+  function saveDayRate(id: string, name: string) {
+    const v = parseMoney(dayRate[id] ?? '')
+    if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return }
+    void run(id + 'r', `يومية ${name} بقت ${m(v)} من النهاردة`, async () => { await setWorkerDayRate(token, id, { dailyRate: v, effectiveFrom: todayYmd(timezone) }); setDayRate((d) => { const n = { ...d }; delete n[id]; return n }) })
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -76,7 +85,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   }
 
   return <div className="admin-page-content">
-    <PageHeader title="العاملون والمسحوبات" description="المستحق = المرتب الشهري ÷ 30 × عدد الشيفتات (الشيفت = 12 ساعة فتح كاشير). الرصيد = المستحق − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
+    <PageHeader title="العاملون والمسحوبات" description="المستحق = المرتب الشهري ÷ 30 × عدد الشيفتات (الشيفت = 12 ساعة فتح كاشير)، أو اليومية × أيام الحضور. الرصيد = المستحق − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
+    <WorkerAttendanceCard token={token} digits={digits} />
     <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addPerson() }}>
       <h3>إضافة شخص</h3>
       <p className="subheading">الأدمن وحده يضيف الأسماء. الموظف يختار منها فقط عند تسجيل السحب.</p>
@@ -95,6 +105,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>المرتب الشهري</dt><dd className="admin-mono">{w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>
         {w.shiftsFromCashier && <div><dt>ساعات فتح الكاشير</dt><dd className="admin-mono" data-testid="worker-hours">{w.hoursOpen}</dd></div>}
         <div><dt>{w.shiftsFromCashier ? 'الشيفتات (تقريبًا)' : 'الشيفتات (أيام أدخلتها)'}</dt><dd className="admin-mono" data-testid="worker-shifts">{w.shifts}</dd></div>
+        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{w.dayRate == null ? 'غير محددة' : m(w.dayRate)}</dd></div>
+        {w.dayRate != null && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
@@ -104,6 +116,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>
         <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
+        <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
+        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
         {!w.shiftsFromCashier && <>
         <input inputMode="numeric" dir="ltr" placeholder="أيام العمل في الشهر" value={days[w.workerId] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`أيام عمل ${w.name}`} />
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
