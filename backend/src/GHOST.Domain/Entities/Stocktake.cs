@@ -122,15 +122,25 @@ public sealed class Stocktake : BaseEntity
     {
         EnsureStatus(StocktakeStatus.Submitted, "Only a submitted stocktake can be approved.");
 
-        foreach (var item in _items.Where(i => i.Difference is not (null or 0)))
+        // Every counted item is reconciled, not only the ones whose difference looked non-zero at count time: stock can
+        // move between the count and the approval, and the balance at approval is what has to meet the counted number.
+        foreach (var item in _items.Where(i => i.CountedQuantity is not null))
         {
             if (!products.TryGetValue(item.ProductId, out var product))
                 throw new BusinessRuleValidationException("A counted product was not found.");
 
+            // Reconcile the balance as it is NOW to what was counted, not the balance as it was when the count started.
+            // Anything that left or arrived between the two (a drink sold while the count was open) is already in the
+            // current balance, and applying the difference measured against the start deducts it a second time.
+            var counted = item.CountedQuantity!.Value;
+            var delta = counted - product.StockQuantity;
+            if (delta == 0)
+                continue;
+
             product.ApplyStocktakeAdjustment(
-                item.Difference!.Value,
+                delta,
                 adminId,
-                $"Stocktake: counted {item.CountedQuantity:N3}, system {item.SystemQuantity:N3}",
+                $"Stocktake: counted {counted:N3}, balance at approval {product.StockQuantity:N3}, system at start {item.SystemQuantity:N3}",
                 Id);
         }
 
