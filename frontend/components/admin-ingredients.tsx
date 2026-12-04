@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Empty } from '@/components/ui/empty'
@@ -93,7 +94,7 @@ export function AdminIngredients({ token, digits }: Props) {
       {rows.length === 0 ? <Empty title="لا توجد خامات" description="أضف أول خامة من الفورم فوق: اسمها ووحدتها وعبوتها." /> : <div className="admin-table-scroll"><table className="admin-data-table">
         <thead><tr><th scope="col">الخامة</th><th scope="col">الوحدة</th><th scope="col">العبوة</th><th scope="col">المخزون</th><th scope="col">تكلفة الوحدة</th><th scope="col">تكلفة العبوة</th><th scope="col">تستخدم في</th><th scope="col" /></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
-          <td>{r.name}</td>
+          <td><Link href={`/admin/ingredients/${r.id}`} data-testid="ingredient-ledger-link" aria-label={`حركة ${r.name}`} title="سجل الحركة">{r.name}</Link><small className="subheading calm-block">سجل الحركة</small></td>
           <td>{r.unitKind ? `${unitKindLabel(r.unitKind)} · ${r.unit}` : `${r.unit} (بدون تعريف)`}</td>
           <td>{r.packName && r.packSize ? `${r.packName} · ${d(r.packSize)} ${r.unit}` : '—'}</td>
           <td>{stockLabel(r.stockQuantity, r.unit, r.packName, r.packSize, d)}</td>

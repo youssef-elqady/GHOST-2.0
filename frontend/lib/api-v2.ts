@@ -69,6 +69,13 @@ export function listIngredients(token: string) { return apiRequest<ApiIngredient
 /** The drinks that use one ingredient, with the amount per serving and what that amount costs. */
 export type ApiIngredientUsage = { drinkId: string; drinkName: string; quantity: number; unit: string; lineCost: number }
 export function getIngredientUsage(token: string, id: string) { return apiRequest<ApiIngredientUsage[]>(`/api/ingredients/${enc(id)}/usage`, undefined, token) }
+/** One row of an ingredient's movement ledger. Quantities are in the ingredient's base unit; the pack figures are null when it has no pack. */
+export type ApiIngredientLedgerRow = { id: string; at: string; kind: string; movementType: string; quantity: number; quantityInPacks: number | null; referenceKind: string; reference: string; userId: string; userName: string | null; balanceAfter: number; balanceAfterInPacks: number | null }
+export type ApiIngredientLedger = { ingredientId: string; name: string; unit: string; packName: string | null; packSize: number | null; currentStock: number; openingBalance: number; closingBalance: number; totalIn: number; totalOut: number; truncated: boolean; rows: ApiIngredientLedgerRow[] }
+export function getIngredientLedger(token: string, id: string, range: { from?: string; to?: string } = {}) {
+  const q = new URLSearchParams(); if (range.from) q.set('from', range.from); if (range.to) q.set('to', range.to)
+  return apiRequest<ApiIngredientLedger>(`/api/ingredients/${enc(id)}/ledger${q.size ? `?${q}` : ''}`, undefined, token)
+}
 export function setIngredientUnit(token: string, id: string, input: { kind: IngredientUnitKindName; packName?: string | null; packSize?: number | null }) { return apiRequest<ApiIngredient>(`/api/ingredients/${enc(id)}/unit`, put(input), token) }
 export type RecipeLine = { ingredientId: string; ingredientName: string; unit: string; quantity: number; unitCost: number; lineCost: number }
 export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number }

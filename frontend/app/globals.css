@@ -1136,3 +1136,9 @@ a.ui-button { text-decoration: none; }
 /* a search box in a table toolbar takes the free width instead of sitting at a fixed 284px */
 .admin-table-tools>input{flex:1 1 240px;min-width:190px;height:34px;padding:0 10px;border:1px solid var(--admin-line,#dfe6e3);border-radius:7px;background:var(--admin-bg,#f3f6f5);color:var(--admin-text,inherit);font:inherit;font-size:12px;outline:0}
 .admin-table-tools>input:focus{border-color:var(--admin-green,#1f7a5c)}
+
+/* Ingredient ledger: six columns that fit a 1280 screen with no sideways scroll; long references wrap. */
+.admin-page-content .ledger-table{min-width:0;table-layout:auto}
+.admin-page-content .ledger-table td{white-space:normal;vertical-align:top}
+.admin-page-content .ledger-table th{white-space:normal}
+.admin-page-content .ledger-table small{font-size:11px}

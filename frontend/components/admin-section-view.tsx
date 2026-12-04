@@ -18,6 +18,7 @@ import { AdminDebts } from '@/components/admin-debts'
 import { AdminDebtDetail } from '@/components/admin-debt-detail'
 import { AdminCatalog } from '@/components/admin-catalog'
 import { AdminIngredients } from '@/components/admin-ingredients'
+import { AdminIngredientLedger } from '@/components/admin-ingredient-ledger'
 import { AdminSpecialPrices } from '@/components/admin-special-prices'
 import { AdminWorkers } from '@/components/admin-workers'
 import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-suppliers'
@@ -61,7 +62,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'sales': return recordId ? <AdminSaleDetail {...common} saleId={recordId} /> : <AdminSaleList {...common} />
     case 'debts': return recordId ? <AdminDebtDetail {...common} debtId={recordId} /> : <AdminDebts {...common} />
     case 'catalog': return <AdminCatalog {...common} />
-    case 'ingredients': return <AdminIngredients {...common} />
+    case 'ingredients': return recordId ? <AdminIngredientLedger {...common} ingredientId={recordId} /> : <AdminIngredients {...common} />
     case 'special-prices': return <AdminSpecialPrices {...common} />
     case 'workers': return <AdminWorkers {...common} />
     case 'products': return <AdminProducts {...common} />
