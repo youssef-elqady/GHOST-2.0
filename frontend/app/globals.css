@@ -528,20 +528,17 @@ h1,h2,h3{letter-spacing:-.01em}
 .ghost-glow{position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(90px);opacity:.14;will-change:transform}
 .ghost-glow--a{background:var(--brand-green);top:-25vmax;inset-inline-start:-15vmax;animation:ghost-drift 28s ease-in-out infinite alternate}
 .ghost-glow--b{background:var(--brand-navy-2);bottom:-28vmax;inset-inline-end:-18vmax;opacity:.12;animation:ghost-drift 34s ease-in-out infinite alternate-reverse}
-.ghost-shape{position:absolute;width:56px;height:56px;opacity:.07;will-change:transform;animation:ghost-float 24s ease-in-out infinite}
-.ghost-shape--1{top:14%;inset-inline-start:8%}
-.ghost-shape--2{top:62%;inset-inline-start:14%;animation-duration:30s;animation-delay:-6s}
-.ghost-shape--3{top:20%;inset-inline-end:10%;animation-duration:27s;animation-delay:-12s}
-.ghost-shape--4{top:72%;inset-inline-end:16%;animation-duration:32s;animation-delay:-3s}
 @keyframes ghost-drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(6vmax,4vmax,0)}}
-@keyframes ghost-float{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(0,-22px,0) rotate(12deg)}}
-:root.admin-theme-dark .ghost-glow{opacity:.2}:root.admin-theme-dark .ghost-shape{opacity:.1}
-@media (prefers-reduced-motion:reduce){.ghost-glow,.ghost-shape{animation:none}}
+:root.admin-theme-dark .ghost-glow{opacity:.2}
+@media (prefers-reduced-motion:reduce){.ghost-glow{animation:none}}
+/* Inside the admin the glow is page texture behind content, not a shape in the page: it lives in the content column,
+   is clipped to it, and paints under the cards. It can no longer show up in an empty field. */
+.admin-main-column{isolation:isolate}
+.admin-main-column>.ghost-backdrop{position:absolute;inset:0;z-index:-1;clip-path:inset(0)}
 .intake-new{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0;max-width:520px}
 .intake-new label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .intake-new button{grid-column:1/-1;justify-self:start}
 .admin-login-page .ghost-backdrop{z-index:1}
-.admin-login-page .ghost-shape{opacity:.1;color:#7fbf9f}
 .admin-login-page > :not(.ghost-backdrop):not(.login-theme){position:relative;z-index:2}
 /* Admin overview */
 .ov-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px}

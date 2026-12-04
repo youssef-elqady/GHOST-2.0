@@ -103,7 +103,6 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
   const navLink = ({ key, label, icon: Icon }: (typeof items)[number]) => <Link key={key} href={key === 'overview' ? '/admin' : `/admin/${key}`} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined} aria-current={section === key ? 'page' : undefined} className={`admin-nav-link ${section === key ? 'is-active' : ''}`} onClick={() => setMenuOpen(false)}><Icon aria-hidden="true" /><span>{label}</span></Link>
   const logout = () => { void endSession().then(() => router.replace('/admin/login')) }
   return <main className={`admin-v2 ${collapsed ? 'is-collapsed' : ''}`} dir="rtl">
-    <GhostBackdrop />
     {menuOpen && <button className="admin-scrim" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} />}
     <aside className={`admin-sidebar ${menuOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
       <div className="admin-brand"><span className="admin-brand-mark"><GhostMark size={22} /></span><span><strong>GHOST</strong><small>مركز الإدارة</small></span><button className="admin-icon-button admin-mobile-close" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}><X /></button></div>
@@ -120,6 +119,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
       <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{roleLabel(user?.roles)}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div><p className="admin-sidebar-credit">تطوير يوسف القاضي</p>
     </aside>
     <section className="admin-main-column">
+      <GhostBackdrop />
       <AdminTabs current={section === 'overview' ? '/admin' : `/admin/${section}`} label={title} pages={adminTabPages} />
       <header className="admin-topbar"><button className="admin-icon-button admin-menu-open" aria-label="فتح القائمة" onClick={() => setMenuOpen(true)}><Menu /></button><button className="admin-icon-button admin-sidebar-collapse" aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen /> : <PanelRightClose />}</button><div className="admin-crumb"><span>GHOST</span><ChevronLeft /><strong>{title}</strong></div><div className="admin-top-actions"><span className="admin-api-state">مساحة الإدارة</span><AdminBell token={token} digits={digits} /><button className="admin-icon-button" onClick={() => changeTheme(!dark)} aria-label={dark ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}>{dark ? <Sun /> : <Moon />}</button></div></header>
       <AdminSectionView section={section} token={token} deviceId={deviceId} recordId={recordId} digits={digits} timezone={timezone} dark={dark} onThemeChanged={changeTheme} onPreferencesSaved={(preferences) => { setDigits(preferences.digits); setTimezone(preferences.timezone) }} />

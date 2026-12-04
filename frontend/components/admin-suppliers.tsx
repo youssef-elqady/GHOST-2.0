@@ -11,7 +11,7 @@ import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format
 import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
-import { getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
+import { getSupplierBalances, getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -78,6 +78,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
   const state = useLoad<SupplierPage | null>(
     () => (r.valid ? getSuppliers(token, { search: debounced.trim() || undefined, from: r.rangeFrom, to: r.rangeTo, page, pageSize: 25 }) : Promise.resolve(null)),
     [token, debounced, r.rangeFrom, r.rangeTo, page])
+  const balances = useLoad(() => getSupplierBalances(token), [token])
 
   const data = state.data
   const rows = useMemo(() => data?.items ?? [], [data])
@@ -132,10 +133,13 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
 
     {data && <>
       <div className="admin-stat-grid admin-stat-grid--three">
-        <Stat label="عدد الموردين" value={n(data.totalCount)} />
-        <Stat label="إجمالي المبالغ" value={m(data.totalCost)} hint="معتمد + بانتظار المراجعة" />
-        <Stat label="إجمالي الكميات" value={n(data.totalUnitCount)} hint={`${n(data.totalReceiptCount)} توريد`} />
+        <Stat label="عدد الموردين" value={n(data.totalCount)} hint="في الفترة المحددة" />
+        <Stat label="إجمالي المبالغ" value={m(data.totalCost)} hint="معتمد + بانتظار المراجعة، في الفترة المحددة" />
+        <Stat label="إجمالي الكميات" value={n(data.totalUnitCount)} hint={`${n(data.totalReceiptCount)} توريد في الفترة المحددة`} />
       </div>
+      {/* The cards above count stock receipts inside the date range. What the shop still owes a supplier is a different
+          figure over all time, so it is repeated here with its own wording instead of being read against them. */}
+      {balances.data && <p className="subheading" data-testid="supplier-outstanding-all-time">المستحق على الموردين بكل الفترات: {m(balances.data.totalBalance)} (مش الفترة المحددة)</p>}
 
       {picked.length > 0 && <div className="panel" role="status" data-testid="supplier-selection-total" style={{ marginBottom: 12 }}>
         <div className="panel-heading"><div><h2>تجميع المحدد</h2><p>مجموع الموردين المختارين في هذه الصفحة</p></div><button type="button" className="admin-secondary-button" onClick={() => setSelected({})}><X aria-hidden="true" />مسح التحديد</button></div>
