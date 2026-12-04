@@ -67,7 +67,7 @@ public sealed class IngredientLedgerStore : IIngredientLedgerStore
         var receipts = receiptIds.Count == 0
             ? new Dictionary<Guid, (string? Invoice, string? Supplier)>()
             : (await _db.StockReceipts.AsNoTracking().Where(r => receiptIds.Contains(r.Id)).Select(r => new { r.Id, r.InvoiceReference, r.SupplierName }).ToListAsync(cancellationToken))
-                .ToDictionary(r => r.Id, r => (r.InvoiceReference, r.SupplierName));
+                .ToDictionary(r => r.Id, r => (Invoice: r.InvoiceReference, Supplier: r.SupplierName));
 
         var rows = moves.Select(m => new IngredientLedgerSourceRow(
             m.Id, m.Type, m.QtyDelta, m.BalanceAfter, m.UserId,
