@@ -66,6 +66,11 @@ jobs:
           export ConnectionStrings__DefaultConnection="$CS"
           dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
 
+      - name: Named backend tests for the ledger
+        run: |
+          set -euo pipefail
+          dotnet test backend/tests/GHOST.Tests --configuration Release --no-build --filter "FullyQualifiedName~IngredientLedger|FullyQualifiedName~EndpointRoleMatrix" --logger "console;verbosity=normal" 2>&1 | grep -E "Passed|Failed|Total|Skipped|error" | tail -40
+
       - name: Seed the CI-only test users
         run: |
           set -euo pipefail
