@@ -4,10 +4,9 @@ name: Theme screenshots (before / after)
 # variant=before restores the stylesheet from wip/v2-features, variant=after keeps this branch's stylesheet.
 on:
   workflow_dispatch:
-    inputs:
-      variant:
-        description: before or after
-        default: after
+  push:
+    branches: [feat/dark-gold-theme]
+    paths: ["frontend/**", "e2e/tests/zzzzz-theme-shots.spec.ts", ".github/workflows/theme-shots.yml"]
 
 permissions:
   contents: read
@@ -16,10 +15,14 @@ env:
   SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  VARIANT: ${{ inputs.variant }}
+  VARIANT: ${{ matrix.variant }}
 
 jobs:
   shots:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, after]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -27,7 +30,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Before variant uses the old stylesheet
-        if: ${{ inputs.variant == 'before' }}
+        if: ${{ matrix.variant == 'before' }}
         run: git checkout origin/wip/v2-features -- frontend/app/globals.css
       - uses: actions/setup-dotnet@v4
         with:
@@ -96,6 +99,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: theme-${{ inputs.variant }}
+          name: theme-${{ matrix.variant }}
           path: |
             e2e/test-results/theme-*
