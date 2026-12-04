@@ -1,7 +1,7 @@
 'use client'
 
 import { itemDescriptionLabel } from '@/lib/labels'
-import { currentMoneyDay, moneyDayWindow } from '@/lib/venue-day'
+import { addVenueDays, currentMoneyDay, moneyDayWindow, VENUE_TIMEZONE } from '@/lib/venue-day'
 import { useReceiptPageSize } from '@/lib/print-page'
 import { getDebt, type DebtDetail } from '@/lib/api-debts'
 import Link from 'next/link'
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
-import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { type ApiSaleGaming, getSale, getSaleMovieAmount, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
 
@@ -39,19 +39,16 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
   const [search, setSearch] = useState('')
   // "Today" and "last N days" are counted on the venue's money day (the business day, from the server), not on
   // this computer's calendar date: at 02:00 the invoices of the shift that opened at 20:00 are still today's.
-  const [day, setDay] = useState<{ date: string; openedAt: string | null } | null>(null)
-  useEffect(() => { let off = false; currentMoneyDay(token).then((d) => { if (!off) setDay(d) }).catch(() => undefined); return () => { off = true } }, [token])
-  const range = () => {
-    if (!period) return {}
+  // The money day is fetched inside the load, so a failure rejects the load and the screen shows its error state.
+  // A list of money must never fall back to this PC's clock: on a wrong clock it would show a different day's
+  // invoices and look completely normal.
+  const state = useLoad<{ items: ApiSale[]; total: number }>(async () => {
+    const query = { status: status || undefined, search: search || undefined, page, pageSize: PAGE }
+    if (!period) return listSalesPage(token, query)
+    const w = moneyDayWindow(await currentMoneyDay(token))
     const days = period === 'today' ? 0 : Number(period) - 1
-    if (day) {
-      const w = moneyDayWindow(day)
-      return { from: new Date(w.from.getTime() - days * 86_400_000).toISOString(), to: w.to.toISOString() }
-    }
-    const t = zonedYmd(new Date(), timezone)
-    return { from: zonedMidnight(t.y, t.m, t.d - days, timezone).toISOString(), to: zonedMidnight(t.y, t.m, t.d + 1, timezone).toISOString() }
-  }
-  const state = useLoad<{ items: ApiSale[]; total: number }>(() => listSalesPage(token, { status: status || undefined, search: search || undefined, ...range(), page, pageSize: PAGE }), [token, status, page, period, search, day])
+    return listSalesPage(token, { ...query, from: addVenueDays(w.from, -days, VENUE_TIMEZONE).toISOString(), to: w.to.toISOString() })
+  }, [token, status, page, period, search])
   const staff = useLoad<Record<string, string>>(async () => Object.fromEntries((await listUsers(token, { pageSize: 100 })).items.map((u) => [u.id, u.fullName])), [token])
   const items = state.data?.items ?? []
   const total = state.data?.total ?? 0

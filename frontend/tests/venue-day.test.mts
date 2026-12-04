@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { listDayDate, moneyDayWindow, venueDayStart, venueDayRange } from '../lib/venue-day.ts'
+import { addVenueDays, listDayDate, moneyDayWindow, venueDayStart, venueDayRange } from '../lib/venue-day.ts'
 
 // The venue is one clock: Cairo. These pin the instants the server's date turns into, including the machine-timezone
 // case that used to break (a PC in another OS timezone took its own midnight instead of the venue's).
@@ -70,8 +70,26 @@ test('with no business day open the money day starts at the venue midnight', () 
   assert.equal(day.to.toISOString(), '2026-12-04T10:30:00.000Z')
 })
 
-test('the previous day is the 24 hours before this one started', () => {
+test('the previous day is the calendar day before this one started, at the same venue wall time', () => {
   const day = moneyDayWindow({ date: '2026-12-03', openedAt: '2026-12-03T18:00:00.000Z' }, new Date('2026-12-04T00:05:00.000Z'))
   assert.equal(day.previousFrom.toISOString(), '2026-12-02T18:00:00.000Z')
   assert.equal(day.previousTo.toISOString(), '2026-12-03T18:00:00.000Z')
+})
+
+// Egypt ends daylight saving at midnight on the last Thursday of October, so that day is 25 hours long. The previous
+// business day starts 25 hours before, not 24: subtracting 86_400_000 put "yesterday" an hour into the current day,
+// which made the "أمس" comparison wrong on the two nights a year that fall inside a late shift.
+test('the previous day is 25 hours back across the autumn daylight-saving switch', () => {
+  // Shift opened 20:00 Cairo on the 30th (UTC+2 by then). The 29th opened at 20:00 Cairo with UTC+3.
+  const day = moneyDayWindow({ date: '2026-10-30', openedAt: '2026-10-30T18:00:00.000Z' }, new Date('2026-10-31T00:05:00.000Z'))
+  assert.equal(day.previousTo.toISOString(), '2026-10-30T18:00:00.000Z')
+  assert.equal(day.previousFrom.toISOString(), '2026-10-29T17:00:00.000Z')
+  assert.equal((day.previousTo.getTime() - day.previousFrom.getTime()) / 3_600_000, 25)
+})
+
+test('a calendar-day step keeps the venue wall time even when the day is 23 hours long', () => {
+  // New York springs forward on 2026-03-08: 20:00 on the 7th (UTC-5) plus one calendar day is 20:00 on the 8th (UTC-4).
+  const before = new Date('2026-03-08T01:00:00.000Z')
+  assert.equal(addVenueDays(before, 1, 'America/New_York').toISOString(), '2026-03-09T00:00:00.000Z')
+  assert.equal((addVenueDays(before, 1, 'America/New_York').getTime() - before.getTime()) / 3_600_000, 23)
 })
