@@ -1179,3 +1179,9 @@ a.ui-button { text-decoration: none; }
    one field per row, and the submit is a button under them, not a bar across the card. */
 .admin-page-content .worker-add { max-width: 470px; }
 .admin-page-content .worker-add .ui-button { width: fit-content; min-width: 132px; }
+/* The add card spans the content width (owner, 4 Dec 2026): one field per row, each field sized to its value, and no
+   half-page of dead space beside a marooned box. */
+.admin-page-content .worker-add { max-width: none; grid-template-columns: minmax(0, 1fr); }
+.admin-page-content .worker-add input, .admin-page-content .worker-add select { max-width: 340px; }
+/* The printed Arabic date is the deterministic reading, so it is never the small print under the native mask. */
+.date-field-echo { font-size: 10px; color: var(--admin-text, var(--foreground)); opacity: .78; }
