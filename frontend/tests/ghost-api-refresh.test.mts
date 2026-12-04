@@ -113,3 +113,54 @@ test('500 after rotation is ambiguous, explicit invalid_session is the only term
   api.clearRefreshUncertainty(); fail = false
   assert.equal(await api.refreshAccessToken(), null)
 })
+
+// The reachable trigger for the single retry is the 8 second AbortSignal.timeout on the refresh POST, not a page
+// navigation: a navigation tears the page's JavaScript down instead of raising an error here. These three tests pin
+// exactly that path, and the two ways it must not become a sign-out.
+const timedOut = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+
+test('a refresh cut off by its own 8 second timeout is retried once and can recover', async () => {
+  api.clearRefreshUncertainty()
+  let rotations = 0
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return new Response(null, { status: 200 })
+    rotations++
+    if (rotations === 1) throw timedOut()
+    return Response.json(auth('NEW'))
+  }) as typeof fetch
+
+  const session = await api.refreshAccessToken()
+
+  assert.equal(session?.accessToken, 'NEW')
+  assert.equal(rotations, 2)
+})
+
+test('a timeout followed by an explicit invalid_session stays ambiguous instead of signing the cashier out', async () => {
+  api.clearRefreshUncertainty()
+  let rotations = 0
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return new Response(null, { status: 200 })
+    rotations++
+    if (rotations === 1) throw timedOut()
+    return Response.json({ error: 'invalid_session' }, { status: 401 })
+  }) as typeof fetch
+
+  // The first attempt may have rotated the token and lost the answer, so the retry's 401 could be our own doing.
+  await assert.rejects(() => api.refreshAccessToken(), (e: unknown) => e instanceof api.RefreshUnavailableError && e.ambiguous)
+  assert.equal(rotations, 2)
+  api.clearRefreshUncertainty()
+})
+
+test('a refresh that fails for any other reason is never replayed', async () => {
+  api.clearRefreshUncertainty()
+  let rotations = 0
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return new Response(null, { status: 200 })
+    rotations++
+    throw new TypeError('Failed to fetch')
+  }) as typeof fetch
+
+  await assert.rejects(() => api.refreshAccessToken(), (e: unknown) => e instanceof api.RefreshUnavailableError && e.ambiguous)
+  assert.equal(rotations, 1)
+  api.clearRefreshUncertainty()
+})

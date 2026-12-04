@@ -53,9 +53,10 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
       } catch { /* read-only probe is safe to retry */ }
     }
     if (!ready) throw new RefreshUnavailableError()
-    // A refresh that never got an answer - the page navigated while it was in flight, or the request timed out - says
-    // nothing about whether the server rotated the token. Retrying once is the same first rotation when nothing landed,
-    // so it is safe; a second failure is the point at which we genuinely cannot tell, and only then is it ambiguous.
+    // A refresh that never got an answer says nothing about whether the server rotated the token. The reachable trigger
+    // is this request's own 8 second AbortSignal.timeout, not a page navigation: a navigation tears the page's JavaScript
+    // down and never arrives here as an error. Retrying once is the same first rotation when nothing landed, so it is
+    // safe; a second failure is the point at which we genuinely cannot tell, and only then is it ambiguous.
     // One retry, never a chain: a rotating token is not something to replay in a loop.
     const postRefresh = () => fetch(`${API_BASE_URL}/api/auth/refresh`, {
       method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
