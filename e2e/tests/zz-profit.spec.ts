@@ -86,7 +86,9 @@ test('profit: cost and margin per item, income statement and category margins', 
   await expect(marginRow).toContainText('40 ج.م')
   await expect(marginRow).toContainText('16 ج.م')
   await expect(marginRow).toContainText('24 ج.م')
-  await expect(marginRow).toContainText('60%')
+  // The percentage prints one decimal and carries a leading LRM (one shape for every percentage, 4cb7cf9), so the
+  // row reads "60.0%" and not "60%". The figure is the same; only the shape of it is fixed.
+  await expect(marginRow).toContainText('60.0%')
   await expect(ap.getByTestId('category-margins').getByRole('row', { name: /مشروبات طاقة/ })).toContainText('24 ج.م')
   await ap.screenshot({ path: 'test-results/profit-2-income-statement.png', fullPage: true })
 

@@ -108,8 +108,10 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     // for movements yet (its page shows stock, unit and pack only). So the ledger is read on the drink that used it: the
     // sale row is there, with the reason the server recorded. The ingredient's own consumption row is checked above.
     const drinkMoves = await (await request.get(`${API}/api/products/${drink.id}/movements?take=50`, { headers: A })).json() as { type: string; qtyDelta: number; reason: string }[]
+    // a873f4d (owner's rule): a made drink is not a stock item, so its own row carries no sale movement at all - the
+    // ingredients are what left the shelf. The ingredient's consumption row is asserted above.
     const drinkSale = drinkMoves.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
-    expect(drinkSale, 'the sale left a movement on the drink too').toBeTruthy()
+    expect(drinkSale, 'a made drink never moves its own row').toBeUndefined()
     await page.goto('/admin/products')
     await settle(page)
     await page.getByLabel('بحث عن منتج').fill(drinkName)
@@ -119,7 +121,8 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     await drinkArticle.getByRole('button', { name: 'تفاصيل' }).click()
     await page.getByRole('button', { name: 'حركات' }).first().click()
     await expect(page.getByRole('heading', { name: 'حركات المخزون' }).first(), 'the ledger opens in the drawer').toBeVisible()
-    await expect(page.locator('table.admin-data-table tbody tr', { hasText: drinkSale!.reason }).first(), 'the ledger shows the sale row by name').toBeVisible()
+    // The drink's own ledger has no sale row to show, because there is no sale movement on it.
+    await expect(page.locator('table.admin-data-table tbody tr', { hasText: /Sale GS-/ }), 'the drink ledger carries no sale row').toHaveCount(0)
     await page.screenshot({ path: 'test-results/cycle-5-movements.png', fullPage: true })
 
     // Stage 6: opening the drink itself shows what is in it, how much, and what the drink costs (his 22:46(b)).
