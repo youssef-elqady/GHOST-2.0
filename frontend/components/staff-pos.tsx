@@ -52,6 +52,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const cartRef = useRef<HTMLElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const linesRef = useRef<HTMLDivElement | null>(null)
+  const [cartOverflow, setCartOverflow] = useState(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const action = posShortcut(e, document.querySelector('[aria-modal="true"], dialog[open]') !== null)
@@ -297,6 +299,19 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     }
   }
 
+  // Ten items scroll inside the cart, and on a touch till there is no scrollbar to say so: the last visible line fades
+  // out while there is more below it, and the fade goes when the list reaches its end.
+  useEffect(() => {
+    const el = linesRef.current
+    if (!el) return
+    const check = () => setCartOverflow(el.scrollHeight - el.scrollTop - el.clientHeight > 2)
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => { el.removeEventListener('scroll', check); ro.disconnect() }
+  }, [lines.length, runningId, sessionItems.length])
+
   return <div className="inner-page pos-page">
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
@@ -329,7 +344,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     })}</div>
     </div>
     <div className="pos-side">
-    <section ref={cartRef} className="panel pos-cart" aria-label="سلة البيع">
+    <section ref={cartRef} className={`panel pos-cart${cartOverflow ? ' is-overflowing' : ''}`} aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" disabled={busy} onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
         <select disabled={busy} value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
@@ -337,7 +352,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
           {runningSessions.length > 0 && <optgroup label="جلسات جارية: إضافة منتجات للجلسة">{runningSessions.map((s) => <option key={s.id} value={`run:${s.id}`}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}
         </select></label>
-      <div className="pos-cart-lines" data-testid="pos-cart-lines">
+      <div ref={linesRef} className="pos-cart-lines" data-testid="pos-cart-lines">
       {runningId && <p className="modal-note" data-testid="running-session-note"><strong>تضيف الآن إلى جلسة جارية.</strong> كل منتج تضغط عليه يُسجَّل في الجلسة فورًا. يُحاسَب مع وقت اللعب في فاتورة واحدة بعد إنهاء الجلسة من صفحة الأجهزة.</p>}
       {itemsSessionId && itemsError && <p className="admin-login-error" role="alert" data-testid="session-items-error">تعذر تحميل منتجات هذه الجلسة. القائمة قد تكون ناقصة، أعد اختيار الجلسة قبل المتابعة.</p>}
       {runningId && sessionItems.length === 0 && <p className="ov-empty">لم تُضف منتجات لهذه الجلسة بعد.</p>}

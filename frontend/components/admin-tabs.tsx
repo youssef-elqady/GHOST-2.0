@@ -44,6 +44,7 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
   const [ready, setReady] = useState(false)
   const [menu, setMenu] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
+  const [overflowing, setOverflowing] = useState(false)
 
   useEffect(() => {
     const stored = readTabs()
@@ -63,6 +64,18 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tabs, current])
 
+  // The strip scrolls sideways and, like the till's cart, it says so: the far end fades while there are tabs past it.
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const check = () => setOverflowing(el.scrollWidth - Math.abs(el.scrollLeft) - el.clientWidth > 2)
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => { el.removeEventListener('scroll', check); ro.disconnect() }
+  }, [tabs.length, current])
+
   function close(href: string) {
     const next = tabs.filter((t) => t.href !== href)
     setTabs(next)
@@ -74,12 +87,12 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
 
   if (!ready) return null
   return <div className="admin-tabbar" data-testid="admin-tabbar">
-    <div className="admin-tabbar-scroll" role="tablist" aria-label="الصفحات المفتوحة" ref={scroller}>
+    <nav className={`admin-tabbar-scroll${overflowing ? ' is-overflowing' : ''}`} aria-label="الصفحات المفتوحة" ref={scroller}>
       {tabs.map((t) => <span key={t.href} className={`admin-tab ${t.href === current ? 'is-active' : ''}`} data-testid="admin-tab">
-        <Link prefetch={false} href={t.href} role="tab" aria-selected={t.href === current} className="admin-tab-link">{t.label}</Link>
+        <Link prefetch={false} href={t.href} aria-current={t.href === current ? 'page' : undefined} className="admin-tab-link">{t.label}</Link>
         {tabs.length > 1 && <button type="button" className="admin-tab-close" aria-label={`إغلاق ${t.label}`} onClick={() => close(t.href)}><X size={13} /></button>}
       </span>)}
-    </div>
+    </nav>
     <div className="admin-tabbar-new">
       <button type="button" className="admin-icon-button" aria-label="فتح صفحة في تبويب جديد" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Plus size={16} /></button>
       {menu && <div className="admin-tab-menu" role="menu" aria-label="اختر صفحة">

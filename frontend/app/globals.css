@@ -244,7 +244,7 @@
 .admin-sidebar-bottom { padding-top:11px; border-top:1px solid var(--admin-line); }.admin-account { display:flex; align-items:center; gap:9px; padding:6px; }.admin-avatar { width:31px;height:31px; display:grid;place-items:center; border-radius:50%;background:var(--admin-green-soft);color:var(--admin-green);font-weight:700; }.admin-account>span:last-child { min-width:0;display:grid;gap:2px; }.admin-account strong,.admin-account small { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.admin-account strong { font-size:11px; }.admin-account small { color:var(--admin-muted);font-size:10px; }
 .admin-logout { width:100%; display:flex;align-items:center;gap:9px; padding:9px 8px;border:0;background:transparent;color:var(--admin-muted);font:inherit;font-size:11px;cursor:pointer; }.admin-logout:hover { color:#b44949; }.admin-logout svg { width:15px;height:15px; }
 .admin-main-column { min-width:0; width:calc(100% - 252px); margin-right:252px; }.admin-topbar { height:58px; display:flex;align-items:center;gap:15px;padding:0 27px;background:var(--admin-surface);border-bottom:1px solid var(--admin-line); }.admin-crumb { display:flex;align-items:center;gap:9px;color:var(--admin-muted);font-size:11px; }.admin-crumb svg { width:13px;height:13px; }.admin-crumb strong { color:var(--admin-text);font-weight:600; }.admin-top-actions { display:flex;align-items:center;gap:10px;margin-right:auto; }.admin-api-state { color:var(--admin-muted);font-size:10px; }.admin-icon-button { width:33px;height:33px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--admin-muted);cursor:pointer; }.admin-icon-button:hover { background:var(--admin-bg);color:var(--admin-text); }.admin-icon-button svg { width:16px;height:16px; }.admin-menu-open,.admin-mobile-close,.admin-scrim { display:none; }
-.admin-page-content { max-width:1440px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
+.admin-page-content { max-width:1440px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green-ink); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
 .admin-timezone { display:flex;align-items:center;gap:7px;color:var(--admin-muted);font-size:11px; }.admin-timezone svg { width:15px;height:15px; }
 .admin-source { display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--admin-muted);font-size:10px; }.admin-source i { width:6px;height:6px;border-radius:50%;background:#b7c0bc; }.admin-source--live i { background:#2f986b; }.admin-source--demo i { background:#bf9146; }.admin-source--unavailable i { background:#9ba6a1; }.admin-source--local i { background:#708394; }
 .admin-stat-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin-bottom:14px; }.admin-stat-grid--three { grid-template-columns:repeat(3,minmax(0,1fr)); }.admin-stat-card { min-width:0;padding:14px 15px; }.admin-stat-top { display:flex;align-items:center;justify-content:space-between;gap:7px; }.admin-stat-icon { width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--admin-green-soft);color:var(--admin-green); }.admin-stat-icon svg { width:16px;height:16px; }.admin-stat-card>p { margin:13px 0 4px;color:var(--admin-muted);font-size:11px; }.admin-stat-card>strong { font-size:21px;font-weight:650;letter-spacing:-.025em; }
@@ -267,6 +267,9 @@
   --admin-muted: #566472;
   --admin-line: #e0e7ec;
   --admin-green: #147653;
+  /* The eyebrow is 10px green on the page's pale green: #147653 measured 4.31 against #d6e5e1, under the 4.5 small-text
+     line. This is the same green darkened, 5.51, and it is used only for that label. */
+  --admin-green-ink: #116444;
   --admin-green-soft: #e8f3ed;
   --admin-gold: #9b7437;
   --admin-navy: #10202e;
@@ -1294,4 +1297,16 @@ a.ui-button { text-decoration: none; }
   .pos-page .pos-pay .form-grid label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0;white-space:nowrap}
   .pos-page .pos-pay .form-grid label select{width:100%;min-width:0}
   .pos-page .pos-pay .form-grid .ov-empty{margin:0;font-size:10px}
+}
+/* A list that scrolls inside a card says so (owner, 4 Dec 2026): the last visible row fades while there is more below.
+   It is a mask on the scroll region, so nothing is added to the list, no scroll height changes and no measurement moves.
+   The class is set from the DOM, so the fade is only there while the list actually has more to show. */
+.pos-cart.is-overflowing .pos-cart-lines,
+.admin-tabbar-scroll.is-overflowing {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+.admin-tabbar-scroll.is-overflowing {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 26px), transparent);
 }
