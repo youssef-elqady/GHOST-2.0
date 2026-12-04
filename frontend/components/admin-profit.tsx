@@ -151,12 +151,13 @@ export function AdminProfit({ token, digits }: Props) {
         <div className="admin-table-scroll"><table className="admin-data-table" data-testid="profit-statement">
           <thead><tr><th scope="col">البند</th><th scope="col">القيمة</th><th scope="col">من أين</th></tr></thead>
           <tbody>
-            <tr><td>إيراد الفواتير</td><td className="admin-mono" data-testid="profit-invoices">{m(s.invoicesRevenue)}</td><td>فواتير مدفوعة في الفترة</td></tr>
-            <tr><td>منه وقت اللعب</td><td className="admin-mono" data-testid="profit-gaming">{m(s.gamingRevenue)}</td><td>جلسات ألعاب اتفوترت في الفترة</td></tr>
-            <tr><td>منه منتجات</td><td className="admin-mono" data-testid="profit-products">{m(s.productRevenue)}</td><td>منتجات على الفواتير</td></tr>
+            <tr><td>إيراد الفواتير</td><td className="admin-mono" data-testid="profit-invoices">{m(s.invoicesRevenue)}</td><td>فواتير مدفوعة في الفترة، بعد الخصم</td></tr>
+            <tr><td>وقت اللعب</td><td className="admin-mono" data-testid="profit-gaming">{m(s.gamingRevenue)}</td><td>جلسات ألعاب اتفوترت في الفترة، قبل الخصم</td></tr>
+            <tr><td>منتجات</td><td className="admin-mono" data-testid="profit-products">{m(s.productRevenue)}</td><td>منتجات على الفواتير، قبل الخصم</td></tr>
             {s.staffRevenue > 0 && <tr><td>مسحوبات الستاف (سعر الستاف)</td><td className="admin-mono" data-testid="profit-staff">{m(s.staffRevenue)}</td><td>اللي الموظفين خدوه، بتكلفة {m(s.staffCost)}</td></tr>}
+            {s.discounts > 0 && <tr><td>خصومات</td><td className="admin-mono" data-testid="profit-discounts">{m(-s.discounts)}</td><td>خصومات على فواتير الفترة، الفرق بين إيراد الفواتير وسطوره</td></tr>}
             <tr><td>مرتجعات</td><td className="admin-mono">{m(-s.refunds)}</td><td>مرتجعات مسجلة في الفترة</td></tr>
-            <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>الألعاب + المنتجات{ s.staffRevenue > 0 ? ' + الستاف' : '' } − المرتجعات</td></tr>
+            <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>إيراد الفواتير{ s.staffRevenue > 0 ? ' + الستاف' : '' } − المرتجعات</td></tr>
             <tr><td>تكلفة المنتجات المباعة</td><td className="admin-mono">{s.productCostKnown ? m(-s.productCost) : 'مش مسجلة'}</td><td>{s.productCostKnown ? 'تكلفة الوحدة المحفوظة على بند البيع' : 'مفيش توريد مسجل بتكلفة، فالتكلفة صفر مش حقيقية'}</td></tr>
             <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة</td></tr>
             <tr><td>مصروفات تشغيل</td><td className="admin-mono">{m(-s.operatingExpenses)}</td><td>مصروفات مسجلة على الشيفتات</td></tr>
