@@ -334,7 +334,10 @@
 .admin-v2 .admin-primary-button { border-color: var(--admin-green); background: var(--admin-green); }
 .admin-v2 .admin-primary-button:hover { background: color-mix(in srgb, var(--admin-green) 86%, black); }
 .admin-v2 .admin-setting-toggle input { accent-color: var(--admin-green); }
-.admin-v2 .admin-mono { direction: ltr; unicode-bidi: isolate; text-align: left; font-variant-numeric: tabular-nums; }
+/* A number sits on the same edge as its own column header (owner, 4 Dec 2026): the digits stay LTR and isolated,
+   but the cell is aligned to the column's right edge like the th above it. text-align:left put every money cell at the
+   far end of a wide column, 200px away from its header. */
+.admin-v2 .admin-mono { direction: ltr; unicode-bidi: isolate; text-align: right; font-variant-numeric: tabular-nums; }
 .admin-v2 .admin-back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--admin-green); font-size: 11px; text-decoration: none; }
 .admin-v2 .admin-back-link svg { width: 14px; height: 14px; }
 .admin-v2 .admin-loading-state,.admin-v2 .admin-empty-state { display: grid; justify-items: center; gap: 9px; padding: 32px 16px; border: 1px dashed var(--admin-line); border-radius: 10px; color: var(--admin-muted); font-size: 11px; text-align: center; }
@@ -1185,3 +1188,19 @@ a.ui-button { text-decoration: none; }
 .admin-page-content .worker-add input, .admin-page-content .worker-add select { max-width: 340px; }
 /* The printed Arabic date is the deterministic reading, so it is never the small print under the native mask. */
 .date-field-echo { font-size: 10px; color: var(--admin-text, var(--foreground)); opacity: .78; }
+
+/* /admin overview: the banner, the heading and the numbers are one column with one page padding. It used to be three
+   nested .admin-page-content wrappers, which stacked 27px of page padding twice and left ~267px of nothing between the
+   banner and the KPI row. The KPI grid and the card heights are untouched. */
+.admin-overview-page > .admin-page-content { padding: 0; margin: 0; max-width: none; }
+.admin-overview-page > .admin-page-content .ui-page-header { padding: 10px 0 6px; margin-bottom: 8px; }
+.admin-overview-page > .admin-page-content .page-freshness { margin-bottom: 12px; }
+/* The overview loading placeholder is the same five-card grid the real numbers land in. */
+.skeleton-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.skeleton-line { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--line) 0%, var(--card) 50%, var(--line) 100%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
+.skeleton-line--label { width: 46%; height: 12px; }
+.skeleton-line--value { width: 72%; height: 26px; margin: 16px 0 12px; }
+.skeleton-line--note { width: 58%; height: 10px; }
+@media (prefers-reduced-motion: reduce) { .skeleton-line { animation: none; } }
+/* The withdrawal totals table: its headers sit on the same edge as the numbers under them. */
+[data-testid="withdrawal-totals"] th { text-align: right; }
