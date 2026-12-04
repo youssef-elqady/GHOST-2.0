@@ -17,6 +17,10 @@ namespace GHOST.Tests.Api;
 /// for every role including the Admin. Play time is never refundable, and a refund with no open shift is refused.
 /// These call the real endpoint over HTTP against the in-memory database.
 /// </summary>
+// One of these tests moves the process-wide clock forward six minutes. It joins the isolated clock collection, otherwise
+// any refund test running in parallel sees a sale older than the five minute window and gets a BadRequest. That is a real
+// flake that showed up in CI on 4 Dec 2026 (two different refund tests, two runs, same "Expected OK / Actual BadRequest").
+[Collection("clock")]
 public sealed class RefundPolicyTests : IClassFixture<RefundApiFactory>, IDisposable
 {
     private readonly RefundApiFactory _factory;

@@ -102,16 +102,22 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     const used = movements.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
     expect(used, 'the sale left a consumption row on the ingredient').toBeTruthy()
     expect(Math.abs(used!.qtyDelta), 'the consumption is the recipe quantity').toBe(0.25)
-    // The movement ledger lives in the product drawer on /admin/products: an ingredient is a product too.
+    // The movement ledger lives in the product drawer on /admin/products, and a raw material has no screen of its own
+    // for movements yet (its page shows stock, unit and pack only). So the ledger is read on the drink that used it: the
+    // sale row is there, with the reason the server recorded. The ingredient's own consumption row is checked above.
+    const drinkMoves = await (await request.get(`${API}/api/products/${drink.id}/movements?take=50`, { headers: A })).json() as { type: string; qtyDelta: number; reason: string }[]
+    const drinkSale = drinkMoves.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
+    expect(drinkSale, 'the sale left a movement on the drink too').toBeTruthy()
     await page.goto('/admin/products')
     await settle(page)
-    await page.getByLabel('بحث عن منتج').fill(ingredientName)
+    await page.getByLabel('بحث عن منتج').fill(drinkName)
     await settle(page)
-    const ingArticle = page.locator('article.calm-device-row', { hasText: ingredientName }).first()
-    await expect(ingArticle, 'the ingredient is on the products page').toBeVisible()
-    await ingArticle.getByRole('button', { name: 'تفاصيل' }).click()
+    const drinkArticle = page.locator('article.calm-device-row', { hasText: drinkName }).first()
+    await expect(drinkArticle, 'the drink is on the products page').toBeVisible()
+    await drinkArticle.getByRole('button', { name: 'تفاصيل' }).click()
     await page.getByRole('button', { name: 'حركات' }).first().click()
-    await expect(page.getByText(used!.reason, { exact: false }).first(), 'the ledger shows the sale row by name').toBeVisible()
+    await expect(page.getByRole('heading', { name: 'حركات المخزون' }).first(), 'the ledger opens in the drawer').toBeVisible()
+    await expect(page.locator('table.admin-data-table tbody tr', { hasText: drinkSale!.reason }).first(), 'the ledger shows the sale row by name').toBeVisible()
     await page.screenshot({ path: 'test-results/cycle-5-movements.png', fullPage: true })
 
     // Stage 6: opening the drink itself shows what is in it, how much, and what the drink costs (his 22:46(b)).

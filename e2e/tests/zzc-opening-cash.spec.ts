@@ -22,7 +22,9 @@ test('the shift screen refuses an opening that does not match what the drawer ho
     const open = await cur.json()
     // A close is refused while a session is open or ended but unbilled, so settle whatever earlier specs left behind.
     await settleOpenSessions(request, admin, staff, open.id)
-    const closed = await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, deficitOnMe: false } })
+    // A close below the required cash is refused without a reason (his rule), and the shared throwaway DB carries earlier
+    // sales, so the counted 500 is short. The reason is recorded with the close; the next opening is measured against 500.
+    const closed = await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, closingReason: 'فرق في الدرج — إعداد الاختبار', deficitAsStaffDebt: false } })
     expect(closed.status(), `the shift closes with the counted 500: ${await closed.text()}`).toBeLessThan(300)
   }
   const expected = await (await request.get(`${API}/api/shifts/expected-opening`, { headers: staff })).json()

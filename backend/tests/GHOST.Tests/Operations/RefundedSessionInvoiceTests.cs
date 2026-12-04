@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GHOST.Tests.Operations;
 
 /// <summary>EF in-memory only: proves the rule's logic, not the SQL Server query.</summary>
+// Seed() moves the process-wide clock back half an hour, so this class runs alone with the other clock movers.
+[Collection("clock")]
 public sealed class RefundedSessionInvoiceTests
 {
     private static readonly Guid Staff = Guid.NewGuid();
@@ -23,9 +25,10 @@ public sealed class RefundedSessionInvoiceTests
         var shift = new BusinessDay(new DateOnly(2026, 11, 25)).OpenShift(Staff, 100m);
         // A real half hour of play, so the invoice carries a real amount: a session of a few milliseconds now rounds to
         // zero under the nearest-pound rule, and this test is about the alert's amount, not about the rounding.
+        Session session;
         GHOST.Domain.Common.GhostClock.SetOffset(TimeSpan.FromMinutes(-30));
-        var session = new Session(shift.Id, Guid.NewGuid(), PlayType.Single, 60m);
-        GHOST.Domain.Common.GhostClock.SetOffset(TimeSpan.Zero);
+        try { session = new Session(shift.Id, Guid.NewGuid(), PlayType.Single, 60m); }
+        finally { GHOST.Domain.Common.GhostClock.SetOffset(TimeSpan.Zero); }
         session.CompleteSession(shift.Id);
         var sale = Sale.CheckoutCash(shift, Staff, "GS-2026-00001", Array.Empty<Sale.ProductLine>(), new Sale.GamingLine(session, "Gaming session"), null, "k-r1");
         if (refund)

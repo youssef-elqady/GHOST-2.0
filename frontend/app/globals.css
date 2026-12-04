@@ -1071,3 +1071,22 @@ a.ui-button { text-decoration: none; }
 .attendance-row.is-present{border-color:var(--brand-green,#1f7a57);background:rgba(31,122,87,.06)}
 .attendance-row.is-absent{border-color:#c0562f;background:rgba(192,86,47,.06)}
 @media(max-width:980px){.attendance-row{align-items:flex-start}}
+
+/* Desktop POS (owner's 21:57 screenshot: the cart was a squeezed box). The payment card is two columns and the cart row
+   keeps a floor, so on a 720-high laptop the cart lines get 160px+ and the total and pay button stay on screen. */
+@media(min-width:981px){
+  .pos-page .pos-side{grid-template-rows:minmax(304px,1fr) auto;gap:10px}
+  .pos-page .pos-session{margin:4px 0;font-size:12px;gap:2px}
+  .pos-page .pos-session select{padding:4px 8px;font-size:12px}
+  .pos-page .pos-pay{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;align-items:start;padding:8px 12px}
+  .pos-page .pos-pay>.panel-heading{grid-column:1;grid-row:1;margin:0;align-self:center}
+  .pos-page .pos-pay>.pos-total{grid-column:2;grid-row:1;margin:0;font-size:16px}
+  .pos-page .pos-pay>.form-grid{grid-column:1;grid-row:2;margin:0;gap:2px;grid-template-columns:1fr}
+  .pos-page .pos-pay>.ov-empty{grid-column:2;grid-row:2;margin:0;font-size:10px;line-height:1.4;align-self:center}
+  .pos-page .pos-pay>.pos-change{grid-column:1/-1;grid-row:3;margin:0;padding:5px;gap:2px 8px}
+  .pos-page .pos-pay>.pos-change label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;margin:0;font-size:11px;white-space:nowrap}
+  .pos-page .pos-pay>.pos-change label input{min-width:0;width:100%;padding:5px 8px}
+  .pos-page .pos-pay>.pos-change .special-price-toggle{grid-column:1/-1;margin:0;font-size:11px;min-height:0;height:auto}
+  .pos-page .pos-pay>.pos-change .special-price-toggle input{width:14px;height:14px;margin:0}
+  .pos-page .pos-pay>.primary-button{grid-column:1/-1;grid-row:4;padding:7px 12px}
+}
