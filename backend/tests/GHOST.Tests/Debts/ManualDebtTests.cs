@@ -1,6 +1,7 @@
 using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Customers;
+using GHOST.Application.Workers;
 using GHOST.Application.Debts;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -36,6 +37,8 @@ public sealed class ManualDebtTests
         public Task<IReadOnlyList<ManualDebt>> ListAsync(bool includeHidden, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ManualDebt>>(Debts.Where(d => includeHidden || d.Status != ManualDebtStatus.Hidden).ToList());
         public Task AddAsync(ManualDebt debt, CancellationToken ct = default) { Debts.Add(debt); return Task.CompletedTask; }
+        public Task<ManualDebt?> FindByKeyAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(Debts.FirstOrDefault(d => d.IdempotencyKey == key));
         public Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken ct = default)
             => Task.FromResult(Debts.SelectMany(d => d.Settlements).FirstOrDefault(s => s.IdempotencyKey == key));
     }
@@ -59,12 +62,38 @@ public sealed class ManualDebtTests
         public Task AddAsync(Customer customer, CancellationToken ct = default) { All.Add(customer); return Task.CompletedTask; }
     }
 
-    private sealed record Parts(ManualDebtsHandler Handler, Store Store, Audit Audit, Customers People);
+    /// <summary>Only the lookup a worker debt needs; everything else is not this test's business.</summary>
+    private sealed class Workers : IWorkerStore
+    {
+        public readonly List<Worker> All = new();
+        public Task<Worker?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(All.FirstOrDefault(w => w.Id == id));
+        public Task<IReadOnlyList<Worker>> ListActiveAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Worker>>(All.Where(w => w.IsActive).ToList());
+        public Task<Worker?> FindByNormalizedNameAsync(string n, CancellationToken ct = default) => Task.FromResult(All.FirstOrDefault(w => w.NormalizedName == n));
+        public Task AddAsync(Worker w, CancellationToken ct = default) { All.Add(w); return Task.CompletedTask; }
+        public Task<bool> UserExistsAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<WorkerWithdrawalRowDto>> ListForWorkerAsync(Guid a, DateTimeOffset b, DateTimeOffset c, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWithdrawal?> GetWithdrawalByKeyAsync(Guid u, string k, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWithdrawal?> GetWithdrawalAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> IsReversedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddWithdrawalAsync(WorkerWithdrawal w, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid a, Guid b, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWage?> GetWageInForceAsync(Guid w, DateOnly d, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerWage?> GetWageStartingAsync(Guid w, DateOnly d, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddWageAsync(WorkerWage w, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkerMonthDays?> GetDaysAsync(Guid w, DateOnly d, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddDaysAsync(WorkerMonthDays d, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly m, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    private sealed record Parts(ManualDebtsHandler Handler, Store Store, Audit Audit, Customers People, Workers Workers);
 
     private static Parts Build(params Shift[] shifts)
     {
-        var store = new Store(); var audit = new Audit(); var people = new Customers();
-        return new Parts(new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit, people), store, audit, people);
+        var store = new Store(); var audit = new Audit(); var people = new Customers(); var workers = new Workers();
+        return new Parts(new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit, people, workers), store, audit, people, workers);
     }
 
     private static (ManualDebtsHandler Handler, Store Store, Audit Audit) Sut(params Shift[] shifts)
@@ -312,5 +341,62 @@ public sealed class ManualDebtTests
         Assert.False(result.IsSuccess);
         Assert.Empty(parts.Store.Debts);
         Assert.Empty(parts.People.All);
+    }
+
+    // Owner's review, 4 Dec 2026, P2: the key travels with a manual debt but was never read, so a double tap or a retry
+    // made two debts for one entry. The same key must make one debt, exactly as a settlement already does.
+
+    [Fact]
+    public async Task Record_with_the_same_key_twice_makes_one_debt()
+    {
+        var (handler, store, _) = Sut();
+        var key = "manual-" + Guid.NewGuid().ToString("N");
+        var command = new RecordManualDebtCommand("عميل الجيران", null, null, 150m, "سجّل بالدفتر", Admin, key);
+
+        var first = await handler.RecordAsync(command);
+        var second = await handler.RecordAsync(command);
+
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.True(second.IsSuccess, second.Error);
+        Assert.Single(store.Debts);
+        Assert.Equal(first.Value!.Id, second.Value!.Id);
+    }
+
+    [Fact]
+    public async Task Record_with_two_different_keys_makes_two_debts()
+    {
+        var (handler, store, _) = Sut();
+
+        Assert.True((await handler.RecordAsync(new RecordManualDebtCommand("عميل", null, null, 150m, "سبب", Admin, "k1"))).IsSuccess);
+        Assert.True((await handler.RecordAsync(new RecordManualDebtCommand("عميل", null, null, 150m, "سبب", Admin, "k2"))).IsSuccess);
+
+        Assert.Equal(2, store.Debts.Count);
+    }
+
+    // Owner's review, 4 Dec 2026, P3: a debt on a worker belongs to that worker, so the name on it is the worker's own and
+    // not whatever the client happened to send.
+
+    [Fact]
+    public async Task A_worker_debt_takes_the_worker_s_name_not_the_one_typed()
+    {
+        var parts = Build();
+        var worker = Worker.Create("محمود صبري", Admin);
+        parts.Workers.All.Add(worker);
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("اسم غلط", null, worker.Id, 150m, "سلفة", Admin, null));
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("محمود صبري", parts.Store.Debts.Single().DebtorName);
+    }
+
+    [Fact]
+    public async Task A_worker_debt_for_a_worker_who_is_not_on_the_list_is_refused()
+    {
+        var parts = Build();
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("اسم", null, Guid.NewGuid(), 150m, "سلفة", Admin, null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(parts.Store.Debts);
     }
 }

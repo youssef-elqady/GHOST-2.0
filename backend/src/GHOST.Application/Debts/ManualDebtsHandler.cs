@@ -4,6 +4,7 @@ using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Common.Exceptions;
 using GHOST.Application.Common.Result;
 using GHOST.Application.Customers;
+using GHOST.Application.Workers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
@@ -15,6 +16,7 @@ public interface IManualDebtStore
     Task<ManualDebt?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ManualDebt>> ListAsync(bool includeHidden, CancellationToken cancellationToken = default);
     Task AddAsync(ManualDebt debt, CancellationToken cancellationToken = default);
+    Task<ManualDebt?> FindByKeyAsync(string key, CancellationToken cancellationToken = default);
     Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default);
 }
 
@@ -34,14 +36,16 @@ public sealed class ManualDebtsHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
     private readonly ICustomerStore _customers;
+    private readonly IWorkerStore _workers;
 
-    public ManualDebtsHandler(IManualDebtStore debts, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, ICustomerStore customers)
+    public ManualDebtsHandler(IManualDebtStore debts, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, ICustomerStore customers, IWorkerStore workers)
     {
         _debts = debts;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
         _customers = customers;
+        _workers = workers;
     }
 
     private static ManualDebtSnapshot Snapshot(ManualDebt d) =>
@@ -66,8 +70,15 @@ public sealed class ManualDebtsHandler
                 : Result<(Guid?, string)>.Success((person.Id, person.Name));
         }
 
-        if (command.WorkerId is not null)
-            return Result<(Guid?, string)>.Success((null, command.DebtorName));
+        if (command.WorkerId is { } workerId)
+        {
+            // Owner's review, 4 Dec 2026, P3: the debt belongs to the worker, so the name on it is the worker's own. A name
+            // typed by the client is not evidence of anything and is never stored.
+            var worker = await _workers.GetAsync(workerId, cancellationToken);
+            return worker is null
+                ? Result<(Guid?, string)>.Failure("The worker was not found.")
+                : Result<(Guid?, string)>.Success((null, worker.Name));
+        }
 
         var typed = command.DebtorName?.Trim() ?? string.Empty;
         if (typed.Length == 0)
@@ -96,13 +107,19 @@ public sealed class ManualDebtsHandler
         // people already on the system, and a name that is not there yet becomes a new person - once, because the same
         // folded name is the same person. The debt carries the person's id, which is what makes everything one person owes
         // add up on one row instead of splitting into a typed-name bucket beside their invoices.
+        // Owner's review, 4 Dec 2026, P2: the key was carried and never read, so a double tap made two debts. The same key
+        // finds the debt it already made and returns it, the way a settlement already does.
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        if (key is not null && await _debts.FindByKeyAsync(key, cancellationToken) is { } already)
+            return Result<ManualDebtSnapshot>.Success(Snapshot(already));
+
         var person = await ResolvePersonAsync(command, cancellationToken);
         if (!person.IsSuccess)
             return Result<ManualDebtSnapshot>.Failure(person.Error);
 
         try
         {
-            var debt = ManualDebt.Create(person.Value!.Name, person.Value.CustomerId, command.WorkerId, command.Amount, command.Reason ?? string.Empty, command.ActorUserId);
+            var debt = ManualDebt.Create(person.Value!.Name, person.Value.CustomerId, command.WorkerId, command.Amount, command.Reason ?? string.Empty, command.ActorUserId, key);
             await _debts.AddAsync(debt, cancellationToken);
             _audit.Record(command.ActorUserId, "ManualDebt.Recorded", "ManualDebt", debt.Id.ToString(),
                 JsonSerializer.Serialize(new { debt.DebtorName, debt.Amount, debt.Reason, debt.CustomerId, debt.WorkerId }));
@@ -115,6 +132,9 @@ public sealed class ManualDebtsHandler
         }
         catch (PersistenceConflictException exception)
         {
+            // Two identical entries at the same instant: the other one took the key, so this one answers with that debt.
+            if (key is not null && await _debts.FindByKeyAsync(key, cancellationToken) is { } raced)
+                return Result<ManualDebtSnapshot>.Success(Snapshot(raced));
             return Result<ManualDebtSnapshot>.Failure(exception.Message);
         }
     }

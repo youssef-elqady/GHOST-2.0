@@ -62,7 +62,7 @@ public sealed class CloseShiftBlocksUninvoicedSessionTests
         var day = new BusinessDay(new DateOnly(2026, 12, 2));
         var shift = day.OpenShift(Staff, 100m);
         var uow = new CountingUnitOfWork();
-        var handler = new CloseShiftHandler(new OneDayRepository(day), uow, null, null, new FixedGuard(2));
+        var handler = new CloseShiftHandler(new OneDayRepository(day), uow, new NoAudit(), new NoUser(), new FixedGuard(2), new NoDebts(), new Names());
 
         var result = await handler.HandleAsync(new CloseShiftCommand(day.Id, shift.Id, 100m, null));
 
@@ -78,7 +78,7 @@ public sealed class CloseShiftBlocksUninvoicedSessionTests
         var day = new BusinessDay(new DateOnly(2026, 12, 2));
         var shift = day.OpenShift(Staff, 100m);
         var uow = new CountingUnitOfWork();
-        var handler = new CloseShiftHandler(new OneDayRepository(day), uow, null, null, new FixedGuard(0));
+        var handler = new CloseShiftHandler(new OneDayRepository(day), uow, new NoAudit(), new NoUser(), new FixedGuard(0), new NoDebts(), new Names());
 
         var result = await handler.HandleAsync(new CloseShiftCommand(day.Id, shift.Id, 100m, null));
 
@@ -98,12 +98,44 @@ public sealed class CloseShiftBlocksUninvoicedSessionTests
         db.Shifts.Add(shift);
         db.Sessions.Add(new Session(shift.Id, Guid.NewGuid(), PlayType.Single, 60m));
         await db.SaveChangesAsync();
-        var handler = new CloseShiftHandler(new OneDayRepository(day), new CountingUnitOfWork(), null, null, new UninvoicedSessionGuard(db));
+        var handler = new CloseShiftHandler(new OneDayRepository(day), new CountingUnitOfWork(), new NoAudit(), new NoUser(), new UninvoicedSessionGuard(db), new NoDebts(), new Names());
 
         var result = await handler.HandleAsync(new CloseShiftCommand(day.Id, shift.Id, 100m, null));
 
         Assert.True(result.IsSuccess, result.Error);
         Assert.Equal(ShiftStatus.Closed, shift.Status);
+    }
+
+    private sealed class NoAudit : GHOST.Application.Abstractions.Auditing.IAuditTrail
+    {
+        public void Record(Guid actor, string action, string type, string id, string? json = null) { }
+    }
+
+    private sealed class NoUser : GHOST.Application.Abstractions.CurrentUser.ICurrentUser
+    {
+        public Guid? UserId { get; } = Guid.NewGuid();
+        public bool IsAuthenticated => true;
+        public bool IsAdmin => false;
+        public bool IsStaff => true;
+    }
+
+    private sealed class NoDebts : GHOST.Application.Debts.IManualDebtStore
+    {
+        public Task<GHOST.Domain.Entities.ManualDebt?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult<GHOST.Domain.Entities.ManualDebt?>(null);
+        public Task<IReadOnlyList<GHOST.Domain.Entities.ManualDebt>> ListAsync(bool includeHidden, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<GHOST.Domain.Entities.ManualDebt>>(Array.Empty<GHOST.Domain.Entities.ManualDebt>());
+        public Task AddAsync(GHOST.Domain.Entities.ManualDebt debt, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<GHOST.Domain.Entities.ManualDebt?> FindByKeyAsync(string key, CancellationToken cancellationToken = default)
+            => Task.FromResult<GHOST.Domain.Entities.ManualDebt?>(null);
+        public Task<GHOST.Domain.Entities.ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default)
+            => Task.FromResult<GHOST.Domain.Entities.ManualDebtSettlement?>(null);
+    }
+
+    private sealed class Names : IStaffNameLookup
+    {
+        public Task<string?> GetNameAsync(Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult<string?>("كاشير تجريبي");
     }
 
     private sealed class FixedGuard(int count) : IUninvoicedSessionGuard

@@ -21,6 +21,9 @@ public sealed class ManualDebtRepository : IManualDebtStore
     public async Task AddAsync(ManualDebt debt, CancellationToken cancellationToken = default)
         => await _db.Set<ManualDebt>().AddAsync(debt, cancellationToken);
 
+    public Task<ManualDebt?> FindByKeyAsync(string key, CancellationToken cancellationToken = default)
+        => _db.Set<ManualDebt>().FirstOrDefaultAsync(d => d.IdempotencyKey == key, cancellationToken);
+
     public Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default)
         => _db.Set<ManualDebtSettlement>().FirstOrDefaultAsync(s => s.IdempotencyKey == key, cancellationToken);
 }

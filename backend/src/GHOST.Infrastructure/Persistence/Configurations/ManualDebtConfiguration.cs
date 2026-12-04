@@ -22,12 +22,16 @@ public sealed class ManualDebtConfiguration : IEntityTypeConfiguration<ManualDeb
         builder.Property(x => x.SettledAmount).IsRequired().HasColumnType("decimal(18,2)");
         builder.Property(x => x.Reason).IsRequired().HasMaxLength(ManualDebt.MaxReasonLength);
         builder.Property(x => x.Status).IsRequired();
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(ManualDebt.MaxKeyLength);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.UpdatedAt);
         builder.Ignore(x => x.Remaining);
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Settlements).WithOne().HasForeignKey(s => s.DebtId).OnDelete(DeleteBehavior.Restrict);
+        // One key, one debt: the same entry sent twice lands on the row it already made (owner's review, 4 Dec 2026).
+        builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL")
+            .HasDatabaseName("UX_ManualDebts_IdempotencyKey");
         builder.Navigation(x => x.Settlements).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
