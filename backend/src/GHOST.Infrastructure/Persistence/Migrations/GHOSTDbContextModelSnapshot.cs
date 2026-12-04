@@ -724,7 +724,8 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("UnitKind")
-                        .HasMaxLength(20);
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -2292,11 +2293,6 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UX_WithdrawalCategories_Name");
 
                     b.ToTable("WithdrawalCategories", (string)null);
-
-                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
@@ -2364,6 +2360,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RecordedById")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -2380,9 +2379,16 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RecordedById");
 
+                    b.HasIndex("ShiftId");
+
                     b.HasIndex("WorkerId", "Day")
                         .IsUnique()
                         .HasDatabaseName("UX_WorkerAttendance_Worker_Day");
+
+                    b.HasIndex("WorkerId", "ShiftId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkerAttendance_Worker_Shift")
+                        .HasFilter("[ShiftId] IS NOT NULL");
 
                     b.ToTable("WorkerAttendance", null, t =>
                         {
@@ -3349,6 +3355,15 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.WithdrawalCategoryDefinition", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.Worker", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -3369,6 +3384,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RecordedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.Shift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GHOST.Domain.Entities.Worker", null)
                         .WithMany()
