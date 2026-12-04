@@ -48,3 +48,19 @@ export function workedDays(shifts: Pick<ShiftSpan, 'openedAt'>[], timeZone: stri
 export function twelveHourShifts(ms: number): number {
   return Math.round((ms / 3_600_000 / 12) * 10) / 10
 }
+
+/**
+ * The line the admin reads next to a cashier's money while a shift is still open (owner, 4 Dec 2026): no cap and no
+ * auto-close, so hours and pay keep growing until the shift is closed, and the screen has to say so. Display only.
+ */
+export function openShiftNote(
+  hasOpenShift: boolean | undefined,
+  startedAt: string | null | undefined,
+  formatTime: (iso: string) => string,
+): string | null {
+  if (!hasOpenShift) return null
+  const at = startedAt ? formatTime(startedAt) : ''
+  return at
+    ? `شيفت جاري من ${at}، والساعات والمستحق بيزيدوا لحد ما الشيفت يتقفل`
+    : 'شيفت جاري، والساعات والمستحق بيزيدوا لحد ما الشيفت يتقفل'
+}

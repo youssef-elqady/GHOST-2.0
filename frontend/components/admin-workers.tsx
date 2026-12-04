@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField, MonthField } from '@/components/date-field'
 import { formatDayTime } from '@/lib/dates'
+import { openShiftNote } from '@/lib/work-hours'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
@@ -103,7 +104,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></button>
+      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures">
         <div><dt>المرتب الشهري</dt><dd className="admin-mono">{w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>
@@ -112,6 +113,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{w.dayRate == null ? 'غير محددة' : m(w.dayRate)}</dd></div>
         {w.dayRate != null && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
+        {w.hasOpenShift && <div><dt>الشيفت</dt><dd data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatDayTime(iso, timezone, digits))}</dd></div>}
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">

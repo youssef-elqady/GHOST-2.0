@@ -17,6 +17,61 @@ public sealed class WorkerAttendanceTests
     private static readonly Guid Cashier = Guid.NewGuid();
     private static readonly DateOnly Day1 = new(2026, 12, 4);
 
+    [Fact]
+    public async Task A_cashier_with_an_open_shift_is_flagged_with_the_time_it_opened()
+    {
+        // Owner, 4 Dec 2026: a shift stays open with no cap and no auto-close, so time and pay keep accruing. The admin has to
+        // be able to SEE that on the money screen: the flag and the start time are display only.
+        var store = new Store();
+        var attendance = new Attendance();
+        var account = Guid.NewGuid();
+        var worker = Worker.Create("كاشير تجريبي", Admin, account);
+        store.Workers.Add(worker);
+        store.Wage = WorkerWage.Set(worker.Id, 3000m, new DateOnly(2026, 12, 1), Admin);
+        store.Minutes[account] = 600m; // ten open hours so far
+        var shifts = new FakeShiftRepository();
+        var open = new BusinessDay(Day1).OpenShift(account, 100m);
+        shifts.Open.Add(open);
+
+        var balances = new WorkersHandler(store, shifts, new Uow(), new Audit(), attendance);
+        var row = (await balances.BalancesAsync("2026-12", GhostNow(Day1))).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.True(row.HasOpenShift);
+        Assert.Equal(open.OpenedAt, row.OpenShiftStartedAt);
+        Assert.True(row.Earned > 0m); // and the money is already counting those open hours
+    }
+
+    [Fact]
+    public async Task The_open_shift_flag_never_changes_the_earned_amount()
+    {
+        // The same ten hours, once from a shift still open and once from one closed at the same moment: same money, and only
+        // the flag differs. That is the proof the display added nothing to the payroll calculation.
+        var store = new Store();
+        var attendance = new Attendance();
+        var account = Guid.NewGuid();
+        var worker = Worker.Create("كاشير تجريبي", Admin, account);
+        store.Workers.Add(worker);
+        store.Wage = WorkerWage.Set(worker.Id, 3000m, new DateOnly(2026, 12, 1), Admin);
+        store.Minutes[account] = 600m;
+        var now = GhostNow(Day1);
+
+        var openShifts = new FakeShiftRepository();
+        openShifts.Open.Add(new BusinessDay(Day1).OpenShift(account, 100m));
+        var withOpen = (await new WorkersHandler(store, openShifts, new Uow(), new Audit(), attendance)
+            .BalancesAsync("2026-12", now)).Value!.Single(r => r.WorkerId == worker.Id);
+
+        var closedShifts = new FakeShiftRepository(); // nothing open: the same minutes now come from a closed shift
+        var withClosed = (await new WorkersHandler(store, closedShifts, new Uow(), new Audit(), attendance)
+            .BalancesAsync("2026-12", now)).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.Equal(withClosed.Earned, withOpen.Earned);
+        Assert.Equal(withClosed.Balance, withOpen.Balance);
+        Assert.Equal(withClosed.HoursOpen, withOpen.HoursOpen);
+        Assert.False(withClosed.HasOpenShift);
+        Assert.Null(withClosed.OpenShiftStartedAt);
+        Assert.True(withOpen.HasOpenShift);
+    }
+
     private sealed class Attendance : IAttendanceStore
     {
         public List<WorkerDayRate> Rates { get; } = new();
@@ -65,7 +120,9 @@ public sealed class WorkerAttendanceTests
             => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(DaysEntered == 0m
                 ? new Dictionary<Guid, decimal>()
                 : Workers.ToDictionary(w => w.Id, _ => DaysEntered));
-        public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
+        public Dictionary<Guid, decimal> Minutes { get; } = new();
+        public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>(Minutes));
     }
 
     private sealed class Days : IBusinessDayRepository
@@ -160,7 +217,7 @@ public sealed class WorkerAttendanceTests
         Assert.True(absent.IsSuccess);
         Assert.Equal("Absent", absent.Value!.Status);
 
-        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
         var row = (await balances.BalancesAsync("2026-12", GhostNow(absentDay))).Value!.Single(r => r.WorkerId == worker.Id);
         Assert.Equal(70m, row.Earned); // the absent day added nothing
         Assert.Equal(70m, row.Balance); // and took nothing away
@@ -276,7 +333,7 @@ public sealed class WorkerAttendanceTests
         Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Admin, true, GhostNow(today))).IsSuccess);
 
-        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
         var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(3000m, row.SalaryMonthly);
@@ -307,7 +364,7 @@ public sealed class WorkerAttendanceTests
             Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Admin, true, GhostNow(day))).IsSuccess);
         }
 
-        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
         var row = (await balances.BalancesAsync("2026-12", GhostNow(switchDay.AddDays(9)))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(1400m, row.SalaryEarned); // 3000 x 14 / 30, only the days before the rate started
