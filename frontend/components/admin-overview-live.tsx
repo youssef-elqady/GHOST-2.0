@@ -8,10 +8,11 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp, Wallet } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, when } from '@/components/admin-common'
-import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, zonedMidnight, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, getShiftCash, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
+import { currentMoneyDay, moneyDayWindow } from '@/lib/venue-day'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -66,27 +67,31 @@ function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
 }
 
 
-type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; pool: ApiTreasuryPool; alerts: ApiAlert[] }
+type Data = { day: string; dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; pool: ApiTreasuryPool; alerts: ApiAlert[] }
 
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const me = useAdminAuth().user
   const [period, setPeriod] = useState<Period>('day')
   const state = useLiveLoad<Data>(async () => {
-    const z = zonedYmd(new Date(), timezone)
-    const at = (dayOffset: number, monthOffset = 0) => zonedMidnight(z.y, z.m + monthOffset, monthOffset ? 1 : z.d + dayOffset, timezone)
-    const t0 = at(0); const t1 = at(1); const y0 = at(-1); const m0 = at(0, -11)
+    // The money day is the venue's business day from the server, not the browser's calendar date: at 02:00 the
+    // day is still the one the shift opened in - the same day collections and reconciliation use.
+    const day = await currentMoneyDay(token)
+    const [by, bm, bd] = day.date.split('-').map(Number)
+    const { from: t0, to: t1, previousFrom: y0, previousTo: y1 } = moneyDayWindow(day)
+    const m0 = zonedMidnight(by, bm - 11, 1, timezone)
+    const d29 = zonedMidnight(by, bm, bd - 29, timezone)
     const iso = (d: Date) => d.toISOString()
     const [dash, yesterday, daily, devices, shifts, openList, alerts, pool] = await Promise.all([
-      getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(t0)), getDailyReport(token, iso(m0), iso(t1)),
-      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token), getTreasuryPool(token),
+      getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(y1)), getDailyReport(token, iso(m0), iso(t1)),
+      getDeviceReport(token, iso(d29), iso(t1)), getShiftReport(token, iso(d29), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token), getTreasuryPool(token),
     ])
     const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
-    return { dash, yesterday, daily, devices, shifts, open, alerts, pool }
+    return { day: day.date, dash, yesterday, daily, devices, shifts, open, alerts, pool }
   })
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   const n = (v: number) => formatDigits(String(v), digits)
-  const buckets = useMemo(() => (d ? bucketize(d.daily, period, (() => { const z = zonedYmd(new Date(), timezone); return new Date(z.y, z.m - 1, z.d) })()) : []), [d, period, timezone])
+  const buckets = useMemo(() => (d ? bucketize(d.daily, period, (() => { const [y, m, dd] = d.day.split('-').map(Number); return new Date(y, m - 1, dd) })()) : []), [d, period])
   // Money totals are summed in integer piasters (lib/money-sum): a bucket row can carry a fraction of a pound
   // (a gaming line rounded to piasters), and adding those floats drifts off by a piaster on the printed total.
   const gamingTotal = sumMoney(buckets.map((b) => b.gaming))
@@ -96,7 +101,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const hasRevenue = periodTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
   const pct = d && d.yesterday.grossRevenue >= 50 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
-  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === (() => { const z = zonedYmd(new Date(), timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` })())
+  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === d.day)
   const drawer = d ? sumMoney(d.open.map((o) => o.cash.expectedCash)) : 0
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
