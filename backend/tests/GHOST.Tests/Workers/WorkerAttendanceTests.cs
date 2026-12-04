@@ -221,6 +221,28 @@ public sealed class WorkerAttendanceTests
     }
 
     [Fact]
+    public async Task An_answered_person_leaves_the_card_and_a_fully_answered_day_shows_nothing()
+    {
+        // Youssef, 4 Dec 2026: once someone is recorded حاضر or مجاش their row disappears from the card immediately, and when
+        // nobody is left unanswered the card disappears for the day. The admin's own day view stays complete.
+        var (handler, _, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        var beforeAnswer = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.Single(beforeAnswer.Rows);
+        Assert.Equal(1, beforeAnswer.Unanswered);
+
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+
+        var afterAnswer = (await handler.DayAsync(GhostNow(Day1))).Value!;
+        Assert.Empty(afterAnswer.Rows);
+        Assert.Equal(0, afterAnswer.Unanswered);
+        // what was recorded is not lost: the admin still sees it for that day
+        var adminView = (await handler.DayForAdminAsync(Day1.ToString("yyyy-MM-dd"), GhostNow(Day1))).Value!;
+        Assert.Single(adminView.Rows);
+        Assert.Equal("Present", adminView.Rows[0].Status);
+    }
+
+    [Fact]
     public async Task A_monthly_wage_keeps_the_salary_for_the_days_before_a_day_rate_starts()
     {
         // Review P1-2. A helper on a monthly salary who is put on a day rate in the middle of the month used to lose that
@@ -298,13 +320,15 @@ public sealed class WorkerAttendanceTests
     }
 
     [Fact]
-    public async Task The_card_names_who_answered()
+    public async Task The_record_names_who_answered()
     {
+        // The staff card drops an answered person (4 Dec 2026), so who answered is read from the admin's day view.
         var (handler, _, _, _, worker) = Build();
         await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
-        var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
-        Assert.Equal("E2E Staff", card.Rows.Single().AnsweredByName);
+        var record = (await handler.DayForAdminAsync(Day1.ToString("yyyy-MM-dd"), GhostNow(Day1))).Value!;
+        Assert.Equal("E2E Staff", record.Rows.Single().AnsweredByName);
+        Assert.Empty((await handler.DayAsync(GhostNow(Day1))).Value!.Rows);
     }
 
     /// <summary>An instant that falls on the given venue day, so the test never depends on the clock.</summary>

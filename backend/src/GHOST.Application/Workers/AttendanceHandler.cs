@@ -85,7 +85,7 @@ public sealed class AttendanceHandler
     public async Task<Result<AttendanceDayDto>> DayAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var day = await CurrentDayAsync(now, cancellationToken);
-        return Result<AttendanceDayDto>.Success(await BuildAsync(day, now, cancellationToken));
+        return Result<AttendanceDayDto>.Success(await BuildAsync(day, now, cancellationToken, onlyUnanswered: true));
     }
 
     /// <summary>One day for the admin: the same rows, for any date the admin picks.</summary>
@@ -96,7 +96,7 @@ public sealed class AttendanceHandler
         return Result<AttendanceDayDto>.Success(await BuildAsync(wanted, now, cancellationToken));
     }
 
-    private async Task<AttendanceDayDto> BuildAsync(DateOnly day, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<AttendanceDayDto> BuildAsync(DateOnly day, DateTimeOffset now, CancellationToken cancellationToken, bool onlyUnanswered = false)
     {
         var workers = await _workers.ListActiveAsync(cancellationToken);
         var rates = await _attendance.DayRatesAsync(day, cancellationToken);
@@ -113,6 +113,10 @@ public sealed class AttendanceHandler
                 row is null ? null : await _names.GetNameAsync(row.RecordedById, cancellationToken),
                 row?.UpdatedAt ?? row?.CreatedAt));
         }
+        // Youssef, 4 Dec 2026: once a person is recorded حاضر or مجاش their row leaves the card at once, and a day with
+        // nobody left unanswered shows no card at all. The admin's own day view is not filtered - there he is reading what
+        // was recorded, which is the whole point of asking for a past day.
+        if (onlyUnanswered) rows = rows.Where(r => r.Status == "NotAnswered").ToList();
         return new AttendanceDayDto(day.ToString("yyyy-MM-dd"), await ShiftIsOpenAsync(cancellationToken), rows.Count(r => r.Status == "NotAnswered"), rows);
     }
 
