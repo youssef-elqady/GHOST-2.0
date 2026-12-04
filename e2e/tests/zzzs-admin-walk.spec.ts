@@ -44,9 +44,9 @@ test('every staff screen opens with a heading, no script error and no failing re
       if (await button.count() === 0) continue
       await button.click()
       await settle(page)
-      // Visible headings only: the pinned attendance card keeps an h2 in the DOM on screens where the product hides it
-      // (the POS view), and taking the first h1/h2 in the DOM matched that hidden heading instead of the page's own.
-      await expect(page.locator('h1:visible, h2:visible').first(), `${tab} shows a heading`).toBeVisible()
+      // The page's own header, not just any visible heading: the pinned attendance card carries an h2 of its own and
+      // would satisfy a loose match wherever the card is shown. Every staff screen renders its title in .page-heading.
+      await expect(page.locator('.page-heading h1').first(), `${tab} shows its own page heading`).toBeVisible()
       expect(errors, `${tab} had no failing request or script error`).toEqual([])
     }
   } finally { await ctx.close() }

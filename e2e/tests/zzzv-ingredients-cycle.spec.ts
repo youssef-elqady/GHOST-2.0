@@ -109,9 +109,10 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     // sale row is there, with the reason the server recorded. The ingredient's own consumption row is checked above.
     const drinkMoves = await (await request.get(`${API}/api/products/${drink.id}/movements?take=50`, { headers: A })).json() as { type: string; qtyDelta: number; reason: string }[]
     // a873f4d (owner's rule): a made drink is not a stock item, so its own row carries no sale movement at all - the
-    // ingredients are what left the shelf. The ingredient's consumption row is asserted above.
-    const drinkSale = drinkMoves.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
-    expect(drinkSale, 'a made drink never moves its own row').toBeUndefined()
+    // ingredients are what left the shelf. This is a smoke check, not evidence for that fix: this spec creates the drink
+    // with trackStock:false, so it cannot exercise the made-item path. The proof for a873f4d is the handler test
+    // SaleHandlerIdempotencyTests.A_made_drink_whose_row_tracks_stock_is_sold_without_moving_its_own_row.
+    expect(drinkMoves, 'a made drink leaves no movement on its own row').toHaveLength(0)
     await page.goto('/admin/products')
     await settle(page)
     await page.getByLabel('بحث عن منتج').fill(drinkName)

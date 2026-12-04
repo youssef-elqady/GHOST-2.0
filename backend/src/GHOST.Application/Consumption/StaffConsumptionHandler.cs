@@ -124,12 +124,21 @@ public sealed class StaffConsumptionHandler
                     shiftId: shiftId,
                     sourceType: nameof(StaffConsumption),
                     sourceId: entry.Id);
-            // Ingredient stock may go below zero (sell and flag), exactly as for a sale.
+            // Ingredient stock may go below zero (sell and flag), exactly as for a sale. A product that is also sold on
+            // its own (a can poured into a drink) is consumed by a recipe the same way, but it may not go negative: the
+            // same rule as SaleHandler.ConsumeRecipesAsync, which this loop has to match or a staff take costs less than
+            // the sale of the same drink.
             foreach (var group in recipes.GroupBy(r => r.IngredientId))
             {
                 var quantity = decimal.Round(group.Sum(r => r.Quantity) * command.Quantity, 3, MidpointRounding.AwayFromZero);
-                if (quantity > 0 && ingredients.TryGetValue(group.Key, out var ingredient) && ingredient.IsIngredient)
-                    ingredient.ConsumeForRecipe(quantity, command.ActorUserId, "Staff consumption", shiftId, nameof(StaffConsumption), entry.Id);
+                if (quantity <= 0 || !ingredients.TryGetValue(group.Key, out var ingredient))
+                    continue;
+                if (!ingredient.IsIngredient && !ingredient.IsSellable)
+                    continue;
+                if (!ingredient.IsIngredient && ingredient.TrackStock && ingredient.StockQuantity < quantity)
+                    throw new BusinessRuleValidationException(
+                        $"Insufficient stock for '{ingredient.Name}'. Available: {ingredient.StockQuantity:N3}; needed by the recipe: {quantity:N3}. Add stock, then retry.");
+                ingredient.ConsumeForRecipe(quantity, command.ActorUserId, "Staff consumption", shiftId, nameof(StaffConsumption), entry.Id);
             }
         }
         catch (BusinessRuleValidationException ex)

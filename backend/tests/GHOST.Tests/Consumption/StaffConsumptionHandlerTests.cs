@@ -205,6 +205,34 @@ public sealed class StaffConsumptionHandlerTests
         Assert.DoesNotContain(db.Products.Single(p => p.Id == drink.Id).Movements, m => m.Type == StockMovementType.StaffConsumption);
     }
 
+    /// <summary>
+    /// A recipe that names a sellable can (a can of soda poured into a drink) is consumed by a customer sale, so a staff
+    /// take of the same drink must consume it too. The loop used to skip every line that was not an ingredient, which
+    /// left the can's row untouched and made the staff take cost less than the sale of the same drink.
+    /// </summary>
+    [Fact]
+    public async Task RecipeDrink_WhoseRecipeNamesASellableCan_DeductsThatCan()
+    {
+        var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
+        var can = Product.CreateActive("Soda can", null, null, "Drinks", "can", 15m, Admin);
+        can.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 6m);
+        var drink = Product.CreateActive("Mojito", null, null, "Mojito", "cup", 45m, Admin, trackStock: false);
+        db.Products.AddRange(can, drink);
+        db.SaveChanges();
+        var recipes = new Recipes();
+        recipes.Lines.Add(RecipeLine.Create(drink.Id, can.Id, 1m));
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        // Two drinks, one can each: 10 -> 8, and one consumption row of -2 says why.
+        Assert.Equal(8m, db.Products.Single(p => p.Id == can.Id).StockQuantity);
+        Assert.Contains(db.Products.Single(p => p.Id == can.Id).Movements, m => m.Type == StockMovementType.RecipeConsumption && m.QtyDelta == -2m);
+    }
+
     [Fact]
     public async Task Reversal_PutsBackExactlyWhatTheEntryTook_EvenIfTheRecipeChangedSince()
     {
