@@ -76,6 +76,14 @@ function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer) {
   return [pscustomobject]@{ Proceed = $false; Message = 'Stopped: the shift is still open and nothing was changed. Close the shift in GHOST, then run the installer again.' }
 }
 
+# Which external backup entries an upgrade must forget. A new folder is a different drive until this run names one, and
+# keeping the old drive id would tie the backups to the previous drive's marker (reviewer #1, round 16). Split out so it can
+# be tested without Windows, where Split-Path -Qualifier on a drive path behaves differently.
+function Get-ExternalBackupDrop([string]$ExternalBackupDir, [string]$ExternalDriveId) {
+  if ($ExternalBackupDir -and -not $ExternalDriveId) { return @('Backup__ExternalDriveId') }
+  return @()
+}
+
 # Registers a scheduled task and tries once more if the first attempt throws. A failed registration used to abort the whole
 # install at step 7, after the API service had already been created, which left the machine half installed with no
 # instructions; the caller now gets a plain result and prints what to do (reviewer #1, round 15).
@@ -109,7 +117,8 @@ function Merge-ServiceEnvironment {
     [string[]]$Old = @(),
     [hashtable]$Recomputed = @{},
     [System.Collections.IDictionary]$Fresh = @{},
-    [hashtable]$Explicit = @{}
+    [hashtable]$Explicit = @{},
+    [string[]]$Drop = @()
   )
   $map = [ordered]@{}
   foreach ($line in @($Old)) {
@@ -123,6 +132,7 @@ function Merge-ServiceEnvironment {
   foreach ($key in @($Fresh.Keys)) { if (-not $map.Contains($key)) { $map[$key] = [string]$Fresh[$key] } }
   foreach ($key in @($Recomputed.Keys)) { $map[$key] = [string]$Recomputed[$key] }
   foreach ($key in @($Explicit.Keys)) { $map[$key] = [string]$Explicit[$key] }
+  foreach ($key in @($Drop)) { if ($map.Contains($key)) { $map.Remove($key) } }
   $entries = @($map.Keys | ForEach-Object { "$_=$($map[$_])" })
   $carried = @()
   foreach ($line in @($Old)) {
@@ -130,7 +140,7 @@ function Merge-ServiceEnvironment {
     $i = $line.IndexOf('=')
     if ($i -lt 1) { continue }
     $key = $line.Substring(0, $i)
-    if (-not $Recomputed.ContainsKey($key)) { $carried += $key }
+    if (-not $Recomputed.ContainsKey($key) -and ($Drop -notcontains $key)) { $carried += $key }
   }
   return [pscustomobject]@{ Entries = $entries; Carried = $carried }
 }
@@ -364,13 +374,14 @@ function Merge-ServiceEnvironment {
     'Backup__BackupOnShiftClose' = 'true'
   }
   $explicit = @{}
+  $drop = @(Get-ExternalBackupDrop -ExternalBackupDir $ExternalBackupDir -ExternalDriveId $ExternalDriveId)
   if ($PSBoundParameters.ContainsKey('DataBackupDir')) { $explicit['Backup__Directory'] = $DataBackupDir }
   if ($ExternalBackupDir) {
     $explicit['Backup__ExternalDirectory'] = $ExternalBackupDir
     $explicit['Backup__ExternalDriveMarker'] = (Split-Path -Qualifier $ExternalBackupDir) + '\.ghost-backup-drive'
   }
   if ($ExternalDriveId) { $explicit['Backup__ExternalDriveId'] = $ExternalDriveId }
-  $mergedEnv = Merge-ServiceEnvironment -Old $oldEnv -Recomputed $recomputed -Fresh $fresh -Explicit $explicit
+  $mergedEnv = Merge-ServiceEnvironment -Old $oldEnv -Recomputed $recomputed -Fresh $fresh -Explicit $explicit -Drop $drop
   $envList = $mergedEnv.Entries
   if ($mergedEnv.Carried.Count -gt 0) { Write-Host ("Kept from the previous install: " + (($mergedEnv.Carried | Sort-Object) -join ', ')) }
   if ($oldEnv -and -not $ExternalBackupDir -and ($oldEnv -like 'Backup__ExternalDirectory=*')) {

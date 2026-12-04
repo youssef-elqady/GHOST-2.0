@@ -11,10 +11,14 @@ $target = [IO.Path]::Combine($here, '..', '..', '..', 'deploy', 'installer', 'In
 if (-not (Test-Path $target)) { Write-Host "FAIL  cannot find $target" -ForegroundColor Red; exit 1 }
 
 $text = Get-Content -Raw -Path $target
-$m = [regex]::Match($text, '(?ms)^function Merge-ServiceEnvironment\b.*?^}')
-if (-not $m.Success) { Write-Host 'FAIL  Merge-ServiceEnvironment was not found in Install-GHOST.ps1' -ForegroundColor Red; exit 1 }
-Invoke-Expression $m.Value
-if (-not (Get-Command Merge-ServiceEnvironment -ErrorAction SilentlyContinue)) { Write-Host 'FAIL  Merge-ServiceEnvironment is not defined after loading it' -ForegroundColor Red; exit 1 }
+foreach ($name in 'Merge-ServiceEnvironment', 'Get-ExternalBackupDrop') {
+  $m = [regex]::Match($text, "(?ms)^function $name\b.*?^}")
+  if (-not $m.Success) { Write-Host "FAIL  $name was not found in Install-GHOST.ps1" -ForegroundColor Red; exit 1 }
+  Invoke-Expression $m.Value
+}
+foreach ($name in 'Merge-ServiceEnvironment', 'Get-ExternalBackupDrop') {
+  if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { Write-Host "FAIL  $name is not defined after loading it" -ForegroundColor Red; exit 1 }
+}
 
 $bad = 0
 function Report([bool]$ok, [string]$text) {
@@ -69,7 +73,24 @@ $explicit = @{ 'Backup__ExternalDirectory' = 'F:\Backups'; 'Backup__ExternalDriv
 $r = Merge-ServiceEnvironment -Old $old -Recomputed $recomputed -Fresh $fresh -Explicit $explicit
 Report ((EnvValue $r.Entries 'Backup__ExternalDirectory') -eq 'F:\Backups') 'a new -ExternalBackupDir wins over the old one'
 Report ((EnvValue $r.Entries 'Backup__ExternalDriveMarker') -eq 'F:\.ghost-backup-drive') 'the marker follows the new folder'
-Report ((EnvValue $r.Entries 'Backup__ExternalDriveId') -eq '4c1f9a') 'the drive id is kept when the run does not give a new one'
+$dropList = @(Get-ExternalBackupDrop -ExternalBackupDir 'F:\Backups' -ExternalDriveId '')
+Report ($dropList -contains 'Backup__ExternalDriveId') 'a new folder with no drive id asks for the old id to be dropped'
+$r = Merge-ServiceEnvironment -Old $old -Recomputed $recomputed -Fresh $fresh -Explicit @{ 'Backup__ExternalDirectory' = 'F:\Backups' } -Drop $dropList
+Report ($null -eq (EnvValue $r.Entries 'Backup__ExternalDriveId')) 'the old drive id is gone from the merged environment'
+Report ($r.Carried -notcontains 'Backup__ExternalDriveId') 'and it is not reported as kept'
+Report ((@(Get-ExternalBackupDrop -ExternalBackupDir 'F:\Backups' -ExternalDriveId 'newid')).Count -eq 0) 'a new folder with a new id drops nothing'
+Report ((@(Get-ExternalBackupDrop -ExternalBackupDir '' -ExternalDriveId '')).Count -eq 0) 'no parameters drops nothing'
+Report ((@(Get-ExternalBackupDrop -ExternalBackupDir '' -ExternalDriveId 'id1')).Count -eq 0) 'a drive id on its own drops nothing'
+
+# ---- 3b. moving the folder and naming the new drive in the same run ------------------------------------------------
+$explicit = @{ 'Backup__ExternalDirectory' = 'F:\Backups'; 'Backup__ExternalDriveMarker' = 'F:\.ghost-backup-drive'; 'Backup__ExternalDriveId' = 'newid' }
+$r = Merge-ServiceEnvironment -Old $old -Recomputed $recomputed -Fresh $fresh -Explicit $explicit -Drop @()
+Report ((EnvValue $r.Entries 'Backup__ExternalDriveId') -eq 'newid') 'a new id given with the new folder is used'
+
+# ---- 3c. the drop list on its own ----------------------------------------------------------------------------------
+$r = Merge-ServiceEnvironment -Old $old -Recomputed $recomputed -Fresh $fresh -Explicit @{} -Drop @('Backup__ExternalDriveId')
+Report ($null -eq (EnvValue $r.Entries 'Backup__ExternalDriveId')) 'a dropped key does not survive the merge'
+Report ((EnvValue $r.Entries 'Backup__ExternalDirectory') -eq 'E:\GhostBackups') 'dropping one key leaves the others alone'
 
 # ---- 4. an upgrade that only sets the drive id ---------------------------------------------------------------------
 $r = Merge-ServiceEnvironment -Old $old -Recomputed $recomputed -Fresh $fresh -Explicit @{ 'Backup__ExternalDriveId' = '9z9z9z' }
