@@ -103,11 +103,78 @@ try {
   else { Ok 'the copied tree verifies clean' }
 
   # deleting a copied program tree is what reinstall and uninstall do, and it must leave nothing behind
-  Remove-GhostTree ([IO.Path]::Combine($dst, 'frontend'))
+  [void](Remove-GhostTree ([IO.Path]::Combine($dst, 'frontend')))
   if (Test-Path -LiteralPath ([IO.Path]::Combine($dst, 'frontend'))) {
     $left = @(Get-ChildItem -LiteralPath ([IO.Path]::Combine($dst, 'frontend')) -Recurse -Force).Count
     Fail "the program folder was not fully deleted, $left item(s) left behind"
   } else { Ok 'Remove-GhostTree deletes a program folder containing [recordId] subfolders, leaving nothing' }
+
+  # ---------------------------------------------------------------- the delete reports whether it worked
+  $ro = [IO.Path]::Combine($tmp, 'readonly')
+  [void][IO.Directory]::CreateDirectory([IO.Path]::Combine($ro, 'frontend/.next/server/app/admin/debts/[recordId]'))
+  $roFile = [IO.Path]::Combine($ro, 'frontend/.next/server/app/admin/debts/[recordId]/page.js')
+  [IO.File]::WriteAllText($roFile, 'export default 1;')
+  [IO.File]::SetAttributes($roFile, [IO.FileAttributes]::ReadOnly)
+  $result = Remove-GhostTree ([IO.Path]::Combine($ro, 'frontend'))
+  if (-not $result) { Fail 'a tree holding a read-only file inside a [recordId] folder could not be deleted' }
+  elseif (Test-Path -LiteralPath ([IO.Path]::Combine($ro, 'frontend'))) { Fail 'the read-only tree is still there after a reported success' }
+  else { Ok 'a read-only file inside a [recordId] folder does not stop the delete, and the answer is $true' }
+  # A read-only DIRECTORY inside the tree is the case the attribute sweep exists for: without the sweep the .NET delete
+  # fails on the first file inside it (proven on PowerShell 7 here, and the same shape as Windows' read-only folders).
+  $rodir = [IO.Path]::Combine($tmp, 'readonlydir')
+  $rodirLeaf = [IO.Path]::Combine($rodir, 'frontend/.next/app/[recordId]')
+  [void][IO.Directory]::CreateDirectory($rodirLeaf)
+  [IO.File]::WriteAllText([IO.Path]::Combine($rodirLeaf, 'page.js'), 'x')
+  $unixModeApi = $null
+  try { $unixModeApi = [IO.File].GetMethod('SetUnixFileMode', [type[]]@([string], [IO.UnixFileMode])) } catch { }
+  if ($unixModeApi) { [IO.File]::SetUnixFileMode($rodirLeaf, [IO.UnixFileMode]'UserRead, UserExecute') }
+  else { (New-Object IO.DirectoryInfo $rodirLeaf).Attributes = [IO.FileAttributes]::ReadOnly }
+  $result = Remove-GhostTree ([IO.Path]::Combine($rodir, 'frontend'))
+  if (-not $result) { Fail 'a read-only directory inside the tree stopped the delete' }
+  elseif (Test-Path -LiteralPath ([IO.Path]::Combine($rodir, 'frontend'))) { Fail 'the read-only directory tree is still there after a reported success' }
+  else { Ok 'a read-only directory inside the tree does not stop the delete (the attribute sweep earns its place)' }
+
+  if (-not (Remove-GhostTree ([IO.Path]::Combine($tmp, 'never-existed')))) { Fail 'deleting a path that is not there did not report success' }
+  else { Ok 'deleting a path that is not there reports success (nothing left behind)' }
+
+  # A delete that cannot finish must say so, because the callers print money statements ("Backups deleted") on success.
+  $locked = [IO.Path]::Combine($tmp, 'locked')
+  [void][IO.Directory]::CreateDirectory([IO.Path]::Combine($locked, 'keep'))
+  $lockedFile = [IO.Path]::Combine($locked, 'keep', 'open.bak')
+  [IO.File]::WriteAllText($lockedFile, 'x')
+  $unixMode = $null
+  try { $unixMode = [IO.File].GetMethod('SetUnixFileMode', [type[]]@([string], [IO.UnixFileMode])) } catch { }
+  if ($unixMode) {
+    # Linux and macOS: a directory without the write bit cannot have its children removed.
+    [IO.File]::SetUnixFileMode($locked, [IO.UnixFileMode]'UserRead, UserExecute')
+  } else {
+    # Windows: an open handle with no sharing blocks the delete of the file and of its folder.
+    $stream = [IO.File]::Open($lockedFile, 'Open', 'Read', 'None')
+  }
+  try {
+    $result = Remove-GhostTree $locked
+    if ($result) { Fail 'a folder that could not be emptied was reported as deleted' }
+    elseif (-not (Test-Path -LiteralPath $locked)) { Fail 'the locked folder vanished, so this case proved nothing' }
+    else { Ok 'a folder that cannot be emptied reports $false and stays where it is' }
+  } finally {
+    if ($unixMode) { [IO.File]::SetUnixFileMode($locked, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
+    else { $stream.Dispose() }
+  }
+
+  # The callers must look at that answer instead of announcing success.
+  foreach ($p in $installerPath, $uninstallPath) {
+    $leaf = Split-Path -Leaf $p
+    $lines = @(Get-Content -LiteralPath $p)
+    $bare = @($lines | Where-Object { $_.Trim() -match '^Remove-GhostTree\s' })
+    if ($bare.Count -gt 0) { Fail "$leaf calls Remove-GhostTree without looking at the answer: $($bare[0].Trim())" }
+    else { Ok "$leaf checks the answer of every Remove-GhostTree call" }
+  }
+  foreach ($p in $installerPath, $uninstallPath) {
+    $leaf = Split-Path -Leaf $p
+    if (-not (Select-String -LiteralPath $p -Pattern '-not \(Remove-GhostTree|if \(Remove-GhostTree' -Quiet)) {
+      Fail "$leaf does not branch on the result of Remove-GhostTree"
+    } else { Ok "$leaf branches on the result of Remove-GhostTree" }
+  }
 
   # ---------------------------------------------------------------- every path-taking cmdlet in deploy\
   $cmdlets = 'Test-Path', 'Get-FileHash', 'Get-ChildItem', 'Copy-Item', 'Move-Item', 'Remove-Item', 'Rename-Item',
@@ -150,7 +217,7 @@ try {
   }
 
 } finally {
-  Remove-GhostTree $tmp
+  [void](Remove-GhostTree $tmp)
 }
 
 Write-Host ''

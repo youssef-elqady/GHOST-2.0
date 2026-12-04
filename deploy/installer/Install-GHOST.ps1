@@ -86,11 +86,27 @@ function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer, [switch]$Check
 # Windows PowerShell 5.1 re-reads every child path as a wildcard while it deletes, and the screen build has folders like
 # .next\server\app\admin\debts\[recordId]. The .NET call takes the path literally and cannot half-fail on a bracket.
 function Remove-GhostTree([string]$Path) {
-  if (-not (Test-Path -LiteralPath $Path)) { return }
+  # Returns $true when the path is gone, $false when it could not be removed. Callers must look at the answer: a folder
+  # that survives the delete makes Copy-Item copy the new tree INSIDE the old one, and the services then start old files.
+  # Read-only files (the desktop build ships some, and Windows keeps the attribute on copy) make [IO.Directory]::Delete
+  # throw, so the attributes are cleared first, with -LiteralPath so a bracketed name cannot hide a file from the sweep.
+  if (-not (Test-Path -LiteralPath $Path)) { return $true }
   try {
-    if ([IO.Directory]::Exists($Path)) { [IO.Directory]::Delete($Path, $true) }
-    elseif ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
-  } catch { Write-Warning "Could not delete $Path : $($_.Exception.Message)" }
+    if ([IO.Directory]::Exists($Path)) {
+      Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        try { $_.Attributes = [IO.FileAttributes]::Normal } catch { }
+      }
+      [IO.Directory]::Delete($Path, $true)
+    } elseif ([IO.File]::Exists($Path)) {
+      [IO.File]::SetAttributes($Path, [IO.FileAttributes]::Normal)
+      [IO.File]::Delete($Path)
+    }
+    if (Test-Path -LiteralPath $Path) { Write-Warning "Could not delete $Path : it is still there."; return $false }
+    return $true
+  } catch {
+    Write-Warning "Could not delete $Path : $($_.Exception.Message)"
+    return $false
+  }
 }
 
 # Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
@@ -335,7 +351,7 @@ function Merge-ServiceEnvironment {
   Start-Sleep 2
   if ($isUpgrade -and (Test-Path -LiteralPath $app)) {
     try {
-      if (Test-Path -LiteralPath $prev) { Remove-GhostTree $prev }
+      if (-not (Remove-GhostTree $prev)) { throw "the old folder $prev could not be removed, so this version could not be kept aside" }
       Rename-Item -LiteralPath $app -NewName 'app-previous'
       Write-Host "The previous version was kept in $prev (delete it once the upgrade is checked)."
     } catch {
@@ -351,7 +367,7 @@ function Merge-ServiceEnvironment {
     if ($hasDesktop) { $dirs += 'desktop' }
     foreach ($d in $dirs) {
       $dst = Join-Path $app $d
-      if (Test-Path -LiteralPath $dst) { Remove-GhostTree $dst }
+      if (-not (Remove-GhostTree $dst)) { throw "the old '$d' folder could not be removed from $app, so the new one was not copied over it" }
       Copy-Item -LiteralPath (Join-Path $pkg $d) -Destination $dst -Recurse
     }
   } catch {
