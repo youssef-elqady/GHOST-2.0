@@ -50,7 +50,7 @@ public sealed class WorkerDeactivateTests
     private static (WorkersHandler handler, Store store, Uow uow, Audit audit) Setup()
     {
         var store = new Store(); var uow = new Uow(); var audit = new Audit();
-        return (new WorkersHandler(store, null!, uow, audit), store, uow, audit);
+        return (new WorkersHandler(store, null!, uow, audit, new NoAttendanceStore()), store, uow, audit);
     }
 
     [Fact]

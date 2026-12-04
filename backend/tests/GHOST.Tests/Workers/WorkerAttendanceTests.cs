@@ -106,7 +106,7 @@ public sealed class WorkerAttendanceTests
     public async Task A_present_day_counts_at_the_rate_in_force_that_day()
     {
         var (handler, _, _, _, worker) = Build();
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
 
         Assert.Equal(70m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
@@ -117,8 +117,8 @@ public sealed class WorkerAttendanceTests
     {
         var (handler, _, _, days, worker) = Build();
         var later = Day1.AddDays(9);
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 80m, later.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 80m, later.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
         // the next venue day: the same open shift has moved on to it
         days.Open = new BusinessDay(later);
@@ -132,7 +132,7 @@ public sealed class WorkerAttendanceTests
     public async Task Absent_is_recorded_adds_nothing_and_never_deducts()
     {
         var (handler, attendance, store, days, worker) = Build();
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
         var absentDay = Day1.AddDays(1);
         days.Open = new BusinessDay(absentDay);
@@ -152,7 +152,7 @@ public sealed class WorkerAttendanceTests
     public async Task A_day_nobody_answered_adds_nothing()
     {
         var (handler, _, _, _, worker) = Build();
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         Assert.Equal(0m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
         var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
         Assert.Equal(1, card.Unanswered);
@@ -163,7 +163,7 @@ public sealed class WorkerAttendanceTests
     public async Task Answering_again_changes_the_answer_instead_of_counting_a_second_day()
     {
         var (handler, attendance, _, _, worker) = Build();
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", null), Admin, true, GhostNow(Day1));
 
@@ -179,7 +179,7 @@ public sealed class WorkerAttendanceTests
     {
         var (handler, _, _, _, worker) = Build();
         // the rate has been running since before yesterday, so an earlier day is a real correction and not a new person
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-2).ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-2).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         var yesterday = Day1.AddDays(-1).ToString("yyyy-MM-dd");
 
         var refused = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", yesterday), Cashier, false, GhostNow(Day1));
@@ -197,9 +197,9 @@ public sealed class WorkerAttendanceTests
         // way out was a later rate, so the wrong number stayed on today forever. Now the same date corrects it.
         var (handler, _, _, _, worker) = Build();
         var today = AttendanceHandler.CalendarDay(GhostNow(Day1)).ToString("yyyy-MM-dd");
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 700m, today, Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 700m, today, Admin, GhostNow(Day1))).IsSuccess);
 
-        var fixedUp = await handler.SetDayRateAsync(worker.Id, 70m, today, Admin);
+        var fixedUp = await handler.SetDayRateAsync(worker.Id, 70m, today, Admin, GhostNow(Day1));
 
         Assert.True(fixedUp.IsSuccess, fixedUp.Error);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
@@ -212,9 +212,9 @@ public sealed class WorkerAttendanceTests
         // The other half of P1-3: correcting today is allowed, rewriting a day that was already paid at its rate is not.
         var (handler, _, _, _, worker) = Build();
         var past = AttendanceHandler.CalendarDay(GhostNow(Day1)).AddDays(-3).ToString("yyyy-MM-dd");
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, past, Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, past, Admin, GhostNow(Day1))).IsSuccess);
 
-        var rewrite = await handler.SetDayRateAsync(worker.Id, 900m, past, Admin);
+        var rewrite = await handler.SetDayRateAsync(worker.Id, 900m, past, Admin, GhostNow(Day1));
 
         Assert.False(rewrite.IsSuccess);
         Assert.Contains("history is never rewritten", rewrite.Error);
@@ -226,7 +226,7 @@ public sealed class WorkerAttendanceTests
         // Youssef, 4 Dec 2026: once someone is recorded حاضر or مجاش their row disappears from the card immediately, and when
         // nobody is left unanswered the card disappears for the day. The admin's own day view stays complete.
         var (handler, _, _, _, worker) = Build();
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         var beforeAnswer = (await handler.DayAsync(GhostNow(Day1))).Value!;
         Assert.Single(beforeAnswer.Rows);
         Assert.Equal(1, beforeAnswer.Unanswered);
@@ -252,17 +252,45 @@ public sealed class WorkerAttendanceTests
         var monthStart = new DateOnly(2026, 12, 1);
         var today = AttendanceHandler.CalendarDay(GhostNow(Day1));
         store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
-        store.DaysEntered = 10m; // the admin counted 10 days before the switch
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        store.DaysEntered = 10m; // a count the admin typed before the day rate existed
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Admin, true, GhostNow(today))).IsSuccess);
 
         var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
         var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(3000m, row.SalaryMonthly);
-        Assert.Equal(1000m, row.SalaryEarned); // 3000 x 10 / 30, the days before the day rate
+        // The salary covers only the days before the switch (review P1-4): the rate starts on 4 Dec, so 3 days of the
+        // month belong to the salary however many days were typed into the month box.
+        Assert.Equal(300m, row.SalaryEarned); // 3000 x 3 / 30
         Assert.Equal(70m, row.DayEarned);
-        Assert.Equal(1070m, row.Earned);
+        Assert.Equal(370m, row.Earned);
+    }
+
+    [Fact]
+    public async Task The_month_days_count_cannot_pay_the_day_rate_days_twice()
+    {
+        // Review P1-4. Wage 3000, the admin fills 30 days for December, a 70 rate starts on the 15th and 10 days are attended.
+        // The month box used to pay all 30 days of salary on top of the 10 attended days: 3000 + 700 = 3700 for December.
+        // The salary can only cover the 14 calendar days before the switch: 1400 + 700 = 2100.
+        var (handler, attendance, store, _, worker) = Build();
+        var monthStart = new DateOnly(2026, 12, 1);
+        var switchDay = new DateOnly(2026, 12, 15);
+        store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
+        store.DaysEntered = 30m;
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, switchDay.ToString("yyyy-MM-dd"), Admin, GhostNow(switchDay))).IsSuccess);
+        for (var offset = 0; offset < 10; offset++)
+        {
+            var day = switchDay.AddDays(offset);
+            Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Admin, true, GhostNow(day))).IsSuccess);
+        }
+
+        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var row = (await balances.BalancesAsync("2026-12", GhostNow(switchDay.AddDays(9)))).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.Equal(1400m, row.SalaryEarned); // 3000 x 14 / 30, only the days before the rate started
+        Assert.Equal(700m, row.DayEarned);     // 10 days x 70
+        Assert.Equal(2100m, row.Earned);
     }
 
     [Fact]
@@ -271,7 +299,7 @@ public sealed class WorkerAttendanceTests
         // Review P1-1. A shift left open overnight (nobody closed it) used to keep sending every later answer to that old
         // business day, silently overwriting an answer that was already there. Today's answer belongs to today.
         var (handler, attendance, _, days, worker) = Build();
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         var nextDay = Day1.AddDays(1); // the open business day is still Day1, and it is now noon the next day
 
         var answer = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(nextDay));
@@ -286,7 +314,7 @@ public sealed class WorkerAttendanceTests
     {
         // The overnight case still works: at 2am the answer belongs to the evening that opened the shift.
         var (handler, attendance, _, _, worker) = Build();
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         var afterMidnight = new DateTimeOffset(Day1.AddDays(1).ToDateTime(new TimeOnly(2, 0)), TimeSpan.FromHours(2));
 
         var answer = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, afterMidnight);
@@ -299,7 +327,7 @@ public sealed class WorkerAttendanceTests
     public async Task Without_an_open_shift_there_is_nothing_to_answer()
     {
         var (handler, _, _, _, worker) = Build(shiftOpen: false);
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
         Assert.False(card.ShiftOpen);
 
@@ -313,7 +341,7 @@ public sealed class WorkerAttendanceTests
     {
         var (handler, _, store, _, _) = Build();
         store.Workers.Add(Worker.Create("سالي", Admin));
-        await handler.SetDayRateAsync(store.Workers[0].Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(store.Workers[0].Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         var card = (await handler.DayAsync(GhostNow(Day1))).Value!;
         Assert.Single(card.Rows);
         Assert.Equal("محمود صبري", card.Rows[0].Name);
@@ -324,7 +352,7 @@ public sealed class WorkerAttendanceTests
     {
         // The staff card drops an answered person (4 Dec 2026), so who answered is read from the admin's day view.
         var (handler, _, _, _, worker) = Build();
-        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin);
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
         var record = (await handler.DayForAdminAsync(Day1.ToString("yyyy-MM-dd"), GhostNow(Day1))).Value!;
         Assert.Equal("E2E Staff", record.Rows.Single().AnsweredByName);

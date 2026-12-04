@@ -57,9 +57,9 @@ public sealed class WorkersHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
-    private readonly IAttendanceStore? _attendance;
+    private readonly IAttendanceStore _attendance;
 
-    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, IAttendanceStore? attendance = null)
+    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, IAttendanceStore attendance)
     {
         _workers = workers;
         _shifts = shifts;
@@ -275,14 +275,12 @@ public sealed class WorkersHandler
         var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
         var minutes = await _workers.ShiftMinutesByUserAsync(from, to, now, cancellationToken);
         // A day-rate worker earns by attendance, each present day at the rate in force on that day (owner, 4 Dec 2026).
-        var dayRates = _attendance is null ? Array.Empty<WorkerDayRate>() : await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
-        var present = _attendance is null
-            ? Array.Empty<WorkerAttendance>()
-            : (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
+        var dayRates = await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
+        var present = (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
-            var dayRate = _attendance is null ? (decimal?)null : WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1));
+            var dayRate = WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1));
             if (dayRate is { } rate)
             {
                 var hisDays = present.Where(a => a.WorkerId == w.Id).ToArray();
@@ -307,8 +305,11 @@ public sealed class WorkersHandler
                         }
                         else
                         {
-                            // A helper's days are the admin's own count for the month; he enters the days before the switch.
-                            salaryEarned = WorkerPay.Earned(monthly, days.GetValueOrDefault(w.Id));
+                            // A helper's days are the admin's own count for the month, but the salary can only cover the days
+                            // before the switch (review P1-4): a count that includes the day-rate days used to pay those days
+                            // twice (wage 3000, 30 days, rate 70 from the 15th, 10 attended days answered 3700 for December).
+                            var daysBeforeSwitch = started.DayNumber - first.DayNumber;
+                            salaryEarned = WorkerPay.Earned(monthly, Math.Min(days.GetValueOrDefault(w.Id), daysBeforeSwitch));
                         }
                     }
                 }

@@ -172,14 +172,14 @@ public sealed class AttendanceHandler
                 JsonSerializer.Serialize(new { day = day.ToString("yyyy-MM-dd"), status = status.ToString(), rate }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
-                worker.Id, worker.Name, rate.Value, status.ToString(), await _names.GetNameAsync(actorUserId, cancellationToken), GhostClock.UtcNow));
+                worker.Id, worker.Name, rate.Value, status.ToString(), await _names.GetNameAsync(actorUserId, cancellationToken), now));
         }
         catch (BusinessRuleValidationException ex) { return Result<AttendanceRowDto>.Failure(ex.Message); }
         catch (PersistenceConflictException) { return Result<AttendanceRowDto>.Failure("Another answer was saved at the same moment. Refresh and try again."); }
     }
 
     /// <summary>Admin only. A new rate starts on a date and never rewrites an earlier one.</summary>
-    public async Task<Result<bool>> SetDayRateAsync(Guid workerId, decimal dailyRate, string? effectiveFrom, Guid adminUserId, CancellationToken cancellationToken = default)
+    public async Task<Result<bool>> SetDayRateAsync(Guid workerId, decimal dailyRate, string? effectiveFrom, Guid adminUserId, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         if (adminUserId == Guid.Empty)
             return Result<bool>.Failure("The acting user is required.");
@@ -192,7 +192,7 @@ public sealed class AttendanceHandler
         {
             // A typo on the day the rate was entered must be fixable (review P1-3): a rate can be corrected while the day it
             // starts on is today or later. A day already settled keeps the rate it was paid at - history is never rewritten.
-            if (from < CalendarDay(GhostClock.UtcNow))
+            if (from < CalendarDay(now))
                 return Result<bool>.Failure("A day rate already starts on that date. Pick a later date; history is never rewritten.");
             try
             {

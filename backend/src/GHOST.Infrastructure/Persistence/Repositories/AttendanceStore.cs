@@ -12,8 +12,13 @@ public sealed class AttendanceStore : IAttendanceStore
     public async Task<IReadOnlyList<WorkerDayRate>> DayRatesAsync(DateOnly upTo, CancellationToken cancellationToken = default)
         => await _db.WorkerDayRates.AsNoTracking().Where(r => r.EffectiveFrom <= upTo).OrderBy(r => r.EffectiveFrom).ToListAsync(cancellationToken);
 
+    /// <summary>
+    /// Read for a write (review P0-2): the handler corrects the rate and saves. With AsNoTracking the entity came back
+    /// detached, EF issued no UPDATE, and the correction returned success while writing a "rate corrected" audit row for a
+    /// rate that never changed.
+    /// </summary>
     public Task<WorkerDayRate?> GetDayRateStartingAsync(Guid workerId, DateOnly from, CancellationToken cancellationToken = default)
-        => _db.WorkerDayRates.AsNoTracking().FirstOrDefaultAsync(r => r.WorkerId == workerId && r.EffectiveFrom == from, cancellationToken);
+        => _db.WorkerDayRates.FirstOrDefaultAsync(r => r.WorkerId == workerId && r.EffectiveFrom == from, cancellationToken);
 
     public async Task AddDayRateAsync(WorkerDayRate rate, CancellationToken cancellationToken = default)
         => await _db.WorkerDayRates.AddAsync(rate, cancellationToken);

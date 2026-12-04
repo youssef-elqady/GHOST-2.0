@@ -22,7 +22,9 @@ public sealed class PeopleDebtPaymentTests
         new PeopleDebtQueries(db),
         new DebtsHandler(new DebtStore(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
         new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
-        atomic);
+        // The wrapper is required now (review P0-1). In memory there is no transaction, so the pass-through wrapper is the
+        // same code path the in-memory provider takes in the app; the rollback itself is proven on SQL Server.
+        atomic ?? new UnitOfWork(db));
 
     private sealed class CountingAtomic : IAtomicUnitOfWork
     {

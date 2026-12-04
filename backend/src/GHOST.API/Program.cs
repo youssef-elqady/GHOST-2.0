@@ -89,6 +89,9 @@ builder.Services.AddScoped<IAuthenticationAuditWriter, AuthenticationAuditWriter
 builder.Services.AddScoped<IBusinessDayRepository, BusinessDayRepository>();
 builder.Services.AddScoped<IDeviceRepository, DeviceRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+// Review P0-1: the atomic wrapper was registered nowhere, so the person-payment handler received null and ran the plain
+// non-atomic loop. It is the same scoped UnitOfWork instance (and the same DbContext), exposed under the second interface.
+builder.Services.AddScoped<IAtomicUnitOfWork>(sp => (IAtomicUnitOfWork)sp.GetRequiredService<IUnitOfWork>());
 builder.Services.AddScoped<IWriteTransaction, GHOST.Infrastructure.Persistence.SqlWriteTransaction>();
 builder.Services.AddSingleton<IDeadlockRetryRunner, GHOST.Infrastructure.Persistence.DeadlockRetryRunner>();
 builder.Services.AddScoped<OpenBusinessDayHandler>();

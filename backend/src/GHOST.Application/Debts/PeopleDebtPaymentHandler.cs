@@ -39,9 +39,14 @@ public sealed class PeopleDebtPaymentHandler
     private readonly IPeopleDebtQueries _people;
     private readonly DebtsHandler _invoices;
     private readonly ManualDebtsHandler _manual;
-    private readonly IAtomicUnitOfWork? _atomic;
+    private readonly IAtomicUnitOfWork _atomic;
 
-    public PeopleDebtPaymentHandler(IPeopleDebtQueries people, DebtsHandler invoices, ManualDebtsHandler manual, IAtomicUnitOfWork? atomic = null)
+    /// <summary>
+    /// The wrapper is a required dependency (review P0-1): as an optional parameter it defaulted to null whenever the
+    /// container had no registration, and the payment silently ran outside a transaction. Now a missing registration is a
+    /// startup failure, not a half-paid person.
+    /// </summary>
+    public PeopleDebtPaymentHandler(IPeopleDebtQueries people, DebtsHandler invoices, ManualDebtsHandler manual, IAtomicUnitOfWork atomic)
     {
         _people = people;
         _invoices = invoices;
@@ -139,11 +144,6 @@ public sealed class PeopleDebtPaymentHandler
             return (true, (applied, null));
         }
 
-        if (_atomic is null)
-        {
-            var plain = await Work(cancellationToken);
-            return (plain.Commit, plain.Value.Paid, plain.Value.Error);
-        }
         var transacted = await _atomic.InTransactionAsync<(Dictionary<Guid, decimal> Paid, string? Error)>(Work, cancellationToken);
         return (transacted.Commit, transacted.Value.Paid, transacted.Value.Error);
     }

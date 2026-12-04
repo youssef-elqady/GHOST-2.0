@@ -125,7 +125,7 @@ public sealed class WorkersController : ControllerBase
     public async Task<IActionResult> SetDayRate(Guid workerId, [FromBody] DayRateRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } adminId) return Unauthorized();
-        var result = await _attendance.SetDayRateAsync(workerId, request.DailyRate, request.EffectiveFrom, adminId, ct);
+        var result = await _attendance.SetDayRateAsync(workerId, request.DailyRate, request.EffectiveFrom, adminId, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
     }
 
