@@ -102,6 +102,15 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     const used = movements.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)
     expect(used, 'the sale left a consumption row on the ingredient').toBeTruthy()
     expect(Math.abs(used!.qtyDelta), 'the consumption is the recipe quantity').toBe(0.25)
+    // The movement ledger lives in the product drawer on /admin/products: an ingredient is a product too.
+    await page.goto('/admin/products')
+    await settle(page)
+    await page.getByLabel('بحث عن منتج').fill(ingredientName)
+    await settle(page)
+    const ingArticle = page.locator('article.calm-device-row', { hasText: ingredientName }).first()
+    await expect(ingArticle, 'the ingredient is on the products page').toBeVisible()
+    await ingArticle.getByRole('button', { name: 'تفاصيل' }).click()
+    await page.getByRole('button', { name: 'حركات' }).first().click()
     await expect(page.getByText(used!.reason, { exact: false }).first(), 'the ledger shows the sale row by name').toBeVisible()
     await page.screenshot({ path: 'test-results/cycle-5-movements.png', fullPage: true })
 

@@ -978,7 +978,7 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
   .pos-page{height:calc(100dvh - 58px);display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-bottom:12px}
   .pos-page .page-heading.compact{flex:0 0 auto;padding-top:10px;padding-bottom:8px}
   .pos-page .page-heading .subheading{display:none}
-  .pos-page .pos-side{grid-template-rows:minmax(330px,1fr) auto}
+  .pos-page .pos-side{grid-template-rows:minmax(160px,1fr) auto}
   .pos-page .pos-layout{flex:1 1 auto;min-height:0;align-items:stretch}
   .pos-page .pos-products{overflow-y:auto;min-height:0;padding-inline-end:6px}
   .pos-page .pos-side{position:static;height:100%;max-height:100%}
@@ -987,7 +987,7 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 /* The payment panel has to fit under the cart on a 768-high laptop, or the pay button falls below the fold (zzzt).
    Its fields go two to a row and its paddings tighten, so the whole column fits without hiding anything. */
 @media(min-width:981px){
-  .pos-page .pos-pay{padding:12px 14px}
+  .pos-page .pos-pay{padding:10px 12px}
   .pos-page .pos-pay .panel-heading h2{font-size:14px}
   .pos-page .pos-pay .pos-total{margin:6px 0}
   .pos-page .pos-change{margin:6px 0;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;align-items:start}

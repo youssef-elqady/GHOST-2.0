@@ -1,4 +1,4 @@
-import { openShiftWithDrawer } from './support/helpers'
+import { amountRe, openShiftWithDrawer } from './support/helpers'
 import { expect, test } from '@playwright/test'
 
 // Debts as people (owner, 3 Dec 23:36): رضا had 25 from a shift and 100 the admin wrote by hand, and he wants ONE person
@@ -116,9 +116,9 @@ test('two sources on one person are one total; paying the person clears the olde
   await row.getByRole('link', { name: 'تفاصيل وسداد' }).click()
   await page.waitForURL(/\/admin\/debts\//)
   await expect(page.locator('.drawer')).toHaveCount(0)
-  await expect(page.getByTestId('person-total')).toHaveText('100.00')
-  await expect(page.getByTestId('person-paid')).toHaveText('0.00')
-  await expect(page.getByTestId('person-remaining')).toHaveText('100.00')
+  await expect(page.getByTestId('person-total')).toHaveText(amountRe(100))
+  await expect(page.getByTestId('person-paid')).toHaveText(amountRe(0))
+  await expect(page.getByTestId('person-remaining')).toHaveText(amountRe(100))
   await expect(page.getByTestId('person-source-row')).toHaveCount(2)
   // Sideways scrolling is what he refuses; ordinary vertical scroll is fine.
   const overflowX = await page.evaluate(() => document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0)

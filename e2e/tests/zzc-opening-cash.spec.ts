@@ -22,10 +22,13 @@ test('the shift screen refuses an opening that does not match what the drawer ho
     const open = await cur.json()
     // A close is refused while a session is open or ended but unbilled, so settle whatever earlier specs left behind.
     await settleOpenSessions(request, admin, staff, open.id)
-    await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, deficitOnMe: false } })
+    const closed = await request.post(`${API}/api/business-days/${open.businessDayId}/shifts/${open.id}/close`, { headers: staff, data: { actualCash: 500, deficitOnMe: false } })
+    expect(closed.status(), `the shift closes with the counted 500: ${await closed.text()}`).toBeLessThan(300)
   }
   const expected = await (await request.get(`${API}/api/shifts/expected-opening`, { headers: staff })).json()
-  expect(expected.amount, 'the drawer holds the previous closing cash').toBe(500)
+  // Null means a shift is still open, so the next opening has nothing to be measured against: say which one.
+  const stillOpen = await (await request.get(`${API}/api/shifts/current`, { headers: staff })).json().catch(() => null)
+  expect(expected.amount, `the drawer holds the previous closing cash (open shift now: ${JSON.stringify(stillOpen)})`).toBe(500)
 
   // The API refuses both wrong numbers, and the message carries the real drawer number.
   const day = await (await request.get(`${API}/api/business-days/current`, { headers: staff })).json()

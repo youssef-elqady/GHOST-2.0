@@ -5,13 +5,16 @@ const arabicToWestern = (value: string) => value.replace(/[٠-٩]/g, (digit) => 
 
 const nf0 = new Intl.NumberFormat('en-US')
 const nf2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+// Owner, 4 Dec 2026: a whole amount shows without the two zeros (100 ج.م), and a fraction keeps its two decimals (12.50 ج.م).
+const nf2Fraction = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export function formatDigits(value: string | number, mode: DigitMode = 'western') {
   const text = typeof value === 'number' ? nf0.format(value) : value
   return mode === 'arabic' ? westernToArabic(text) : arabicToWestern(text)
 }
 
 export function formatCurrency(value: number, mode: DigitMode = 'western') {
-  const formatted = nf2.format(value)
+  const whole = Number.isFinite(value) && Number.isInteger(value)
+  const formatted = (whole ? nf2 : nf2Fraction).format(value)
   return `${formatDigits(formatted, mode)} ج.م`
 }
 

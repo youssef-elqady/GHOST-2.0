@@ -1,0 +1,29 @@
+import { expect, test } from '@playwright/test'
+import { adminPage, API, pw, settle } from './support/helpers'
+
+// Owner, 4 Dec 2026: a whole amount shows without the two zeros (100 ج.م) and a fraction keeps its two decimals
+// (12.50 ج.م). Calculation stays at two decimals everywhere; this is display only. Real API, throwaway DB (CI only).
+test('a whole amount drops the two zeros and a fraction keeps two decimals', async ({ browser, request }) => {
+  test.setTimeout(120_000)
+  const tok = (await (await request.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
+  const admin = { Authorization: `Bearer ${tok}`, 'X-GHOST-Request': '1' }
+  const stamp = Date.now().toString().slice(-6)
+  const whole = `سعر صحيح ${stamp}`
+  const fraction = `سعر كسر ${stamp}`
+  for (const [name, salePrice] of [[whole, 25], [fraction, 12.5]] as [string, number][]) {
+    const made = await request.post(`${API}/api/products`, { headers: admin, data: { name, category: 'مشروبات', unit: 'كوب', salePrice, trackStock: false } })
+    expect(made.status(), `create ${name}`).toBeLessThan(300)
+  }
+
+  const { ctx, page } = await adminPage(browser)
+  try {
+    await page.goto('/admin/products')
+    await settle(page)
+    await page.getByLabel('بحث عن منتج').fill(stamp)
+    await settle(page)
+    const rateOf = (name: string) => page.locator('article.calm-device-row', { hasText: name }).first().locator('.calm-device-rate')
+    await expect(rateOf(whole), 'a whole amount drops the two zeros').toHaveText('25 ج.م')
+    await expect(rateOf(fraction), 'a fraction keeps two decimals').toHaveText('12.50 ج.م')
+    await page.screenshot({ path: 'test-results/money-shape.png', fullPage: true })
+  } finally { await ctx.close() }
+})

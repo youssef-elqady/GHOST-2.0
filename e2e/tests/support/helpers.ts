@@ -29,6 +29,16 @@ export async function staffPage(browser: Browser, theme?: 'dark' | 'light'): Pro
   return { ctx, page }
 }
 
+/**
+ * The screen's real amount shape (owner, 4 Dec 2026): a whole amount drops the two zeros ("100 ج.م"), a fraction keeps
+ * them ("12.50 ج.م"). Accept both shapes so a display choice never reads as a money bug.
+ */
+export function amountRe(value: number | string): RegExp {
+  const v = Number(value)
+  const esc = (s: string) => s.replace(/\./g, '\\.')
+  return new RegExp(`(?:${esc(String(v))}|${esc(v.toFixed(2))})(?:\\s|$)`)
+}
+
 /** Visible text of the page, minus script/style, as the user reads it. */
 export const visibleText = (page: Page) => page.locator('body').innerText()
 
@@ -62,13 +72,18 @@ export async function settleOpenSessions(
   shiftId: string,
 ) {
   const list = async (status: string) => (await (await request.get(`${API}/api/sessions?status=${status}&shiftId=${shiftId}&pageSize=50`, { headers: adminHeaders })).json() as { items?: { id: string }[] }).items ?? []
+  const failures: string[] = []
   for (const s of await list('Active')) {
-    await request.post(`${API}/api/sessions/${s.id}/complete`, { headers: staffHeaders, data: { endShiftId: shiftId } })
+    const done = await request.post(`${API}/api/sessions/${s.id}/complete`, { headers: staffHeaders, data: { endShiftId: shiftId } })
+    if (done.status() >= 300) failures.push(`complete ${s.id}: ${done.status()} ${await done.text()}`)
   }
   // Ended sessions left without an invoice by earlier specs block the close just the same.
   for (const s of await list('Ended')) {
-    await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-ended-${s.id}` } })
+    const billed = await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-ended-${s.id}` } })
+    // A session that already carries an invoice is settled, not a failure.
+    if (billed.status() >= 300 && !/already has an invoice/i.test(await billed.clone().text())) failures.push(`invoice ${s.id}: ${billed.status()} ${await billed.text()}`)
   }
+  if (failures.length) throw new Error(`settling the shift's sessions failed: ${failures.join(' | ')}`)
 }
 
 export async function openShiftWithDrawer(
