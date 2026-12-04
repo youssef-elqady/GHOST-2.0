@@ -345,14 +345,16 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       const close1 = await call(who, 'post', `/api/business-days/${businessDayId}/shifts/${shiftId}/close`, { actualCash: serverExpected1 ?? ledger1 })
       if (close1.status >= 300) { failures.push(`day ${d}: close shift for handover ${close1.status} ${JSON.stringify(close1.body)}`); continue }
       shiftRows.push({ day: date, staff: 'cashier1', cash, serverExpected: serverExpected1, actual: serverExpected1 ?? ledger1, diff: 0 })
-      const open2 = await call('S2', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff2.id, openingCash: 0 })
+      const carry = serverExpected1 ?? ledger1
+      const open2 = await call('S2', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff2.id, openingCash: carry })
       if (open2.status >= 300) { note(`A-H-${d}`, 'High', 'handover', `day ${d}: the second cashier could not open a shift in the same business day: ${open2.status} ${JSON.stringify(open2.body)}`); continue }
-      const ack = await call('A', 'post', `/api/shifts/${open2.body.id}/cash/handover/acknowledge`, { fromShiftId: shiftId, receivedCash: serverExpected1 ?? ledger1, note: 'تسليم وردية' })
+      const ack = await call('A', 'post', `/api/shifts/${open2.body.id}/cash/handover/acknowledge`, { fromShiftId: shiftId, receivedCash: carry, note: 'تسليم وردية' })
       handovers.push(`day ${d}: acknowledge ${ack.status}`)
       if (ack.status >= 300) note(`A-HA-${d}`, 'High', 'handover', `day ${d}: acknowledging the handover failed: ${ack.status} ${JSON.stringify(ack.body)}`)
       shiftId = open2.body.id
       who = 'S2'
-      cash = { opening: 0, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
+      // The handover rule: the incoming shift's opening cash must equal the cash it received, so the drawer keeps one balance.
+      cash = { opening: carry, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
       for (let k = 0; k < between(1, 3); k++) {
         const avail = products.filter((p) => p.stock >= 1)
         if (!avail.length) break
