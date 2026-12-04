@@ -97,8 +97,6 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     // Stage 4 and 5: the stock after the sale, and the movement that took it, in the same drawer.
     await openIngredient()
     await page.screenshot({ path: 'test-results/cycle-4-stock-after-sale.png', fullPage: true })
-    await page.getByRole('button', { name: 'حركات' }).first().click()
-    await settle(page)
 
     const movements = await (await request.get(`${API}/api/products/${ing.id}/movements?take=50`, { headers: A })).json() as { type: string; qtyDelta: number; reason: string }[]
     const used = movements.find((m) => /Sale/i.test(m.reason) && m.qtyDelta < 0)

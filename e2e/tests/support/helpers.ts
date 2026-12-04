@@ -61,10 +61,13 @@ export async function settleOpenSessions(
   staffHeaders: Record<string, string>,
   shiftId: string,
 ) {
-  const active = await (await request.get(`${API}/api/sessions?status=Active&shiftId=${shiftId}&pageSize=50`, { headers: adminHeaders })).json() as { items?: { id: string }[] }
-  for (const s of active.items ?? []) {
+  const list = async (status: string) => (await (await request.get(`${API}/api/sessions?status=${status}&shiftId=${shiftId}&pageSize=50`, { headers: adminHeaders })).json() as { items?: { id: string }[] }).items ?? []
+  for (const s of await list('Active')) {
     await request.post(`${API}/api/sessions/${s.id}/complete`, { headers: staffHeaders, data: { endShiftId: shiftId } })
-    await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-${s.id}` } })
+  }
+  // Ended sessions left without an invoice by earlier specs block the close just the same.
+  for (const s of await list('Ended')) {
+    await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-ended-${s.id}` } })
   }
 }
 

@@ -41,9 +41,9 @@ test('a payment from a window that was left open is refused, and the other windo
     // Window one still shows 100 and tries to pay it. The server refuses, nothing is deducted, no cash moves.
     const before = await cashOf()
     await expect(one.page.getByTestId('person-remaining'), 'the old window still shows the old number').toContainText('100')
-    await one.page.getByLabel('مبلغ السداد').fill('100')
+    await one.page.getByLabel('مبلغ السداد').fill('50')
     await one.page.getByRole('button', { name: 'تسجيل السداد' }).click()
-    await expect(one.page.getByRole('alert'), 'the window says the balance moved').toContainText('الرصيد اتغير في نافذة تانية')
+    await expect(one.page.locator('.admin-login-error'), 'the window says the balance moved').toContainText('الرصيد اتغير في نافذة تانية')
     expect(await cashOf(), 'a refused payment moves no cash').toBe(before)
 
     // The person still owes 70, and the second payment did land once.
