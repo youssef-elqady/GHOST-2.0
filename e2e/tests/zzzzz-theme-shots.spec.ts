@@ -143,7 +143,7 @@ for (const vp of SIZES) {
     const det = a.getByRole('button', { name: /تفاصيل وسداد/ }).first()
     for (const r of ['/sales', '/products']) {
       await a.goto('/admin' + r); await settle(a)
-      const rb = a.locator('tbody tr').first().getByRole('button').first()
+      const rb = a.getByRole('button', { name: /^تفاصيل$/ }).first()
       if (await rb.count()) {
         await rb.click({ timeout: 6000 }).catch(() => undefined); await a.waitForTimeout(700)
         if (await a.locator('[role=dialog][aria-modal=true]').count()) { await shoot(a, size, 'admin-modal-drawer' + r.replace('/', '-'), shot); await a.keyboard.press('Escape'); break }
