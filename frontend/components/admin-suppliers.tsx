@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { DateField } from '@/components/date-field'
 import { ArrowRight, Download, Printer, Search, Truck, X } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -25,13 +26,13 @@ const today = () => localDay(new Date())
 const statusAr = (s: string) => s === 'Approved' ? 'معتمد' : s === 'Pending' ? 'بانتظار المراجعة' : s === 'Rejected' ? 'مرفوض' : s
 
 /** Date range picker shared by the list and the supplier report. Clearing both boxes means "all time". */
-function useRange() {
+function useRange(timezone: string, digits: DigitMode) {
   const [from, setFrom] = useState(defaultFrom)
   const [to, setTo] = useState(today)
   const valid = (!from || !to || to >= from)
   const picker = <div className="admin-table-tools no-print">
-    <label className="admin-filter">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" /></label>
-    <label className="admin-filter">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" /></label>
+    <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
+    <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
     <button type="button" className="admin-secondary-button" onClick={() => { setFrom(''); setTo('') }}>كل الفترة</button>
     {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
   </div>
@@ -61,7 +62,7 @@ function Stat({ label, value, hint, mono = true }: { label: string; value: strin
 
 /** Admin supplier ledger: every supplier that appears on a stock receipt, with money, units and dates. */
 export function AdminSuppliers({ token, digits, timezone }: Props) {
-  const r = useRange()
+  const r = useRange(timezone, digits)
   const [search, setSearch] = useState('')
   const debounced = useDebounced(search)
   // Selection keeps the row as it was when picked, so a total survives paging.
@@ -185,7 +186,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
 
 /** One supplier: totals, what was taken product by product with the prices paid, and the receipts themselves. */
 export function AdminSupplierDetail({ token, digits, timezone, name }: Props & { name: string }) {
-  const r = useRange()
+  const r = useRange(timezone, digits)
   const [selected, setSelected] = useState<Record<string, SupplierReceiptRow>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

@@ -334,7 +334,10 @@
 .admin-v2 .admin-primary-button { border-color: var(--admin-green); background: var(--admin-green); }
 .admin-v2 .admin-primary-button:hover { background: color-mix(in srgb, var(--admin-green) 86%, black); }
 .admin-v2 .admin-setting-toggle input { accent-color: var(--admin-green); }
-.admin-v2 .admin-mono { direction: ltr; unicode-bidi: isolate; text-align: left; font-variant-numeric: tabular-nums; }
+/* A number sits on the same edge as its own column header (owner, 4 Dec 2026): the digits stay LTR and isolated,
+   but the cell is aligned to the column's right edge like the th above it. text-align:left put every money cell at the
+   far end of a wide column, 200px away from its header. */
+.admin-v2 .admin-mono { direction: ltr; unicode-bidi: isolate; text-align: right; font-variant-numeric: tabular-nums; }
 .admin-v2 .admin-back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--admin-green); font-size: 11px; text-decoration: none; }
 .admin-v2 .admin-back-link svg { width: 14px; height: 14px; }
 .admin-v2 .admin-loading-state,.admin-v2 .admin-empty-state { display: grid; justify-items: center; gap: 9px; padding: 32px 16px; border: 1px dashed var(--admin-line); border-radius: 10px; color: var(--admin-muted); font-size: 11px; text-align: center; }
@@ -1133,3 +1136,80 @@ a.ui-button { text-decoration: none; }
 /* a search box in a table toolbar takes the free width instead of sitting at a fixed 284px */
 .admin-table-tools>input{flex:1 1 240px;min-width:190px;height:34px;padding:0 10px;border:1px solid var(--admin-line,#dfe6e3);border-radius:7px;background:var(--admin-bg,#f3f6f5);color:var(--admin-text,inherit);font:inherit;font-size:12px;outline:0}
 .admin-table-tools>input:focus{border-color:var(--admin-green,#1f7a5c)}
+/* One date shape for every screen (owner, 4 Dec 2026): the input keeps a fixed Arabic mask, and the app's own
+   formatted day sits under it, so the venue PC's Windows language cannot change what the cashier reads. */
+.date-field { display:inline-flex;flex-direction:column;gap:3px;align-items:flex-start;font-size:10px;color:var(--admin-muted,var(--muted)); }
+.date-field-label { font-size:10px;color:var(--admin-muted,var(--muted)); }
+.date-field input { min-height:34px;padding:0 8px;border:1px solid var(--admin-line,var(--line));border-radius:7px;background:var(--admin-surface,var(--card));color:var(--admin-text,var(--foreground));font:inherit;font-size:11px; }
+.date-field input:focus-visible { outline:2px solid var(--focus-ring);outline-offset:1px; }
+.date-field-echo { font-size:9px;color:var(--admin-muted,var(--muted));white-space:nowrap; }
+/* A percentage or a signed amount keeps its own direction, so the sign and the % never jump to the other end of the cell. */
+.num-ltr { direction:ltr;unicode-bidi:isolate;display:inline-block; }
+
+/* A disabled control reads as disabled at a glance (owner, 4 Dec 2026): no brand fill, muted text, no pointer.
+   It used to keep the pale-green primary fill, so "سجّل عليّ" and "إضافة" looked pressable while refusing a click. */
+.ui-button:disabled,
+.primary-button:disabled,
+.secondary-button:disabled,
+.admin-primary-button:disabled,
+.admin-secondary-button:disabled,
+.staff-tasks button:disabled {
+  background: var(--admin-bg, var(--background)) !important;
+  color: var(--admin-muted, var(--muted)) !important;
+  border: 1px solid var(--admin-line, var(--line)) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  cursor: not-allowed !important;
+}
+/* A field is as wide as the value it takes (owner, 4 Dec 2026): a one-digit quantity is not a 1064px bar. */
+.field-narrow { max-width: 150px; }
+/* No stranded controls: the add-person card fills its width, one field per row, inputs sized to their content. */
+.worker-add { max-width: none; }
+.worker-add input, .worker-add select { max-width: 340px; }
+/* The device page's add action is a button, not a full-width bar that reads like a search field. */
+.admin-device-manager > .ui-button { width: fit-content; }
+/* One field per row inside the add-person card, with the button under the fields (owner's standing rule). */
+.worker-add { display: grid; grid-template-columns: minmax(0, 340px); justify-content: start; gap: 10px; }
+/* The admin page's generic form rule lays fields side by side; these two screens follow the owner's one-field-per-row
+   rule and size a field to its content, so they win over it explicitly. */
+.admin-page-content .worker-add { display: grid; grid-template-columns: minmax(0, 340px); justify-content: start; gap: 10px; }
+.admin-page-content .field-narrow, .admin-page-content form .field-narrow { max-width: 150px; width: 150px; flex: 0 0 150px; }
+/* A compact add card instead of a wide card with an empty half (owner, 4 Dec 2026): the card is as wide as its fields,
+   one field per row, and the submit is a button under them, not a bar across the card. */
+.admin-page-content .worker-add { max-width: 470px; }
+.admin-page-content .worker-add .ui-button { width: fit-content; min-width: 132px; }
+/* The add card spans the content width (owner, 4 Dec 2026): one field per row, each field sized to its value, and no
+   half-page of dead space beside a marooned box. */
+.admin-page-content .worker-add { max-width: none; grid-template-columns: minmax(0, 1fr); }
+.admin-page-content .worker-add input, .admin-page-content .worker-add select { max-width: 340px; }
+/* The printed Arabic date is the deterministic reading, so it is never the small print under the native mask. */
+.date-field-echo { font-size: 10px; color: var(--admin-text, var(--foreground)); opacity: .78; }
+
+/* /admin overview: the banner, the heading and the numbers are one column with one page padding. It used to be three
+   nested .admin-page-content wrappers, which stacked 27px of page padding twice and left ~267px of nothing between the
+   banner and the KPI row. The KPI grid and the card heights are untouched. */
+.admin-overview-page > .admin-page-content { padding: 0; margin: 0; max-width: none; }
+.admin-overview-page > .admin-page-content .ui-page-header { padding: 10px 0 6px; margin-bottom: 8px; }
+.admin-overview-page > .admin-page-content .page-freshness { margin-bottom: 12px; }
+/* The overview loading placeholder is the same five-card grid the real numbers land in. */
+.skeleton-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.skeleton-line { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--line) 0%, var(--card) 50%, var(--line) 100%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
+.skeleton-line--label { width: 46%; height: 12px; }
+.skeleton-line--value { width: 72%; height: 26px; margin: 16px 0 12px; }
+.skeleton-line--note { width: 58%; height: 10px; }
+@media (prefers-reduced-motion: reduce) { .skeleton-line { animation: none; } }
+/* The withdrawal totals table: its headers sit on the same edge as the numbers under them. */
+[data-testid="withdrawal-totals"] th { text-align: right; }
+
+/* Staff screens: one primary-action shape and one unit-mode shape (owner, 4 Dec 2026).
+   The primary action was the same muted green as an idle button, and the intake mode buttons were all green, so the
+   mode that decides the recorded cost per unit differed from the other two only by font weight. */
+.content-area .primary-button:not(:disabled), .content-area form button[type=submit]:not(:disabled) { background: #1f7a5a; border-color: #1f7a5a; color: #fff; font-weight: 700; }
+.content-area .primary-button:disabled, .content-area form button[type=submit]:disabled { background: #dfe7e3; border-color: #cfd9d4; color: #6b7a74; cursor: not-allowed; }
+.content-area .intake-mode button { background: var(--card); border: 1px solid var(--line); color: var(--foreground); font-weight: 600; opacity: 1; min-height: 40px; }
+.content-area .intake-mode button[aria-pressed="true"] { background: #1f7a5a; border-color: #1f7a5a; color: #fff; font-weight: 700; }
+.content-area .intake-mode button:disabled { opacity: .45; }
+/* A filter or a short field sizes to its content instead of spanning the row. */
+.admin-filter select { max-width: 220px; }
+.content-area form select, .content-area form input[type=text], .content-area form input[type=number], .content-area form input:not([type]) { max-width: 360px; }

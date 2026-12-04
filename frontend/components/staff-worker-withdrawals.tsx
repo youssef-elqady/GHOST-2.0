@@ -8,8 +8,9 @@ import { listMyWorkerWithdrawals, listWorkers, recordWorkerWithdrawal, type MyWo
 import { newIdempotencyKey } from '@/lib/ghost-api'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatMoney as money, parseMoney } from '@/lib/money'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
+const time = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /**
  * Cash a worker takes from the drawer. Each entry is recorded under the person's name and lowers the cash the shift is expected

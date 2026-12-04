@@ -10,17 +10,10 @@ import { getSupplierNames } from '@/lib/api-suppliers'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
-// Same shape as the admin screens (4 ديسمبر 2026), not ar-EG's numeric dateStyle, which prints 2026/12/04 with
-// right-to-left marks baked into the string.
-const when = (iso: string) => {
-  const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return iso
-  const date = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
-  const time = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' }).format(at)
-  return `${date}، ${time}`
-}
+const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /**
  * Staff stock intake: register received goods (existing product), see own receipts, correct a mistaken quantity.

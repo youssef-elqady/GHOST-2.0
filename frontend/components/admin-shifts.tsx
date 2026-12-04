@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Status, useLoad, when } from '@/components/admin-common'
+import { DateField } from '@/components/date-field'
 import { reconciliation } from '@/lib/reconciliation'
 import { cashCategoryLabel, cashReasonLabel, cashDirectionLabel, cashTypeLabel } from '@/lib/labels'
 import { PageHeader } from '@/components/ui/page-header'
@@ -62,8 +63,8 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
     {mode === 'shifts' && <div className="admin-table-tools">
-      <label>من <input type="date" value={fromDay} onChange={(e) => { setPage(1); setFromDay(e.target.value) }} aria-label="من تاريخ" /></label>
-      <label>إلى <input type="date" value={toDay} onChange={(e) => { setPage(1); setToDay(e.target.value) }} aria-label="إلى تاريخ" /></label>
+      <DateField label="من" ariaLabel="من تاريخ" value={fromDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setFromDay(v) }} />
+      <DateField label="إلى" ariaLabel="إلى تاريخ" value={toDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setToDay(v) }} />
       <button type="button" onClick={() => { setPage(1); setFromDay(''); setToDay('') }}>كل الفترة</button>
       {!validPeriod && <span role="alert">اختر فترة صحيحة.</span>}
     </div>}

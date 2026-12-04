@@ -7,8 +7,9 @@ import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { cashCategoryLabel } from '@/lib/labels'
 import { listMyWithdrawals, listWithdrawalCategories, recordAdvance, recordLabeledWithdrawal, recordVenuePurchase, type ApiDrawerWithdrawal, type ApiWithdrawalCategory } from '@/lib/ghost-api'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
+const time = (iso: string) => formatDayTime(iso, VENUE_TZ)
 // A withdrawal the drawer recorded from a cash category (a worker withdrawal, a debt payment) shows its Arabic label, never
 // the raw enum name on an Arabic screen (close-shift screenshot, zzz).
 const kindLabel = (e: ApiDrawerWithdrawal) => e.type === 'Withdrawal' ? (e.category === 'Other' ? 'سحب آخر' : e.category === 'Advance' ? 'سلفة' : (e.category ? cashCategoryLabel(e.category) : 'سحب')) : 'مشتريات للمكان'

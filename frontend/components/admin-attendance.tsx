@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField } from '@/components/date-field'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { formatDuration, shiftMs, twelveHourShifts, workedDays } from '@/lib/work-hours'
@@ -191,7 +192,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
 
     <div className={styles.controls}>
       <label className={styles.field}>اليوم
-        <input type="date" value={day} aria-label="اليوم" onChange={(event) => resetTo(event.target.value || todayInZone(timezone), days)} />
+        <DateField value={day} ariaLabel="اليوم" timezone={timezone} digits={digits} onChange={(v) => resetTo(v || todayInZone(timezone), days)} />
       </label>
       <div className={styles.quick} role="group" aria-label="فترات سريعة">
         <button type="button" className={day === todayInZone(timezone) && days === 1 ? styles.quickActive : undefined} onClick={() => resetTo(todayInZone(timezone), 1)}>اليوم</button>

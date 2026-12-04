@@ -16,8 +16,9 @@ import { rawErrorDetails } from '@/lib/error-details'
 import { getCurrentShift, listSales, printInvoice, refundSale, type ApiSale, type ApiSaleGaming } from '@/lib/ghost-api'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { useConfirm } from '@/components/confirm-dialog'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const when = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
+const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
 const statusAr: Record<string, string> = { Paid: 'مدفوعة', Refunded: 'مستردة', Voided: 'ملغاة', Draft: 'مسودة', Pending: 'معلقة' }
 
 /** Invoice list (Staff see their own, Admin all). Admin can refund a whole invoice: needs a reason and an open shift; the cash leaves that shift. */

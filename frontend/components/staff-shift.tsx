@@ -6,8 +6,9 @@ import { ChevronLeft, TriangleAlert, ClipboardCheck } from 'lucide-react'
 import { StaffDrawerWithdrawals } from '@/components/staff-drawer-withdrawals'
 import { closeShift, ensureBusinessDay, getCurrentBusinessDay, getCurrentShift, getExpectedOpening, openShift, type ApiBusinessDay, type ApiShift } from '@/lib/ghost-api'
 import { formatMoney as money } from '@/lib/money'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
+const time = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /** Live shift screen: open with opening cash, see the open shift, close with the counted cash. The server decides expected cash and differences. */
 export function StaffShiftView({ token, userId, onBack, onChanged }: { token: string; userId: string; onBack: () => void; onChanged?: () => void }) {

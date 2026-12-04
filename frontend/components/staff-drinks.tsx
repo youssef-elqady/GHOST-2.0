@@ -10,8 +10,9 @@ import { getConsumptions, recordConsumption, type ConsumptionRow } from '@/lib/a
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatMoney as money, parseMoney } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
+import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 
-const time = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })
+const time = (iso: string) => formatDayTime(iso, VENUE_TZ)
 
 /** What a staff member takes for themselves (a drink, a snack). It is charged to them at the staff price the Admin set. */
 export function StaffDrinks({ token }: { token: string }) {
@@ -64,7 +65,7 @@ export function StaffDrinks({ token }: { token: string }) {
       <form onSubmit={(e) => void submit(e)} className="calm-device-fields" aria-label="تسجيل مشروب">
         {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
         <label>الصنف<select value={productId} onChange={(e) => setProductId(e.target.value)} aria-label="الصنف"><option value="">اختر الصنف</option>{(products ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label>الكمية<input inputMode="decimal" dir="ltr" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="الكمية" /></label>
+        <label>الكمية<input className="field-narrow" inputMode="decimal" dir="ltr" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="الكمية" /></label>
         <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" maxLength={300} aria-label="ملاحظة" /></label>
         <Button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'سجّل عليّ'}</Button>
       </form>

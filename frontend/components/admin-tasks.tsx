@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField } from '@/components/date-field'
+import { formatDay, dayInstant, VENUE_TZ } from '@/lib/dates'
 import { useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
@@ -15,7 +17,7 @@ import { TASK_STATUS_AR, cancelTask, createTask, dueLabel, listTasks, type TaskS
 type Props = { token: string; timezone: string }
 
 /** The Admin gives a job to one staff member, sees what is open and what was done, and can cancel an open job. */
-export function AdminTasks({ token }: Props) {
+export function AdminTasks({ token, timezone }: Props) {
   const confirm = useConfirm()
   const [filter, setFilter] = useState<TaskStatus | ''>('Open')
   const [form, setForm] = useState({ staffUserId: '', title: '', details: '', dueDate: '' })
@@ -69,7 +71,7 @@ export function AdminTasks({ token }: Props) {
             <input value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="مثال: جرد الثلاجة" data-testid="task-title" />
           </label>
           <label>اليوم المطلوب (اختياري)
-            <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+            <DateField value={form.dueDate} timezone={timezone} onChange={(v) => setForm({ ...form, dueDate: v })} />
           </label>
           <label>تفاصيل (اختياري)
             <input value={form.details} maxLength={1000} onChange={(e) => setForm({ ...form, details: e.target.value })} />
@@ -100,7 +102,7 @@ export function AdminTasks({ token }: Props) {
                 return <tr key={t.id}>
                   <td><strong>{t.title}</strong>{t.details && <><br /><small>{t.details}</small></>}</td>
                   <td>{t.assignedToName}</td>
-                  <td style={due?.late ? { color: '#b44b4b' } : undefined}>{due ? due.text : t.dueDate ? t.dueDate.slice(0, 10).split('-').reverse().join('/') : '—'}</td>
+                  <td style={due?.late ? { color: '#b44b4b' } : undefined}>{due ? due.text : t.dueDate ? formatDay(dayInstant(t.dueDate.slice(0, 10)), VENUE_TZ) : '—'}</td>
                   <td data-testid="task-status">{TASK_STATUS_AR[t.status]}</td>
                   {showNote && <td>{t.doneNote ?? '—'}</td>}
                   <td>{t.status === 'Open' && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => cancel(t.id, t.title)}>إلغاء</button>}</td>

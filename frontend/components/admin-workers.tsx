@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
+import { DateField, MonthField } from '@/components/date-field'
+import { formatDayTime } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
@@ -97,7 +99,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       <Button type="submit" size="sm" disabled={busy === 'add' || !newName.trim() || nameTaken}>إضافة</Button>
       {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
     </form>
-    <div className="admin-table-tools no-print"><label>الشهر<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="الشهر" /></label></div>
+    <div className="admin-table-tools no-print"><MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} /></div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
@@ -116,7 +118,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
         <tbody>{entries.map((x) => <tr key={x.id}>
           <td className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</td>
-          <td className="num">{new Date(x.createdAt).toLocaleString('ar-EG')}</td>
+          <td className="num">{formatDayTime(x.createdAt, timezone, digits)}</td>
           <td>{x.cashierName || '—'}</td>
           <td className="rec-note">{x.note || '—'}</td>
           <td className="rec-note">{x.reason || '—'}</td>

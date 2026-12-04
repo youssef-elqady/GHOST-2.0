@@ -14,7 +14,8 @@ export function parseMoney(text: string): number {
 // Same shape as the admin screens (owner, 4 Dec 2026): 100 prints as "100", 12.5 as "12.50". One shared rule.
 const EGP = 'ar-EG-u-nu-latn'
 
-/** One display format for amounts on staff screens: Western digits, Egyptian grouping, ج.م suffix. */
+/** One display format for amounts on staff screens: Western digits, Egyptian grouping, ج.م suffix.
+ *  A negative keeps its minus attached ("-20 ج.م"), never trailing, which bidi would otherwise do. */
 export function formatMoney(value: number): string {
-  return `${amountNumber(value, EGP)} ج.م`
+  return `${value < 0 ? '\u200E' : ''}${amountNumber(value, EGP)} ج.م`
 }

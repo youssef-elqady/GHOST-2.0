@@ -53,7 +53,7 @@ export function AdminSectionView(props: SectionProps) {
   const { section, token, recordId, digits, timezone } = props
   const common = { token, digits, timezone }
   switch (section) {
-    case 'overview': return <><div className="admin-page-content" style={{ paddingBottom: 0 }}><AdminBusinessDay token={token} /></div><div className="admin-page-content" style={{ paddingBottom: 0, paddingTop: 0 }}><AdminOutageReview token={token} timezone={timezone} /></div><AdminOverviewLive {...common} /><AdminIntakeReport token={token} /></>
+    case 'overview': return <div className="admin-page-content admin-overview-page"><AdminBusinessDay token={token} /><AdminOutageReview token={token} timezone={timezone} /><AdminOverviewLive {...common} /><AdminIntakeReport token={token} /></div>
     case 'devices': return <div className="admin-page-content"><PageHeader title="الأجهزة" description="الأجهزة وأسعارها." /><AdminDeviceManager token={token} deviceId={props.deviceId} /></div>
     case 'shifts': return recordId ? <AdminShiftDetail {...common} shiftId={recordId} /> : <AdminShiftList {...common} mode="shifts" />
     case 'cash-reconciliation': return <AdminShiftList {...common} mode="cash" />

@@ -12,6 +12,7 @@ import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode }
 import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, getShiftCash, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
+import { formatDayMonth, formatMonth, VENUE_TZ } from '@/lib/dates'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -26,9 +27,9 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
   const count = period === 'day' ? 14 : period === 'week' ? 12 : 12
   const keys: { key: string; label: string }[] = []
   for (let i = count - 1; i >= 0; i--) {
-    if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' }) }) }
-    else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' }) }) }
-    else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'short', year: '2-digit' }) }) }
+    if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: formatDayMonth(d.toISOString(), VENUE_TZ) }) }
+    else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: formatDayMonth(d.toISOString(), VENUE_TZ) }) }
+    else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: formatMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`) }) }
   }
   const map = new Map(keys.map((k) => [k.key, { ...k, gaming: 0, products: 0 }]))
   for (const r of rows) {
@@ -104,7 +105,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   return <div className="admin-page-content ov">
     <PageHeader eyebrow={me ? greetingText(me) : 'أهلاً بإدارة GHOST'} title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
     <div className="page-freshness" role="status"><span className={state.error ? 'is-stale' : ''}>{state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span><button type="button" className="admin-secondary-button" disabled={state.refreshing} onClick={state.refresh}>تحديث الآن</button></div>
-    <Status loading={state.loading} error={state.error} />
+    <Status loading={state.loading} error={state.error} skeleton="stats" />
     {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
     {d && <>
       <div className="ov-stats">

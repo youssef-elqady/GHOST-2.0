@@ -1,3 +1,4 @@
+import { formatDay, dayInstant, VENUE_TZ } from './dates.ts'
 import { apiRequest } from '@/lib/ghost-api'
 
 /** Jobs the Admin gives to staff (GET/POST /api/staff-tasks). No money in here. */
@@ -36,7 +37,9 @@ export function cancelTask(token: string, id: string) {
 }
 
 /** "اليوم" / "غدًا" / the date, and whether the day has passed. */
-const fmt = (d: string) => d.slice(0, 10).split('-').reverse().join('/')
+// One date shape for the whole product (owner, 4 Dec 2026): a numeric day/month/year reorders under bidi and reads
+// year-first in an Arabic cell, so a due date is printed as "3 ديسمبر 2026".
+const fmt = (d: string) => formatDay(dayInstant(d.slice(0, 10)), VENUE_TZ)
 export function dueLabel(due: string | null): { text: string; late: boolean } | null {
   if (!due) return null
   const now = new Date()
