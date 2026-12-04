@@ -149,6 +149,8 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     } else failures.push(`create recipe drink: ${drink.status} ${JSON.stringify(drink.body)}`)
   }
   const stockable = products.filter((p) => !p.recipePer)
+  // A made drink has no stock row of its own (the fix in 3e7d8f1): it is available while its ingredient is.
+  const available = (p: Prod) => (p.recipePer ? ingredientStock >= p.recipePer : p.stock >= 1)
 
   // ---------- ledger
   type SaleRow = { id: string; total: number; kind: 'product' | 'session'; day: string; refunded: boolean; discount: number }
@@ -280,9 +282,10 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
 
     // ---- product sales
     for (let k = 0; k < saleCount; k++) {
-      const avail = products.filter((p) => p.stock >= 1)
+      const maxQty = (p: Prod) => Math.min(3, Math.floor(p.recipePer ? ingredientStock / p.recipePer : p.stock))
+      const avail = products.filter((p) => available(p) && maxQty(p) >= 1)
       if (!avail.length) break
-      const lines = [...avail].sort(() => rand() - 0.5).slice(0, between(1, 3)).map((p) => ({ p, qty: between(1, Math.min(3, Math.floor(p.stock))) }))
+      const lines = [...avail].sort(() => rand() - 0.5).slice(0, between(1, 3)).map((p) => ({ p, qty: between(1, maxQty(p)) }))
       const sub = r2(lines.reduce((acc, l) => acc + l.qty * l.p.price, 0))
       const pct = rand() < 0.15 ? pick([5, 10]) : 0
       const ck = await call(pct ? 'A' : who, 'post', '/api/sales/checkout', {
@@ -302,13 +305,14 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       } else if (Math.abs(total - sub) > 0.011) note(`A-T-${d}-${k}`, 'High', 'billing', `day ${d}: invoice ${total} but the lines add to ${sub}`)
       sales.push({ id: ck.body.id, total, kind: 'product', day: date, refunded: false, discount: r2(sub - total) })
       perDay[date].gross += total; perDay[date].invoices++; cash.cashSales += total
-      for (const l of lines) { l.p.stock -= l.qty; l.p.sold += l.qty; if (l.p.recipePer) ingredientStock = r2(ingredientStock - l.p.recipePer * l.qty) }
+      for (const l of lines) { l.p.sold += l.qty; if (l.p.recipePer) ingredientStock = r2(ingredientStock - l.p.recipePer * l.qty); else l.p.stock -= l.qty }
 
       if (rand() < 0.08) {
         const rf = await call(who, 'post', `/api/sales/${ck.body.id}/refund`, { reason: 'غلط في الطلب', returnToStock: true })
         if (rf.status < 300) {
           sales[sales.length - 1].refunded = true; perDay[date].refunds += total; cash.refunds += total
-          for (const l of lines) { l.p.stock += l.qty; if (l.p.recipePer) ingredientStock = r2(ingredientStock + l.p.recipePer * l.qty) }
+          // A refund returns packaged goods to stock. A made drink is not a stock item: nothing comes back for it.
+          for (const l of lines) if (!l.p.recipePer) l.p.stock += l.qty
         } else note(`A-SR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: the cashier's own quick refund was refused: ${rf.status} ${JSON.stringify(rf.body)}`)
       } else if (rand() < 0.06) {
         const back = rand() < 0.5
@@ -316,7 +320,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
         const rf = await call('A', 'post', `/api/sales/${ck.body.id}/refund`, { reason: 'استرجاع إداري', returnToStock: back })
         if (rf.status < 300) {
           sales[sales.length - 1].refunded = true; perDay[date].refunds += total; cash.refunds += total
-          if (back) for (const l of lines) { l.p.stock += l.qty; if (l.p.recipePer) ingredientStock = r2(ingredientStock + l.p.recipePer * l.qty) }
+          if (back) for (const l of lines) if (!l.p.recipePer) l.p.stock += l.qty
         } else note(`A-AR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: admin refund refused: ${rf.status} ${JSON.stringify(rf.body)}`)
       }
     }
@@ -356,15 +360,16 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       // The handover rule: the incoming shift's opening cash must equal the cash it received, so the drawer keeps one balance.
       cash = { opening: carry, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
       for (let k = 0; k < between(1, 3); k++) {
-        const avail = products.filter((p) => p.stock >= 1)
+        const avail = products.filter(available)
         if (!avail.length) break
         const p = pick(avail)
         const ck = await call('S2', 'post', '/api/sales/checkout', { shiftId, items: [{ productId: p.id, quantity: 1 }], idempotencyKey: `audit-h-${d}-${k}` })
         if (ck.status >= 300) { failures.push(`day ${d}: sale on the handover shift ${ck.status} ${JSON.stringify(ck.body)}`); continue }
         sales.push({ id: ck.body.id, total: ck.body.total, kind: 'product', day: date, refunded: false, discount: 0 })
         perDay[date].gross += ck.body.total; perDay[date].invoices++; cash.cashSales += ck.body.total
-        p.stock -= 1; p.sold += 1
+        p.sold += 1
         if (p.recipePer) ingredientStock = r2(ingredientStock - p.recipePer)
+        else p.stock -= 1
       }
     }
 
