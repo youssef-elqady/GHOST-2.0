@@ -1216,3 +1216,16 @@ a.ui-button { text-decoration: none; }
 /* A filter or a short field sizes to its content instead of spanning the row. */
 .admin-filter select { max-width: 220px; }
 .content-area form select, .content-area form input[type=text], .content-area form input[type=number], .content-area form input:not([type]) { max-width: 360px; }
+
+/* The intake form fills its card: two equal columns, every field under its own label, the wide rows spanning both.
+   It was a wrapping flex row, so three fields came out 254px, 640px and 313px wide and the card kept a blank half. */
+.content-area form.intake-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+.content-area form.intake-form > label { min-width: 0; width: 100%; }
+.content-area form.intake-form > label > input, .content-area form.intake-form > label > select { width: 100%; max-width: none; }
+.content-area form.intake-form .intake-wide { grid-column: 1 / -1; }
+/* The intake form is as wide as its card (owner, 4 Dec 2026): it kept a 640px cap, so the two columns sat against the
+   right edge and the card kept a blank half. The product search fills the row it spans, and the mode row starts on the
+   same edge as the fields under it. */
+.content-area form.intake-form { max-width: none; }
+.content-area form.intake-form .intake-picker > input { width: 100%; max-width: none; }
+.content-area form.intake-form .intake-mode { justify-content: flex-start; }
