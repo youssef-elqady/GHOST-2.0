@@ -143,7 +143,10 @@ public sealed class AttendanceHandler
         // that shows the card with itself, because the hour is already past eight. The hour is read on the venue clock and
         // it only decides whether the card shows: the day is decided by the shift.
         var venueHour = TimeZoneInfo.ConvertTime(now, ReportDays.Cairo()).Hour;
-        var available = shiftOpen && venueHour >= CardAppearsAtHour;
+        // Past midnight the same shift is still open and still waiting for the answer: that day's eight o'clock has already
+        // passed, so the card stays up instead of falling off at 00:00 (owner's review, 4 Dec 2026).
+        var pastTheHour = venueHour >= CardAppearsAtHour || CalendarDay(now) > day;
+        var available = shiftOpen && pastTheHour;
         return new AttendanceDayDto(day.ToString("yyyy-MM-dd"), shiftOpen, available, rows.Count(r => r.Status == "NotAnswered"), rows);
     }
 
@@ -256,9 +259,20 @@ public sealed class AttendanceHandler
 
         try
         {
+            // Read before the move: it clears the shift binding, and the audit has to keep what it was.
+            var recordedBy = row.RecordedById;
+            var shiftItCameFrom = row.ShiftId;
             row.MoveToDay(to, adminUserId);
             _audit.Record(adminUserId, "Worker.AttendanceMoved", "Worker", worker.Id.ToString(),
-                JsonSerializer.Serialize(new { from = from.ToString("yyyy-MM-dd"), to = to.ToString("yyyy-MM-dd"), status = row.Status.ToString(), reason = reason?.Trim() }));
+                JsonSerializer.Serialize(new
+                {
+                    from = from.ToString("yyyy-MM-dd"),
+                    to = to.ToString("yyyy-MM-dd"),
+                    status = row.Status.ToString(),
+                    recordedBy,
+                    shiftId = shiftItCameFrom,
+                    reason = reason?.Trim(),
+                }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
                 worker.Id, worker.Name, rate.Value, row.Status.ToString(), await _names.GetNameAsync(adminUserId, cancellationToken), now));

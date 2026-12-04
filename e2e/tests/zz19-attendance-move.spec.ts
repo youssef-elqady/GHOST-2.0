@@ -117,6 +117,15 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   expect(taken.status(), 'a day that already holds an answer is refused').toBe(400)
   expect((await taken.json()).error).toContain('already has a day recorded')
 
+  // Owner's review, 4 Dec 2026: after a day is moved away, the shift can still record the day it actually worked.
+  const thirdId = await makeWorker(`نقل يومية تالت ${stamp}`, twoBack)
+  expect((await answer(thirdId, day)).status()).toBeLessThan(300)
+  expect((await move(thirdId, { fromDay: day, toDay: twoBack, reason: `اتنقلت لورا ${stamp}` })).status()).toBeLessThan(300)
+  const answeredAgain = await answer(thirdId, day)
+  expect(answeredAgain.status(), `the shift records its own day again: ${await answeredAgain.text()}`).toBeLessThan(300)
+  expect((await rowOn(thirdId, day))?.status, 'the shift\'s own day now holds the answer').toBe('Present')
+  expect((await rowOn(thirdId, twoBack))?.status, 'and the moved day kept its own').toBe('Present')
+
   // The admin's own move control on the screen, end to end: the same endpoint through the page.
   const adminCtx = await adminPage(browser)
   try {
