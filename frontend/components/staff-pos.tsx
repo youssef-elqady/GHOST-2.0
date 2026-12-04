@@ -304,12 +304,26 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   useEffect(() => {
     const el = linesRef.current
     if (!el) return
-    const check = () => setCartOverflow(el.scrollHeight - el.scrollTop - el.clientHeight > 2)
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => { el.removeEventListener('scroll', check); ro.disconnect() }
+    let timer = 0
+    // The fade is as long as the visible part of the row that is cut at the bottom edge, so it ends where that row
+    // does and no whole row is dimmed. Measured on mount, on resize and once the scrolling stops, not per frame.
+    const measure = () => {
+      const box = el.getBoundingClientRect()
+      let len = 0
+      for (const row of Array.from(el.querySelectorAll<HTMLElement>('.pos-line'))) {
+        const b = row.getBoundingClientRect()
+        if (b.bottom > box.bottom + 1) { len = Math.round(Math.min(box.bottom - b.top, b.height)); break }
+      }
+      // Capped at 24px: a row that is 95% visible must not wash out, and the cap is still shorter than any row, so a
+      // whole row is never dimmed.
+      el.style.setProperty('--fade-len', `${Math.max(0, Math.min(len, 24))}px`)
+      setCartOverflow(len > 0)
+    }
+    const onScroll = () => { window.clearTimeout(timer); timer = window.setTimeout(measure, 120) }
+    measure()
+    el.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => { window.clearTimeout(timer); el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
   }, [lines.length, runningId, sessionItems.length])
 
   return <div className="inner-page pos-page">

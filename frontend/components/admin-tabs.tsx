@@ -64,16 +64,33 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tabs, current])
 
-  // The strip scrolls sideways and, like the till's cart, it says so: the far end fades while there are tabs past it.
+  // The strip scrolls sideways and says so with a fade whose length is measured, not chosen: it runs from the strip's
+  // edge to the edge of the first tab that is wholly inside, so the cue ends exactly where a whole tab begins and no
+  // fully visible tab is ever dimmed. One pass over the tabs, on mount, on resize and once the scrolling stops - never
+  // per frame. The variable and the class live on this element only.
   useEffect(() => {
     const el = scroller.current
     if (!el) return
-    const check = () => setOverflowing(el.scrollWidth - Math.abs(el.scrollLeft) - el.clientWidth > 2)
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => { el.removeEventListener('scroll', check); ro.disconnect() }
+    let timer = 0
+    const measure = () => {
+      const strip = el.getBoundingClientRect()
+      const nodes = Array.from(el.querySelectorAll<HTMLElement>('.admin-tab'))
+      let left = 0, right = 0
+      for (const n of nodes) {
+        const b = n.getBoundingClientRect()
+        if (b.left < strip.left && b.right > strip.left + 1) left = Math.round(b.right - strip.left)
+        if (b.right > strip.right && b.left < strip.right - 1) right = Math.round(strip.right - b.left)
+      }
+      const len = left > 0 ? left : right
+      el.style.setProperty('--fade-len', `${Math.min(len, 48)}px`)
+      el.style.setProperty('--fade-dir', left > 0 ? 'left' : 'right')
+      setOverflowing(len > 0)
+    }
+    const onScroll = () => { window.clearTimeout(timer); timer = window.setTimeout(measure, 120) }
+    measure()
+    el.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => { window.clearTimeout(timer); el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
   }, [tabs.length, current])
 
   function close(href: string) {
