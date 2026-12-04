@@ -35,7 +35,7 @@ public sealed class IngredientLedgerStoreTests
 
         Assert.NotNull(source);
         Assert.Equal(2, source!.Rows.Count);
-        Assert.Equal(new[] { 4750m, 5000m }, source.Rows.Select(r => r.BalanceAfter).OrderByDescending(b => b).ToArray());
+        Assert.Equal(new[] { 4750m, 5000m }, source.Rows.Select(r => r.BalanceAfter).OrderBy(b => b).ToArray());
         Assert.Equal(4750m, source.CurrentStock);
         Assert.Equal(0m, source.OpeningBalance);
         Assert.Equal("كرتونة", source.PackName);
