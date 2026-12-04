@@ -1,3 +1,5 @@
+import { amountNumber } from './amount-shape.ts'
+
 /** Reads an amount typed by a person: Arabic digits, the Arabic decimal mark and a comma as the decimal mark are accepted, thousands marks are dropped. NaN when it is not a number. */
 export function parseMoney(text: string): number {
   const t = text.trim()
@@ -9,11 +11,10 @@ export function parseMoney(text: string): number {
   return Number(t)
 }
 
-// Amounts are always shown with two decimals (his standing rule): 12.5 prints as 12.50, never 12.5.
-const egpFormat = new Intl.NumberFormat('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Same shape as the admin screens (owner, 4 Dec 2026): 100 prints as "100", 12.5 as "12.50". One shared rule.
+const EGP = 'ar-EG-u-nu-latn'
 
 /** One display format for amounts on staff screens: Western digits, Egyptian grouping, ج.م suffix. */
 export function formatMoney(value: number): string {
-  // Round first so a float artefact (12.499999999) never prints as 12.50 or 12.49 by accident.
-  return `${egpFormat.format(Math.round((Number.isFinite(value) ? value : 0) * 100) / 100)} ج.م`
+  return `${amountNumber(value, EGP)} ج.م`
 }

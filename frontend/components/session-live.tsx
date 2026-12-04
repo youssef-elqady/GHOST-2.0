@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { getSession, type ApiSessionDetail } from '@/lib/ghost-api'
 
-const nf = new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })
-export const formatMoney = (v: number) => `${nf.format(v)} ج.م`
+import { formatMoney } from '@/lib/money'
+export { formatMoney }
 export function formatElapsed(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds))
   const p = (n: number) => String(n).padStart(2, '0')
