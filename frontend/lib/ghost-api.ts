@@ -35,8 +35,13 @@ export class RefreshUnavailableError extends Error {
 let pageUnloading = false
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pagehide', () => { pageUnloading = true })
+  // A back/forward restore brings the page back to life (reviewer #1 round 9, 4 Dec 2026): without this reset every later
+  // refresh would be treated as a teardown and the screen would never sign in again.
+  window.addEventListener('pageshow', () => { pageUnloading = false })
 }
-const leaving = () => pageUnloading || (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+// Only the pagehide flag counts. A hidden page is not a leaving page: a minimized kiosk or a background tab is hidden and
+// must still be able to renew its session (reviewer #1 round 9, 4 Dec 2026).
+const leaving = () => pageUnloading
 
 const uncertainPortals = new Set<string>()
 const refreshPortal = () => 'X-GHOST-Portal' in portalHeader() ? 'admin' : 'staff'

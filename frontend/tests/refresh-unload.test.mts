@@ -53,3 +53,38 @@ test('a refresh aborted because the page is leaving is not treated as a lost rot
   assert.equal(refreshCalls.length, 1, 'no retry of a rotating token after a teardown')
   assert.equal(stored['ghost-refresh-uncertain-admin'], undefined, 'no uncertainty latch for the next page')
 })
+
+test('a hidden page that is still alive keeps its renewed session', async () => {
+  // A minimized kiosk or a background tab reports itself hidden, and it is not leaving: a good answer must be used.
+  api.clearRefreshUncertainty()
+  // A live page (the previous test tore one down, so bring the flag back to the alive state first).
+  for (const fn of handlers.pageshow ?? []) fn()
+  ;(globalThis as unknown as { document: { visibilityState: string } }).document.visibilityState = 'hidden'
+  const saved = globalThis.fetch
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return Response.json({ status: 'Ready' })
+    return Response.json({ status: 'authenticated', tokenType: 'Bearer', accessToken: 'HIDDEN-OK', expiresAtUtc: '2099-01-01T00:00:00Z', user: { id: '1', username: 'a', fullName: 'A', roles: ['Admin'] } })
+  }) as typeof fetch
+  try {
+    const auth = await api.refreshAccessToken()
+    assert.equal(auth?.accessToken, 'HIDDEN-OK')
+  } finally {
+    globalThis.fetch = saved
+    ;(globalThis as unknown as { document: { visibilityState: string } }).document.visibilityState = 'visible'
+  }
+})
+
+test('a page restored from the back/forward cache renews again', async () => {
+  api.clearRefreshUncertainty()
+  for (const fn of handlers.pagehide ?? []) fn()
+  for (const fn of handlers.pageshow ?? []) fn()
+  const saved = globalThis.fetch
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return Response.json({ status: 'Ready' })
+    return Response.json({ status: 'authenticated', tokenType: 'Bearer', accessToken: 'RESTORED', expiresAtUtc: '2099-01-01T00:00:00Z', user: { id: '1', username: 'a', fullName: 'A', roles: ['Admin'] } })
+  }) as typeof fetch
+  try {
+    const auth = await api.refreshAccessToken()
+    assert.equal(auth?.accessToken, 'RESTORED')
+  } finally { globalThis.fetch = saved }
+})
