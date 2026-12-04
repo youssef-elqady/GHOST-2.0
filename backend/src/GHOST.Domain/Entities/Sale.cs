@@ -210,7 +210,8 @@ public sealed class Sale : BaseEntity
     }
 
     /// <param name="RecipeUnitCost">Cost of one serving built from the recipe ingredients at their average cost now. Null for a product with no recipe, which keeps its own average cost.</param>
-    public sealed record ProductLine(Product Product, decimal Quantity, decimal? RecipeUnitCost = null);
+    /// <param name="IsMade">True when the product is prepared from a recipe (a cappuccino, a mixed cup). A made item never has a stock row of its own: the ingredients are what leave the shelf, so the sale does not move the product's own quantity and a refund never puts the product itself back.</param>
+    public sealed record ProductLine(Product Product, decimal Quantity, decimal? RecipeUnitCost = null, bool IsMade = false);
 
     /// <summary>
 /// A discount request plus the policy it must respect. The defaults are strict on purpose: an invoice with a zero total
@@ -306,7 +307,10 @@ public sealed record DiscountInput(
 
         foreach (var line in products)
         {
-            if (line.Product.TrackStock)
+            // A made item's own quantity is not a stock balance: its ingredients are taken out by the caller. Moving it
+            // here would refuse the sale of any drink whose stock row was never filled (the intake screen refuses made
+            // items on purpose, so the row can only be empty or wrong).
+            if (line.Product.TrackStock && !line.IsMade)
             {
                 line.Product.ApplyMovement(
                     StockMovementType.Sale,
@@ -391,7 +395,8 @@ public sealed record DiscountInput(
         string reason,
         bool returnToStock,
         Shift cashShift,
-        IReadOnlyDictionary<Guid, Product> products)
+        IReadOnlyDictionary<Guid, Product> products,
+        IReadOnlySet<Guid>? madeProductIds = null)
     {
         if (Status != SaleStatus.Paid)
             throw new BusinessRuleValidationException("Only a paid invoice can be refunded.");
@@ -418,6 +423,11 @@ public sealed record DiscountInput(
                     throw new BusinessRuleValidationException("A product on the invoice was not found.");
 
                 if (!product.TrackStock)
+                    continue;
+
+                // A made drink was never in stock as a whole: putting one back would invent stock that no purchase
+                // ever brought in. What the cup really used is a separate question for the owner (see the audit report).
+                if (madeProductIds is not null && madeProductIds.Contains(product.Id))
                     continue;
 
                 product.ApplyMovement(
