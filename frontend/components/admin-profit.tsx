@@ -11,7 +11,6 @@ import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { percentText } from '@/lib/span'
-import { sumMoney } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
