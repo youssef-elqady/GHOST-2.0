@@ -12,6 +12,7 @@ import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { getSupplierBalances, getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
+import { pageCount } from '@/lib/pagination'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -171,7 +172,7 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
           </tr>)}</tbody>
         </table></div>
         <div className="admin-table-pagination">
-          <span>صفحة {n(data.page)} من {n(Math.max(1, Math.ceil(data.totalCount / data.pageSize)))} · {n(data.totalCount)} مورد</span>
+          <span>صفحة {n(data.page)} من {n(pageCount(data.totalCount, data.pageSize, rows.length))} · {n(data.totalCount)} مورد</span>
           <div>
             <button type="button" disabled={data.page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
             <button type="button" disabled={data.page * data.pageSize >= data.totalCount} onClick={() => setPage(page + 1)}>التالي</button>
@@ -299,7 +300,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
           </tr>)}</tbody>
         </table></div>
         <div className="admin-table-pagination">
-          <span>صفحة {n(d.page)} من {n(Math.max(1, Math.ceil(d.receiptCount / d.pageSize)))} · {n(d.receiptCount)} توريد</span>
+          <span>صفحة {n(d.page)} من {n(pageCount(d.receiptCount, d.pageSize, d.receipts.length))} · {n(d.receiptCount)} توريد</span>
           <div>
             <button type="button" disabled={d.page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
             <button type="button" disabled={d.page * d.pageSize >= d.receiptCount} onClick={() => setPage(page + 1)}>التالي</button>

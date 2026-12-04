@@ -18,6 +18,7 @@ import {
   type StaffAttendance,
 } from '@/lib/api-attendance'
 import styles from '@/components/admin-attendance.module.css'
+import { pageCount } from '@/lib/pagination'
 
 const PAGE_SIZE = 50
 
@@ -156,7 +157,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
     () => (state.data?.users ?? []).filter((user) => user.isActive),
     [state.data?.users],
   )
-  const pages = timeline ? Math.max(1, Math.ceil(timeline.totalCount / timeline.pageSize)) : 1
+  const pages = timeline ? pageCount(timeline.totalCount, timeline.pageSize) : 1
 
   const totals = useMemo(() => ({
     people: staffRows.length,

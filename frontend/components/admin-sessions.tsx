@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getDevices, getSession, listSessions, type ApiDevice, type ApiPaged, type ApiSessionDetail, type ApiSessionSummary } from '@/lib/ghost-api'
+import { pageCount } from '@/lib/pagination'
 
 const PAGE_SIZE = 25
 const statusLabel = (s: string) => s === 'Active' ? 'نشطة' : s === 'Completed' ? 'مكتملة' : s === 'Cancelled' ? 'ملغاة' : '—'
@@ -29,7 +30,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
   }, [token, page, status])
   const items = state.data?.list.items ?? []
   const names = new Map((state.data?.devices ?? []).map((d) => [d.id, d.name]))
-  const pages = state.data ? Math.max(1, Math.ceil(state.data.list.totalCount / state.data.list.pageSize)) : 1
+  const pages = state.data ? pageCount(state.data.list.totalCount, state.data.list.pageSize) : 1
   return <div className="admin-page-content">
     <PageHeader title="الجلسات" description="كل الجلسات." />
     <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Active">نشطة</option><option value="Review">بانتظار اعتماد المدير</option><option value="Completed">مكتملة</option><option value="Cancelled">ملغاة</option></select></label>

@@ -12,6 +12,7 @@ import { formatCurrency, formatDigits, zonedMidnight, type DigitMode } from '@/l
 import { getAttendanceShifts } from '@/lib/api-attendance'
 import { formatDuration, hoursByStaff, shiftMs, type ShiftSpan } from '@/lib/work-hours'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
+import { pageCount } from '@/lib/pagination'
 
 const PAGE_SIZE = 25
 /** Start of a calendar day (YYYY-MM-DD) on the venue's clock, not the browser's. */
@@ -52,7 +53,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   const staffHours = hoursByStaff(hours.data ?? [], now)
   const state = useLoad<ApiPaged<ApiShift>>(() => listShifts(token, { status: status || undefined, from: validPeriod ? fromIso : undefined, to: validPeriod ? toIso : undefined, page, pageSize: PAGE_SIZE }), [token, page, status, fromIso, toIso, validPeriod])
   const items = state.data?.items ?? []
-  const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
+  const pages = state.data ? pageCount(state.data.totalCount, state.data.pageSize, items.length) : 1
   const title = mode === 'cash' ? 'مطابقة الخزينة' : 'الشيفتات'
   const description = mode === 'cash' ? 'المتوقع مقابل المعدود لكل شيفت مغلق.' : 'سجل الشيفتات والخزينة: نقدية الفتح والعد والفرق وحركات كل شيفت.'
   return <div className="admin-page-content">

@@ -22,6 +22,14 @@ const dayInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
  * Supplier money: what is still owed on credit receipts, recording a payment (drawer or outside), and reversing a mistake.
  * Admin only, matching the API policy: staff receive stock, the admin decides what leaves the shop.
  */
+/** A supplier balance below zero is money paid in advance, not a debt with a minus sign in front of it. */
+function balanceLabel(balance: number, m: (v: number) => string): string {
+  return balance < 0 ? `مدفوع مقدمًا ${m(-balance)}` : m(balance)
+}
+
+function outstandingLabel(total: number, m: (v: number) => string): string {
+  return total < 0 ? `إجمالي المدفوع مقدمًا: ${m(-total)}` : `إجمالي المستحق: ${m(total)}`
+}
 export function AdminSupplierPayments({ token, digits, timezone, name }: Props) {
   const [pickedName, setPickedName] = useState(name ?? '')
   const active = name ?? pickedName
@@ -90,7 +98,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
         <h2>المستحقات والمدفوعات</h2>
         <p>الفواتير الآجلة تُسجَّل عند التوريد، وهنا يُسجَّل ما دُفع للمورد. الدفع من الدرج يخصم من النقدية، والدفع من خارج الدرج لا يمسّ الدرج.</p>
       </div>
-      {balances.data && <strong className="admin-mono" data-testid="supplier-total-balance">إجمالي المستحق: {m(balances.data.totalBalance)}</strong>}
+      {balances.data && <strong className="admin-mono" data-testid="supplier-total-balance">{outstandingLabel(balances.data.totalBalance, m)}</strong>}
     </div>
 
     <Status loading={balances.loading} error={balances.error} errorDetails={balances.errorDetails} />
@@ -105,7 +113,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
           <td><strong>{x.name}</strong></td>
           <td className="admin-mono">{m(x.purchasedOnCredit)}</td>
           <td className="admin-mono">{m(x.paid)}</td>
-          <td className="admin-mono"><strong style={{ color: x.balance > 0 ? '#b42318' : undefined }}>{m(x.balance)}</strong></td>
+          <td className="admin-mono"><strong style={{ color: x.balance > 0 ? '#b42318' : undefined }}>{balanceLabel(x.balance, m)}</strong></td>
           <td className="admin-mono">{n(x.paymentCount)}</td>
           <td>{x.lastPaymentAt ? when(x.lastPaymentAt, timezone) : '—'}</td>
           <td><button type="button" className="admin-secondary-button" onClick={() => { setPickedName(x.name); setError(''); setErrorDetails(undefined) }}>{active === x.name ? 'مختار' : 'اختيار'}</button></td>
@@ -120,7 +128,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
     {active && known && <>
       {acct && <div className="admin-stat-grid admin-stat-grid--three" style={{ marginBottom: 12 }}>
         <div className="admin-stat-card ui-card"><p>المورد</p><strong style={{ fontSize: 16 }}>{acct.summary.name}</strong><p>فاتورة آجلة: {n(acct.summary.creditReceiptCount)}</p></div>
-        <div className="admin-stat-card ui-card"><p>المستحق الآن</p><strong className="admin-mono" data-testid="supplier-account-balance">{m(acct.summary.balance)}</strong><p>آجل {m(acct.summary.purchasedOnCredit)} · مدفوع {m(acct.summary.paid)}</p></div>
+        <div className="admin-stat-card ui-card"><p>{acct.summary.balance < 0 ? 'مدفوع مقدمًا' : 'المستحق الآن'}</p><strong className="admin-mono" data-testid="supplier-account-balance">{balanceLabel(acct.summary.balance, m)}</strong><p>آجل {m(acct.summary.purchasedOnCredit)} · مدفوع {m(acct.summary.paid)}</p></div>
         <div className="admin-stat-card ui-card"><p>عدد السدادات</p><strong className="admin-mono">{n(acct.summary.paymentCount)}</strong><p>{acct.summary.lastPaymentAt ? when(acct.summary.lastPaymentAt, timezone) : 'لا يوجد سداد بعد'}</p></div>
       </div>}
 

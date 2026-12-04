@@ -15,6 +15,7 @@ import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { type ApiSaleGaming, getSale, getSaleMovieAmount, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
+import { pageCount } from '@/lib/pagination'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s === 'Voided' ? 'ملغاة' : s === 'Draft' ? 'مسودة' : '—'
 const PAGE = 50
@@ -46,7 +47,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
   const staff = useLoad<Record<string, string>>(async () => Object.fromEntries((await listUsers(token, { pageSize: 100 })).items.map((u) => [u.id, u.fullName])), [token])
   const items = state.data?.items ?? []
   const total = state.data?.total ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE))
+  const pages = pageCount(total, PAGE, items.length)
   return <div className="admin-page-content">
     <PageHeader title="المبيعات والفواتير" description="ابحث عن فاتورة، راجع المدفوع والمرتجع، وافتح التفاصيل للطباعة." />
     <section className="ui-card ui-card--padded sales-filter-card" aria-label="البحث في الفواتير"><form className="admin-table-tools" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(typed.trim()) }}>

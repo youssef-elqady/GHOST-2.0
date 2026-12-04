@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatDigits, type DigitMode } from '@/lib/admin-format'
 import { listAuditLogs, type ApiAuditLog, type ApiPaged } from '@/lib/ghost-api'
+import { pageCount } from '@/lib/pagination'
 
 const PAGE_SIZE = 50
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -19,7 +20,7 @@ export function AdminAuditLogs({ token, digits, timezone }: Props) {
   const [days, setDays] = useState('30')
   const state = useLoad<ApiPaged<ApiAuditLog>>(() => listAuditLogs(token, { action, entityType, from: days ? new Date(Date.now() - Number(days) * 86400000).toISOString() : undefined, page, pageSize: PAGE_SIZE }), [token, page, action, entityType, days])
   const items = state.data?.items ?? []
-  const pages = state.data ? Math.max(1, Math.ceil(state.data.totalCount / state.data.pageSize)) : 1
+  const pages = state.data ? pageCount(state.data.totalCount, state.data.pageSize) : 1
   return <div className="admin-page-content">
     <PageHeader title="سجل التدقيق" description="كل العمليات المسجلة في النظام." />
     <label>الفترة <select value={days} onChange={(e) => { setPage(1); setDays(e.target.value) }} aria-label="تصفية حسب الفترة"><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option><option value="90">آخر 90 يومًا</option><option value="">كل الفترات</option></select></label>
