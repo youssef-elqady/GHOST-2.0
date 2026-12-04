@@ -69,7 +69,13 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   // The audit keeps the move with the reason the admin typed.
   const audited = await (await request.get(`${API}/api/audit-logs?action=Worker.AttendanceMoved&entityId=${workerId}&pageSize=10`, { headers: admin })).json() as { items: { newValues: string | null }[] }
   expect(audited.items.length, 'the move is in the audit').toBeGreaterThan(0)
-  expect(audited.items[0].newValues ?? '', 'the audit carries both days and the reason').toContain(reason)
+  // The audit keeps the move as JSON and the server escapes Arabic to \uXXXX, so the fields are read the way the screen
+  // reads them rather than matched against the raw text.
+  const logged = JSON.parse(audited.items[0].newValues ?? '{}') as { from?: string; to?: string; status?: string; reason?: string }
+  expect(logged.from, 'the audit names the day the answer came from').toBe(day)
+  expect(logged.to, 'and the day it went to').toBe(yesterday)
+  expect(logged.status, 'and what the answer was').toBe('Present')
+  expect(logged.reason, 'and the reason the admin typed').toBe(reason)
 
   // The money follows the day, and a move never counts a day twice: one attended day at 70 across both months.
   const month = (d: string) => d.slice(0, 7)

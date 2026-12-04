@@ -101,7 +101,7 @@ jobs:
         working-directory: e2e
         env:
           # TEMP (remove before handing back): the whole suite runs before this is reported.
-          E2E_GREP: ${{ inputs.grep || 'attendance|whole amount' }}
+          E2E_GREP: ${{ inputs.grep || 'zz16|zz18|zz19|zz20' }}
         run: |
           set -euo pipefail
           npm install
