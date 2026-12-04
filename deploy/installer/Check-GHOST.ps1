@@ -1,5 +1,26 @@
 <# Health report for the technician. Read only. #>
 $ok = $true
+# Reads /health/ready whatever its status. The endpoint answers 503 when the schema is behind, and Invoke-RestMethod
+# throws on that - which is why the "schema needs updating" answer never printed (reviewer #2, 4 Dec 2026).
+function Get-ReadyState([string]$Url) {
+    try {
+        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
+        return ($r.Content | ConvertFrom-Json)
+    } catch {
+        $resp = $_.Exception.Response
+        if ($resp) {
+            try {
+                $stream = $resp.GetResponseStream()
+                if ($stream) {
+                    $reader = New-Object System.IO.StreamReader($stream)
+                    $text = $reader.ReadToEnd(); $reader.Close()
+                    if ($text) { return ($text | ConvertFrom-Json) }
+                }
+            } catch { }
+        }
+        throw
+    }
+}
 function Line($name, $good, $detail) { $c = if ($good) { 'Green' } else { 'Red' }; Write-Host ("{0,-28} {1}  {2}" -f $name, $(if ($good) { 'OK' } else { 'PROBLEM' }), $detail) -ForegroundColor $c; if (-not $good) { $script:ok = $false } }
 $api = Get-Service 'GHOST API' -ErrorAction SilentlyContinue
 Line 'GHOST API service' ($api -and $api.Status -eq 'Running') ($api.Status)
@@ -7,11 +28,12 @@ $t = Get-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
 Line 'Screen startup task' ($null -ne $t) ($t.State)
 try { $l = Invoke-RestMethod 'http://localhost:5153/health/live' -TimeoutSec 5; Line 'API alive' $true '' } catch { Line 'API alive' $false $_.Exception.Message }
 try {
-    $r = Invoke-RestMethod 'http://localhost:5153/health/ready' -TimeoutSec 5
+    $r = Get-ReadyState 'http://localhost:5153/health/ready'
     Line 'Database and schema ready' ($r.status -eq 'Ready') ($r | ConvertTo-Json -Compress)
     # A schema that needs an upgrade is its own answer: waiting will not fix it, and the owner must approve the update.
     if ($r.migrationsApplied -eq $false) { Line 'Schema needs updating' $false 'migrationsApplied = false: the database is behind this version. The owner approves the update before anything runs it.' }
-} catch { Line 'Database and schema ready' $false 'not ready (database down or schema not current)' }
+    elseif ($r.databaseReachable -eq $false) { Line 'Database reachable' $false 'the API cannot open the database: check the SQL Server service and the service account login' }
+} catch { Line 'Database and schema ready' $false 'not ready (the API did not answer /health/ready)' }
 try { Invoke-WebRequest 'http://localhost:3000' -UseBasicParsing -TimeoutSec 5 | Out-Null; Line 'Screen answers' $true '' } catch { Line 'Screen answers' $false $_.Exception.Message }
 
 # Egypt summer time: GHOST reads the shop's day on the Cairo rules that come with the Windows updates on this PC.

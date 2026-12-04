@@ -218,12 +218,19 @@ function probe(url, timeoutMs = 2500) {
   })
 }
 
+// The last health answer, so the waiting screen can say the database needs updating instead of waiting forever. The shell
+// reads it here because a fetch from the file:// page is blocked by CORS (reviewer #2, 4 Dec 2026).
+let lastHealth = { schemaBehind: false }
+
 async function checkServices() {
   const [api, frontend] = await Promise.all([
     probe(config.apiUrl + config.healthPath, 2500),
     probe(config.frontendUrl, 2500)
   ])
   const apiReady = api.ok && /"?ready"?/i.test(api.body || '')
+  let schemaBehind = false
+  try { schemaBehind = JSON.parse(api.body || '{}').migrationsApplied === false } catch { schemaBehind = false }
+  lastHealth = { schemaBehind }
   return {
     checkedAt: new Date().toISOString(),
     api: {
@@ -361,7 +368,8 @@ function offlinePage(win, role) {
     query: {
       role,
       target: config.frontendUrl + ROLES[role].route,
-      api: config.apiUrl + config.healthPath
+      api: config.apiUrl + config.healthPath,
+      schema: lastHealth.schemaBehind ? 'behind' : 'ok'
     }
   })
 }
@@ -409,7 +417,7 @@ function cascadeFromOtherRole(bounds) {
  */
 let exitConfirmWindow = null
 
-function requestStaffExit(win) {
+function requestStaffExit(win, attempt = 0) {
   if (!win || win.isDestroyed() || exitConfirmWindow) return
   if (win.isMinimized()) {
     // A modal question over a minimized owner may never show. Bring the screen back first
@@ -417,7 +425,10 @@ function requestStaffExit(win) {
     win.restore()
     win.show()
     win.focus()
-    setTimeout(() => requestStaffExit(win), 400)
+    // Re-arming is capped (reviewer #2, 4 Dec 2026): a window that keeps reporting itself minimized must not keep the
+    // question re-arming forever. After three tries the question is asked where it is.
+    if (attempt < 3) setTimeout(() => requestStaffExit(win, attempt + 1), 400)
+    else log('staff exit asked while the window still reported itself minimized')
     return
   }
   const width = 460
@@ -569,7 +580,14 @@ function minimizeStaff(win) {
     if (win.isDestroyed()) return
     win.minimize()
     setTimeout(() => {
-      if (!win.isDestroyed()) log(`staff window minimized (isMinimized=${win.isMinimized()})`)
+      if (win.isDestroyed()) return
+      log(`staff window minimized (isMinimized=${win.isMinimized()})`)
+      // If the window refused to minimize, the tab was hidden for nothing and the counter would look dead
+      // (reviewer #2, 4 Dec 2026): bring the cover back so the staff screen is never left blank.
+      if (!win.isMinimized()) {
+        const cover = minimizeTabs.get(win)
+        if (cover && !cover.isDestroyed()) cover.show()
+      }
     }, 400)
   }, 250)
 }
@@ -646,11 +664,13 @@ function createRoleWindow(role) {
   }
   // A Windows shutdown or logoff closes the window without the usual quit path. Standing in front of it would leave the
   // machine waiting on a question nobody is there to answer, so the OS always wins (reviewer #2, 4 Dec 2026).
-  win.on('session-end', () => { quitting = true })
+  // Per window, not the global `quitting` (reviewer #2, 4 Dec 2026): one screen's session end must not silently allow
+  // the other screen to close without its question.
+  win.on('session-end', () => { win.__ghostSessionEnding = true })
   // Closing the staff screen is not a click away: it asks first, and the safe answer is
   // the default one. The admin window keeps the normal behaviour and remembers its place.
   win.on('close', (event) => {
-    if (kiosk && !quitting && !win.__ghostExitAllowed) {
+    if (kiosk && !quitting && !win.__ghostExitAllowed && !win.__ghostSessionEnding) {
       event.preventDefault()
       requestStaffExit(win)
       return

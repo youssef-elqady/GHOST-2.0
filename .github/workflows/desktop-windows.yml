@@ -68,8 +68,13 @@ jobs:
       - name: Install desktop dependencies
         run: npm ci
 
+      - name: Check the shell's JavaScript parses
+        run: npm run check
+
       - name: Install the test runner (not saved, the app itself does not depend on it)
         run: npm i --no-save @playwright/test
+      - name: Install the browser the waiting-screen tests use
+        run: npx playwright install chromium
 
       - name: Open two admin windows in one instance and screenshot them
         run: npx playwright test --config=playwright.config.ts

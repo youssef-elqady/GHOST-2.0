@@ -45,6 +45,10 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
+      # A renderer file with a syntax error still packages fine and then shows a blank window on the counter PC
+      # (reviewer #2, 4 Dec 2026): the shell's own files are parsed before anything is built.
+      - name: Check the shell's JavaScript parses
+        run: npm run check
       - name: Build the desktop app (unpacked, for the installer)
         run: npx electron-builder --win --x64 --dir --config electron-builder.yml
         env:

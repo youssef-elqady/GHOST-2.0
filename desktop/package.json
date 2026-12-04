@@ -13,7 +13,8 @@
     "dist": "electron-builder --win --x64 --config electron-builder.yml",
     "dist:staff": "electron-builder --win --x64 --config electron-builder.staff.yml",
     "dist:admin": "electron-builder --win --x64 --config electron-builder.admin.yml",
-    "dist:all": "npm run dist && npm run dist:staff && npm run dist:admin"
+    "dist:all": "npm run dist && npm run dist:staff && npm run dist:admin",
+    "check": "node --check main.js && node --check preload.js && node --check renderer/offline.js && node --check renderer/picker.js && node --check renderer/confirm-preload.js && node --check renderer/minimize-preload.js"
   },
   "devDependencies": {
     "electron": "^33.2.0",

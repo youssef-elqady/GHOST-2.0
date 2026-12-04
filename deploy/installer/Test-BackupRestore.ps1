@@ -7,7 +7,7 @@ param(
   [string]$Server = '.\SQLEXPRESS',
   [string]$DatabaseName = 'GHOST',
   [string]$ScratchDatabase = 'GHOST_RestoreTest',
-  [string]$BackupDir = 'C:\GHOST\data\backup'
+  [string]$BackupDir = 'C:\GHOST\backups'
 )
 $ErrorActionPreference = 'Stop'
 function Say($m, $ok = $null) {

@@ -36,7 +36,7 @@ Run `installer\Check-GHOST.ps1` in PowerShell: every line must say OK, including
 Start the PC. GHOST marks sessions that were running as needing review. The Admin opens the overview, sets the real end time for each and approves. GHOST never guesses the cut moment.
 
 ## Restore (technician only, never on the live database)
-Use scripts `Test-BackupRestore.ps1` (repository) to restore into a NEW database name and compare, then decide with the owner. Never restore over the live database without the owner's written approval.
+Run `installer\Test-BackupRestore.ps1` as administrator: it restores the newest backup into a scratch database called `GHOST_RestoreTest`, counts the rows, and drops it again. The live database is never touched. The Arabic one-page runbook is `docs\deployment\RESTORE-RUNBOOK-AR.md`. Never restore over the live database without the owner's written approval.
 
 ## Uninstall
 Right click `installer\Uninstall-GHOST.cmd`, Run as administrator. It removes services and icons. The database and backups are kept. Backups can be deleted only by running `Uninstall-GHOST.ps1 -RemoveBackups` and typing `DELETE BACKUPS`. The database is never deleted by GHOST tools.

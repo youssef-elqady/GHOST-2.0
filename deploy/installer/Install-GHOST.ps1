@@ -26,6 +26,28 @@ Write-Host 'GHOST - developed by Youssef El Qady.' -ForegroundColor DarkGray
 function Step($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
 function Fail($m) { Write-Host "STOPPED: $m" -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
 try {
+# Reads /health/ready whatever its status. The endpoint answers 503 when the schema is behind, and Invoke-RestMethod
+# throws on that - which is why the "schema needs updating" answer never printed (reviewer #2, 4 Dec 2026).
+function Get-ReadyState([string]$Url) {
+    try {
+        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
+        return ($r.Content | ConvertFrom-Json)
+    } catch {
+        $resp = $_.Exception.Response
+        if ($resp) {
+            try {
+                $stream = $resp.GetResponseStream()
+                if ($stream) {
+                    $reader = New-Object System.IO.StreamReader($stream)
+                    $text = $reader.ReadToEnd(); $reader.Close()
+                    if ($text) { return ($text | ConvertFrom-Json) }
+                }
+            } catch { }
+        }
+        throw
+    }
+}
+
   Step '1/9 Checking this PC'
   if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'Run as administrator (right click the installer, Run as administrator).' }
   if (-not [Environment]::Is64BitOperatingSystem) { Fail 'GHOST needs 64-bit Windows 10 or newer.' }
@@ -291,8 +313,10 @@ try {
   Start-Service $svc
   Start-ScheduledTask -TaskName $task
   $ready = $false
+  $lastReady = $null
   for ($i = 0; $i -lt 40; $i++) {
-    try { $r = Invoke-RestMethod -Uri 'http://localhost:5153/health/ready' -TimeoutSec 5; if ($r.status -eq 'Ready') { $ready = $true; break } } catch { }
+    # Get-ReadyState reads the 503 body too, so a schema that is behind is reported as such instead of "not ready".
+    try { $lastReady = Get-ReadyState 'http://localhost:5153/health/ready'; if ($lastReady.status -eq 'Ready') { $ready = $true; break } } catch { }
     Start-Sleep 3
   }
   if ($ready) {
@@ -300,15 +324,14 @@ try {
     if ($isUpgrade) { Write-Host 'Upgrade finished. The database, its data, the users and the backups were not changed.' -ForegroundColor Green }
   } else {
     Write-Host 'API is NOT ready. Run Check-GHOST.ps1 and read the log in C:\GHOST\logs.' -ForegroundColor Yellow
-    try {
-      $h = Invoke-RestMethod -Uri 'http://localhost:5153/health/ready' -TimeoutSec 5
-      $detail = ($h | ConvertTo-Json -Depth 4 -Compress)
-      if ($detail -match 'login failed|Cannot open database|Login failed') {
-        Write-Host "The database refused the service account '$svcAccount'. Grant it access (see the CREATE LOGIN lines above) and start the service again." -ForegroundColor Red
-      } elseif ($h.migrationsApplied -eq $false) {
-        Write-Host 'The database is behind this version: the schema needs an update. The owner approves it, then runs it.' -ForegroundColor Yellow
+    $h = $lastReady
+    if ($h) {
+      if ($h.migrationsApplied -eq $false) {
+        Write-Host 'The database is behind this version: the schema needs an update. The owner approves it, then runs it; nothing applies it by itself.' -ForegroundColor Yellow
+      } elseif ($h.databaseReachable -eq $false) {
+        Write-Host "The API cannot open the database. Check the SQL Server service, and that the service account '$svcAccount' has a login (the CREATE LOGIN lines above)." -ForegroundColor Red
       }
-    } catch { }
+    }
     if ($isUpgrade) {
       Write-Host 'An upgrade never applies schema changes by itself. Open http://localhost:5153/health/ready: if it reports pending migrations, they stay unapplied until the owner approves applying them.' -ForegroundColor Yellow
     }

@@ -19,9 +19,24 @@ function Test-Ready {
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if (-not $svc) { Log "Service '$ServiceName' is not installed. Nothing to watch."; exit 0 }
 
+# A start in progress is not a stopped service (reviewer #2, 4 Dec 2026). A first start after an upgrade applies
+# migrations and can take many minutes, so it is left alone: the frontend task already waits up to twenty minutes for it.
+if ($svc.Status -eq 'StartPending' -or $svc.Status -eq 'ContinuePending' -or $svc.Status -eq 'StopPending') {
+  Log "Service is $($svc.Status). Leaving it alone: a start in progress is not a fault."
+  exit 0
+}
+
+# Grace after boot: right after a restart Windows starts the service, SQL Server and the screen together, and the first
+# start after an upgrade applies migrations. Restarting inside that window would kill a start that is working.
+try {
+  $boot = (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
+  if (((Get-Date) - $boot).TotalMinutes -lt 20) { Log 'Within 20 minutes of boot. Not restarting anything.'; exit 0 }
+} catch { }
+
 if ($svc.Status -ne 'Running') {
   Log "Service was $($svc.Status). Starting it."
   try { Start-Service $ServiceName; Start-Sleep -Seconds 5 } catch { Log "Start failed: $($_.Exception.Message)" }
+  if (Test-Ready) { Log 'Ready after starting.'; exit 0 }
 }
 
 if (Test-Ready) { exit 0 }
@@ -39,6 +54,11 @@ if ($recent.Count -ge $MaxRestartsPerHour) {
   exit 0
 }
 
+$current = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+if ($current -and $current.Status -ne 'Running') {
+  Log "Not ready, and the service is $($current.Status): leaving it to finish instead of restarting it."
+  exit 0
+}
 Log "Not ready after 30 seconds. Restarting the service (restart $($recent.Count + 1) in the last hour)."
 try { Restart-Service $ServiceName -Force; Start-Sleep -Seconds 8 } catch { Log "Restart failed: $($_.Exception.Message)" }
 $recent += (Get-Date).ToString('o')

@@ -1,11 +1,11 @@
 # استعادة النسخة الاحتياطية — صفحة واحدة
 
 اقرأ الصفحة دي لما تحتاج ترجّع بيانات قديمة (حدف بالغلط، جهاز باظ، أو نقل لجهاز جديد).
-النسخة الاحتياطية بتتاخد لوحدها كل يوم الساعة ٣ الفجر، وبعد كل إغلاق شيفت، وبتتحفظ في `C:\GHOST\data\backup`
+النسخة الاحتياطية بتتاخد لوحدها كل يوم الساعة ٣ الفجر، وبعد كل إغلاق شيفت، وبتتحفظ في `C:\GHOST\backups`
 (آخر ٧ نسخ، ونسخة على الفلاشة لو الفلاشة موصولة).
 
 ## قبل ما تبدأ
-- اعرف أحدث نسخة: افتح فولدر `C:\GHOST\data\backup` وشوف أحدث ملف `.bak` وتاريخه.
+- اعرف أحدث نسخة: افتح فولدر `C:\GHOST\backups` وشوف أحدث ملف `.bak` وتاريخه.
 - وقّف البرنامج: الخدمة **GHOST API**، والتاسك **GHOST Frontend**. من PowerShell كمسؤول:
   ```powershell
   Stop-Service 'GHOST API'; Stop-ScheduledTask -TaskName 'GHOST Frontend'
@@ -24,9 +24,9 @@
 ## الاستعادة بالأوامر (لو مفيش SSMS)
 ```powershell
 # 1) اعرف أسماء الملفات اللي جوه النسخة
-sqlcmd -S .\SQLEXPRESS -E -Q "RESTORE FILELISTONLY FROM DISK='C:\GHOST\data\backup\GHOST_20261204.bak'"
+sqlcmd -S .\SQLEXPRESS -E -Q "RESTORE FILELISTONLY FROM DISK='C:\GHOST\backups\GHOST_20261204.bak'"
 # 2) رجّع (بدّل مسارات MOVE بمسارات قاعدة GHOST الحالية)
-sqlcmd -S .\SQLEXPRESS -E -Q "RESTORE DATABASE GHOST FROM DISK='C:\GHOST\data\backup\GHOST_20261204.bak' WITH REPLACE, RECOVERY, MOVE 'GHOST' TO 'C:\GHOST\data\GHOST.mdf', MOVE 'GHOST_log' TO 'C:\GHOST\data\GHOST_log.ldf'"
+sqlcmd -S .\SQLEXPRESS -E -Q "RESTORE DATABASE GHOST FROM DISK='C:\GHOST\backups\GHOST_20261204.bak' WITH REPLACE, RECOVERY, MOVE 'GHOST' TO 'C:\GHOST\data\GHOST.mdf', MOVE 'GHOST_log' TO 'C:\GHOST\data\GHOST_log.ldf'"
 ```
 
 ## بعد الاستعادة
