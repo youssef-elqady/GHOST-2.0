@@ -1314,14 +1314,14 @@ a.ui-button { text-decoration: none; }
 }
 
 /* Opening splash: words sit straight on black and the local gold pattern. The pattern is brightest in the middle band and falls to near black at the edges. Static, no motion. */
-.opening-splash{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:center;background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.82) 14%,rgba(0,0,0,.25) 36%,rgba(0,0,0,.25) 64%,rgba(0,0,0,.82) 86%,#000 100%),radial-gradient(ellipse 46% 60% at 50% 52%,rgba(0,0,0,.5),transparent),#000 url('/brand/islamic-pattern.jpg') center/cover no-repeat;color:#fff;cursor:pointer;line-height:1.5;text-shadow:0 2px 14px rgba(0,0,0,.9)}
-.opening-splash__card{width:min(900px,100%);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:clamp(18px,6.5vh,64px) 32px clamp(18px,5.5vh,56px)}
+.opening-splash{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:center;background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.93) 16%,rgba(0,0,0,.72) 38%,rgba(0,0,0,.72) 62%,rgba(0,0,0,.93) 84%,#000 100%),radial-gradient(ellipse 55% 70% at 50% 52%,rgba(0,0,0,.45),transparent),#000 url('/brand/islamic-pattern.jpg') center/cover no-repeat;color:#fff;cursor:pointer;line-height:1.5;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+.opening-splash__card{width:min(1040px,100%);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:clamp(18px,6.5vh,64px) 32px clamp(18px,5.5vh,56px)}
 .opening-splash p{margin:0}
 .opening-splash__verse-block,.opening-splash__dua-block{width:100%}
-.opening-splash__basmala{color:#d4af37;font-size:clamp(22px,4.2vh,34px);font-weight:600}
-.opening-splash__verse{font-size:clamp(40px,9vh,76px);font-weight:600;line-height:1.7;padding:.05em 0}
-.opening-splash__source{margin-top:clamp(4px,1.2vh,12px);color:#c9a63a;font-size:clamp(14px,2.6vh,22px)}
-.opening-splash__rule{width:min(86%,780px);border:0;border-top:1px solid rgba(212,175,55,.5);margin:0 auto clamp(18px,4vh,40px)}
-.opening-splash__dua{font-size:clamp(28px,6vh,50px);font-weight:600;line-height:1.7}
-.opening-splash__dua-rest{margin-top:clamp(4px,1.2vh,12px);color:#e8e6df;font-size:clamp(19px,3.8vh,32px);line-height:1.8}
-.opening-splash__brand{color:#d4af37;font-size:clamp(14px,2.5vh,22px);letter-spacing:1.5px;font-weight:500}
+.opening-splash__basmala{color:#d4af37;font-size:clamp(26px,6.4vh,54px);font-weight:600}
+.opening-splash__verse{font-size:clamp(44px,11.5vh,96px);font-weight:600;line-height:1.7;padding:.05em 0}
+.opening-splash__source{margin-top:clamp(4px,1.2vh,12px);color:#c9a63a;font-size:clamp(16px,3.4vh,28px)}
+.opening-splash__rule{width:94%;border:0;border-top:2px solid rgba(212,175,55,.78);margin:0 auto clamp(18px,4vh,40px)}
+.opening-splash__dua{font-size:clamp(32px,8.4vh,70px);font-weight:600;line-height:1.7}
+.opening-splash__dua-rest{margin-top:clamp(4px,1.2vh,12px);color:#e8e6df;font-size:clamp(21px,5vh,42px);line-height:1.8}
+.opening-splash__brand{color:#d4af37;font-size:clamp(16px,3.5vh,30px);letter-spacing:1.5px;font-weight:500}
