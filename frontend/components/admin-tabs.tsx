@@ -63,6 +63,19 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tabs, current])
 
+  // The strip only says it scrolls while it actually does: the fade is gated on is-overflowing, so two tabs with room
+  // to spare show no fade at all. Measured on the element, so it follows the window size as well as the tab count.
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const sync = () => el.classList.toggle('is-overflowing', el.scrollWidth > el.clientWidth + 1)
+    sync()
+    el.addEventListener('scroll', sync, { passive: true })
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    return () => { el.removeEventListener('scroll', sync); observer.disconnect() }
+  }, [tabs, ready])
+
   function close(href: string) {
     const next = tabs.filter((t) => t.href !== href)
     setTabs(next)
