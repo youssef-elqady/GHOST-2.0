@@ -86,7 +86,11 @@ public sealed class ProfitMathStaffTests
         Assert.Equal(109m, statement.GamingRevenue + statement.ProductRevenue);
         Assert.Equal(109m, statement.InvoicesRevenue);
         Assert.Equal(149m, statement.NetRevenue);
-        Assert.Equal(statement.NetRevenue, statement.GamingRevenue + statement.ProductRevenue + statement.StaffRevenue - statement.Refunds);
+        // The item lines are before the discount, the invoice total is after it, so the discount belongs in this
+        // identity. This fixture has no discount, which is why it used to pass without it - see
+        // ProfitStatementDiscountTests for the same identity on a period that did carry one.
+        Assert.Equal(statement.NetRevenue,
+            statement.GamingRevenue + statement.ProductRevenue + statement.StaffRevenue - statement.Refunds - statement.Discounts);
         Assert.False(statement.ProductCostKnown, "a zero cost with sold products means the cost was never recorded");
     }
 
