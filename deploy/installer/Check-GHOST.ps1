@@ -10,12 +10,19 @@ function Get-ReadyState([string]$Url) {
         $resp = $_.Exception.Response
         if ($resp) {
             try {
-                $stream = $resp.GetResponseStream()
-                if ($stream) {
-                    $reader = New-Object System.IO.StreamReader($stream)
-                    $text = $reader.ReadToEnd(); $reader.Close()
-                    if ($text) { return ($text | ConvertFrom-Json) }
+                $text = $null
+                # Windows PowerShell 5.1 gives a WebException whose response has a stream; PowerShell 7 gives a response with
+                # Content. Both are handled, so the script behaves the same on the PC and on a technician's newer shell.
+                if ($resp.PSObject.Methods['GetResponseStream']) {
+                    $stream = $resp.GetResponseStream()
+                    if ($stream) {
+                        $reader = New-Object System.IO.StreamReader($stream)
+                        $text = $reader.ReadToEnd(); $reader.Close()
+                    }
+                } elseif ($resp.Content) {
+                    $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
                 }
+                if ($text) { return ($text | ConvertFrom-Json) }
             } catch { }
         }
         throw
