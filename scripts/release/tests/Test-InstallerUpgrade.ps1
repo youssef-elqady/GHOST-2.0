@@ -46,6 +46,24 @@ Report ($d.Message -like '*as confirmed*') "and it says so: $($d.Message)"
 $d = Get-OpenShiftDecision -OpenShifts 3 -Answer 'UPGRADE WITH OPEN SHIFT'
 Report ($d.Proceed) 'several open shifts behave like one'
 
+# ---- a shift check that could not run is not the same answer as "no shift is open" --------------------------------
+$d = Get-OpenShiftDecision -OpenShifts 0 -Answer '' -CheckFailed
+Report (-not $d.Proceed) 'the shift table could not be read and nothing was typed: the upgrade is refused'
+Report ($d.Message -like '*could not read the shift table*') "the refusal says why: $($d.Message)"
+Report ($d.Message -like '*Nothing was changed*') 'and it says nothing was changed'
+
+$d = Get-OpenShiftDecision -OpenShifts 0 -Answer 'yes' -CheckFailed
+Report (-not $d.Proceed) 'a typed "yes" does not count when the check could not run'
+
+$d = Get-OpenShiftDecision -OpenShifts 0 -Answer 'UPGRADE WITH OPEN SHIFT' -CheckFailed
+Report ($d.Proceed) 'the same typed phrase lets it go ahead when the check could not run'
+Report ($d.Message -like '*could not run*') "and it says the check did not run: $($d.Message)"
+
+# The wiring matters as much as the decision: the installer must carry the failure through instead of turning it into 0.
+Report ($text -notmatch 'catch\s*\{\s*\$openShifts\s*=\s*0\s*\}') 'Install-GHOST.ps1 no longer sets the open-shift count to 0 when the query throws'
+Report ($text -match '\$openShifts\s*-gt\s*0\s*-or\s*\$shiftCheckFailed') 'it asks for the phrase when the check could not run'
+Report ($text -match '-CheckFailed:\$shiftCheckFailed') 'and it passes the failed check to the decision'
+
 # ---- the closing line has to match what happened ---------------------------------------------------------------
 $o = Get-InstallOutcome -Ready $true -LastReady $null -IsUpgrade $true
 Report ($o.Finished) 'a ready API reports the install as finished'

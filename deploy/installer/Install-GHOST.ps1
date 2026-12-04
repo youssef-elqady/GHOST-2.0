@@ -70,17 +70,18 @@ function Get-InstallOutcome([bool]$Ready, $LastReady, [bool]$IsUpgrade) {
 # the prompt so it can be tested without a database (scripts\release\tests\Test-InstallerUpgrade.ps1): the phrase has to
 # match exactly, because this is the one place where the installer stops a shop that is in the middle of trading
 # (reviewer #1, round 15).
-function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer) {
+function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer, [switch]$CheckFailed) {
+  # A check that could not run is not the same answer as "no shift is open". The count used to fall back to 0 on any SQL
+  # error, so a locked or unreachable database let the upgrade stop the till mid-shift without asking (reviewer, round 17).
+  if ($CheckFailed) {
+    if ($Answer -ceq 'UPGRADE WITH OPEN SHIFT') { return [pscustomobject]@{ Proceed = $true; Message = 'Continuing although the open-shift check could not run, as confirmed.' } }
+    return [pscustomobject]@{ Proceed = $false; Message = 'Stopped: the installer could not read the shift table, so it cannot tell whether a shift is open. Nothing was changed. Check that SQL Server is running and reachable, then run the installer again.' }
+  }
   if ($OpenShifts -le 0) { return [pscustomobject]@{ Proceed = $true; Message = $null } }
   if ($Answer -ceq 'UPGRADE WITH OPEN SHIFT') { return [pscustomobject]@{ Proceed = $true; Message = 'Continuing with the shift open, as confirmed.' } }
   return [pscustomobject]@{ Proceed = $false; Message = 'Stopped: the shift is still open and nothing was changed. Close the shift in GHOST, then run the installer again.' }
 }
 
-# Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
-# route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
-# every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
-# again, which copying could never fix. -LiteralPath is the whole fix. Kept as a function so it can be tested against a
-# tree that really does contain a bracketed folder (scripts\release\tests\Test-InstallerPackageCheck.ps1).
 # Deletes a folder tree, including names that contain square brackets. Remove-Item -Recurse is not used here because
 # Windows PowerShell 5.1 re-reads every child path as a wildcard while it deletes, and the screen build has folders like
 # .next\server\app\admin\debts\[recordId]. The .NET call takes the path literally and cannot half-fail on a bracket.
@@ -92,6 +93,11 @@ function Remove-GhostTree([string]$Path) {
   } catch { Write-Warning "Could not delete $Path : $($_.Exception.Message)" }
 }
 
+# Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
+# route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
+# every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
+# again, which copying could never fix. -LiteralPath is the whole fix. Kept as a function so it can be tested against a
+# tree that really does contain a bracketed folder (scripts\release\tests\Test-InstallerPackageCheck.ps1).
 function Test-PackageFiles([string]$PackageDir) {
   $sums = Join-Path $PackageDir 'SHA256SUMS.txt'
   $result = [pscustomobject]@{ Present = $false; Checked = 0; Bad = 0; BadFiles = @() }
@@ -273,15 +279,23 @@ function Merge-ServiceEnvironment {
   # An open shift means someone is trading right now: stopping the API would take the till away mid-shift.
   if ($isUpgrade) {
     $openShifts = 0
-    try { $openShifts = [int](Invoke-Sql $DatabaseName "SELECT COUNT(*) FROM Shifts WHERE Status = 1" -Scalar) } catch { $openShifts = 0 }
-    if ($openShifts -gt 0) {
+    $shiftCheckFailed = $false
+    $shiftCheckError = $null
+    try { $openShifts = [int](Invoke-Sql $DatabaseName "SELECT COUNT(*) FROM Shifts WHERE Status = 1" -Scalar) }
+    catch { $shiftCheckFailed = $true; $shiftCheckError = $_.Exception.Message }
+    if ($shiftCheckFailed) {
+      Write-Host ''
+      Write-Host "The installer could not read the shift table in '$DatabaseName', so it cannot tell whether a shift is open." -ForegroundColor Yellow
+      Write-Host 'An upgrade stops the API and the screen, so a running shift cannot be closed until the upgrade is finished.' -ForegroundColor Yellow
+      Write-Host "Reason: $shiftCheckError" -ForegroundColor Yellow
+    } elseif ($openShifts -gt 0) {
       Write-Host ''
       Write-Host "There is an open shift in '$DatabaseName'." -ForegroundColor Yellow
       Write-Host 'An upgrade stops the API and the screen, so that shift cannot be closed until the upgrade is finished.' -ForegroundColor Yellow
     }
     $answer = ''
-    if ($openShifts -gt 0) { $answer = Read-Host 'Type UPGRADE WITH OPEN SHIFT to go ahead anyway, or press Enter to stop' }
-    $decision = Get-OpenShiftDecision -OpenShifts $openShifts -Answer $answer
+    if ($openShifts -gt 0 -or $shiftCheckFailed) { $answer = Read-Host 'Type UPGRADE WITH OPEN SHIFT to go ahead anyway, or press Enter to stop' }
+    $decision = Get-OpenShiftDecision -OpenShifts $openShifts -Answer $answer -CheckFailed:$shiftCheckFailed
     if (-not $decision.Proceed) { Fail $decision.Message }
     if ($decision.Message) { Write-Host $decision.Message -ForegroundColor Yellow }
   }
