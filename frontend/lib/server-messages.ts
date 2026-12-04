@@ -107,6 +107,9 @@ const RULES: [RegExp, string][] = [
   [/^A debt payment must be greater than zero/, 'مبلغ السداد يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
   [/^This payment conflicts with an existing record/, 'تعارض هذا السداد مع سجل موجود. حدّث الصفحة وأعد المحاولة.'],
   [/^This idempotency key was already used for a different debt payment/, 'تعذر تسجيل السداد: أعد المحاولة من جديد.'],
+  // The key was reused for a different debt (different amount or person): the screen must say to record it as a new one,
+  // not that the payment failed (reviewer #2 P3, 4 Dec 2026).
+  [/^The idempotency key is already used for a different debt/, 'المفتاح ده مستخدم لدين تاني. حدّث الصفحة وسجّل الدين ده كدين جديد.'],
   [/^This invoice has debt payments recorded against it/, 'لا يمكن استرجاع هذه الفاتورة لأن عليها سدادات دين مسجلة. يُسوّى الأمر يدويًا مع المدير.'],
   [/^A salary or an advance needs a staff member/, 'المرتب أو السلفة يحتاج اختيار الموظف.'],
   [/^Only a salary or an advance can be tied to a staff member/, 'اختيار الموظف خاص بالمرتبات والسلف فقط.'],
