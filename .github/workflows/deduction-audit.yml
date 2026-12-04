@@ -8,7 +8,7 @@ name: Drink deduction audit (branch only)
 on:
   push:
     branches:
-      - test/ingredient-deduction-audit
+      - 'test/ingredient-deduction-audit*'
 
 permissions:
   contents: read
