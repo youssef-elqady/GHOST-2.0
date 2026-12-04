@@ -166,7 +166,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
             </select>
           </label>
           <label>المبلغ (ج.م)
-            <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
+            <input className="field-narrow" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
           </label>
           <label>التاريخ
             <DateField value={form.paidAt} timezone={timezone} digits={digits} onChange={(v) => setForm({ ...form, paidAt: v })} />

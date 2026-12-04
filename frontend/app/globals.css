@@ -1145,3 +1145,37 @@ a.ui-button { text-decoration: none; }
 .date-field-echo { font-size:9px;color:var(--admin-muted,var(--muted));white-space:nowrap; }
 /* A percentage or a signed amount keeps its own direction, so the sign and the % never jump to the other end of the cell. */
 .num-ltr { direction:ltr;unicode-bidi:isolate;display:inline-block; }
+
+/* A disabled control reads as disabled at a glance (owner, 4 Dec 2026): no brand fill, muted text, no pointer.
+   It used to keep the pale-green primary fill, so "سجّل عليّ" and "إضافة" looked pressable while refusing a click. */
+.ui-button:disabled,
+.primary-button:disabled,
+.secondary-button:disabled,
+.admin-primary-button:disabled,
+.admin-secondary-button:disabled,
+.staff-tasks button:disabled {
+  background: var(--admin-bg, var(--background)) !important;
+  color: var(--admin-muted, var(--muted)) !important;
+  border: 1px solid var(--admin-line, var(--line)) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  cursor: not-allowed !important;
+}
+/* A field is as wide as the value it takes (owner, 4 Dec 2026): a one-digit quantity is not a 1064px bar. */
+.field-narrow { max-width: 150px; }
+/* No stranded controls: the add-person card fills its width, one field per row, inputs sized to their content. */
+.worker-add { max-width: none; }
+.worker-add input, .worker-add select { max-width: 340px; }
+/* The device page's add action is a button, not a full-width bar that reads like a search field. */
+.admin-device-manager > .ui-button { width: fit-content; }
+/* One field per row inside the add-person card, with the button under the fields (owner's standing rule). */
+.worker-add { display: grid; grid-template-columns: minmax(0, 340px); justify-content: start; gap: 10px; }
+/* The admin page's generic form rule lays fields side by side; these two screens follow the owner's one-field-per-row
+   rule and size a field to its content, so they win over it explicitly. */
+.admin-page-content .worker-add { display: grid; grid-template-columns: minmax(0, 340px); justify-content: start; gap: 10px; }
+.admin-page-content .field-narrow, .admin-page-content form .field-narrow { max-width: 150px; width: 150px; flex: 0 0 150px; }
+/* A compact add card instead of a wide card with an empty half (owner, 4 Dec 2026): the card is as wide as its fields,
+   one field per row, and the submit is a button under them, not a bar across the card. */
+.admin-page-content .worker-add { max-width: 470px; }
+.admin-page-content .worker-add .ui-button { width: fit-content; min-width: 132px; }
