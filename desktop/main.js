@@ -914,6 +914,14 @@ ipcMain.handle('ghost:retry', async (event) => {
   return true
 })
 
+// The opening recitation plays in one window only. Staff and admin keep separate storage, so the claim lives here.
+let openingAudioClaimedAt = 0
+ipcMain.handle('ghost:claim-opening-audio', () => {
+  const now = Date.now()
+  if (now >= openingAudioClaimedAt && now - openingAudioClaimedAt < 20000) return false
+  openingAudioClaimedAt = now
+  return true
+})
 ipcMain.handle('ghost:quit', () => app.quit())
 ipcMain.handle('ghost:close-window', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)

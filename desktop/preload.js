@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('ghostDesktop', {
   retry: () => ipcRenderer.invoke('ghost:retry'),
   quit: () => ipcRenderer.invoke('ghost:quit'),
   closeWindow: () => ipcRenderer.invoke('ghost:close-window'),
+  claimOpeningAudio: () => ipcRenderer.invoke('ghost:claim-opening-audio'),
   openLogs: () => ipcRenderer.invoke('ghost:open-logs'),
   onWindowFocus: (callback) => {
     const listener = () => callback()

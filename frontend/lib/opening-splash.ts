@@ -21,3 +21,21 @@ export const SPLASH_SEEN_KEY = 'ghost-opening-splash-seen'
 export function shouldShowSplash(seen: string | null, automated: boolean): boolean {
   return seen === null && !automated
 }
+
+// Two windows opened together (staff and admin) must not both recite. One claims the sound; the other shows the screen silently.
+// In the desktop shell the claim is made in its main process, because the two windows keep separate storage there.
+export const SPLASH_AUDIO_CLAIM_KEY = 'ghost-opening-audio-claim'
+export const SPLASH_AUDIO_CLAIM_MS = 20000
+
+/** True if this caller may play. `last` is the time of the previous claim, if any. */
+export function canClaimAudio(last: number | null, now: number): boolean {
+  return last === null || !Number.isFinite(last) || now < last || now - last >= SPLASH_AUDIO_CLAIM_MS
+}
+
+export function claimAudioFromStorage(storage: Pick<Storage, 'getItem' | 'setItem'>, now: number): boolean {
+  const raw = storage.getItem(SPLASH_AUDIO_CLAIM_KEY)
+  const last = raw === null || raw === '' ? null : Number(raw)
+  if (!canClaimAudio(last, now)) return false
+  storage.setItem(SPLASH_AUDIO_CLAIM_KEY, String(now))
+  return true
+}
