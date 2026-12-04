@@ -36,6 +36,15 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     await expect(row.getByTestId('attendance-present')).toBeVisible()
     await staffCtx.page.screenshot({ path: 'test-results/attendance-1-unanswered.png', fullPage: true })
 
+    // The till screen belongs to the pay button: no attendance card over it (admin call, 4 Dec 2026), and the card is
+    // back the moment he returns to his home screen.
+    await staffCtx.page.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
+    await settle(staffCtx.page)
+    await expect(staffCtx.page.getByTestId('attendance-card'), 'no attendance card over the till').toHaveCount(0, { timeout: 10_000 })
+    await staffCtx.page.getByRole('button', { name: /الرئيسية/ }).first().click()
+    await settle(staffCtx.page)
+    await expect(staffCtx.page.getByTestId('attendance-card'), 'the card is back on his home screen').toBeVisible({ timeout: 15_000 })
+
     // حاضر: the day counts for him at 70, and his row leaves the card at once.
     await row.getByTestId('attendance-present').click()
     await expect(row, 'an answered person is not on the card any more').toHaveCount(0, { timeout: 15_000 })
