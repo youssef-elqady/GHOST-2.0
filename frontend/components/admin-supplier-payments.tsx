@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { dayNoonInstant } from '@/lib/venue-day'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { DateField } from '@/components/date-field'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
@@ -69,7 +70,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
       const res = await recordSupplierPayment(token, {
         supplierName: active,
         amount: value,
-        paidAt: new Date(`${paidOn}T12:00:00`).toISOString(),
+        paidAt: dayNoonInstant(paidOn),
         source,
         note: note.trim() || null,
       })

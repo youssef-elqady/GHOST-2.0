@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { dayEndInstant, dayNoonInstant, dayStartInstant } from '@/lib/venue-day'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
@@ -32,8 +33,8 @@ type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
-const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
+const dayStart = dayStartInstant
+const dayEnd = dayEndInstant
 const currentMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}` }
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
@@ -112,7 +113,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
     const done = await run(() => recordExpense(token, {
       category: form.category.trim(),
       amount,
-      paidAt: dayStart(form.paidAt),
+      paidAt: dayNoonInstant(form.paidAt),
       source: form.source,
       staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,

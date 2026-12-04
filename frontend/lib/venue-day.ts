@@ -28,3 +28,32 @@ export function venueDayRange(venueDate: string, now: Date = new Date(), slackMs
 export function listDayDate(businessDay: string | null | undefined, venueToday: string): string {
   return (businessDay ?? venueToday).slice(0, 10)
 }
+
+/*
+ * One rule for turning a picked date into the instant the server stores (reviewer #2, 4 Dec 2026).
+ *
+ * A range is midnight to midnight on the machine's clock, which on the till PC is the venue's clock.
+ * A single recorded date - a payment, an expense - is stored at NOON of that day, not at midnight: noon sits safely inside
+ * the day whichever side of a zone boundary the browser happens to be on, while a midnight picked on a PC set to another
+ * zone can land on the day before. Expenses and supplier payments used to send one each; they send noon now.
+ */
+export function dayStartInstant(ymd: string): string {
+  return new Date(`${ymd}T00:00:00`).toISOString()
+}
+
+export function dayEndInstant(ymd: string): string {
+  const next = new Date(`${ymd}T00:00:00`)
+  next.setDate(next.getDate() + 1)
+  return next.toISOString()
+}
+
+/** The instant recorded for a single date: noon of that day, on the browser's clock. */
+export function dayNoonInstant(ymd: string): string {
+  return new Date(`${ymd}T12:00:00`).toISOString()
+}
+
+/** True when the instant falls inside the venue day that starts at `dayStart` (midnight local of that date). */
+export function isInDay(instant: string, ymd: string): boolean {
+  const t = Date.parse(instant)
+  return t >= Date.parse(dayStartInstant(ymd)) && t < Date.parse(dayEndInstant(ymd))
+}
