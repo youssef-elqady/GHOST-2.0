@@ -105,7 +105,7 @@ export function AdminSupplierPayments({ token, digits, timezone, name }: Props) 
           <td><strong>{x.name}</strong></td>
           <td className="admin-mono">{m(x.purchasedOnCredit)}</td>
           <td className="admin-mono">{m(x.paid)}</td>
-          <td className="admin-mono"><strong style={{ color: x.balance > 0 ? '#b42318' : undefined }}>{m(x.balance)}</strong></td>
+          <td className="admin-mono"><strong style={{ color: x.balance > 0 ? 'var(--red-text, #b42318)' : undefined }}>{m(x.balance)}</strong></td>
           <td className="admin-mono">{n(x.paymentCount)}</td>
           <td>{x.lastPaymentAt ? when(x.lastPaymentAt, timezone) : '—'}</td>
           <td><button type="button" className="admin-secondary-button" onClick={() => { setPickedName(x.name); setError(''); setErrorDetails(undefined) }}>{active === x.name ? 'مختار' : 'اختيار'}</button></td>
