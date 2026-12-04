@@ -167,7 +167,7 @@ public sealed class DrinkDeductionAuditTests
         // Cost kept by the shop: 18 g x 0.5 = 9 a cup, 18 for the invoice. The customer paid 60.
         var line = w.Sales.Rows.Single().Items.Single();
         Assert.Equal(9m, line.UnitCostSnapshot);
-        Assert.Equal(18m, line.Quantity * line.UnitCostSnapshot!.Value);
+        Assert.Equal(18m, line.Quantity * line.UnitCostSnapshot);
         Assert.Equal(60m, sale.Value!.Total);
     }
 
@@ -193,7 +193,7 @@ public sealed class DrinkDeductionAuditTests
         // Cost a cup: 18 x 0.5 + 120 x 0.04 + 1 x 2 = 9 + 4.8 + 2 = 15.8. Three cups: 47.4.
         var line = w.Sales.Rows.Single().Items.Single();
         Assert.Equal(15.8m, line.UnitCostSnapshot);
-        Assert.Equal(47.4m, decimal.Round(line.Quantity * line.UnitCostSnapshot!.Value, 4));
+        Assert.Equal(47.4m, decimal.Round(line.Quantity * line.UnitCostSnapshot, 4));
         Assert.Equal(90m, sale.Value!.Total);
         // One movement per ingredient per invoice, whatever the number of cups: the total is what left the shelf.
         Assert.Equal(-54m, w.Movements(beans.Id).Single(m => m.Type == StockMovementType.RecipeConsumption).QtyDelta);
