@@ -112,14 +112,19 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   await setClock(dayStart(1))
   await call('A', 'post', '/api/devices/seed-defaults')
   const devices = (await call('A', 'get', '/api/devices')).body.filter((d: any) => d.isActive)
-  const rateFor = (deviceId: string, playType: string) => {
-    const d = devices.find((x: any) => x.id === deviceId)
-    return (d?.rates?.find((r: any) => r.playType === playType)?.hourlyRate ?? 0) as number
-  }
   for (const d of devices) {
     const r = await call('A', 'put', `/api/devices/${d.id}/rates`, { rates: [{ playType: 'Single', hourlyRate: 40 }, { playType: 'Multi', hourlyRate: 55 }] })
     if (r.status >= 300) failures.push(`device rates ${d.name ?? d.id}: ${r.status} ${JSON.stringify(r.body)}`)
   }
+  // Read the rates back AFTER writing them: the list fetched before the PUT still carried the old rates, so every
+  // independent segment was priced at 0 and three correct bills looked like billing defects.
+  const rateMap = new Map<string, number>()
+  for (const d of (await call('A', 'get', '/api/devices')).body as any[]) {
+    for (const r of d.rates ?? []) rateMap.set(`${d.id}|${r.playType}`, r.hourlyRate as number)
+  }
+  const rateFor = (deviceId: string, playType: string) => rateMap.get(`${deviceId}|${playType}`) ?? 0
+  const unpriced = devices.filter((d: any) => rateFor(d.id, 'Single') <= 0 || rateFor(d.id, 'Multi') <= 0)
+  if (unpriced.length) failures.push(`device rates were not readable back for ${unpriced.length} devices, so independent billing would price at 0`)
 
   type Prod = { id: string; name: string; price: number; stock: number; sold: number; recipePer?: number }
   const products: Prod[] = []
@@ -162,6 +167,8 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   const handovers: string[] = []
   const stocktakes: string[] = []
   let ingredientStock = 0
+  let lastCloseActual: number | null = null
+  let receiptsBornApproved = 0
   let stopped: string | null = null
   const recoveries: string[] = []
 
@@ -197,14 +204,37 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     const venueToday = (await call('A', 'get', '/api/business-days/venue-today')).body
     check(`day ${d}: the venue date is the simulated date`, String(venueToday?.date).startsWith(date), `venue ${venueToday?.date} vs ${date}`)
     const openDay = await call('A', 'post', '/api/business-days/ensure-open')
-    if (openDay.status >= 300) { failures.push(`day ${d}: ensure-open ${openDay.status} ${JSON.stringify(openDay.body)}`); continue }
+    if (openDay.status >= 300) {
+      stopped = `day ${d}: the venue could not open a business day (${openDay.status} ${JSON.stringify(openDay.body)}). The run stops here.`
+      failures.push(stopped)
+      break
+    }
     const businessDayId = openDay.body.businessDayId
-    const expectedOpening = (await call('A', 'get', '/api/business-days/expected-opening')).body
-    const openingCash = typeof expectedOpening?.amount === 'number' ? expectedOpening.amount : 0
+    // The drawer carries from one shift to the next: the day opens with exactly what the previous close left.
+    const ledgerCarry = lastCloseActual ?? 0
+    const openingScreen = await call('A', 'get', '/api/business-days/expected-opening')
+    const screenAmount = typeof (openingScreen.body as any)?.amount === 'number' ? ((openingScreen.body as any).amount as number) : null
+    if (screenAmount === null)
+      note(`A-EO-${d}`, 'Low', 'cash', `day ${d}: the expected-opening screen returned no amount (HTTP ${openingScreen.status}, body ${JSON.stringify(openingScreen.body)}) while the previous close left ${ledgerCarry}`)
+    else
+      check(`day ${d}: the opening screen shows what the previous close left`, Math.abs(screenAmount - ledgerCarry) < 0.011, `screen ${screenAmount} vs previous close ${ledgerCarry}`)
+    let openingCash = ledgerCarry
     const availAtOpen = (await call('S1', 'get', '/api/devices')).body.filter((x: any) => x.status === 'Available')
     check(`day ${d}: every device is free before opening`, availAtOpen.length === devices.length, `${availAtOpen.length}/${devices.length} available`)
 
     let openShift = await call('S1', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff1.id, openingCash })
+    if (openShift.status >= 300) {
+      // The register told us what the drawer really holds. Record the disagreement, then open with the server's number so
+      // one bad carry cannot cost the other twenty-nine days.
+      const refusal = JSON.stringify(openShift.body ?? '')
+      const held = /holds ([\d.]+)/.exec(refusal) ?? /closed at ([\d.]+)/.exec(refusal)
+      if (held) {
+        const serverDrawer = Number(held[1])
+        note(`A-OPEN-${d}`, 'High', 'cash', `day ${d}: the register refused the opening with the cash the previous close left (${openingCash}) and says the drawer holds ${serverDrawer}`)
+        openingCash = serverDrawer
+        openShift = await call('S1', 'post', `/api/business-days/${businessDayId}/shifts`, { staffUserId: staff1.id, openingCash })
+      }
+    }
     if (openShift.status >= 300 && JSON.stringify(openShift.body ?? '').includes('already has an active open shift')) {
       // A shift left open by an earlier attempt on this same database. Close it as its owner and try the day once more,
       // so a leftover row cannot masquerade as thirty days of refusals.
@@ -244,9 +274,15 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
           rc = await call('A', 'post', '/api/stock-receipts', { ...receiptBody, idempotencyKey: `audit-receipt-admin-${d}` })
         }
         if (rc.status < 300) {
-          const ap = await call('A', 'post', `/api/stock-receipts/${rc.body.id}/approve`)
-          if (ap.status < 300) { for (const l of lines) l.p.stock += l.qty; cash.cashReceipts += total }
-          else failures.push(`day ${d}: approve receipt ${ap.status} ${JSON.stringify(ap.body)}`)
+          // StockReceipt.Receive writes Status = Approved: a receipt is received the moment it is created, and the
+          // approve endpoint is a second decision on something already decided.
+          const status = String((rc.body as any)?.status ?? '')
+          if (status.toLowerCase() === 'pending') {
+            const ap = await call('A', 'post', `/api/stock-receipts/${rc.body.id}/approve`)
+            if (ap.status >= 300) { failures.push(`day ${d}: approve receipt ${ap.status} ${JSON.stringify(ap.body)}`); continue }
+          } else receiptsBornApproved++
+          for (const l of lines) l.p.stock += l.qty
+          cash.cashReceipts += total
         } else failures.push(`day ${d}: create receipt ${rc.status} ${JSON.stringify(rc.body)}`)
       }
       if (ingredientId) {
@@ -257,9 +293,13 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
         let ir = await call(who, 'post', '/api/stock-receipts', ingBody)
         if (ir.status === 403) ir = await call('A', 'post', '/api/stock-receipts', { ...ingBody, idempotencyKey: `audit-ing-admin-${d}` })
         if (ir.status < 300) {
-          const ap = await call('A', 'post', `/api/stock-receipts/${ir.body.id}/approve`)
-          if (ap.status < 300) { ingredientStock += 1; cash.cashReceipts += 300 }
-          else failures.push(`day ${d}: approve ingredient receipt ${ap.status} ${JSON.stringify(ap.body)}`)
+          const status = String((ir.body as any)?.status ?? '')
+          if (status.toLowerCase() === 'pending') {
+            const ap = await call('A', 'post', `/api/stock-receipts/${ir.body.id}/approve`)
+            if (ap.status >= 300) { failures.push(`day ${d}: approve ingredient receipt ${ap.status} ${JSON.stringify(ap.body)}`); continue }
+          } else receiptsBornApproved++
+          ingredientStock += 1
+          cash.cashReceipts += 300
         } else note(`A-ING-${d}`, 'Medium', 'inventory', `an ingredient could not be received through the stock-intake path: ${ir.status} ${JSON.stringify(ir.body)}`)
       }
     }
@@ -307,12 +347,19 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       const done = await call(who, 'post', `/api/sessions/${sessionId}/complete`, { endShiftId: shiftId })
       if (done.status >= 300) { failures.push(`day ${d}: complete session ${done.status} ${JSON.stringify(done.body)}`); continue }
       closeSeg()
-      const expectedSession = roundPound(segments.reduce((acc, sg) => acc + (sg.ms / 3_600_000) * sg.rate, 0))
+      // The server bills each segment's exact duration and rounds the sum once, half away from zero. The ledger's
+      // segment times are the clock values it set; the server reads its own clock a moment later, so allow two seconds
+      // of play per segment, which is the most a rounded pound can move at the rate in force.
+      const rawBilled = segments.reduce((acc, sg) => acc + (sg.ms / 3_600_000) * sg.rate, 0)
+      const tolBilled = segments.reduce((acc, sg) => acc + (2 / 3600) * sg.rate, 0)
+      const expectedSession = roundPound(rawBilled)
+      const lowBilled = roundPound(rawBilled - tolBilled)
+      const highBilled = roundPound(rawBilled + tolBilled)
       const ck = await call(who, 'post', '/api/sales/checkout', { shiftId, items: [], sessionId, idempotencyKey: `audit-s-${d}-${s}-${sessionId}` })
       if (ck.status >= 300) { note(`A-C-${d}-${s}`, 'Critical', 'billing', `day ${d}: a completed session could not be invoiced: ${ck.status} ${JSON.stringify(ck.body)}`); continue }
       billing.push({ expected: expectedSession, actual: ck.body.total, label: `day ${d} session ${s}` })
-      if (Math.abs(ck.body.total - expectedSession) > 0.001)
-        note(`A-B-${d}-${s}`, 'High', 'billing', `day ${d}: session billed ${ck.body.total}, independent duration billing says ${expectedSession} (segments ${JSON.stringify(segments)})`)
+      if (ck.body.total < lowBilled || ck.body.total > highBilled)
+        note(`A-B-${d}-${s}`, 'High', 'billing', `day ${d}: session billed ${ck.body.total}; independent duration billing gives ${expectedSession} (tolerance ${lowBilled}..${highBilled}) from segments ${JSON.stringify(segments)}`)
       sales.push({ id: ck.body.id, total: ck.body.total, kind: 'session', day: date, refunded: false, discount: 0 })
       perDay[date].gross += ck.body.total; perDay[date].invoices++; cash.cashSales += ck.body.total
     }
@@ -353,12 +400,24 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
         } else note(`A-SR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: the cashier's own quick refund was refused: ${rf.status} ${JSON.stringify(rf.body)}`)
       } else if (rand() < 0.06) {
         const back = rand() < 0.5
-        await advance(6)
+        // Two minutes: inside his five-minute rule. The window itself is tested once a month below.
+        await advance(2)
         const rf = await call('A', 'post', `/api/sales/${ck.body.id}/refund`, { reason: 'استرجاع إداري', returnToStock: back })
         if (rf.status < 300) {
           sales[sales.length - 1].refunded = true; perDay[date].refunds += total; cash.refunds += total
           if (back) for (const l of lines) if (!l.p.recipePer) l.p.stock += l.qty
         } else note(`A-AR-${d}-${k}`, 'Medium', 'refunds', `day ${d}: admin refund refused: ${rf.status} ${JSON.stringify(rf.body)}`)
+      }
+    }
+
+    // ---- his five-minute rule, verified once a month rather than reported as a finding every day
+    if (d === 15) {
+      const victim = sales.find((x) => x.kind === 'product' && !x.refunded)
+      if (victim) {
+        await advance(7)
+        const late = await call('A', 'post', `/api/sales/${victim.id}/refund`, { reason: 'استرجاع متأخر', returnToStock: false })
+        check('day 15: a refund after five minutes is refused for the Admin too', late.status >= 400, `status ${late.status} ${JSON.stringify(late.body)?.slice(0, 120)}`)
+        await advance(-7)
       }
     }
 
@@ -445,6 +504,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       break
     }
     shiftRows.push({ day: date, staff: who === 'S1' ? 'cashier1' : 'cashier2', cash, serverExpected, actual, diff: countedDiff })
+    lastCloseActual = actual
 
     // ---- end-of-day checks
     const openNow = await call(who, 'get', '/api/shifts/current')
@@ -499,6 +559,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
       invoices: sales.length, sessionInvoices: sales.filter((s) => s.kind === 'session').length,
       productInvoices: sales.filter((s) => s.kind === 'product').length, refunds: sales.filter((s) => s.refunded).length,
       shifts: shiftRows.length, handovers: handovers.length, stocktakes: stocktakes.length,
+      receiptsBornApproved,
     },
     money: { paidTotal, refundedTotal, net: r2(paidTotal - refundedTotal) },
     dashboard: { gross: dash?.grossRevenue, refunds: dash?.refunds, net: dash?.netRevenue, invoices: dash?.invoiceCount },
