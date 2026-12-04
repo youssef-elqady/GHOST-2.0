@@ -53,14 +53,31 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
       } catch { /* read-only probe is safe to retry */ }
     }
     if (!ready) throw new RefreshUnavailableError()
+    // A refresh that never got an answer - the page navigated while it was in flight, or the request timed out - says
+    // nothing about whether the server rotated the token. Retrying once is the same first rotation when nothing landed,
+    // so it is safe; a second failure is the point at which we genuinely cannot tell, and only then is it ambiguous.
+    // One retry, never a chain: a rotating token is not something to replay in a loop.
+    const postRefresh = () => fetch(`${API_BASE_URL}/api/auth/refresh`, {
+      method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
+    })
+    const noAnswer = (e: unknown) => e instanceof DOMException && (e.name === 'AbortError' || e.name === 'TimeoutError')
     let response: Response
+    let retried = false
     try {
-      response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
-        method: 'POST', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', 'X-GHOST-Request': '1', ...portalHeader() },
-      })
-    } catch { markUncertain(); throw new RefreshUnavailableError(true) }
+      response = await postRefresh()
+    } catch (first) {
+      if (!noAnswer(first)) { markUncertain(); throw new RefreshUnavailableError(true) }
+      retried = true
+      try { response = await postRefresh() } catch { markUncertain(); throw new RefreshUnavailableError(true) }
+    }
     const body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
-    if (response.status === 401 && body?.error === 'invalid_session') { clearRefreshUncertainty(); return null }
+    if (response.status === 401 && body?.error === 'invalid_session') {
+      // After a retry this answer may be our own doing: the first attempt could have rotated the token and lost the
+      // answer, leaving the retry to present a token that was already spent. Ending the session here would sign a
+      // cashier out for a navigation, so it stays ambiguous instead.
+      if (retried) { markUncertain(); throw new RefreshUnavailableError(true) }
+      clearRefreshUncertainty(); return null
+    }
     if (response.ok && body?.status === 'authenticated' && body.accessToken) return body
     // Even a 5xx may follow a committed rotation. Do not assume the old cookie is reusable.
     markUncertain(); throw new RefreshUnavailableError(true)

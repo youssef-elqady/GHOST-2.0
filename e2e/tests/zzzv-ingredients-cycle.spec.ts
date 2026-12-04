@@ -61,7 +61,9 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     // Stage 1: the ingredient exists as a raw material, not as something on sale.
     await page.goto('/admin/catalog')
     await settle(page)
-    await page.getByRole('tab', { name: 'الخامات' }).click()
+    // Scoped to the section tablist: the open-pages strip at the top of the admin shell also carries a tab named
+    // الخامات once /admin/ingredients has been visited, and an unscoped locator then matches two controls.
+    await page.getByRole('tablist', { name: 'الأقسام والخامات' }).getByRole('tab', { name: 'الخامات' }).click()
     await settle(page)
     await page.screenshot({ path: 'test-results/cycle-1-ingredient-in-catalog.png', fullPage: true })
 

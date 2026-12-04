@@ -21,6 +21,9 @@ async function sidewaysScrollers(page: import('@playwright/test').Page) {
       const style = getComputedStyle(el)
       if (!/auto|scroll/.test(style.overflowX)) continue
       if (el.clientWidth === 0 || el.scrollWidth - el.clientWidth <= 2) continue
+      // The open-pages strip is horizontally scrollable by design (it holds every page the Admin has open, and the
+      // active one is scrolled into view). It is not content hidden from the reader, so it is not an offender here.
+      if (el.closest('.admin-tabbar-scroll')) continue
       const label = `${el.tagName.toLowerCase()}.${(el.className || '').toString().split(' ').filter(Boolean).slice(0, 2).join('.')}`
       out.push(`${label} (${el.scrollWidth} > ${el.clientWidth})`)
     }
