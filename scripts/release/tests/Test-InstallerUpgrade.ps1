@@ -10,12 +10,12 @@ $target = [IO.Path]::Combine($here, '..', '..', '..', 'deploy', 'installer', 'In
 if (-not (Test-Path $target)) { Write-Host "FAIL  cannot find $target" -ForegroundColor Red; exit 1 }
 
 $text = Get-Content -Raw -Path $target
-foreach ($name in 'Get-OpenShiftDecision') {
+foreach ($name in 'Get-OpenShiftDecision', 'Get-InstallOutcome') {
   $m = [regex]::Match($text, "(?ms)^function $name\b.*?^}")
   if (-not $m.Success) { Write-Host "FAIL  $name was not found in Install-GHOST.ps1" -ForegroundColor Red; exit 1 }
   Invoke-Expression $m.Value
 }
-foreach ($name in 'Get-OpenShiftDecision') {
+foreach ($name in 'Get-OpenShiftDecision', 'Get-InstallOutcome') {
   if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { Write-Host "FAIL  $name is not defined after loading it" -ForegroundColor Red; exit 1 }
 }
 
@@ -45,6 +45,25 @@ Report ($d.Message -like '*as confirmed*') "and it says so: $($d.Message)"
 
 $d = Get-OpenShiftDecision -OpenShifts 3 -Answer 'UPGRADE WITH OPEN SHIFT'
 Report ($d.Proceed) 'several open shifts behave like one'
+
+# ---- the closing line has to match what happened ---------------------------------------------------------------
+$o = Get-InstallOutcome -Ready $true -LastReady $null -IsUpgrade $true
+Report ($o.Finished) 'a ready API reports the install as finished'
+
+$o = Get-InstallOutcome -Ready $false -LastReady ([pscustomobject]@{ migrationsApplied = $false; databaseReachable = $true }) -IsUpgrade $true
+Report (-not $o.Finished) 'a schema that is behind is not reported as finished'
+Report ($o.Reason -like '*schema is behind*') "and it says why: $($o.Reason)"
+
+$o = Get-InstallOutcome -Ready $false -LastReady ([pscustomobject]@{ migrationsApplied = $true; databaseReachable = $false }) -IsUpgrade $false
+Report (-not $o.Finished) 'a database the API cannot open is not reported as finished'
+Report ($o.Reason -like '*cannot open the database*') "and it says why: $($o.Reason)"
+
+$o = Get-InstallOutcome -Ready $false -LastReady $null -IsUpgrade $true
+Report (-not $o.Finished) 'an API that never answered is not reported as finished'
+Report ($o.Reason -like '*did not become ready*') "and it says why: $($o.Reason)"
+
+$o = Get-InstallOutcome -Ready $false -LastReady ([pscustomobject]@{ migrationsApplied = $true; databaseReachable = $true }) -IsUpgrade $false
+Report ((-not $o.Finished) -and $o.Reason -like '*did not become ready*') 'a ready-looking but unconfirmed API still does not finish the install'
 
 Write-Host ''
 if ($bad -gt 0) { Write-Host "$bad case(s) behaved wrongly" -ForegroundColor Red; exit 1 }

@@ -55,6 +55,17 @@ function Get-ReadyState([string]$Url) {
     }
 }
 
+# The closing line has to match what actually happened. An upgrade that ends with the schema behind used to finish with
+# "Done", which reads as a working till, while the screen task had already given up and the tills were closed
+# (reviewer #1, round 15).
+function Get-InstallOutcome([bool]$Ready, $LastReady, [bool]$IsUpgrade) {
+  if ($Ready) { return [pscustomobject]@{ Finished = $true; Reason = $null } }
+  $reason = 'the API did not become ready'
+  if ($LastReady -and $LastReady.migrationsApplied -eq $false) { $reason = 'the database schema is behind this version' }
+  elseif ($LastReady -and $LastReady.databaseReachable -eq $false) { $reason = 'the API cannot open the database' }
+  return [pscustomobject]@{ Finished = $false; Reason = $reason }
+}
+
 # An upgrade stops the API, so an open shift loses the till mid-shift with no warning. The decision is kept separate from
 # the prompt so it can be tested without a database (scripts\release\tests\Test-InstallerUpgrade.ps1): the phrase has to
 # match exactly, because this is the one place where the installer stops a shop that is in the middle of trading
@@ -246,6 +257,14 @@ function Merge-ServiceEnvironment {
     } catch {
       Fail "The safety backup of '$DatabaseName' FAILED, so the installer stopped before changing anything. Reason: $($_.Exception.Message)"
     }
+  }
+
+  if ($isUpgrade) {
+    Write-Host ''
+    Write-Host 'Before the program files are replaced, read this:' -ForegroundColor Yellow
+    Write-Host 'If this package contains a database change, the tills stay closed after the upgrade until the schema is updated.' -ForegroundColor Yellow
+    Write-Host 'Nothing applies a schema change by itself: the owner approves it, then it is applied by hand. Do the upgrade when' -ForegroundColor Yellow
+    Write-Host 'the shop is closed. The database was backed up in the step just before this one, so there is a way back.' -ForegroundColor Yellow
   }
 
   Step '4/9 Copying program files'
@@ -552,6 +571,20 @@ function Merge-ServiceEnvironment {
   Write-Host ''
   $how = if ($hasDesktop) { 'the GHOST app' } else { 'Chrome or Edge' }
   if (-not $screenTaskOk -or -not $watchdogOk) { Write-Host 'One or both scheduled tasks were not created: see the WARNING lines above.' -ForegroundColor Yellow }
-  Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: $logDir. Backups: $DataBackupDir" -ForegroundColor Green
+  $outcome = Get-InstallOutcome -Ready $ready -LastReady $lastReady -IsUpgrade $isUpgrade
+  if ($outcome.Finished) {
+    Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: $logDir. Backups: $DataBackupDir" -ForegroundColor Green
+  } else {
+    Write-Host "NOT FINISHED: GHOST is installed, but the tills will not open, because $($outcome.Reason)." -ForegroundColor Red
+    if ($lastReady -and $lastReady.migrationsApplied -eq $false) {
+      Write-Host 'Once the owner approves the database update, apply it and start everything again, one line at a time:' -ForegroundColor Yellow
+      Write-Host "  `"$app\migrations\ghost-migrate.exe`" --connection `"$connStr`"" -ForegroundColor Yellow
+      Write-Host "  Start-Service 'GHOST API'" -ForegroundColor Yellow
+      Write-Host "  Start-ScheduledTask -TaskName 'GHOST Frontend'" -ForegroundColor Yellow
+    }
+    Write-Host "Logs: $logDir. Backups: $DataBackupDir" -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch { }
+    exit 1
+  }
 } catch { Write-Host ("STOPPED: " + $_.Exception.Message) -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
 try { Stop-Transcript | Out-Null } catch {}
