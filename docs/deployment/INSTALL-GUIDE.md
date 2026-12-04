@@ -42,6 +42,7 @@ Use scripts `Test-BackupRestore.ps1` (repository) to restore into a NEW database
 Right click `installer\Uninstall-GHOST.cmd`, Run as administrator. It removes services and icons. The database and backups are kept. Backups can be deleted only by running `Uninstall-GHOST.ps1 -RemoveBackups` and typing `DELETE BACKUPS`. The database is never deleted by GHOST tools.
 
 ## Problems
+- Egypt summer time: GHOST reads the shop's day and its timestamps from the Windows time-zone rules for Cairo, and the offline PC only has the rules that came with its Windows updates. After a big Windows update (and once before the first summer after install), run `installer\Check-GHOST.ps1`: it prints the time zone it found and the offset in force now. If the offset stays +02:00 in summer when Cairo is on +03:00, the PC's time-zone data is out of date: apply the Windows update that refreshes it. Until then every day boundary and every printed time is an hour off, and the API says so in its startup log.
 Logs: `C:\GHOST\logs` (api and frontend, install-*.log). Run Check-GHOST.ps1 and send its output plus the latest log to the developer. Do not send passwords or connection strings.
 
 ## بالعربي (مختصر)
@@ -49,4 +50,5 @@ Logs: `C:\GHOST\logs` (api and frontend, install-*.log). Run Check-GHOST.ps1 and
 2. كليك يمين على Install-GHOST.cmd ثم Run as administrator.
 3. اكتب CREATE GHOST لما يسألك (هيعمل قاعدة جديدة فاضية فقط، ولو فيه قاعدة بنفس الاسم هيقف من غير ما يلمسها).
 4. أنشئ حساب الأدمن الأول لما يسألك.
-5. على سطح المكتب أيقونتين: GHOST Staff و GHOST Admin، وكل واحدة بتفتح شاشتها والاتنين ينفع يبقوا مفتوحين مع بعض. الإزالة لا تحذف القاعدة ولا النسخ الاحتياطية.
+5. توقيت مصر الصيفي: الجهاز بياخد قواعد التوقيت من ويندوز نفسه، فبعد أي تحديث كبير لويندوز (وكمان مرة قبل أول صيف بعد التركيب) شغّل Check-GHOST.ps1: بيقول لك المنطقة الزمنية والفارق الحالي. لو الفارق فضل +02:00 في الصيف و القاهرة على +03:00 يبقى تحديثات التوقيت في ويندوز قديمة ولازم تتحدّث، وإلا كل بداية يوم وكل وقت مطبوع يبقى ساعة غلط.
+6. على سطح المكتب أيقونتين: GHOST Staff و GHOST Admin، وكل واحدة بتفتح شاشتها والاتنين ينفع يبقوا مفتوحين مع بعض. الإزالة لا تحذف القاعدة ولا النسخ الاحتياطية.

@@ -8,6 +8,16 @@ Line 'Screen startup task' ($null -ne $t) ($t.State)
 try { $l = Invoke-RestMethod 'http://localhost:5153/health/live' -TimeoutSec 5; Line 'API alive' $true '' } catch { Line 'API alive' $false $_.Exception.Message }
 try { $r = Invoke-RestMethod 'http://localhost:5153/health/ready' -TimeoutSec 5; Line 'Database and schema ready' ($r.status -eq 'Ready') ($r | ConvertTo-Json -Compress) } catch { Line 'Database and schema ready' $false 'not ready (database down or schema not current)' }
 try { Invoke-WebRequest 'http://localhost:3000' -UseBasicParsing -TimeoutSec 5 | Out-Null; Line 'Screen answers' $true '' } catch { Line 'Screen answers' $false $_.Exception.Message }
+
+# Egypt summer time: GHOST reads the shop's day on the Cairo rules that come with the Windows updates on this PC.
+# Deep summer (Jun-Aug) is unambiguously +03:00, so +02:00 there means the PC's time-zone data is out of date.
+try {
+    $tz = [System.TimeZoneInfo]::FindSystemTimeZoneById('Egypt Standard Time')
+    $now = [System.TimeZoneInfo]::ConvertTime([DateTimeOffset]::UtcNow, $tz)
+    $summer = ($now.Month -ge 6 -and $now.Month -le 8)
+    $good = (-not $summer) -or ($now.Offset.TotalHours -eq 3)
+    Line 'Cairo time zone' $good ("{0}, offset now {1}" -f $tz.Id, $now.Offset)
+} catch { Line 'Cairo time zone' $false 'no time-zone data for Cairo on this PC: update Windows' }
 $desktopExe = 'C:\GHOST\app\desktop\GHOST.exe'
 $hasDesktop = Test-Path $desktopExe
 Line 'Desktop app' $hasDesktop $(if ($hasDesktop) { 'GHOST.exe' } else { 'not installed (browser version)' })

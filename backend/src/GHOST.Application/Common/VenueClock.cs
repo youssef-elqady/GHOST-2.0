@@ -52,8 +52,18 @@ public static class VenueClock
     public static DateTimeOffset DayStart(DateTimeOffset utcNow)
     {
         var local = LocalTime(utcNow);
-        var midnight = new DateTimeOffset(local.Year, local.Month, local.Day, 0, 0, 0, local.Offset);
-        return midnight.ToUniversalTime();
+        // The offset at midnight, not the offset at this moment (owner's review, 4 Dec 2026). On the two Cairo DST days
+        // they differ by an hour, and using the current offset put the day's start an hour before the day really began.
+        var midnight = new DateTime(local.Year, local.Month, local.Day, 0, 0, 0, DateTimeKind.Unspecified);
+        if (Zone.IsInvalidTime(midnight))
+        {
+            // The clocks jumped forward at midnight, so the day begins where the jump lands (01:00 local on that day).
+            var afterJump = midnight.AddHours(1);
+            return new DateTimeOffset(afterJump, Zone.GetUtcOffset(afterJump)).ToUniversalTime();
+        }
+        // Midnight repeated (clocks went back over it): the day began at the earlier of the two, which is the larger offset.
+        var offset = Zone.IsAmbiguousTime(midnight) ? Zone.GetAmbiguousTimeOffsets(midnight).Max() : Zone.GetUtcOffset(midnight);
+        return new DateTimeOffset(midnight, offset).ToUniversalTime();
     }
 
     /// <summary>The venue's wall-clock reading for a moment in time.</summary>

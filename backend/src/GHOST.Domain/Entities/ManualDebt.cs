@@ -14,6 +14,7 @@ public sealed class ManualDebt : BaseEntity
 {
     public const int MaxNameLength = 100;
     public const int MaxReasonLength = 500;
+    public const int MaxKeyLength = 64;
 
     private readonly List<ManualDebtSettlement> _settlements = new();
     public IReadOnlyCollection<ManualDebtSettlement> Settlements => _settlements.AsReadOnly();
@@ -27,11 +28,17 @@ public sealed class ManualDebt : BaseEntity
     public Guid RecordedById { get; private set; }
     public ManualDebtStatus Status { get; private set; }
 
+    /// <summary>
+    /// The key the client sent with the entry (owner's review, 4 Dec 2026). A double tap or a retry carries the same key,
+    /// and the same key must make one debt - the settlement path already worked this way.
+    /// </summary>
+    public string? IdempotencyKey { get; private set; }
+
     public decimal Remaining => Amount - SettledAmount;
 
     private ManualDebt() { }
 
-    public static ManualDebt Create(string debtorName, Guid? customerId, Guid? workerId, decimal amount, string reason, Guid recordedById)
+    public static ManualDebt Create(string debtorName, Guid? customerId, Guid? workerId, decimal amount, string reason, Guid recordedById, string? idempotencyKey = null)
     {
         debtorName = debtorName?.Trim() ?? string.Empty;
         if (debtorName.Length == 0)
@@ -52,7 +59,8 @@ public sealed class ManualDebt : BaseEntity
         {
             DebtorName = debtorName, CustomerId = customerId, WorkerId = workerId,
             Amount = amount, SettledAmount = 0m, Reason = reason,
-            RecordedById = recordedById, Status = ManualDebtStatus.Open
+            RecordedById = recordedById, Status = ManualDebtStatus.Open,
+            IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim()
         };
     }
 

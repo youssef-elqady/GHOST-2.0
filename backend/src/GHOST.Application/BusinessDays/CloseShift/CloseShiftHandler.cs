@@ -35,22 +35,27 @@ public sealed class CloseShiftHandler
     private readonly GHOST.Application.Debts.IManualDebtStore? _debts;
     private readonly IStaffNameLookup? _names;
 
+    /// <summary>
+    /// Every collaborator is required (owner's review, 4 Dec 2026). They used to be optional, so a registration that went
+    /// missing made the handler quietly skip the uninvoiced-session guard, drop the audit row and lose who closed the shift
+    /// - a close that looked fine and was not. A missing one now fails at construction instead.
+    /// </summary>
     public CloseShiftHandler(
         IBusinessDayRepository businessDayRepository,
         IUnitOfWork unitOfWork,
-        IAuditTrail? audit = null,
-        ICurrentUser? currentUser = null,
-        IUninvoicedSessionGuard? uninvoiced = null,
-        GHOST.Application.Debts.IManualDebtStore? debts = null,
-        IStaffNameLookup? names = null)
+        IAuditTrail audit,
+        ICurrentUser currentUser,
+        IUninvoicedSessionGuard uninvoiced,
+        GHOST.Application.Debts.IManualDebtStore debts,
+        IStaffNameLookup names)
     {
-        _uninvoiced = uninvoiced;
-        _businessDayRepository = businessDayRepository;
-        _unitOfWork = unitOfWork;
-        _audit = audit;
-        _currentUser = currentUser;
-        _debts = debts;
-        _names = names;
+        _businessDayRepository = businessDayRepository ?? throw new ArgumentNullException(nameof(businessDayRepository));
+        _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _audit = audit ?? throw new ArgumentNullException(nameof(audit));
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
+        _uninvoiced = uninvoiced ?? throw new ArgumentNullException(nameof(uninvoiced));
+        _debts = debts ?? throw new ArgumentNullException(nameof(debts));
+        _names = names ?? throw new ArgumentNullException(nameof(names));
     }
 
     public async Task<Result<ClosedShiftSnapshot>> HandleAsync(

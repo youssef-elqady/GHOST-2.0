@@ -56,6 +56,19 @@ public sealed class VenueClockTests
         Assert.Equal(DateOnly.Parse(day), VenueClock.Today(DateTimeOffset.Parse(instant)));
     }
 
+    [Theory]
+    // DayStart is where a report or the dashboard decides "today" began. The offset must be the one in force at midnight,
+    // not the one in force when the page was opened: on the two 2026 clock-change days those differ, and the old code used
+    // the current one (owner's review, 4 Dec 2026). 24 April: 00:00 local does not exist, the day begins at 01:00 (+03:00).
+    // 29 October: after the clocks went back, 00:00 local of that day was an hour earlier (+03:00).
+    [InlineData("2026-01-15T10:00:00+00:00", "2026-01-14T22:00:00+00:00")] // winter day, +02:00
+    [InlineData("2026-07-15T10:00:00+00:00", "2026-07-14T21:00:00+00:00")] // summer day, +03:00
+    [InlineData("2026-04-24T10:00:00+00:00", "2026-04-23T22:00:00+00:00")] // the day the clocks jumped forward
+    [InlineData("2026-10-29T21:30:00+00:00", "2026-10-28T21:00:00+00:00")] // after the clocks went back, 23:30 +02:00
+    [InlineData("2026-10-29T22:30:00+00:00", "2026-10-29T22:00:00+00:00")] // 30 October 00:30 local
+    public void DayStart_is_the_instant_the_venue_day_began(string instant, string expected)
+        => Assert.Equal(DateTimeOffset.Parse(expected), VenueClock.DayStart(DateTimeOffset.Parse(instant)));
+
     [Fact]
     public void A_machine_with_time_zone_data_runs_on_the_real_cairo_rules()
     {
