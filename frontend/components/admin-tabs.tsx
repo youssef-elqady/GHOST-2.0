@@ -74,12 +74,12 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
 
   if (!ready) return null
   return <div className="admin-tabbar" data-testid="admin-tabbar">
-    <div className="admin-tabbar-scroll" role="tablist" aria-label="الصفحات المفتوحة" ref={scroller}>
+    <nav className="admin-tabbar-scroll" aria-label="الصفحات المفتوحة" ref={scroller}>
       {tabs.map((t) => <span key={t.href} className={`admin-tab ${t.href === current ? 'is-active' : ''}`} data-testid="admin-tab">
-        <Link prefetch={false} href={t.href} role="tab" aria-selected={t.href === current} className="admin-tab-link">{t.label}</Link>
+        <Link prefetch={false} href={t.href} aria-current={t.href === current ? 'page' : undefined} className="admin-tab-link">{t.label}</Link>
         {tabs.length > 1 && <button type="button" className="admin-tab-close" aria-label={`إغلاق ${t.label}`} onClick={() => close(t.href)}><X size={13} /></button>}
       </span>)}
-    </div>
+    </nav>
     <div className="admin-tabbar-new">
       <button type="button" className="admin-icon-button" aria-label="فتح صفحة في تبويب جديد" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Plus size={16} /></button>
       {menu && <div className="admin-tab-menu" role="menu" aria-label="اختر صفحة">
