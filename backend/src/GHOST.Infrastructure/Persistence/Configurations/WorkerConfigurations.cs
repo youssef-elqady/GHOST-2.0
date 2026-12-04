@@ -62,6 +62,10 @@ public sealed class WorkerAttendanceConfiguration : IEntityTypeConfiguration<Wor
         builder.Property(x => x.Day).HasColumnType("date");
         builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
+        // One shift records one day per person (owner, 4 Dec 2026). The index is filtered because a correction made with no
+        // shift open leaves the row unbound, and those rows must not collide with each other.
+        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.WorkerId, x.ShiftId }).IsUnique().HasFilter("[ShiftId] IS NOT NULL").HasDatabaseName("UX_WorkerAttendance_Worker_Shift");
         builder.HasIndex(x => new { x.WorkerId, x.Day }).IsUnique().HasDatabaseName("UX_WorkerAttendance_Worker_Day");
         builder.HasIndex(x => x.Day).HasDatabaseName("IX_WorkerAttendance_Day");
     }

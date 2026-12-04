@@ -8,10 +8,16 @@ namespace GHOST.Domain.Entities;
 /// Whether a day-rate worker came on one day. Present counts that day at the rate in force that day; Absent is recorded
 /// and adds nothing, and never deducts anything (owner, 4 Dec 2026). One row per worker per day; answering again changes
 /// the answer instead of adding a second row, and the row keeps who answered last.
+/// The row belongs to the shift it was recorded in (owner, 4 Dec 2026): a shift records one day per person, so a shift open
+/// from the evening cannot count one day before the morning cutoff and a second day after it.
 /// </summary>
 public sealed class WorkerAttendance : BaseEntity
 {
     public Guid WorkerId { get; private set; }
+
+    /// <summary>The shift this answer was recorded in. Null only on a correction the admin made with no shift open.</summary>
+    public Guid? ShiftId { get; private set; }
+
     public DateOnly Day { get; private set; }
     public WorkerAttendanceStatus Status { get; private set; }
     public Guid RecordedById { get; private set; }
@@ -20,11 +26,25 @@ public sealed class WorkerAttendance : BaseEntity
     {
     }
 
-    public static WorkerAttendance Record(Guid workerId, DateOnly day, WorkerAttendanceStatus status, Guid recordedById)
+    public static WorkerAttendance Record(Guid workerId, DateOnly day, WorkerAttendanceStatus status, Guid recordedById, Guid? shiftId)
     {
-        var row = new WorkerAttendance { WorkerId = workerId, Day = day };
+        var row = new WorkerAttendance { WorkerId = workerId, Day = day, ShiftId = shiftId };
         row.Change(status, recordedById);
         return row;
+    }
+
+    /// <summary>
+    /// The admin's correction of a wrong day (owner, 4 Dec 2026). Once a shift records one day per person there is no second
+    /// row to add, so the row itself moves to the day it belongs to and keeps the shift that recorded it. Audited.
+    /// </summary>
+    public void MoveToDay(DateOnly day, Guid actorId)
+    {
+        if (actorId == Guid.Empty)
+            throw new BusinessRuleValidationException("The acting user is required.");
+        if (day == Day)
+            return;
+        Day = day;
+        MarkAsUpdated();
     }
 
     public void Change(WorkerAttendanceStatus status, Guid recordedById)

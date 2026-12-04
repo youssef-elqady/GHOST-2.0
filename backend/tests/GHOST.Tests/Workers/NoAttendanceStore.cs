@@ -18,5 +18,7 @@ public sealed class NoAttendanceStore : IAttendanceStore
         => Task.FromResult<IReadOnlyList<WorkerAttendance>>(Array.Empty<WorkerAttendance>());
     public Task<WorkerAttendance?> GetAttendanceAsync(Guid workerId, DateOnly day, CancellationToken ct = default)
         => Task.FromResult<WorkerAttendance?>(null);
+    public Task<WorkerAttendance?> GetAttendanceForShiftAsync(Guid workerId, Guid shiftId, CancellationToken ct = default)
+        => Task.FromResult<WorkerAttendance?>(null);
     public Task AddAttendanceAsync(WorkerAttendance row, CancellationToken ct = default) => Task.CompletedTask;
 }

@@ -26,6 +26,7 @@ public sealed class WorkerAttendanceController : ControllerBase
     }
 
     public sealed record AnswerRequest(string? Status, string? Day = null);
+    public sealed record MoveRequest(string? FromDay, string? ToDay, string? Reason);
 
     /// <summary>The card for the venue day: every day-rate worker with present, absent or not answered yet.</summary>
     [HttpGet("day")]
@@ -44,6 +45,19 @@ public sealed class WorkerAttendanceController : ControllerBase
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
         var result = await _handler.AnswerAsync(new AnswerAttendanceCommand(workerId, request.Status, request.Day), userId, _currentUser.IsAdmin, GhostClock.UtcNow, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>
+    /// Admin only. Moves a wrong day's answer to the day it belongs to. One shift records one day per person, so there is no
+    /// second row to add; the row moves and the move is audited (owner, 4 Dec 2026).
+    /// </summary>
+    [HttpPost("{workerId:guid}/move")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Move(Guid workerId, [FromBody] MoveRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.MoveAsync(workerId, request.FromDay, request.ToDay, request.Reason, userId, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 }
