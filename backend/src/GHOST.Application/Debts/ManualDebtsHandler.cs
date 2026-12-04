@@ -111,7 +111,17 @@ public sealed class ManualDebtsHandler
         // finds the debt it already made and returns it, the way a settlement already does.
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
         if (key is not null && await _debts.FindByKeyAsync(key, cancellationToken) is { } already)
+        {
+            // A key reused for a DIFFERENT debt is refused, not answered with the first one (backend review, 4 Dec 2026, P3).
+            // The same way a worker withdrawal does it: 100 recorded, the same key with 500 is a mistake, not a replay.
+            // The amount always has to match. The person is compared only when the caller named one explicitly: a typed name
+            // is resolved to a person after this check, so a replay of the same command must not be refused for that.
+            if (already.Amount != command.Amount
+                || (command.CustomerId is { } customer && already.CustomerId != customer)
+                || (command.WorkerId is { } worker && already.WorkerId != worker))
+                return Result<ManualDebtSnapshot>.Failure("The idempotency key is already used for a different debt. Refresh and record this debt as a new one.");
             return Result<ManualDebtSnapshot>.Success(Snapshot(already));
+        }
 
         var person = await ResolvePersonAsync(command, cancellationToken);
         if (!person.IsSuccess)

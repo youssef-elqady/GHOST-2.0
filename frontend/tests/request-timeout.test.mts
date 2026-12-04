@@ -62,3 +62,23 @@ test('request() turns a never-answering write into UnknownResultError, and a nev
     configureRequestTimeouts({ readMs: READ_TIMEOUT_MS, writeMs: WRITE_TIMEOUT_MS })
   }
 })
+
+test('a compute-only POST times out like a read: retry, never "result unknown"', async () => {
+  const realFetch = globalThis.fetch
+  const keepAlive = setInterval(() => {}, 10)
+  globalThis.fetch = ((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+  })) as typeof fetch
+  try {
+    configureRequestTimeouts({ readMs: 30, writeMs: 30 })
+    // the quote endpoint writes nothing, so it is requested as read-only even though it is a POST
+    await assert.rejects(() => request('/api/sales/quote', { method: 'POST', body: '{}' }, 'token', undefined, true),
+      (e: unknown) => e instanceof Error && e.message === READ_TIMEOUT_MESSAGE && !(e instanceof UnknownResultError))
+    // and the same POST without that flag still ends as unknown, so the flag is what changes it
+    await assert.rejects(() => request('/api/sales/checkout', { method: 'POST', body: '{}' }, 'token'), (e: unknown) => e instanceof UnknownResultError)
+  } finally {
+    clearInterval(keepAlive)
+    globalThis.fetch = realFetch
+    configureRequestTimeouts({ readMs: READ_TIMEOUT_MS, writeMs: WRITE_TIMEOUT_MS })
+  }
+})

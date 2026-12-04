@@ -50,7 +50,8 @@ export function useSessionDetailState(token: string, sessionId: string | null, r
 
 /** Live elapsed time and running cost. Ticks once per second on the client; one request per session. */
 export function LiveTimer({ token, sessionId, paused = false, compact = false, refreshKey = 0 }: { token: string; sessionId: string | null; paused?: boolean; compact?: boolean; refreshKey?: number }) {
-  const { detail, failed } = useSessionDetailState(token, sessionId, refreshKey)
+  const [retry, setRetry] = useState(0)
+  const { detail, failed } = useSessionDetailState(token, sessionId, refreshKey + retry)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (paused) return
@@ -59,7 +60,7 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false, r
   }, [paused])
   // A failed detail used to show nothing at all, so the cashier saw a session with no clock (reviewer #2, 4 Dec 2026).
   if (!detail) return failed && sessionId
-    ? <small dir="rtl" role="status" data-testid="live-timer-retry">تعذر قراءة وقت الجلسة الآن. حدّث الصفحة أو اضغط إعادة المحاولة.</small>
+    ? <small dir="rtl" role="status" data-testid="live-timer-retry">تعذر قراءة وقت الجلسة الآن. <button type="button" className="link-button" onClick={() => setRetry((n) => n + 1)}>إعادة المحاولة</button></small>
     : null
   const { seconds, cost } = computeUsage(detail, now)
   const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null

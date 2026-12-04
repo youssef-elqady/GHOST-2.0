@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, loadCheckoutKey, saveCheckoutKey, CHECKOUT_KEY_STORAGE } from '../lib/checkout-key.ts'
+import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, loadCheckoutKey, saveCheckoutKey, CHECKOUT_KEY_STORAGE, CHECKOUT_KEY_TTL_MS } from '../lib/checkout-key.ts'
 
 // Reviewer #2, 4 Dec 2026: a reload after a lost response must not bill twice. The key survives in sessionStorage bound to
 // what is being sold, so the retry carries the key the server already saw.
@@ -52,4 +52,14 @@ test('broken storage never loses the sale: a key is still made and used', () => 
   assert.equal(loadCheckoutKey(broken, 'fp'), null)
   saveCheckoutKey(broken, 'fp', 'key-1') // must not throw
   clearCheckoutKey(broken) // must not throw
+})
+
+test('a key older than the TTL is not reused: the same cart later is a new sale', () => {
+  const storage = memoryStorage()
+  const fingerprint = cartFingerprint(sale)
+  saveCheckoutKey(storage, fingerprint, 'old-key')
+  const stored = JSON.parse(storage.getItem(CHECKOUT_KEY_STORAGE)!) as { at: number }
+  assert.equal(loadCheckoutKey(storage, fingerprint, stored.at + 1000), 'old-key') // within the window: still the same attempt
+  assert.equal(loadCheckoutKey(storage, fingerprint, stored.at + CHECKOUT_KEY_TTL_MS + 1), null) // abandoned: a new sale
+  assert.equal(checkoutKeyFor(storage, fingerprint, () => 'new-key', stored.at + CHECKOUT_KEY_TTL_MS + 1), 'new-key')
 })

@@ -92,13 +92,21 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
   return refreshing
 }
 
+/**
+ * Signing out must not hang (reviewer #2, 4 Dec 2026): the call gets a deadline and the local session is cleared whether the
+ * server answered, refused or never replied. A hung logout used to leave the admin apparently signed in with no feedback.
+ */
 export async function logoutRequest() {
-  try { await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'X-GHOST-Request': '1', ...portalHeader() } }) } catch { /* offline: local session is cleared anyway */ }
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(5_000) : undefined
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'X-GHOST-Request': '1', ...portalHeader() }, ...(signal ? { signal } : {}) })
+  } catch { /* offline or out of time: the local session is cleared anyway */ }
+  finally { currentToken = null }
 }
 
-async function send(path: string, init: RequestInit | undefined, token?: string): Promise<Response> {
+async function send(path: string, init: RequestInit | undefined, token?: string, readOnly = false): Promise<Response> {
   // Every call gets a deadline (reviewer #2, 4 Dec 2026): a screen must never wait forever for an answer.
-  const deadline = timeoutFor(init)
+  const deadline = timeoutFor(init, readOnly)
   const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(deadline) : undefined
   try {
     return await fetch(`${API_BASE_URL}${path}`, {
@@ -110,13 +118,13 @@ async function send(path: string, init: RequestInit | undefined, token?: string)
     })
   } catch (reason) {
     // Out of time: a read says nothing changed, a write says the result is unknown and must not be sent again blind.
-    if (isDeadlineError(reason)) throw timeoutError(init)
+    if (isDeadlineError(reason)) throw timeoutError(init, readOnly)
     throw new Error('تعذر الاتصال بالنظام. تأكد أن النظام يعمل ثم حاول مرة أخرى.')
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit, token?: string, onHeaders?: (h: Headers) => void): Promise<T> {
-  let response = await send(path, init, token ? (currentToken ?? token) : undefined)
+export async function request<T>(path: string, init?: RequestInit, token?: string, onHeaders?: (h: Headers) => void, readOnly = false): Promise<T> {
+  let response = await send(path, init, token ? (currentToken ?? token) : undefined, readOnly)
   if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) {
     const next = await refreshAccessToken()
     if (!next) {
@@ -126,7 +134,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     if (next) {
       currentToken = next.accessToken
       onTokenRefreshed?.(next)
-      response = await send(path, init, next.accessToken)
+      response = await send(path, init, next.accessToken, readOnly)
     }
   }
   if (!response.ok) {
@@ -150,7 +158,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
   return response.json() as Promise<T>
 }
 /** Thin shared wrapper for area API modules (lib/api-<area>.ts) so token refresh and error copy stay in one place. */
-export function apiRequest<T>(path: string, init?: RequestInit, token?: string) { return request<T>(path, init, token) }
+export function apiRequest<T>(path: string, init?: RequestInit, token?: string, readOnly = false) { return request<T>(path, init, token, undefined, readOnly) }
 export function login(username: string, password: string) { return request<AuthResponse | PasswordChangeRequired>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }) }
 export function changePassword(token: string, currentPassword: string, newPassword: string) { return request<AuthResponse>('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }, token) }
 export function getDiscountPolicy(token: string): Promise<{ staffDiscountAllowed: boolean; maxProductPercent: number; maxGamingPercent: number }> { return request('/api/sales/discount-policy', undefined, token) }
@@ -226,7 +234,8 @@ export function listSessionCancellations(token: string, query: { from?: string; 
   return request<ApiSessionCancellation[]>(`/api/reports/session-cancellations${qs ? `?${qs}` : ''}`, undefined, token)
 }
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */
-export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token) }
+/** A quote writes nothing: it is a POST only because of its body, so a timeout is a plain retry (reviewer #2, 4 Dec 2026). */
+export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token, undefined, true) }
 export function checkout(token: string, input: CheckoutInput) { return request<ApiSale>('/api/sales/checkout', { method: 'POST', body: JSON.stringify(input) }, token) }
 export type ApiInvoicePrint = { sale: ApiSale; isCopy: boolean; label: string; gaming?: ApiSaleGaming | null }
 /** Registers the print on the server (audited, first print is the original, later ones are copies). Staff can print only their own invoices. */

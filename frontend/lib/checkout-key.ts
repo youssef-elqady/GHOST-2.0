@@ -9,6 +9,12 @@
 export type KeyStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
 
 export const CHECKOUT_KEY_STORAGE = 'ghost-pos-checkout-key'
+/**
+ * A stored key is only good for a short while (reviewer #2, 4 Dec 2026). After an abandoned attempt whose result nobody
+ * resolved, replaying that key for a later identical cart would make the server answer with the FIRST invoice and the new
+ * sale would be silently lost. Five minutes is long enough for a reload and short enough to be clearly a new sale.
+ */
+export const CHECKOUT_KEY_TTL_MS = 5 * 60_000
 
 export type SaleShape = {
   items: { productId: string; quantity: number }[]
@@ -26,21 +32,23 @@ export function cartFingerprint(sale: SaleShape): string {
 }
 
 /** The key a previous mount already used for this exact sale, or null. */
-export function loadCheckoutKey(storage: KeyStorage | null, fingerprint: string): string | null {
+export function loadCheckoutKey(storage: KeyStorage | null, fingerprint: string, now: number = Date.now()): string | null {
   if (!storage) return null
   try {
     const raw = storage.getItem(CHECKOUT_KEY_STORAGE)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as { fingerprint?: string; key?: string }
-    return parsed.fingerprint === fingerprint && parsed.key ? parsed.key : null
+    const parsed = JSON.parse(raw) as { fingerprint?: string; key?: string; at?: number }
+    if (parsed.fingerprint !== fingerprint || !parsed.key) return null
+    if (typeof parsed.at !== 'number' || now - parsed.at > CHECKOUT_KEY_TTL_MS) return null
+    return parsed.key
   } catch {
     return null
   }
 }
 
-export function saveCheckoutKey(storage: KeyStorage | null, fingerprint: string, key: string): void {
+export function saveCheckoutKey(storage: KeyStorage | null, fingerprint: string, key: string, now: number = Date.now()): void {
   if (!storage) return
-  try { storage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify({ fingerprint, key })) } catch { /* storage full or blocked: the key still lives in memory for this mount */ }
+  try { storage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify({ fingerprint, key, at: now })) } catch { /* storage full or blocked: the key still lives in memory for this mount */ }
 }
 
 export function clearCheckoutKey(storage: KeyStorage | null): void {
@@ -52,10 +60,10 @@ export function clearCheckoutKey(storage: KeyStorage | null): void {
  * The key to bill this sale with: the one an earlier mount used for the same sale, else a fresh one which is kept for the
  * next mount. A reload therefore retries with the key the server already saw.
  */
-export function checkoutKeyFor(storage: KeyStorage | null, fingerprint: string, create: () => string): string {
-  const existing = loadCheckoutKey(storage, fingerprint)
+export function checkoutKeyFor(storage: KeyStorage | null, fingerprint: string, create: () => string, now: number = Date.now()): string {
+  const existing = loadCheckoutKey(storage, fingerprint, now)
   if (existing) return existing
   const key = create()
-  saveCheckoutKey(storage, fingerprint, key)
+  saveCheckoutKey(storage, fingerprint, key, now)
   return key
 }

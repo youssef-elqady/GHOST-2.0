@@ -25,8 +25,11 @@ export function isWrite(init?: { method?: string }): boolean {
   return method !== 'GET' && method !== 'HEAD'
 }
 
-export function timeoutFor(init?: { method?: string }): number {
-  return isWrite(init) ? writeMs : readMs
+/**
+ * A compute-only POST writes nothing (a quote), so a timeout must end like a read: retry it. Callers say so explicitly.
+ */
+export function timeoutFor(init?: { method?: string }, readOnly = false): number {
+  return !readOnly && isWrite(init) ? writeMs : readMs
 }
 
 export const READ_TIMEOUT_MESSAGE = 'لم يرد النظام في الوقت المحدد. لم يتغيّر شيء، ويمكنك المحاولة مرة أخرى.'
@@ -43,8 +46,8 @@ export class UnknownResultError extends Error {
 }
 
 /** The ending a timed-out call gets, by kind. */
-export function timeoutError(init?: { method?: string }): Error {
-  return isWrite(init) ? new UnknownResultError() : new Error(READ_TIMEOUT_MESSAGE)
+export function timeoutError(init?: { method?: string }, readOnly = false): Error {
+  return !readOnly && isWrite(init) ? new UnknownResultError() : new Error(READ_TIMEOUT_MESSAGE)
 }
 
 /** A fetch that hit its deadline (or was aborted) rather than failing to connect. */
