@@ -121,7 +121,7 @@ export function AdminCollections({ token, digits, timezone }: Props) {
           <td className="admin-mono">{m(p.stockPurchases)}</td>
           <td className="admin-mono">{m(p.refunds)}</td>
           <td className="admin-mono"><strong>{m(p.net)}</strong></td>
-          <td className="admin-mono" data-testid={`delta-${p.key}`}>{p.deltaVsPrevious === null ? '—' : <span style={{ color: p.deltaVsPrevious >= 0 ? 'var(--admin-green)' : '#b44b4b' }}>{p.deltaVsPrevious >= 0 ? '+' : '−'}{m(Math.abs(p.deltaVsPrevious))}</span>}</td>
+          <td className="admin-mono" data-testid={`delta-${p.key}`}>{p.deltaVsPrevious === null ? '—' : <span style={{ color: p.deltaVsPrevious >= 0 ? 'var(--admin-green)' : 'var(--red-text, #b44b4b)' }}>{p.deltaVsPrevious >= 0 ? '+' : '−'}{m(Math.abs(p.deltaVsPrevious))}</span>}</td>
         </tr>)}</tbody>
       </table></div>}
       <p className="subheading">الشيفت بيتحسب في الفترة اللي اتفتح فيها بتوقيت المحل. الأرقام نقدية فعلية من دفتر الشيفتات: الديون مش دخل غير لما تتسدد.</p>

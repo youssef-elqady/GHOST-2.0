@@ -83,7 +83,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
-        <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b style={{ color: r.ok ? 'var(--emerald, #1f7a5a)' : '#b42318' }}>{r.label}</b> : '—' })()}</td>
+        <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b style={{ color: r.ok ? 'var(--emerald, #1f7a5a)' : 'var(--red-text, #b42318)' }}>{r.label}</b> : '—' })()}</td>
         <td><Link prefetch={false} href={`/admin/shifts/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}

@@ -430,11 +430,11 @@ body.receipt-printing .print-only.invoice-sheet{position:absolute;top:0;inset-in
   .invoice-block{margin:0 0 8px;padding:6px 0;border-top:1px dashed #000}
   .invoice-block h3{margin:0 0 4px;font-size:12px;color:#000}
   .invoice-seg{margin-bottom:4px;padding-bottom:2px}
-  .invoice-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0;break-inside:avoid;page-break-inside:avoid}
-  .invoice-row span{color:#000}
-  .invoice-row b{font-weight:600}
-  .invoice-row.strong{margin-top:3px;padding-top:3px;border-top:1px solid #000}
-  .invoice-row.strong b,.invoice-row.strong span{color:#000;font-weight:700}
+  .invoice-sheet .invoice-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0;break-inside:avoid;page-break-inside:avoid}
+  .invoice-sheet .invoice-row span{color:#000}
+  .invoice-sheet .invoice-row b{font-weight:600}
+  .invoice-sheet .invoice-row.strong{margin-top:3px;padding-top:3px;border-top:1px solid #000}
+  .invoice-sheet .invoice-row.strong b,.invoice-sheet .invoice-row.strong span{color:#000;font-weight:700}
   .invoice-table{width:100%;border-collapse:collapse;font-size:inherit;margin-bottom:2px}
   .invoice-table th{border:0;border-bottom:1px solid #000;padding:3px 2px;text-align:right;font-size:11px;color:#000;font-weight:600}
   .invoice-table td{border:0;border-bottom:1px solid #000;padding:4px 2px;text-align:right}
@@ -1326,3 +1326,88 @@ a.ui-button { text-decoration: none; }
 .opening-splash__dua-rest{margin-top:clamp(4px,1.2vh,12px);color:#e8e6df;font-size:clamp(21px,5vh,42px);line-height:1.8}
 .opening-splash__brand{color:#d4af37;font-size:clamp(16px,3.5vh,30px);letter-spacing:1.5px;font-weight:500}
 .opening-splash__ayah-end{color:#d4af37;font-size:.55em;vertical-align:.12em}
+
+/* ===== Dark theme: gold inside black (owner, 4 Dec 2026) =====
+   Colour only. Light theme untouched. Loaded last so it wins over the earlier dark rules and the shared brand palette. */
+html.dark{
+  --background:#080604;--foreground:#f6efe0;--card:#14100a;--card-foreground:#f6efe0;--surface-raised:#1d170d;
+  --line:#3d3120;--muted:#cdbf9f;--red-text:#ff8a85;--shadow:0 12px 32px rgba(0,0,0,.5);
+  --gold:#dcb764;--gold-soft:#2d2412;--focus-ring:#f4cf80;
+  --sidebar:#050403;--sidebar-text:#f6efe0;--sidebar-muted:#b8ab8c;
+  --green:#58d98c;--green-soft:#0f2718;--amber:#f5a742;--amber-soft:#38250c;--red:#ff7b7b;--red-soft:#3b1717;
+  --blue:#8bb8f2;--blue-soft:#14202f;--violet:#c6aef2;--violet-soft:#261d36;
+  --chart-gaming:#8bb8f2;--chart-products:#58d98c;--chart-total:#e6c06a;--chart-expenses:#ff7b7b;--chart-duration:#c6aef2;
+  --brand-navy:#050403;--brand-navy-2:#17120a;--brand-green:#b9792f;--brand-green-hover:#cc8a3c;--brand-green-soft:#2d2412;
+  --brand-gold:#e3bf6e;--brand-bg:#080604;--brand-line:#3d3120;--brand-text:#f6efe0;--brand-muted:#c0b393;
+  --dark-glow:radial-gradient(900px 560px at 88% -6%,rgba(220,183,100,.17),transparent 70%),radial-gradient(760px 520px at -4% 108%,rgba(176,126,44,.12),transparent 70%),radial-gradient(600px 400px at 40% 50%,rgba(220,183,100,.04),transparent 70%);
+  --dark-card:linear-gradient(150deg,#1b150c 0%,#120e08 100%);
+}
+html.dark.admin-theme-dark .admin-v2{
+  --admin-bg:#080604;--admin-surface:#14100a;--admin-text:#f6efe0;--admin-muted:#cdbf9f;--admin-line:#3d3120;
+  --admin-green:#e0bb6a;--admin-green-soft:#2d2412;--admin-gold:#e3bf6e;--admin-navy:#050403;
+  --background:#080604;--foreground:#f6efe0;--card:#14100a;--card-foreground:#f6efe0;--muted:#cdbf9f;--line:#3d3120;--focus-ring:#f4cf80;
+}
+html.dark body,html.dark .app-shell,html.dark .admin-v2,html.dark .admin-main-column{background-color:var(--background);background-image:var(--dark-glow);background-attachment:fixed}
+html.dark .admin-v2 .admin-main-column,html.dark .admin-v2 .admin-main{background-color:transparent}
+/* surfaces */
+html.dark :is(.panel,.device-card,.product-card,.admin-table-card,.admin-table-scroll,.admin-page-content form,.admin-page-content dl>div){background:var(--dark-card);border-color:var(--line);box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(220,183,100,.09)}
+html.dark :is(.device-card,.product-card):not(:disabled):hover{border-color:#8a6c2e;box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 1px rgba(220,183,100,.25),0 0 24px rgba(220,183,100,.12)}
+/* tables */
+html.dark :where(.content-area) :where(th),html.dark .admin-data-table th{background:#17120a;color:#d2c4a3}
+html.dark :where(.content-area) :where(td),html.dark .admin-data-table td{border-top-color:#2e2417}
+html.dark .admin-data-table tbody tr:nth-child(even) td,html.dark :where(.content-area) tbody tr:nth-child(even) td{background:rgba(220,183,100,.035)}
+html.dark .admin-page-content .admin-data-table tbody tr:hover,html.dark .admin-data-table tbody tr:hover td,html.dark :where(.content-area) tbody tr:hover td{background:rgba(220,183,100,.11)}
+/* buttons */
+html.dark :is(.primary-button,.add-product-button),html.dark :where(.content-area) :where(form button,button[type=submit]),html.dark .admin-login-submit{background:linear-gradient(180deg,#e0bb6a,#c49a45)!important;color:#1a1204!important}
+html.dark :is(.primary-button,.add-product-button):hover,html.dark :where(.content-area) :where(form button):hover,html.dark .admin-login-submit:hover{background:linear-gradient(180deg,#efcb7d,#d3a850)!important}
+html.dark .secondary-button{background:var(--gold-soft);color:#e8c675;border:1px solid #5a4623}
+html.dark .nav-item.active svg{color:#efc873}
+html.dark .nav-item.active{box-shadow:inset -3px 0 #dcb764}
+html.dark :focus-visible{outline-color:#f4cf80}
+/* inputs */
+html.dark :is(input,select,textarea){background-color:#0d0a06;border-color:#4a3b22;color:var(--foreground)}
+html.dark :is(input,textarea)::placeholder{color:#a89a7a}
+html.dark :is(input,select,textarea):disabled{color:#a89a7a}
+/* admin sidebar and login */
+html.dark .admin-sidebar,html.dark .admin-v2 .admin-sidebar,html.dark .admin-login-aside{background:linear-gradient(180deg,#0b0805,#050403)!important;border-left-color:#3d3120;color:#f6efe0}
+html.dark .admin-v2 .admin-brand,html.dark .admin-v2 .admin-sidebar-bottom{border-color:#3d3120}
+html.dark .admin-v2 .admin-brand-mark,html.dark .admin-login-brand-mark{background:#2d2412;color:#ecc979;border-color:#7a5f2a}
+html.dark .admin-v2 .admin-brand small,html.dark .admin-v2 .admin-branch small,html.dark .admin-v2 .admin-branch-tag,html.dark .admin-v2 .admin-account small{color:#c4b797}
+html.dark .admin-v2 .admin-branch{border-color:#4a3b22;background:#17120a;color:#f6efe0}
+html.dark .admin-v2 .admin-nav-caption,html.dark .admin-nav-group-head{color:#bfb292}
+html.dark .admin-v2 .admin-nav-link,html.dark .admin-v2 .admin-logout{color:#d9ccac}
+html.dark .admin-v2 .admin-nav-link:hover{background:#221a0e;color:#fff}
+html.dark .admin-v2 .admin-nav-link.is-active{background:#2d2412;color:#f1cf82}
+html.dark .admin-v2 .admin-logout:hover{color:#ffb4a0}
+html.dark .admin-source{color:#bfb292}
+html.dark .admin-login-page{background:var(--background);background-image:var(--dark-glow);color:#f6efe0}
+html.dark .admin-login-form-side{background:transparent}
+html.dark .admin-login-card{background:var(--dark-card);border:1px solid #3d3120;color:#f6efe0;box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(220,183,100,.1)}
+html.dark .admin-login-card :is(h1,h2,label){color:#f6efe0}
+html.dark .admin-login-card p,html.dark .admin-login-card button:not([type=submit]),html.dark .admin-login-credit{color:#c0b393}
+html.dark .admin-login-card input{background:#0d0a06;border-color:#4a3b22;color:#f6efe0}
+html.dark .admin-login-card input::placeholder{color:#a89a7a}
+html.dark ::selection{background:#6e5420;color:#fff;-webkit-text-fill-color:#fff}
+html.dark input::selection,html.dark textarea::selection{background:#6e5420;color:#fff;-webkit-text-fill-color:#fff}
+html.dark .ghost-backdrop{color:#dcb764}
+html.dark .ghost-glow--a{background:#c99a3e}html.dark .ghost-glow--b{background:#7a5516}
+
+/* Dark: fixes found by the measured contrast audit (text on gold fills, bare buttons, hard-coded greys) */
+:where(html.dark) button{color:inherit}
+html.dark :is(.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.refusal-actions a,.avatar){background:linear-gradient(180deg,#e0bb6a,#c49a45);border-color:#c49a45;color:#1a1204}
+html.dark .admin-v2 .admin-primary-button *{color:inherit}
+html.dark .admin-v2 .admin-primary-button:hover{background:linear-gradient(180deg,#efcb7d,#d3a850)}
+html.dark .avatar{background:#c9a04a}
+html.dark :is(.section-tabs button.is-active,.pos-tile.is-active,.admin-v2 button.is-active){background:#dcb764;border-color:#dcb764;color:#1a1204}
+html.dark :is(.section-tabs button.is-active small,.pos-tile.is-active .pos-tile-count,.pos-tile.is-active *){color:#3a2a08}
+html.dark .pos-tile-count{color:#cdbf9f}
+html.dark .pos-tile:disabled,html.dark .ui-button:disabled,html.dark .admin-v2 :is(.admin-primary-button,.admin-secondary-button):disabled{opacity:.7}
+html.dark [class*="_tabs"] button{color:#d6c9aa}
+html.dark [class*="tabActive"]{color:#f1cf82}
+html.dark .nav-label{color:#bfb292}
+html.dark :is(.sidebar-credit,.admin-sidebar-credit){opacity:.78}
+html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#d6c9aa}
+html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#efe4c8}
+/* Disabled controls stay readable: no fading into the background, a flat muted look instead */
+html.dark :is(button,.pos-tile,.pos-card,.session-item-btn):disabled{opacity:.78}
+html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.admin-login-submit,:where(.content-area) form button):disabled{opacity:1;background:#3a2f18!important;border-color:#5a4623;color:#d6c9aa!important}

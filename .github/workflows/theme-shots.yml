@@ -1,0 +1,105 @@
+name: Theme screenshots (before / after)
+
+# Throwaway DB, real API, headless Chromium. Runs a few data-making specs first so the screens are not empty, then the theme shots.
+# variant=before restores the stylesheet from wip/v2-features, variant=after keeps this branch's stylesheet.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/dark-gold-v2]
+    paths: ["frontend/**", "e2e/tests/zzzzz-theme-shots.spec.ts", ".github/workflows/theme-shots.yml"]
+
+permissions:
+  contents: read
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  shots:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, after]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Before variant uses the old stylesheet
+        if: ${{ matrix.variant == 'before' }}
+        run: git checkout 3a21448 -- frontend/app/globals.css frontend/components
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a temporary SQL Server container (loopback only)
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          E2E_PW="Zz9#$(openssl rand -hex 12)Qq"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$E2E_PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+          for i in $(seq 1 60); do
+            docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
+            sleep 2
+          done
+          DB="GHOST_E2E_${GITHUB_RUN_ID}"
+          echo "E2E_DB=$DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
+      - name: Build and migrate with dotnet ef database update
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          dotnet build backend/GHOST.slnx --configuration Release
+          CS="Server=127.0.0.1,1433;Database=$E2E_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          echo "GHOST_CS=$CS" >> "$GITHUB_ENV"
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
+      - name: Seed the CI-only test users
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+      - name: Start the API
+        run: |
+          set -euo pipefail
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153
+          nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5153/api/auth/refresh -X POST && break; sleep 1; done
+      - name: Build and start the frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          pnpm install --no-frozen-lockfile
+          NEXT_PUBLIC_GHOST_API_BASE_URL=http://localhost:5153 pnpm build
+          nohup pnpm exec next start -p 3000 > ../web.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:3000/ && break; sleep 1; done
+      - name: Data-making specs, then theme shots
+        working-directory: e2e
+        continue-on-error: true
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          npx playwright test sale.spec.ts zz13-debt.spec.ts zz-expenses.spec.ts zz9-staff-money-flows.spec.ts zzzzz-theme-shots.spec.ts
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-${{ matrix.variant }}
+          path: |
+            e2e/test-results/theme-*

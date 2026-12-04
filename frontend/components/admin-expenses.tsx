@@ -40,7 +40,7 @@ const currentMonth = () => { const d = new Date(); return `${d.getFullYear()}-${
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
   return <div className="admin-stat-card ui-card">
     <p>{label}</p>
-    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : '#b44b4b' } : undefined}>{value}</strong>
+    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : 'var(--red-text, #b44b4b)' } : undefined}>{value}</strong>
     {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
   </div>
 }
@@ -207,7 +207,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
               {d?.page.items.map((row) => <tr key={row.id}>
                 <td>{formatDay(row.paidAt, timezone, digits)}</td>
                 <td><strong>{row.category}</strong></td>
-                <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
+                <td className="admin-mono" style={row.amount < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.amount)}</td>
                 <td>{row.source === 'Drawer' ? 'من الدرج' : row.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
                 <td>{row.staffName ?? '—'}</td>
                 <td>{row.note ?? '—'}</td>
@@ -259,7 +259,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
                 <td className="admin-mono">{m(s.monthlyAmount)}</td>
                 <td className="admin-mono">{m(s.paid)}</td>
                 <td className="admin-mono">{m(s.advances)}</td>
-                <td className="admin-mono" style={s.remaining > 0 ? { color: '#b44b4b' } : undefined}>{m(s.remaining)}</td>
+                <td className="admin-mono" style={s.remaining > 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(s.remaining)}</td>
               </tr>)}
             </tbody>
           </table>
@@ -296,8 +296,8 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
                 <td>{row.productName}</td>
                 <td className="admin-mono">{n(row.quantity)}</td>
                 <td className="admin-mono">{m(row.unitPrice)}</td>
-                <td className="admin-mono" style={row.amount < 0 ? { color: '#b44b4b' } : undefined}>{m(row.amount)}</td>
-                <td className="admin-mono" style={row.cost < 0 ? { color: '#b44b4b' } : undefined}>{m(row.cost)}</td>
+                <td className="admin-mono" style={row.amount < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.amount)}</td>
+                <td className="admin-mono" style={row.cost < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.cost)}</td>
                 <td>{row.isReversal ? 'عكس' : <button type="button" onClick={async () => { const done = await run(() => reverseConsumption(token, row.id, 'عكس من الإدارة'), 'تم عكس الاستهلاك.'); if (done) setReload((x) => x + 1) }}>عكس</button>}</td>
               </tr>)}
             </tbody>

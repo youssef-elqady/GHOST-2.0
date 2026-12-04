@@ -28,7 +28,7 @@ const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
   return <div className="admin-stat-card ui-card">
     <p>{label}</p>
-    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : '#b44b4b' } : undefined}>{value}</strong>
+    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : 'var(--red-text, #b44b4b)' } : undefined}>{value}</strong>
     {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
   </div>
 }

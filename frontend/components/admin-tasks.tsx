@@ -102,7 +102,7 @@ export function AdminTasks({ token, timezone }: Props) {
                 return <tr key={t.id}>
                   <td><strong>{t.title}</strong>{t.details && <><br /><small>{t.details}</small></>}</td>
                   <td>{t.assignedToName}</td>
-                  <td style={due?.late ? { color: '#b44b4b' } : undefined}>{due ? due.text : t.dueDate ? formatDay(dayInstant(t.dueDate.slice(0, 10)), VENUE_TZ) : '—'}</td>
+                  <td style={due?.late ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{due ? due.text : t.dueDate ? formatDay(dayInstant(t.dueDate.slice(0, 10)), VENUE_TZ) : '—'}</td>
                   <td data-testid="task-status">{TASK_STATUS_AR[t.status]}</td>
                   {showNote && <td>{t.doneNote ?? '—'}</td>}
                   <td>{t.status === 'Open' && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => cancel(t.id, t.title)}>إلغاء</button>}</td>
