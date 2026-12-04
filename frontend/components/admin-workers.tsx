@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField, MonthField } from '@/components/date-field'
-import { formatDayTime } from '@/lib/dates'
+import { formatClock, formatDayTime } from '@/lib/dates'
 import { openShiftNote } from '@/lib/work-hours'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
@@ -113,7 +113,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{w.dayRate == null ? 'غير محددة' : m(w.dayRate)}</dd></div>
         {w.dayRate != null && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
         <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
-        {w.hasOpenShift && <div><dt>الشيفت</dt><dd data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatDayTime(iso, timezone, digits))}</dd></div>}
+        {w.hasOpenShift && <div><dt>الشيفت</dt><dd data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</dd></div>}
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
