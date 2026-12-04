@@ -16,5 +16,5 @@ Check 'API is NOT reachable from the LAN IP' {
   $port = ([uri]$ApiUrl).Port
   -not (Test-NetConnection -ComputerName $ip -Port $port -InformationLevel Quiet -WarningAction SilentlyContinue)
 }
-Check 'Latest log file written in last 5 minutes' { (Get-ChildItem 'C:\GHOST\logs\ghost-api-*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime -gt (Get-Date).AddMinutes(-5) }
+Check 'Latest log file written in last 5 minutes' { (Get-ChildItem -LiteralPath 'C:\GHOST\logs' -Filter 'ghost-api-*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime -gt (Get-Date).AddMinutes(-5) }
 if ($bad -gt 0) { Write-Host "$bad check(s) failed. Do NOT go live."; exit 1 } else { Write-Host 'All checks passed.' }

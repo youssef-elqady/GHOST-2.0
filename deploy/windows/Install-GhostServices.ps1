@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this script as Administrator.' }
 foreach ($u in @($ApiUrl, $FrontendUrl)) { $h = ([uri]$u).Host; if ($h -notin 'localhost','127.0.0.1','[::1]') { throw "$u is not a loopback address. GHOST is local-only." } }
 if (-not (Get-Service -Name $SqlServiceName -ErrorAction SilentlyContinue)) { throw "SQL Server service '$SqlServiceName' was not found. Check the name with: Get-Service *SQL*" }
-$repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$repo = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')
 
 $conn = Read-Host 'Connection string for the LIVE database (input is hidden)' -AsSecureString
 $connPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($conn))
@@ -50,8 +50,8 @@ try {
   pnpm build
   if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
 } finally { Pop-Location }
-if (Test-Path "$InstallDir\frontend") { Remove-Item "$InstallDir\frontend" -Recurse -Force }
-Copy-Item "$repo\frontend" "$InstallDir\frontend" -Recurse -Exclude '.git'
+if (Test-Path -LiteralPath "$InstallDir\frontend") { [IO.Directory]::Delete("$InstallDir\frontend", $true) }
+Copy-Item -LiteralPath "$repo\frontend" -Destination "$InstallDir\frontend" -Recurse -Exclude '.git'
 
 Write-Host '3/5 Creating the GHOST API service...'
 $svc = 'GHOST API'

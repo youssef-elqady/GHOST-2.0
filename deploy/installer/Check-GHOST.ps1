@@ -53,11 +53,11 @@ try {
     Line 'Cairo time zone' $good ("{0}, offset now {1}" -f $tz.Id, $now.Offset)
 } catch { Line 'Cairo time zone' $false 'no time-zone data for Cairo on this PC: update Windows' }
 $desktopExe = 'C:\GHOST\app\desktop\GHOST.exe'
-$hasDesktop = Test-Path $desktopExe
+$hasDesktop = Test-Path -LiteralPath $desktopExe
 Line 'Desktop app' $hasDesktop $(if ($hasDesktop) { 'GHOST.exe' } else { 'not installed (browser version)' })
 $desktopDir = [Environment]::GetFolderPath('CommonDesktopDirectory')
-$staffLnk = Test-Path (Join-Path $desktopDir 'GHOST Staff.lnk')
-$adminLnk = Test-Path (Join-Path $desktopDir 'GHOST Admin.lnk')
+$staffLnk = Test-Path -LiteralPath (Join-Path $desktopDir 'GHOST Staff.lnk')
+$adminLnk = Test-Path -LiteralPath (Join-Path $desktopDir 'GHOST Admin.lnk')
 Line 'Role shortcuts (Staff, Admin)' ($hasDesktop -eq $false -or ($staffLnk -and $adminLnk)) ("Staff=" + $staffLnk + " Admin=" + $adminLnk)
 $listen = Get-NetTCPConnection -State Listen -LocalPort 5153,3000 -ErrorAction SilentlyContinue
 $wide = $listen | Where-Object { $_.LocalAddress -notin '127.0.0.1','::1' }

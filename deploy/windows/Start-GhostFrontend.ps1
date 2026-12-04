@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string]$FrontendDir, [string]$ApiUrl = 'http://loca
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $log = Join-Path $LogDir ("frontend-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))
-function Log($m) { Add-Content -Path $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
+function Log($m) { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
 $deadline = (Get-Date).AddMinutes(15)
 while ((Get-Date) -lt $deadline) {
   try { $r = Invoke-RestMethod -Uri "$ApiUrl/health/ready" -TimeoutSec 5; if ($r.status -eq 'Ready') { Log 'API ready'; break } }
@@ -13,7 +13,7 @@ while ((Get-Date) -lt $deadline) {
 }
 if ((Get-Date) -ge $deadline) { Log 'API never became ready. Frontend not started.'; exit 1 }
 $env:NEXT_TELEMETRY_DISABLED = '1'
-Set-Location $FrontendDir
+Set-Location -LiteralPath $FrontendDir
 Log "Starting frontend on 127.0.0.1:$Port"
 & pnpm exec next start -H 127.0.0.1 -p $Port *>> $log
 exit $LASTEXITCODE

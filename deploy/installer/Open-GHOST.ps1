@@ -12,4 +12,4 @@ for ($i = 0; $i -lt 60; $i++) {
 if (-not $ready) { [System.Windows.Forms.MessageBox]::Show('GHOST is not ready yet. Wait one minute and click the icon again. If it still fails, call your technician.','GHOST') | Out-Null; exit 1 }
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
-if (Test-Path $edge) { Start-Process $edge $url } elseif (Test-Path $chrome) { Start-Process $chrome $url } else { [System.Windows.Forms.MessageBox]::Show('Install Edge or Chrome to use GHOST.','GHOST') | Out-Null }
+if (Test-Path -LiteralPath $edge) { Start-Process $edge $url } elseif (Test-Path -LiteralPath $chrome) { Start-Process $chrome $url } else { [System.Windows.Forms.MessageBox]::Show('Install Edge or Chrome to use GHOST.','GHOST') | Out-Null }

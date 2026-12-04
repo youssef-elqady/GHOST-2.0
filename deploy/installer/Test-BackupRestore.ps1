@@ -64,10 +64,10 @@ if (-not $Server) {
 Say "SQL Server: $Server, live database: $DatabaseName, scratch database: $ScratchDatabase"
 
 if (-not $BackupFile) {
-  $BackupFile = Get-ChildItem -Path $BackupDir -Filter '*.bak' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+  $BackupFile = Get-ChildItem -LiteralPath $BackupDir -Filter '*.bak' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
-if (-not $BackupFile -or -not (Test-Path $BackupFile)) { Say "No backup file found in $BackupDir. Nothing to test." $false; exit 1 }
-Say "Backup file: $BackupFile ($([math]::Round((Get-Item $BackupFile).Length / 1MB, 1)) MB, written $((Get-Item $BackupFile).LastWriteTime))"
+if (-not $BackupFile -or -not (Test-Path -LiteralPath $BackupFile)) { Say "No backup file found in $BackupDir. Nothing to test." $false; exit 1 }
+Say "Backup file: $BackupFile ($([math]::Round((Get-Item -LiteralPath $BackupFile).Length / 1MB, 1)) MB, written $((Get-Item -LiteralPath $BackupFile).LastWriteTime))"
 
 # Read the file list inside the backup so the restore can put the files somewhere harmless.
 $cn = New-Object System.Data.SqlClient.SqlConnection "Server=$Server;Database=master;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=30"

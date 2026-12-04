@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $log = Join-Path $LogDir ("watchdog-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))
-function Log($m) { Add-Content -Path $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
+function Log($m) { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
 
 function Test-Ready {
   try { $r = Invoke-RestMethod -Uri "$ApiUrl/health/ready" -TimeoutSec 5; return ($r.status -eq 'Ready') } catch { return $false }
@@ -46,7 +46,7 @@ for ($i = 0; $i -lt 6; $i++) { Start-Sleep -Seconds 5; if (Test-Ready) { Log 'Be
 
 $stateFile = Join-Path $LogDir 'watchdog-restarts.json'
 $state = @()
-try { $state = @(Get-Content $stateFile -Raw | ConvertFrom-Json) } catch { $state = @() }
+try { $state = @(Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json) } catch { $state = @() }
 $cutoff = (Get-Date).AddHours(-1)
 $recent = @($state | Where-Object { [datetime]$_ -gt $cutoff })
 if ($recent.Count -ge $MaxRestartsPerHour) {
@@ -62,6 +62,6 @@ if ($current -and $current.Status -ne 'Running') {
 Log "Not ready after 30 seconds. Restarting the service (restart $($recent.Count + 1) in the last hour)."
 try { Restart-Service $ServiceName -Force; Start-Sleep -Seconds 8 } catch { Log "Restart failed: $($_.Exception.Message)" }
 $recent += (Get-Date).ToString('o')
-try { ($recent | ConvertTo-Json -Compress) | Set-Content -Path $stateFile -Encoding UTF8 } catch { }
+try { ($recent | ConvertTo-Json -Compress) | Set-Content -LiteralPath $stateFile -Encoding UTF8 } catch { }
 if (Test-Ready) { Log 'Ready after restart.' } else { Log 'Still not ready after restart.' }
 exit 0

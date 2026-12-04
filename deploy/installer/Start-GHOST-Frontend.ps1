@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string]$AppDir, [string]$LogDir = 'C:\GHOST\logs', 
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $log = Join-Path $LogDir ("frontend-{0}.log" -f (Get-Date -Format 'yyyyMMdd'))
-function Log($m) { Add-Content -Path $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
+function Log($m) { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
 $deadline = (Get-Date).AddMinutes(20)
 while ((Get-Date) -lt $deadline) {
   try { $r = Invoke-RestMethod -Uri "$ApiUrl/health/ready" -TimeoutSec 5; if ($r.status -eq 'Ready') { Log 'API ready'; break } } catch { }
@@ -11,7 +11,7 @@ while ((Get-Date) -lt $deadline) {
 }
 if ((Get-Date) -ge $deadline) { Log 'API never became ready. Screen not started.'; exit 1 }
 $env:PORT = "$Port"; $env:HOSTNAME = '127.0.0.1'; $env:NODE_ENV = 'production'; $env:NEXT_TELEMETRY_DISABLED = '1'
-Set-Location (Join-Path $AppDir 'frontend')
+Set-Location -LiteralPath (Join-Path $AppDir 'frontend')
 Log "Starting screen on 127.0.0.1:$Port"
 & .\node.exe server.js *>> $log
 exit $LASTEXITCODE

@@ -76,6 +76,39 @@ function Get-OpenShiftDecision([int]$OpenShifts, [string]$Answer) {
   return [pscustomobject]@{ Proceed = $false; Message = 'Stopped: the shift is still open and nothing was changed. Close the shift in GHOST, then run the installer again.' }
 }
 
+# Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
+# route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
+# every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
+# again, which copying could never fix. -LiteralPath is the whole fix. Kept as a function so it can be tested against a
+# tree that really does contain a bracketed folder (scripts\release\tests\Test-InstallerPackageCheck.ps1).
+# Deletes a folder tree, including names that contain square brackets. Remove-Item -Recurse is not used here because
+# Windows PowerShell 5.1 re-reads every child path as a wildcard while it deletes, and the screen build has folders like
+# .next\server\app\admin\debts\[recordId]. The .NET call takes the path literally and cannot half-fail on a bracket.
+function Remove-GhostTree([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  try {
+    if ([IO.Directory]::Exists($Path)) { [IO.Directory]::Delete($Path, $true) }
+    elseif ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
+  } catch { Write-Warning "Could not delete $Path : $($_.Exception.Message)" }
+}
+
+function Test-PackageFiles([string]$PackageDir) {
+  $sums = Join-Path $PackageDir 'SHA256SUMS.txt'
+  $result = [pscustomobject]@{ Present = $false; Checked = 0; Bad = 0; BadFiles = @() }
+  if (-not (Test-Path -LiteralPath $sums)) { return $result }
+  $result.Present = $true
+  foreach ($line in Get-Content -LiteralPath $sums) {
+    if ($line -match '^([0-9a-f]{64})\s+\*?(.+)$') {
+      $rel = $Matches[2] -replace '^\./', ''
+      $file = Join-Path $PackageDir $rel
+      $result.Checked++
+      if (-not (Test-Path -LiteralPath $file)) { $result.Bad++; $result.BadFiles += $rel; continue }
+      if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $Matches[1]) { $result.Bad++; $result.BadFiles += $rel }
+    }
+  }
+  return $result
+}
+
 # Which external backup entries an upgrade must forget. A new folder is a different drive until this run names one, and
 # keeping the old drive id would tie the backups to the previous drive's marker (reviewer #1, round 16). Split out so it can
 # be tested without Windows, where Split-Path -Qualifier on a drive path behaves differently.
@@ -149,26 +182,22 @@ function Merge-ServiceEnvironment {
   if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'Run as administrator (right click the installer, Run as administrator).' }
   if (-not [Environment]::Is64BitOperatingSystem) { Fail 'GHOST needs 64-bit Windows 10 or newer.' }
   if ([Environment]::OSVersion.Version.Major -lt 10) { Fail 'GHOST needs Windows 10 or newer.' }
-  $drive = (Get-Item $InstallDir).PSDrive
+  $drive = (Get-Item -LiteralPath $InstallDir).PSDrive
   if ($drive.Free -lt 5GB) { Fail ("Less than 5 GB free on drive {0}:" -f $drive.Name) }
   foreach ($f in 'api\GHOST.API.exe','frontend\node.exe','frontend\server.js','migrations\ghost-migrate.exe','bootstrap\GHOST.Bootstrap.exe','seed\GHOST.Seed.exe','seed\venue-seed.json') {
-    if (-not (Test-Path (Join-Path $pkg $f))) { Fail "The package is incomplete: $f is missing. Copy the whole GHOST folder again." }
+    if (-not (Test-Path -LiteralPath (Join-Path $pkg $f))) { Fail "The package is incomplete: $f is missing. Copy the whole GHOST folder again." }
   }
   # The desktop app is optional so an older package still installs (it then opens in the browser).
-  $hasDesktop = Test-Path (Join-Path $pkg 'desktop\GHOST.exe')
+  $hasDesktop = Test-Path -LiteralPath (Join-Path $pkg 'desktop\GHOST.exe')
   if (-not $hasDesktop) { Write-Host 'WARNING: desktop\GHOST.exe is not in this package. GHOST will open in Chrome or Edge instead of the desktop app.' -ForegroundColor Yellow }
   # Verify the package was not damaged in copying.
-  $sums = Join-Path $pkg 'SHA256SUMS.txt'
-  if (Test-Path $sums) {
-    $bad = 0
-    foreach ($line in Get-Content $sums) {
-      if ($line -match '^([0-9a-f]{64})\s+\*?(.+)$') {
-        $file = Join-Path $pkg ($Matches[2] -replace '^\./','')
-        if (-not (Test-Path $file) -or (Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -ne $Matches[1]) { $bad++ }
-      }
+  $pkgCheck = Test-PackageFiles -PackageDir $pkg
+  if ($pkgCheck.Present) {
+    if ($pkgCheck.Bad -gt 0) {
+      foreach ($f in @($pkgCheck.BadFiles | Select-Object -First 5)) { Write-Host "  damaged or missing: $f" -ForegroundColor Red }
+      Fail "$($pkgCheck.Bad) package file(s) are damaged or missing. Copy the GHOST folder again from the original drive."
     }
-    if ($bad -gt 0) { Fail "$bad package file(s) are damaged or missing. Copy the GHOST folder again from the original drive." }
-    Write-Host 'Package files verified.'
+    Write-Host "Package files verified ($($pkgCheck.Checked) files)."
   } else { Write-Host 'WARNING: SHA256SUMS.txt not found, package integrity not verified.' -ForegroundColor Yellow }
   foreach ($port in 5153, 3000) {
     $c = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue
@@ -182,7 +211,7 @@ function Merge-ServiceEnvironment {
     elseif ($instances.Count -gt 1) { Write-Host ($instances | ForEach-Object Name | Out-String); Fail 'More than one SQL Server found. Re-run with -SqlInstance <name>.' }
   }
   if (-not $SqlInstance) {
-    $setup = Get-ChildItem (Join-Path $pkg 'prereq') -Filter 'SQLEXPR*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $setup = Get-ChildItem -LiteralPath (Join-Path $pkg 'prereq') -Filter 'SQLEXPR*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $setup) { Fail 'No SQL Server found and no SQLEXPR*.exe in the prereq folder. Put the SQL Server Express installer (downloaded from Microsoft) in the prereq folder and run again.' }
     Write-Host "Installing SQL Server Express from $($setup.Name). This takes 10-20 minutes..."
     $SqlInstance = 'GHOSTSQL'
@@ -212,7 +241,7 @@ function Merge-ServiceEnvironment {
   $exists = [int](Invoke-Sql 'master' "SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'" -Scalar) -gt 0
   $connStr = "Server=$server;Database=$DatabaseName;Integrated Security=True;TrustServerCertificate=True"
   # An upgrade is an existing GHOST install on this PC pointing at this database: replace the program, keep everything else.
-  $isUpgrade = $exists -and (Test-Path (Join-Path (Join-Path $InstallDir 'app') 'api\GHOST.API.exe'))
+  $isUpgrade = $exists -and (Test-Path -LiteralPath (Join-Path (Join-Path $InstallDir 'app') 'api\GHOST.API.exe'))
   $freshInstall = $false
   if ($exists -and -not $UseExistingDatabase) {
     if ($isUpgrade) {
@@ -285,10 +314,10 @@ function Merge-ServiceEnvironment {
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
-  if ($isUpgrade -and (Test-Path $app)) {
+  if ($isUpgrade -and (Test-Path -LiteralPath $app)) {
     try {
-      if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
-      Rename-Item $app $prev
+      if (Test-Path -LiteralPath $prev) { Remove-GhostTree $prev }
+      Rename-Item -LiteralPath $app -NewName 'app-previous'
       Write-Host "The previous version was kept in $prev (delete it once the upgrade is checked)."
     } catch {
       Write-Host "Could not keep the previous version ($($_.Exception.Message)). The program files are replaced in place." -ForegroundColor Yellow
@@ -303,21 +332,21 @@ function Merge-ServiceEnvironment {
     if ($hasDesktop) { $dirs += 'desktop' }
     foreach ($d in $dirs) {
       $dst = Join-Path $app $d
-      if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
-      Copy-Item (Join-Path $pkg $d) $dst -Recurse
+      if (Test-Path -LiteralPath $dst) { Remove-GhostTree $dst }
+      Copy-Item -LiteralPath (Join-Path $pkg $d) -Destination $dst -Recurse
     }
   } catch {
     Write-Host ''
     Write-Host 'STOPPED: the program files could not be copied. The services are stopped and the program folder is only' -ForegroundColor Red
     Write-Host 'part written. The database and its data were not touched.' -ForegroundColor Red
     Write-Host "Reason: $($_.Exception.Message)" -ForegroundColor Red
-    if ($isUpgrade -and (Test-Path $prev)) {
+    if ($isUpgrade -and (Test-Path -LiteralPath $prev)) {
       Write-Host ''
       Write-Host 'To put the previous version back, run these lines one at a time in a PowerShell window opened as' -ForegroundColor Yellow
       Write-Host 'administrator, then fix whatever stopped the copy and run the installer again:' -ForegroundColor Yellow
       Write-Host "  Get-Service 'GHOST API' -ErrorAction SilentlyContinue | Stop-Service -Force" -ForegroundColor Yellow
-      Write-Host "  Remove-Item '$app' -Recurse -Force" -ForegroundColor Yellow
-      Write-Host "  Rename-Item '$prev' '$app'" -ForegroundColor Yellow
+      Write-Host "  [IO.Directory]::Delete('$app', `$true)" -ForegroundColor Yellow
+      Write-Host "  Rename-Item -LiteralPath '$prev' -NewName 'app'" -ForegroundColor Yellow
       Write-Host "  Start-Service 'GHOST API'" -ForegroundColor Yellow
       Write-Host "  Start-ScheduledTask -TaskName 'GHOST Frontend'" -ForegroundColor Yellow
       Write-Host "The previous version is in $prev and is still whole." -ForegroundColor Yellow
@@ -483,11 +512,11 @@ function Merge-ServiceEnvironment {
       $lnk.Arguments = $r.Arg
       $lnk.WorkingDirectory = $workdir
       $lnk.Description = $r.Text
-      if (Test-Path $ico) { $lnk.IconLocation = "$ico,0" } else { $lnk.IconLocation = "$exe,0" }
+      if (Test-Path -LiteralPath $ico) { $lnk.IconLocation = "$ico,0" } else { $lnk.IconLocation = "$exe,0" }
       $lnk.Save()
     }
     # One icon from an older install opened the picker; the picker now lives in the Start Menu only.
-    Remove-Item (Join-Path $desktopDir 'GHOST.lnk') -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $desktopDir 'GHOST.lnk') -ErrorAction SilentlyContinue
     $pick = $wsh.CreateShortcut((Join-Path $startMenuDir 'GHOST.lnk'))
     $pick.TargetPath = $exe
     $pick.Arguments = ''
@@ -501,7 +530,7 @@ function Merge-ServiceEnvironment {
       $l2.Save()
     }
   } else {
-    $browser = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $browser = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $browser) { Write-Host 'WARNING: Edge or Chrome was not found. GHOST needs Chrome or Edge.' -ForegroundColor Yellow }
     $target = 'powershell.exe'
     $arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Open-GHOST.ps1`""
@@ -556,7 +585,7 @@ function Merge-ServiceEnvironment {
     # Starting data: devices and rates, menu, ingredients, recipes. Read from seed\venue-seed.json (ships with the venue's menu).
     $seedFile = Join-Path $app 'seed\venue-seed.json'
     $seedExe = Join-Path $app 'seed\GHOST.Seed.exe'
-    if (-not (Test-Path $seedExe) -or -not (Test-Path $seedFile)) {
+    if (-not (Test-Path -LiteralPath $seedExe) -or -not (Test-Path -LiteralPath $seedFile)) {
       Write-Host 'The starting-data tool is not in this package. Nothing was loaded.' -ForegroundColor Yellow
     } elseif (-not $hasAdmin) {
       Write-Host 'Starting data was NOT loaded: it needs an Admin account first. When the Admin exists, run:' -ForegroundColor Yellow
