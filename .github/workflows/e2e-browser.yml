@@ -4,11 +4,6 @@ name: Browser end-to-end (throwaway DB)
 # The seed tool refuses any database not named GHOST_E2E_<digits> on the runner loopback. No repository secret is used.
 on:
   workflow_dispatch:
-    inputs:
-      spec:
-        description: Optional spec file filter, e.g. zzzx-ingredient-ledger. Empty runs the whole suite.
-        required: false
-        default: ''
   push:
     branches: [feature/auth03-refresh-tokens, wip/v2-features]
     paths: ["frontend/**", "e2e/**", "backend/**", ".github/workflows/e2e-browser.yml"]
@@ -100,7 +95,7 @@ jobs:
           set -euo pipefail
           npm install
           npx playwright install --with-deps chromium
-          npx playwright test ${{ github.event.inputs.spec }}
+          npx playwright test
 
       - name: Upload report and screenshots
         if: always()
