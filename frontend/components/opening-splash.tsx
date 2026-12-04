@@ -37,11 +37,15 @@ export function OpeningSplash() {
     <div className="opening-splash" role="dialog" aria-label="بسم الله الرحمن الرحيم" dir="rtl" onClick={() => setOpen(false)}>
       <div className="opening-splash__card">
         <p className="opening-splash__basmala">{SPLASH_BASMALA}</p>
-        <p className="opening-splash__verse">{SPLASH_VERSE}</p>
-        <p className="opening-splash__source">{SPLASH_VERSE_SOURCE}</p>
-        <hr className="opening-splash__rule" />
-        <p className="opening-splash__dua">{SPLASH_DUA_LEAD}</p>
-        <p className="opening-splash__dua-rest">{SPLASH_DUA_REST}</p>
+        <div className="opening-splash__verse-block">
+          <p className="opening-splash__verse">{SPLASH_VERSE}</p>
+          <p className="opening-splash__source">{SPLASH_VERSE_SOURCE}</p>
+        </div>
+        <div className="opening-splash__dua-block">
+          <hr className="opening-splash__rule" />
+          <p className="opening-splash__dua">{SPLASH_DUA_LEAD}</p>
+          <p className="opening-splash__dua-rest">{SPLASH_DUA_REST}</p>
+        </div>
         <p className="opening-splash__brand" dir="ltr">{SPLASH_BRAND}</p>
       </div>
     </div>
