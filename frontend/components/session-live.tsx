@@ -30,26 +30,37 @@ export function computeUsage(detail: ApiSessionDetail, nowMs: number) {
 }
 
 export function useSessionDetail(token: string, sessionId: string | null, refreshKey = 0) {
+  return useSessionDetailState(token, sessionId, refreshKey).detail
+}
+
+/** The same detail plus whether the last read failed, for screens that must say so instead of showing nothing. */
+export function useSessionDetailState(token: string, sessionId: string | null, refreshKey = 0) {
   const [detail, setDetail] = useState<ApiSessionDetail | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!sessionId) return
     let cancelled = false
-    getSession(token, sessionId).then((d) => { if (!cancelled) setDetail(d) }).catch(() => undefined)
+    getSession(token, sessionId)
+      .then((d) => { if (!cancelled) { setDetail(d); setFailed(false) } })
+      .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
   }, [token, sessionId, refreshKey])
-  return detail
+  return { detail, failed }
 }
 
 /** Live elapsed time and running cost. Ticks once per second on the client; one request per session. */
 export function LiveTimer({ token, sessionId, paused = false, compact = false, refreshKey = 0 }: { token: string; sessionId: string | null; paused?: boolean; compact?: boolean; refreshKey?: number }) {
-  const detail = useSessionDetail(token, sessionId, refreshKey)
+  const { detail, failed } = useSessionDetailState(token, sessionId, refreshKey)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (paused) return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [paused])
-  if (!detail) return null
+  // A failed detail used to show nothing at all, so the cashier saw a session with no clock (reviewer #2, 4 Dec 2026).
+  if (!detail) return failed && sessionId
+    ? <small dir="rtl" role="status" data-testid="live-timer-retry">تعذر قراءة وقت الجلسة الآن. حدّث الصفحة أو اضغط إعادة المحاولة.</small>
+    : null
   const { seconds, cost } = computeUsage(detail, now)
   const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null
   const remaining = limitSeconds !== null ? limitSeconds - seconds : null

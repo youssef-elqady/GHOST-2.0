@@ -24,7 +24,7 @@ import { formatClock, VENUE_TZ } from '@/lib/dates'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
-export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, cashierName }: { cashierName?: string; initialSessionId?: string | null; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
+export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessionId = null, onSessionConsumed, cashierName }: { cashierName?: string; initialSessionId?: string | null; onSessionConsumed?: () => void; token: string; shiftId: string | null; isAdmin?: boolean; onSold?: () => void }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   // The staff card sheet: what goes into a serving and how it is made. Read-only, never a sale.
   const [cardFor, setCardFor] = useState<ApiProduct | null>(null)
@@ -45,6 +45,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // One key per cart content: a retry after a timeout reuses it, so the server can never charge twice.
   const keyRef = useRef<string>(newIdempotencyKey())
   const [sessionId, setSessionId] = useState(initialSessionId && !initialSessionId.startsWith('run:') ? initialSessionId : '')
+  // The dashboard hands the session over once (reviewer #2, 4 Dec 2026). Leaving it set made the POS come back with an
+  // already-invoiced session and a live confirm button.
+  useEffect(() => { if (initialSessionId) onSessionConsumed?.() }, [initialSessionId, onSessionConsumed])
+  const [billedSessions, setBilledSessions] = useState<string[]>([])
   // A running session cannot be invoiced yet, but products can be added to it. They join its invoice when it ends.
   const [runningId, setRunningId] = useState(initialSessionId?.startsWith('run:') ? initialSessionId.slice(4) : '')
   const [runningSessions, setRunningSessions] = useState<ApiSessionSummary[]>([])
@@ -197,6 +201,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const confirmReason = confirmBlockedReason({
     hasShift: !!shiftId, hasLines: lines.length > 0 || !!sessionId, discountValid, shortPay, allowDebt,
     quoteReady: !!quote, quoteFailed: quoteError !== '',
+    sessionAlreadyBilled: !!sessionId && billedSessions.includes(sessionId),
   })
   // The key follows the sale, not the click (reviewer #2, 4 Dec 2026): it is rotated by the fingerprint effect above.
   function touchCheckout() { setReceipt(null); setError('') }
@@ -310,7 +315,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setReceivedForReceipt(received)
       setReceived('')
       setCustomer(null); setSpecial(false)
-      if (sessionId) setDoneSessions((list) => list.filter((x) => x.id !== sessionId))
+      if (sessionId) { setDoneSessions((list) => list.filter((x) => x.id !== sessionId)); setBilledSessions((list) => [...list, sessionId]) }
       setCart({})
       setSessionId('')
       setDiscountType('None'); setDiscountValue(''); setDiscountReason('')

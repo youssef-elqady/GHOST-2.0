@@ -6,11 +6,14 @@ import { invoiceFlag } from '../lib/invoice-flags.ts'
 const start = '2026-12-01T10:00:00Z'
 const t = (min: number) => Date.parse(start) + min * 60_000
 
-test('minutes parse strictly', () => {
+// The session limit is one rule everywhere (reviewer #2, 4 Dec 2026): 5..720 whole minutes. The screen used to accept
+// 1..1440 here while the server only applies a limit for 5..720, so "3" started a session that never counted down.
+test('minutes parse strictly, 5 to 720', () => {
+  assert.equal(parseAlarmMinutes('5'), 5)
   assert.equal(parseAlarmMinutes('60'), 60)
   assert.equal(parseAlarmMinutes('٩٠'), 90)
-  for (const bad of ['', '0', '-5', '1.5', 'abc', '1441', '99999', ' ']) assert.equal(parseAlarmMinutes(bad), null)
-  assert.equal(parseAlarmMinutes('1440'), 1440)
+  assert.equal(parseAlarmMinutes('720'), 720)
+  for (const bad of ['', '0', '3', '4', '721', '1440', '-5', '1.5', 'abc', '99999', ' ']) assert.equal(parseAlarmMinutes(bad), null)
 })
 test('alarm is due exactly at the end, once, and only while active', () => {
   const plans = { s1: { minutes: 60, deviceName: 'PS5', acknowledged: false } }

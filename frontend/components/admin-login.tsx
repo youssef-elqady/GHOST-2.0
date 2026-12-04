@@ -81,7 +81,6 @@ export function AdminLogin({ redirectTo = '/admin', audience = 'admin' }: { redi
           <div className="admin-login-credit">
             <span>تصميم وتطوير</span>
             <strong>يوسف القاضي</strong>
-            <em>Developed by Youssef El Qady</em>
           </div>
         </div>
       </section>

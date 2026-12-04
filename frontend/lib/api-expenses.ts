@@ -1,5 +1,5 @@
-import { withAttemptKey } from './attempt-key'
-import { apiRequest, newIdempotencyKey } from '@/lib/ghost-api'
+import { withAttemptKey } from './attempt-key.ts'
+import { apiRequest, newIdempotencyKey } from './ghost-api.ts'
 
 /** Expenses under a named heading and staff salaries (GET/POST /api/expenses, /api/salaries). Admin only. */
 
@@ -103,10 +103,17 @@ export function getConsumptions(token: string, from: string, to: string) {
 }
 
 export function recordConsumption(token: string, input: { productId: string; quantity: number; staffUserId?: string | null; note?: string | null; idempotencyKey?: string }) {
-  // One key per take: a double tap or a retry after a timeout returns the first row instead of charging the person twice.
+  // One key per take (reviewer #2, 4 Dec 2026): a double tap, or a retry after a timeout, returns the first row instead of
+  // charging the person twice and taking the stock twice. The key is stable for the same take and dropped once it is over.
+  const { idempotencyKey, ...take } = input
+  if (idempotencyKey) return postConsumption(token, take, idempotencyKey)
+  return withAttemptKey('staff-consumption', take, (key) => postConsumption(token, take, key))
+}
+
+function postConsumption(token: string, take: { productId: string; quantity: number; staffUserId?: string | null; note?: string | null }, idempotencyKey: string) {
   return apiRequest<{ id: string; amount: number; unitPrice: number; stockAfter: number }>(
     '/api/staff-consumptions',
-    { method: 'POST', body: JSON.stringify({ ...input, idempotencyKey: input.idempotencyKey ?? newIdempotencyKey() }) },
+    { method: 'POST', body: JSON.stringify({ ...take, idempotencyKey }) },
     token,
   )
 }
