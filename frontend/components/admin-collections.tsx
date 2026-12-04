@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { parseMoney } from '@/lib/money'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
@@ -33,7 +34,7 @@ function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number)
   const key = useRef(newIdempotencyKey())
   const load = () => { getTreasuryPool(token).then(setPool, () => setPool(null)) }
   useEffect(() => { load() }, [token])
-  const value = Number(amount)
+  const value = parseMoney(amount)
   const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= (pool?.poolTotal ?? 0) && reason.trim().length > 0
   const submit = async () => {
     if (!valid || busy) return

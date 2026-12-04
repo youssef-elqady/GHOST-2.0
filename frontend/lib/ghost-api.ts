@@ -1,4 +1,5 @@
 import { ServerMessageError } from './error-details.ts'
+import { isDeadlineError, timeoutError, timeoutFor } from './request-timeout.ts'
 import { translateServerMessage } from './server-messages.ts'
 export type ApiDeviceRate = { id: string; playType: 'Single' | 'Multi' | string; hourlyRate: number }
 export type ApiDevice = { id: string; name: string; category: string; status: string; isActive: boolean; rates: ApiDeviceRate[] }
@@ -96,14 +97,20 @@ export async function logoutRequest() {
 }
 
 async function send(path: string, init: RequestInit | undefined, token?: string): Promise<Response> {
+  // Every call gets a deadline (reviewer #2, 4 Dec 2026): a screen must never wait forever for an answer.
+  const deadline = timeoutFor(init)
+  const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(deadline) : undefined
   try {
     return await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       credentials: 'include',
       headers: { Accept: 'application/json', ...portalHeader(), ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init?.headers },
       cache: 'no-store',
+      ...(init?.signal ?? timeoutSignal ? { signal: init?.signal ?? timeoutSignal } : {}),
     })
-  } catch {
+  } catch (reason) {
+    // Out of time: a read says nothing changed, a write says the result is unknown and must not be sent again blind.
+    if (isDeadlineError(reason)) throw timeoutError(init)
     throw new Error('تعذر الاتصال بالنظام. تأكد أن النظام يعمل ثم حاول مرة أخرى.')
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { StaffDialog } from '@/components/staff-dialog'
+import { MAX_EXTRA_MINUTES, MIN_EXTRA_MINUTES, validExtraMinutes } from '@/lib/session-extension'
 import { useEffect, useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -92,9 +93,10 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
           </div>
           <div className="form-grid">
             <label>زود وقت (دقائق)
-              <input type="number" min={5} max={720} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} /></label>
+              <input type="number" min={MIN_EXTRA_MINUTES} max={MAX_EXTRA_MINUTES} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} aria-describedby="extra-minutes-rule" /></label>
+            <small id="extra-minutes-rule">من {MIN_EXTRA_MINUTES} إلى {MAX_EXTRA_MINUTES} دقيقة، رقم صحيح.</small>
           </div>
-          <button className="primary-button" disabled={busy || !/^\d+$/.test(extraMinutes)} data-testid="extend-time" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { extraMinutes: Number(extraMinutes) }); setTlRefresh((k) => k + 1) }, true)}>زود الوقت</button>
+          <button className="primary-button" disabled={busy || validExtraMinutes(extraMinutes) === null} data-testid="extend-time" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { extraMinutes: validExtraMinutes(extraMinutes)! }); setTlRefresh((k) => k + 1) }, true)}>زود الوقت</button>
         </div>
       </div>}
       <SessionItemsPanel token={token} sessionId={sessionId} deviceName={device.name} />
