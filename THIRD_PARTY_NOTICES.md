@@ -10,5 +10,5 @@ MIT License. Copyright (c) the repository author (arhamkhnz). Permission is here
 
 ## Opening recitation (audio)
 
-`frontend/public/brand/opening-recitation.mp3` is cut from two per-ayah recordings of Sheikh Mohamed Siddiq Al-Minshawi (Murattal), taken from the public archive everyayah.com:
-https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3 (the basmala) and https://everyayah.com/data/Minshawy_Murattal_128kbps/020114.mp3 (the last clause of Ta-Ha 114, from 15.2 s to the end).
+`frontend/public/brand/opening-recitation.mp3` is joined from three per-ayah recordings of Sheikh Mohamed Siddiq Al-Minshawi (Murattal), taken from the public archive everyayah.com: the basmala (whole), the last phrase of At-Talaq 2 and the first phrase of At-Talaq 3 (the two phrases shown on the splash):
+https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3, https://everyayah.com/data/Minshawy_Murattal_128kbps/065002.mp3, https://everyayah.com/data/Minshawy_Murattal_128kbps/065003.mp3

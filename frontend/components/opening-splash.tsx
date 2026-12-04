@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   SPLASH_AUDIO_CEILING_MS, SPLASH_AUDIO_SRC, SPLASH_AUDIO_VOLUME, SPLASH_BASMALA, SPLASH_BRAND, SPLASH_DUA_LEAD, SPLASH_DUA_REST, SPLASH_SEEN_KEY, SPLASH_SHOW_MS,
-  SPLASH_VERSE, SPLASH_VERSE_SOURCE, shouldShowSplash,
+  SPLASH_AYAH_END, SPLASH_VERSE_LINE1, SPLASH_VERSE_LINE2, SPLASH_VERSE_SOURCE, shouldShowSplash,
 } from '@/lib/opening-splash'
 
 // Shown once when a GHOST window opens. It sits on top of the app, which keeps loading underneath, so it can never
@@ -58,7 +58,8 @@ export function OpeningSplash() {
       <div className="opening-splash__card">
         <p className="opening-splash__basmala">{SPLASH_BASMALA}</p>
         <div className="opening-splash__verse-block">
-          <p className="opening-splash__verse">{SPLASH_VERSE}</p>
+          <p className="opening-splash__verse">{SPLASH_VERSE_LINE1} <span className="opening-splash__ayah-end">{SPLASH_AYAH_END}</span></p>
+          <p className="opening-splash__verse">{SPLASH_VERSE_LINE2}</p>
           <p className="opening-splash__source">{SPLASH_VERSE_SOURCE}</p>
         </div>
         <div className="opening-splash__dua-block">
