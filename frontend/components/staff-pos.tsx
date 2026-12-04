@@ -95,6 +95,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountCap, setDiscountCap] = useState<{ products: number; gaming: number } | null>(null)
   const [printing, setPrinting] = useState(false)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
+  // A session list that failed to load used to be swallowed, and the dropdown quietly showed "بدون جلسة" only
+  // (reviewer #2, 4 Dec 2026). Now it says so and offers a retry.
+  const [sessionsError, setSessionsError] = useState(false)
+  const [sessionsRetry, setSessionsRetry] = useState(0)
   const itemsSessionId = runningId || sessionId
   useEffect(() => {
     if (!itemsSessionId) return
@@ -104,9 +108,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   }, [token, itemsSessionId, itemsRevision])
   useEffect(() => {
     let cancelled = false
-    listSessions(token, { status: 'Active', pageSize: 100 }).then((page) => { if (!cancelled) setRunningSessions(page.items.filter((x) => !x.needsReview && !x.isVoided)) }).catch(() => undefined)
+    listSessions(token, { status: 'Active', pageSize: 100 })
+      .then((page) => { if (!cancelled) { setRunningSessions(page.items.filter((x) => !x.needsReview && !x.isVoided)); setSessionsError(false) } })
+      .catch(() => { if (!cancelled) setSessionsError(true) })
     return () => { cancelled = true }
-  }, [token, receipt, itemsRevision])
+  }, [token, receipt, itemsRevision, sessionsRetry])
   const sessionItemsShown = itemsSessionId ? sessionItems : []
   const sessionItemsTotal = sumMoney(sessionItemsShown.map((i) => i.lineTotal))
 
@@ -114,11 +120,11 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     if (!shiftId) return
     let cancelled = false
     listSessions(token, { status: 'Completed', shiftId, pageSize: 100 })
-      .then((page) => { if (!cancelled) setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)) })
-      .catch(() => undefined)
+      .then((page) => { if (!cancelled) { setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)); setSessionsError(false) } })
+      .catch(() => { if (!cancelled) setSessionsError(true) })
     getDevices(token).then((d) => { if (!cancelled) setDeviceNames(Object.fromEntries(d.map((x) => [x.id, x.name]))) }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [token, shiftId, receipt])
+  }, [token, shiftId, receipt, sessionsRetry])
 
   useEffect(() => {
     let cancelled = false
@@ -392,6 +398,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     <section ref={cartRef} className={`panel pos-cart${cartOverflow ? ' is-overflowing' : ''}`} aria-label="سلة البيع">
       <div className="panel-heading"><div><h2>السلة</h2></div>{lines.length > 0 && <button type="button" className="link-button" disabled={busy} onClick={() => { setCart({}); touchCheckout() }}>تفريغ السلة</button>}</div>
       <label className="pos-session">ربط بجلسة منتهية أو جارية (اختياري)
+        {sessionsError && <p role="alert" className="ov-empty" data-testid="pos-sessions-error">تعذر تحميل الجلسات، أعد المحاولة. <button type="button" className="link-button" disabled={busy} onClick={() => setSessionsRetry((n) => n + 1)}>إعادة المحاولة</button></p>}
         <select disabled={busy} value={runningId ? `run:${runningId}` : sessionId} onChange={(e) => chooseSession(e.target.value)}>
           <option value="">بدون جلسة (بيع مباشر)</option>
           {doneSessions.length > 0 && <optgroup label="جلسات منتهية: فاتورة ودفع">{doneSessions.map((s) => <option key={s.id} value={s.id}>{deviceOf(s)} · بدأت {timeOf(s)}</option>)}</optgroup>}

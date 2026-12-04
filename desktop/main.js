@@ -617,6 +617,9 @@ function createRoleWindow(role) {
     win.on('unmaximize', saveSoon)
     win.on('closed', () => clearTimeout(saveTimer))
   }
+  // A Windows shutdown or logoff closes the window without the usual quit path. Standing in front of it would leave the
+  // machine waiting on a question nobody is there to answer, so the OS always wins (reviewer #2, 4 Dec 2026).
+  win.on('session-end', () => { quitting = true })
   // Closing the staff screen is not a click away: it asks first, and the safe answer is
   // the default one. The admin window keeps the normal behaviour and remembers its place.
   win.on('close', (event) => {
