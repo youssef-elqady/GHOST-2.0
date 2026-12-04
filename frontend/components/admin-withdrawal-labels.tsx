@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Status, useLoad } from '@/components/admin-common'
 import { createWithdrawalCategory, getWithdrawalsByCategory, listWithdrawalCategories, renameWithdrawalCategory, setWithdrawalCategoryActive } from '@/lib/ghost-api'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
+import { sumMoney } from '@/lib/money-sum'
 
 type Props = { token: string; digits: DigitMode; from: string; to: string }
 
@@ -63,7 +64,7 @@ export function AdminWithdrawalLabels({ token, digits, from, to }: Props) {
           <thead><tr><th scope="col">البند</th><th scope="col">عدد المرات</th><th scope="col">الإجمالي</th></tr></thead>
           <tbody>
             {(totals.data ?? []).map((t) => <tr key={t.category}><td>{t.category === 'Advance' ? 'سلف' : t.category === 'Other' ? 'سحب آخر' : t.category}</td><td className="admin-mono">{t.count}</td><td className="admin-mono">{m(t.total)}</td></tr>)}
-            <tr><th scope="row">الإجمالي</th><td /><td className="admin-mono">{m((totals.data ?? []).reduce((sum, t) => sum + t.total, 0))}</td></tr>
+            <tr><th scope="row">الإجمالي</th><td /><td className="admin-mono">{m(sumMoney((totals.data ?? []).map((t) => t.total)))}</td></tr>
           </tbody>
         </table>}
   </section>

@@ -6,6 +6,7 @@ import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
+import { toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
@@ -54,12 +55,12 @@ export function AdminReports({ token, digits, timezone }: Props) {
     {d && <>
       <Actions onCsv={() => {
         downloadCsv(`ghost-report-${r.label}`, toCsv(['القسم', 'البند', 'القيمة'], [
-          ['ملخص', 'عدد الفواتير', d.dash.invoiceCount], ['ملخص', 'إجمالي الإيراد', d.dash.grossRevenue], ['ملخص', 'إيراد الألعاب', d.dash.gamingRevenue], ['ملخص', 'إيراد المنتجات', d.dash.productRevenue],
-          ['ملخص', 'الخصومات', d.dash.discounts], ['ملخص', 'المرتجعات', d.dash.refunds], ['ملخص', 'صافي الإيراد', d.dash.netRevenue], ['ملخص', 'تكلفة المنتجات', d.dash.productCost], ['ملخص', 'ربح المنتجات', d.dash.productProfit],
-          ['ملخص', 'المصروفات', d.dash.expenses], ['ملخص', 'المسحوبات', d.dash.withdrawals], ['ملخص', 'مشتريات المخزون', d.dash.stockPurchases], ['ملخص', 'ساعات اللعب', d.dash.gamingHours],
-          ...d.daily.map((x) => ['يومي ' + x.date, `فواتير ${x.invoices}`, x.revenue] as (string | number)[]),
-          ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, x.revenue] as (string | number)[]),
-          ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${sessionCancelReasonLabel(x.reason)}`, x.amount] as (string | number)[]),
+          ['ملخص', 'عدد الفواتير', d.dash.invoiceCount], ['ملخص', 'إجمالي الإيراد', toMoney2(d.dash.grossRevenue)], ['ملخص', 'إيراد الألعاب', toMoney2(d.dash.gamingRevenue)], ['ملخص', 'إيراد المنتجات', toMoney2(d.dash.productRevenue)],
+          ['ملخص', 'الخصومات', toMoney2(d.dash.discounts)], ['ملخص', 'المرتجعات', toMoney2(d.dash.refunds)], ['ملخص', 'صافي الإيراد', toMoney2(d.dash.netRevenue)], ['ملخص', 'تكلفة المنتجات', toMoney2(d.dash.productCost)], ['ملخص', 'ربح المنتجات', toMoney2(d.dash.productProfit)],
+          ['ملخص', 'المصروفات', toMoney2(d.dash.expenses)], ['ملخص', 'المسحوبات', toMoney2(d.dash.withdrawals)], ['ملخص', 'مشتريات المخزون', toMoney2(d.dash.stockPurchases)], ['ملخص', 'ساعات اللعب', d.dash.gamingHours],
+          ...d.daily.map((x) => ['يومي ' + x.date, `فواتير ${x.invoices}`, toMoney2(x.revenue)] as (string | number)[]),
+          ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, toMoney2(x.revenue)] as (string | number)[]),
+          ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${sessionCancelReasonLabel(x.reason)}`, toMoney2(x.amount)] as (string | number)[]),
         ]))
       }} />
       <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الفترة</h2>
@@ -110,7 +111,7 @@ export function AdminEmployees({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {state.data && rows.length === 0 && <p>لا توجد بيانات موظفين في الفترة.</p>}
     {rows.length > 0 && <>
-      <Actions onCsv={() => downloadCsv(`ghost-employees-${r.label}`, toCsv(['الموظف', 'الشيفتات', 'الفواتير', 'الإيراد', 'المصروفات', 'المسحوبات', 'فروق الخزينة'], rows.map((x) => [x.staffName, x.shifts, x.invoices, x.revenue, x.expenses, x.withdrawals, x.cashDifferences])))} />
+      <Actions onCsv={() => downloadCsv(`ghost-employees-${r.label}`, toCsv(['الموظف', 'الشيفتات', 'الفواتير', 'الإيراد', 'المصروفات', 'المسحوبات', 'فروق الخزينة'], rows.map((x) => [x.staffName, x.shifts, x.invoices, toMoney2(x.revenue), toMoney2(x.expenses), toMoney2(x.withdrawals), toMoney2(x.cashDifferences)])))} />
       <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الشيفتات</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">المصروفات</th><th scope="col">المسحوبات</th><th scope="col">فروق الخزينة</th></tr></thead>
         <tbody>{rows.map((x) => <tr key={x.staffUserId}><td>{x.staffName}</td><td>{formatDigits(String(x.shifts), digits)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.expenses)}</td><td className="admin-mono">{m(x.withdrawals)}</td><td className="admin-mono">{m(x.cashDifferences)}</td></tr>)}</tbody></table></div></>}
   </div>

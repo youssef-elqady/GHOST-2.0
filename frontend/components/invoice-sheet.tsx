@@ -4,6 +4,7 @@ import { GhostMarkReceipt } from '@/components/ghost-mark-receipt'
 import { RECEIPT_CHEER } from '@/lib/receipt-copy'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
+import { sumMoney } from '@/lib/money-sum'
 
 const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 const stamp = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })
@@ -18,7 +19,7 @@ const Row = ({ k, v, strong = false }: { k: string; v: string; strong?: boolean 
 export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null }: { sale: ApiSale; cashierName?: string; isCopy?: boolean; gaming?: ApiSaleGaming | null }) {
   const playLine = sale.items.find((i) => i.itemType === 'Gaming')
   const products = sale.items.filter((i) => i.itemType !== 'Gaming')
-  const productsTotal = products.reduce((sum, i) => sum + i.lineTotal, 0)
+  const productsTotal = sumMoney(products.map((i) => i.lineTotal))
   const segments = gaming?.segments ?? []
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
     <style>{'@media print{@page{size:80mm 297mm;margin:0}}'}</style>

@@ -11,6 +11,7 @@ import { Status, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, getShiftCash, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
 import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
+import { sumMoney, toMoney2 } from '@/lib/money-sum'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -86,14 +87,17 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const m = (v: number) => formatCurrency(v, digits)
   const n = (v: number) => formatDigits(String(v), digits)
   const buckets = useMemo(() => (d ? bucketize(d.daily, period, (() => { const z = zonedYmd(new Date(), timezone); return new Date(z.y, z.m - 1, z.d) })()) : []), [d, period, timezone])
-  const gamingTotal = buckets.reduce((s, b) => s + b.gaming, 0)
-  const productsTotal = buckets.reduce((s, b) => s + b.products, 0)
+  // Money totals are summed in integer piasters (lib/money-sum): a bucket row can carry a fraction of a pound
+  // (a gaming line rounded to piasters), and adding those floats drifts off by a piaster on the printed total.
+  const gamingTotal = sumMoney(buckets.map((b) => b.gaming))
+  const productsTotal = sumMoney(buckets.map((b) => b.products))
+  const periodTotal = sumMoney([gamingTotal, productsTotal])
   const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
-  const hasRevenue = gamingTotal + productsTotal > 0
+  const hasRevenue = periodTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
   const pct = d && d.yesterday.grossRevenue >= 50 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
   const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === (() => { const z = zonedYmd(new Date(), timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` })())
-  const drawer = d ? d.open.reduce((s, o) => s + o.cash.expectedCash, 0) : 0
+  const drawer = d ? sumMoney(d.open.map((o) => o.cash.expectedCash)) : 0
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
 
@@ -120,8 +124,8 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
             {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
           </div>
         </div>
-        <p className="ov-chart-total" data-testid="chart-total" data-gaming={gamingTotal.toFixed(2)} data-products={productsTotal.toFixed(2)} data-total={(gamingTotal + productsTotal).toFixed(2)}>
-          إجمالي الفترة: <strong>{m(gamingTotal + productsTotal)}</strong> · الألعاب {m(gamingTotal)} · المنتجات {m(productsTotal)}
+        <p className="ov-chart-total" data-testid="chart-total" data-gaming={toMoney2(gamingTotal)} data-products={toMoney2(productsTotal)} data-total={toMoney2(periodTotal)}>
+          إجمالي الفترة: <strong>{m(periodTotal)}</strong> · الألعاب {m(gamingTotal)} · المنتجات {m(productsTotal)}
         </p>
         {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

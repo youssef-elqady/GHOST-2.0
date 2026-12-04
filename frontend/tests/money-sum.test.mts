@@ -73,3 +73,30 @@ test('toMoney2 always serializes exactly two decimals', () => {
   assert.equal(toMoney2(12.75), '12.75')
   assert.equal(toMoney2(0), '0.00')
 })
+
+// The totals on the screens that had a plain float .reduce until now. Each case is the shape of the
+// real rows, and each fails on the old code: the naive sum drifts by a piaster.
+test('overview chart buckets add up without drift (gaming + products + period total)', () => {
+  const buckets = [{ gaming: 10.1, products: 5.05 }, { gaming: 20.2, products: 0.05 }, { gaming: 30.3, products: 0 }]
+  const gaming = sumMoney(buckets.map((b) => b.gaming))
+  const products = sumMoney(buckets.map((b) => b.products))
+  assert.equal(gaming, 60.6)
+  assert.equal(products, 5.1)
+  assert.equal(sumMoney([gaming, products]), 65.7)
+  // the float sum this replaced: 10.1 + 20.2 + 30.3 = 60.599999999999994
+  assert.notEqual(buckets.reduce((s, b) => s + b.gaming, 0), 60.6)
+})
+
+test('drawer and debts totals over many small amounts stay exact', () => {
+  const drawers = Array.from({ length: 30 }, () => 1234.56)
+  assert.equal(sumMoney(drawers), 37036.8)
+  const debts = [0.1, 0.2, 0.3, 100.05, 12.35]
+  assert.equal(sumMoney(debts), 113)
+})
+
+test('withdrawal and drinks totals keep two decimals when exported or printed', () => {
+  const withdrawals = [150.1, 200.2, 0.05]
+  assert.equal(toMoney2(sumMoney(withdrawals)), '350.35')
+  const drinks = Array.from({ length: 7 }, () => 12.85)
+  assert.equal(toMoney2(sumMoney(drinks)), '89.95')
+})

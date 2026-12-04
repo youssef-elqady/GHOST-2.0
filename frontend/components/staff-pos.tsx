@@ -255,8 +255,12 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     setPriceNotice('')
     try {
       // Money check before committing: reload the price list and refuse to bill stale prices silently.
-      const previewProducts = dueTotal
+      // Like with like: a plain cash sale compares the full invoice total the cashier saw; anything with
+      // gaming time or a discount compares the products portion only (cart lines plus the session's own
+      // items, no gaming charge, no discount), because the server's full total carries all three.
       const plainSale = !sessionId && discountType === 'None'
+      const previewFull = dueTotal
+      const previewProducts = sumMoney([total, sessionItemsTotal])
       let fresh: ApiProduct[]
       try { fresh = await getProducts(token, undefined, true) } catch { setError('تعذر التأكد من الأسعار الحالية قبل البيع. حاول مرة أخرى.'); return }
       setKnownNames((current) => ({ ...current, ...Object.fromEntries(fresh.map((p) => [p.id, p.name])) }))
@@ -273,7 +277,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       // Flag any difference between the preview and the server: full invoice total for a plain cash
       // sale; product portion (gaming time and discount excluded from both sides) otherwise.
       const serverProducts = sumMoney(sale.items.filter((i) => i.itemType !== 'Gaming').map((i) => i.lineTotal))
-      const differs = special ? false : plainSale ? sale.total !== previewProducts : serverProducts !== previewProducts
+      const differs = special ? false : plainSale ? sale.total !== previewFull : serverProducts !== previewProducts
       setMismatch(differs ? { id: sale.id, full: plainSale } : null)
       setReceivedForReceipt(received)
       setReceived('')

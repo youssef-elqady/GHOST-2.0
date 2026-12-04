@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
-import { sumMoney } from '@/lib/money-sum'
+import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
@@ -76,20 +76,22 @@ export function AdminProfit({ token, digits }: Props) {
 
   function exportCsv() {
     if (!d || !s) return
+    // Every monetary cell is written at exactly two decimals (toMoney2), the same shape the screen shows,
+    // so the sheet the owner opens cannot read 60.599999999999994 or drop the .00 from a round number.
     const body: (string | number | null)[][] = [
-      ['إيراد الفواتير', s.invoicesRevenue], ['منه وقت اللعب', s.gamingRevenue], ['منه منتجات', s.productRevenue],
-      ['مسحوبات الستاف (سعر الستاف)', s.staffRevenue], ['تكلفة مسحوبات الستاف', -s.staffCost],
-      ['مرتجعات', -s.refunds], ['صافي الإيراد', s.netRevenue], ['التكلفة مسجلة؟', s.productCostKnown ? 'نعم' : 'لا'],
-      ['تكلفة المنتجات المباعة', -s.productCost], ['مجمل الربح', s.grossProfit],
-      ['مصروفات التشغيل', -s.operatingExpenses], ['صافي الربح', s.netProfit], ['هامش صافي الربح %', s.netMarginPercent],
-      ['الخصومات', s.discounts],
-      ['مسحوبات المالك (خارج قائمة الدخل)', s.withdrawals], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', s.stockPurchases],
+      ['إيراد الفواتير', toMoney2(s.invoicesRevenue)], ['منه وقت اللعب', toMoney2(s.gamingRevenue)], ['منه منتجات', toMoney2(s.productRevenue)],
+      ['مسحوبات الستاف (سعر الستاف)', toMoney2(s.staffRevenue)], ['تكلفة مسحوبات الستاف', toMoney2(-s.staffCost)],
+      ['مرتجعات', toMoney2(-s.refunds)], ['صافي الإيراد', toMoney2(s.netRevenue)], ['التكلفة مسجلة؟', s.productCostKnown ? 'نعم' : 'لا'],
+      ['تكلفة المنتجات المباعة', toMoney2(-s.productCost)], ['مجمل الربح', toMoney2(s.grossProfit)],
+      ['مصروفات التشغيل', toMoney2(-s.operatingExpenses)], ['صافي الربح', toMoney2(s.netProfit)], ['هامش صافي الربح %', s.netMarginPercent],
+      ['الخصومات', toMoney2(s.discounts)],
+      ['مسحوبات المالك (خارج قائمة الدخل)', toMoney2(s.withdrawals)], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', toMoney2(s.stockPurchases)],
       ['', ''], ['المصروفات حسب البند', ''],
-      ...d.profit.expensesByCategory.map((e) => [e.category, e.amount] as (string | number)[]),
+      ...d.profit.expensesByCategory.map((e) => [e.category, toMoney2(e.amount)] as (string | number)[]),
       ['', ''], ['الهامش حسب الفئة', ''],
-      ...byCategory.map((c) => [`${c.category} (${c.units} وحدة)`, c.profit] as (string | number)[]),
+      ...byCategory.map((c) => [`${c.category} (${c.units} وحدة)`, toMoney2(c.profit)] as (string | number)[]),
       ['', ''], ['المنتج', 'الكمية', 'الإيراد', 'التكلفة', 'الربح', 'الهامش %'],
-      ...rows.map((r) => [r.name, r.units, r.revenue, r.cost, r.profit, r.marginPercent]),
+      ...rows.map((r) => [r.name, r.units, toMoney2(r.revenue), toMoney2(r.cost), toMoney2(r.profit), r.marginPercent]),
     ]
     downloadCsv(`ghost-profit-${from}_${to}`, toCsv(['البند', 'القيمة'], body))
   }

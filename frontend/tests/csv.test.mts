@@ -20,3 +20,18 @@ test('money cells export with exactly two decimals (sumMoney + toMoney2)', () =>
   // The raw float sum would have serialized as 60.599999999999994.
   assert.doesNotMatch(out, /60\.6(?!\d)/)
 })
+
+// The reports, employees and profit exports: same rule, and the non-money cells (counts, hours,
+// margins) keep their plain value so a percentage does not get a currency's two decimals.
+test('report-shaped export writes money at two decimals and leaves counts alone', () => {
+  const out = toCsv(['القسم', 'البند', 'القيمة'], [
+    ['ملخص', 'عدد الفواتير', 12],
+    ['ملخص', 'إجمالي الإيراد', toMoney2(1995)],
+    ['ملخص', 'ساعات اللعب', 41.75],
+    ['ملخص', 'صافي الإيراد', toMoney2(sumMoney([10.1, 20.2, 30.3]))],
+  ])
+  assert.match(out, /عدد الفواتير,12/)
+  assert.match(out, /إجمالي الإيراد,1995\.00/)
+  assert.match(out, /ساعات اللعب,41\.75/)
+  assert.match(out, /صافي الإيراد,60\.60/)
+})
