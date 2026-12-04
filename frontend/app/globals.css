@@ -1204,3 +1204,15 @@ a.ui-button { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .skeleton-line { animation: none; } }
 /* The withdrawal totals table: its headers sit on the same edge as the numbers under them. */
 [data-testid="withdrawal-totals"] th { text-align: right; }
+
+/* Staff screens: one primary-action shape and one unit-mode shape (owner, 4 Dec 2026).
+   The primary action was the same muted green as an idle button, and the intake mode buttons were all green, so the
+   mode that decides the recorded cost per unit differed from the other two only by font weight. */
+.content-area .primary-button:not(:disabled), .content-area form button[type=submit]:not(:disabled) { background: #1f7a5a; border-color: #1f7a5a; color: #fff; font-weight: 700; }
+.content-area .primary-button:disabled, .content-area form button[type=submit]:disabled { background: #dfe7e3; border-color: #cfd9d4; color: #6b7a74; cursor: not-allowed; }
+.content-area .intake-mode button { background: var(--card); border: 1px solid var(--line); color: var(--foreground); font-weight: 600; opacity: 1; min-height: 40px; }
+.content-area .intake-mode button[aria-pressed="true"] { background: #1f7a5a; border-color: #1f7a5a; color: #fff; font-weight: 700; }
+.content-area .intake-mode button:disabled { opacity: .45; }
+/* A filter or a short field sizes to its content instead of spanning the row. */
+.admin-filter select { max-width: 220px; }
+.content-area form select, .content-area form input[type=text], .content-area form input[type=number], .content-area form input:not([type]) { max-width: 360px; }
