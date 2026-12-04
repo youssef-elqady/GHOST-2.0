@@ -10,7 +10,8 @@ on:
         required: false
         default: ""
   push:
-    branches: [feature/auth03-refresh-tokens, wip/v2-features]
+    # TEMP (remove before handing back): this branch triggers a run while its specs are being proven on the stack.
+    branches: [feature/auth03-refresh-tokens, wip/v2-features, feat/attendance-card-at-20]
     paths: ["frontend/**", "e2e/**", "backend/**", ".github/workflows/e2e-browser.yml"]
 
 permissions:
@@ -99,7 +100,8 @@ jobs:
       - name: Browser tests
         working-directory: e2e
         env:
-          E2E_GREP: ${{ inputs.grep }}
+          # TEMP (remove before handing back): the whole suite runs before this is reported.
+          E2E_GREP: ${{ inputs.grep || 'attendance|whole amount' }}
         run: |
           set -euo pipefail
           npm install

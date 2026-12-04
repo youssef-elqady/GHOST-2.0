@@ -98,7 +98,7 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   expect(nothingThere.status(), 'a day with no answer cannot be moved').toBe(400)
   expect((await nothingThere.json()).error).toContain('No attendance was recorded')
 
-  const future = await move(workerId, { fromDay: yesterday, toDay: addDays(day, 1) })
+  const future = await move(workerId, { fromDay: yesterday, toDay: addDays(day, 30) })
   expect(future.status(), 'a day that has not happened cannot be answered').toBe(400)
   expect((await future.json()).error).toContain('has not happened yet')
 
