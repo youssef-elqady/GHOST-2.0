@@ -129,10 +129,21 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
   }
 
   let now = 0
+  // A token is issued against the clock the API is holding, so moving the clock past its lifetime makes every call after
+  // it answer 401. The first adversarial run died exactly that way: logged in at real time, moved the clock three weeks
+  // forward, and every call after that was unauthenticated. Re-issuing the identities inside setClock is the fix, and
+  // setClock is the only way the clock moves, so no later edit can forget it.
+  let tokenClock = 0
   const setClock = async (ms: number) => {
     now = ms
     const r = await call('A', 'post', '/api/test/clock', { utcNow: new Date(ms).toISOString() })
     if (r.status !== 200) throw new Error(`test clock unavailable (${r.status}); the API must run with GHOST_TEST_CLOCK=1 on a GHOST_E2E_ database`)
+    if (ms - tokenClock > 10 * 60_000) {
+      if (A) A = await login('A', 'e2e_admin', pw)
+      if (S1) S1 = await login('S1', 'e2e_staff', pw)
+      if (S2) S2 = await login('S2', cashier2Name, cashier2Password)
+      tokenClock = ms
+    }
   }
   const advance = async (minutes: number) => { await setClock(now + minutes * 60_000) }
   const dayStart = (d: number) => Date.UTC(2026, 10, 1, 9 - CAIRO_OFFSET_MIN / 60, 0, 0) + (d - 1) * 86_400_000
@@ -305,16 +316,31 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
     let who: 'S1' | 'S2' = 'S1'
     let cash: Cash = { opening: openingCash, cashSales: 0, refunds: 0, withdrawals: 0, expenses: 0, cashReceipts: 0 }
 
-    // ---- stock intake for the day (cash out of the drawer)
+    // ---- stock intake for the day
+    // The payment mode is explicit here and never inherited from who pressed the button: the API defaults a cashier's
+    // receipt to on-credit and an admin's to paid-in-cash (StockReceiptsController.cs:50). A ledger that assumes cash
+    // therefore disagrees with the drawer on every intake day by exactly the receipt total - which is what the first
+    // audit run reported eleven times as a High product finding. Cash only enters the drawer ledger when the receipt
+    // that was actually created says it was paid in cash.
+    const drawerCash = () => r2(cash.opening + cash.cashSales - cash.refunds - cash.expenses - cash.withdrawals - cash.cashReceipts)
+    const isCredit = (body: any) => String(body?.paymentTerms ?? '').toLowerCase().includes('credit')
     if (d === 1 || d % 3 === 0) {
       const lines = stockable.filter((p) => p.stock < 25).slice(0, between(2, 4)).map((p) => ({ p, qty: between(20, 40) }))
       if (lines.length) {
         const total = r2(lines.reduce((s, l) => s + l.qty * 8, 0))
+        // Half the intake days pay from the drawer, the rest are on credit. A cash receipt is only attempted when the
+        // drawer can cover it, because RecordCash refuses to take the drawer below zero.
+        const payInCash = d % 2 === 1 && total <= drawerCash()
         const receiptBody = {
           shiftId, supplierName: pick(['مورد الخليج', 'مورد النيل', 'مورد الدلتا']), invoiceReference: `AUD-${d}`,
+          onCredit: !payInCash,
           idempotencyKey: `audit-receipt-${d}`, items: lines.map((l) => ({ productId: l.p.id, quantity: l.qty, unitCost: 8 })),
         }
         let rc = await call(who, 'post', '/api/stock-receipts', receiptBody)
+        if (rc.status >= 300 && payInCash) {
+          // The drawer could not cover it after all: the same delivery goes on credit, which is what a cashier would do.
+          rc = await call(who, 'post', '/api/stock-receipts', { ...receiptBody, onCredit: true, idempotencyKey: `audit-receipt-credit-${d}` })
+        }
         if (rc.status === 403) {
           note(`A-RC-${d}`, 'Low', 'roles', `day ${d}: a cashier creating a stock receipt was refused (403); the intake went in as the Admin so the day still has stock`)
           rc = await call('A', 'post', '/api/stock-receipts', { ...receiptBody, idempotencyKey: `audit-receipt-admin-${d}` })
@@ -328,15 +354,20 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
             if (ap.status >= 300) { failures.push(`day ${d}: approve receipt ${ap.status} ${JSON.stringify(ap.body)}`); continue }
           } else receiptsBornApproved++
           for (const l of lines) l.p.stock += l.qty
-          cash.cashReceipts += total
+          // Follow the mode the server actually recorded, not the one the harness asked for.
+          if (isCredit(rc.body)) {
+            if (payInCash) note(`A-RCT-${d}`, 'Low', 'cash', `day ${d}: the drawer could not cover the intake (${total}) so it went on credit`)
+          } else cash.cashReceipts += total
         } else failures.push(`day ${d}: create receipt ${rc.status} ${JSON.stringify(rc.body)}`)
       }
       if (ingredientId) {
+        const ingPayInCash = d % 2 === 0 && 300 <= drawerCash()
         const ingBody = {
-          shiftId, supplierName: 'مورد البن', invoiceReference: `AUD-ING-${d}`,
+          shiftId, supplierName: 'مورد البن', invoiceReference: `AUD-ING-${d}`, onCredit: !ingPayInCash,
           idempotencyKey: `audit-ing-${d}`, items: [{ productId: ingredientId, quantity: 1, unitCost: 300 }],
         }
         let ir = await call(who, 'post', '/api/stock-receipts', ingBody)
+        if (ir.status >= 300 && ingPayInCash) ir = await call(who, 'post', '/api/stock-receipts', { ...ingBody, onCredit: true, idempotencyKey: `audit-ing-credit-${d}` })
         if (ir.status === 403) ir = await call('A', 'post', '/api/stock-receipts', { ...ingBody, idempotencyKey: `audit-ing-admin-${d}` })
         if (ir.status < 300) {
           const status = String((ir.body as any)?.status ?? '')
@@ -345,7 +376,7 @@ test('30-day employee simulation reconciles', async ({ playwright }) => {
             if (ap.status >= 300) { failures.push(`day ${d}: approve ingredient receipt ${ap.status} ${JSON.stringify(ap.body)}`); continue }
           } else receiptsBornApproved++
           ingredientStock += 1
-          cash.cashReceipts += 300
+          if (!isCredit(ir.body)) cash.cashReceipts += 300
         } else note(`A-ING-${d}`, 'Medium', 'inventory', `an ingredient could not be received through the stock-intake path: ${ir.status} ${JSON.stringify(ir.body)}`)
       }
     }

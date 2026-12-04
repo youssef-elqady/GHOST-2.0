@@ -89,10 +89,20 @@ test('adversarial phase', async ({ playwright }) => {
   }
 
   let now = Date.UTC(2026, 11, 15, 7, 0, 0) // 09:00 Cairo, 15 Dec 2026
+  // A token is issued against the clock the API is holding, so a forward clock move past its lifetime makes every call
+  // after it answer 401 - which is how this phase died on GET /api/devices: it logged in at real time, then set the clock
+  // to 15 Dec 2026. Re-issuing inside setClock is the fix, and setClock is the only way the clock moves, so no later edit
+  // can forget it.
+  let tokenClock = 0
   const setClock = async (ms: number) => {
     now = ms
     const r = await call('A', 'post', '/api/test/clock', { utcNow: new Date(ms).toISOString() })
     if (r.status !== 200) throw new Error(`test clock unavailable (${r.status})`)
+    if (ms - tokenClock > 10 * 60_000) {
+      if (A) A = await login('e2e_admin', pw)
+      if (S) S = await login('e2e_staff', pw)
+      tokenClock = ms
+    }
   }
 
   A = await login('e2e_admin', pw)
