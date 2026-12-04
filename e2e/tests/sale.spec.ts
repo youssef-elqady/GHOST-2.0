@@ -203,13 +203,11 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
   await ap.goto('/admin'); await expect(ap.getByTestId('go-pricing')).toBeVisible({ timeout: 20_000 })
   // the receipts panel link is gone: a receipt is recorded, not queued for approval (3 Dec 2026)
   await ap.goto('/admin/inventory'); await ap.waitForURL(/\/admin\/inventory$/)
-  // The app never logs a person out on an ambiguous session renewal: it asks for a fresh sign-in instead. A loaded
-  // runner can trip that probe, so recover and carry on rather than failing the flow.
-  await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
-  if (await ap.getByRole('button', { name: 'تسجيل الدخول مجددًا' }).count() > 0) {
-    await ap.goto('/admin/login'); await signIn(ap, '/admin/login', 'e2e_admin'); await ap.waitForURL(/\/admin$/)
-    await ap.goto('/admin/sales'); await ap.waitForTimeout(1500)
-  }
+  // The app renews the session on its own. A "تسجيل الدخول مجددًا" banner here is the defect, not a runner hiccup, so this
+  // fails instead of signing in again and hiding it (review P2-10).
+  await ap.goto('/admin/sales')
+  await expect(ap.getByRole('button', { name: 'تسجيل الدخول مجددًا' }), 'the session renewed on its own: no fresh sign-in banner on a normal navigation').toHaveCount(0, { timeout: 15_000 })
+  await expect(ap.getByRole('button', { name: 'تفاصيل' }).first()).toBeVisible({ timeout: 20_000 })
   await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
   await ap.getByRole('dialog').getByText('عرض المزيد').click()
   await ap.getByRole('link', { name: 'سجل الفاتورة والطباعة' }).click()

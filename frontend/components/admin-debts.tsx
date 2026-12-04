@@ -52,8 +52,8 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         </div>
         {people.data.length === 0 ? <Empty title="لا توجد ديون على أحد" description="تظهر هنا الفواتير التي دُفع جزء منها، والديون المكتوبة يدويًا." /> : people.data.map((p) => <div key={p.key} className="calm-device-row" data-testid="person-debt-row">
           <strong>{p.name} <span className="calm-device-rate">· {p.sources.length === 1 ? 'مصدر واحد' : `${p.sources.length} مصادر`}</span></strong>
-          <span className="admin-mono"><strong>{m(p.remaining)}</strong></span>
-          <span className="calm-device-rate admin-mono">من {m(p.total)}</span>
+          <span className="admin-mono" data-testid="person-row-remaining"><strong>{m(p.remaining)}</strong></span>
+          <span className="calm-device-rate admin-mono">من <span data-testid="person-row-total">{m(p.total)}</span></span>
           <Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(p.key)}`}>تفاصيل وسداد</Link>
         </div>)}
       </>}

@@ -55,6 +55,7 @@ const RULES: [RegExp, string][] = [
   [/^A wage already starts on that date/, 'يوجد مرتب يبدأ في هذا التاريخ بالفعل. اختر تاريخًا لاحقًا.'],
   [/^A day rate already starts on that date/, 'توجد يومية تبدأ في هذا التاريخ بالفعل. اختر تاريخًا لاحقًا؛ السجل القديم لا يتغير.'],
   [/^Another answer was saved at the same moment/, 'حد سجل إجابة في نفس اللحظة. حدّث الصفحة وجرب تاني.'],
+  [/^The rate changed at the same moment/, 'اليومية اتغيرت في نفس اللحظة. حدّث الصفحة وجرب تاني.'],
   [/^The worker is required\./, 'لازم تحدد العامل الأول.'],
   [/^The day rate must be more than zero/, 'اليومية لازم تكون أكبر من صفر وبأقل من قرشين كسور.'],
   [/^This person is not on a day rate/, 'الشخص ده مش على يومية. اضبط له يومية الأول.'],

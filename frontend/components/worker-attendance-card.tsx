@@ -36,7 +36,7 @@ export function WorkerAttendanceCard({ token, digits = 'western', day, title = '
     <div className="panel-heading"><div><h2>{title}</h2><p className="subheading">كل واحد على يومية: حاضر يتحسب يوم بيوميته، ومجاش بيتسجل ومش بينقص منه حاجة.{data.unanswered > 0 ? ` فاضل ${data.unanswered}.` : ' الكل اتسجل.'}</p></div></div>
     <ul className="attendance-rows">
       {data.rows.map((row) => <li key={row.workerId} className={`attendance-row is-${row.status.toLowerCase()}`} data-testid="attendance-row" data-worker={row.name}>
-        <span className="attendance-name"><strong>{row.name}</strong><small>يوميته {money(row.dayRate)}</small></span>
+        <span className="attendance-name"><strong>{row.name}</strong><small>يوميته <span data-testid="attendance-rate">{money(row.dayRate)}</span></small></span>
         {row.status === 'NotAnswered'
           ? <span className="attendance-actions">
               <button type="button" className="primary-button" disabled={busy === row.workerId} data-testid="attendance-present" onClick={() => void answer(row.workerId, 'Present')}>حاضر</button>

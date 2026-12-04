@@ -108,7 +108,9 @@ test('two sources on one person are one total; paying the person clears the olde
   await expect(page.getByRole('tab', { name: 'بالأشخاص' })).toHaveAttribute('aria-selected', 'true')
   const row = page.getByTestId('person-debt-row').filter({ hasText: other })
   await expect(row).toHaveCount(1)
-  await expect(row).toContainText(/100(\.00)?/)
+  // Anchored: the remaining cell holds exactly 100, not any text that happens to contain "100".
+  await expect(row.getByTestId('person-row-remaining')).toHaveText(amountRe(100))
+  await expect(row.getByTestId('person-row-total')).toHaveText(amountRe(100))
   // The person already paid is one row too, showing only what is still open.
   await expect(page.getByTestId('person-debt-row').filter({ hasText: person })).toHaveCount(1)
   await page.screenshot({ path: 'test-results/zz14-debt-people.png', fullPage: true })
