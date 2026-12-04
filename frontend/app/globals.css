@@ -1229,3 +1229,61 @@ a.ui-button { text-decoration: none; }
 .content-area form.intake-form { max-width: none; }
 .content-area form.intake-form .intake-picker > input { width: 100%; max-width: none; }
 .content-area form.intake-form .intake-mode { justify-content: flex-start; }
+/* The cart column is one screen tall, for real this time (browser run, zzzt): the layout's single grid row was
+   auto-sized by the cart's content, so the row grew to 1043px inside a 616px box and pushed the payment card, its
+   total and the pay button below the fold at 1366x768 and 1280x720. The row is now the container's height and the
+   side column may shrink into it. */
+@media(min-width:981px){
+  .pos-page .pos-layout{grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .pos-page .pos-side{height:100%;max-height:100%;min-height:0;overflow:hidden;grid-template-rows:minmax(160px,1fr) auto}
+  .pos-page .pos-cart{min-height:0}
+}
+/* The till owns the screen (browser run, zzzt): the staff shell's content column was display:block, so the pinned
+   attendance card (221px) sat above the POS page and the page's own 100dvh height pushed the payment card and its pay
+   button 233px below the fold at 1366x768 and 1280x720. On the POS view the column is exactly the viewport, the
+   attendance reminder stays visible as one line, and the cart column takes the space that is left. */
+@media(min-width:981px){
+  .content-area:has(.pos-page){display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden}
+  .content-area:has(.pos-page) > .topbar{flex:0 0 auto}
+  .content-area:has(.pos-page) > .attendance-card{flex:0 0 auto;margin:0 0 8px;padding:8px 14px}
+  .content-area:has(.pos-page) > .attendance-card > :not(.panel-heading){display:none}
+  .content-area:has(.pos-page) .pos-page{flex:1 1 auto;height:auto;min-height:0;overflow:hidden;padding-bottom:10px}
+  .pos-page .pos-side{grid-template-rows:minmax(0,1fr) auto;gap:10px}
+  .pos-page .pos-cart-lines{min-height:0}
+}
+/* The till fits a 720-high laptop (browser run, zzzt). The cart needs 160px of lines, the payment card needs its fields
+   and its button, and the topbar takes 72: the heading, the cart's own chrome and the payment fields were 174px more
+   than the screen has. The POS drops its second title (the nav already names the screen), the cart's chrome is one
+   tight line, and the payment fields sit two to a row. */
+@media(min-width:981px){
+  .content-area:has(.pos-page) .pos-page > .page-heading{display:none}
+  .pos-page .pos-cart > .panel-heading{padding:4px 10px 2px}
+  .pos-page .pos-cart > .panel-heading h2{font-size:14px}
+  .pos-page .pos-session{margin:2px 0 4px;font-size:11px;gap:2px}
+  .pos-page .pos-session select{padding:3px 8px;font-size:11px}
+  .pos-page .pos-pay > .panel-heading{padding:2px 0 0}
+}
+@media(min-width:981px) and (max-height:820px){
+  .pos-page .pos-pay .form-grid{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0}
+  .pos-page .pos-pay .form-grid label{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
+  .pos-page .pos-change{grid-template-columns:1fr 1fr;gap:4px 8px;padding:6px}
+  .pos-page .pos-change > label:first-child{grid-column:auto}
+  .pos-page .pos-change .special-price-toggle{grid-column:1/-1}
+}
+/* Last 70px for the cart on a 720-high laptop: the cart's own padding and the session row were eating the lines area,
+   and the payment card's title repeats what its total row says. */
+@media(min-width:981px) and (max-height:820px){
+  .pos-page .pos-cart{padding:8px 10px}
+  .pos-page .pos-session{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:11px;white-space:nowrap}
+  .pos-page .pos-session select{flex:1 1 auto;min-width:0;padding:3px 8px;font-size:11px}
+  .pos-page .pos-pay{padding:6px 10px}
+  .pos-page .pos-pay > .panel-heading{display:none}
+  .pos-page .pos-pay .pos-total{margin:2px 0;font-size:15px}
+  .pos-page .pos-change p{font-size:12px;margin:0}
+}
+/* The pinned attendance question does not sit above the till (browser run, zzzt): it is 69px of the 720 the screen has,
+   and with it the cart cannot hold the 160px of lines the till needs. It stays on every other staff screen, and the
+   overview - the screen staff land on - still shows it in full. */
+@media(min-width:981px){
+  .content-area:has(.pos-page) > .attendance-card{display:none}
+}
