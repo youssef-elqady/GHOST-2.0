@@ -55,6 +55,41 @@ function Get-ReadyState([string]$Url) {
     }
 }
 
+# Builds the service environment for the new install. The old entries are the starting point: anything the installer does
+# not recalculate is kept, which is how the external backup settings, and anything a technician added by hand, survive an
+# upgrade run that does not repeat the matching parameters. Kept as a function of its own so it can be tested without
+# Windows (scripts\release\tests\Test-InstallerEnvironment.ps1).
+function Merge-ServiceEnvironment {
+  param(
+    [string[]]$Old = @(),
+    [hashtable]$Recomputed = @{},
+    [System.Collections.IDictionary]$Fresh = @{},
+    [hashtable]$Explicit = @{}
+  )
+  $map = [ordered]@{}
+  foreach ($line in @($Old)) {
+    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+    $i = $line.IndexOf('=')
+    if ($i -lt 1) { continue }
+    $key = $line.Substring(0, $i)
+    if ($Recomputed.ContainsKey($key)) { continue }
+    if (-not $map.Contains($key)) { $map[$key] = $line.Substring($i + 1) }
+  }
+  foreach ($key in @($Fresh.Keys)) { if (-not $map.Contains($key)) { $map[$key] = [string]$Fresh[$key] } }
+  foreach ($key in @($Recomputed.Keys)) { $map[$key] = [string]$Recomputed[$key] }
+  foreach ($key in @($Explicit.Keys)) { $map[$key] = [string]$Explicit[$key] }
+  $entries = @($map.Keys | ForEach-Object { "$_=$($map[$_])" })
+  $carried = @()
+  foreach ($line in @($Old)) {
+    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+    $i = $line.IndexOf('=')
+    if ($i -lt 1) { continue }
+    $key = $line.Substring(0, $i)
+    if (-not $Recomputed.ContainsKey($key)) { $carried += $key }
+  }
+  return [pscustomobject]@{ Entries = $entries; Carried = $carried }
+}
+
   Step '1/9 Checking this PC'
   if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'Run as administrator (right click the installer, Run as administrator).' }
   if (-not [Environment]::Is64BitOperatingSystem) { Fail 'GHOST needs 64-bit Windows 10 or newer.' }
@@ -199,9 +234,10 @@ function Get-ReadyState([string]$Url) {
   $svc = 'GHOST API'
   $regPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$svc"
   $jwtKey = $null
+  $oldEnv = @()
   if (Test-Path $regPath) {   # keep the same signing key on re-install so users stay logged in
-    $old = (Get-ItemProperty $regPath -ErrorAction SilentlyContinue).Environment
-    $line = $old | Where-Object { $_ -like 'Authentication__Jwt__SigningKey=*' } | Select-Object -First 1
+    $oldEnv = @((Get-ItemProperty $regPath -ErrorAction SilentlyContinue).Environment | Where-Object { $_ })
+    $line = $oldEnv | Where-Object { $_ -like 'Authentication__Jwt__SigningKey=*' } | Select-Object -First 1
     if ($line) { $jwtKey = $line.Substring($line.IndexOf('=') + 1) }
     Stop-Service $svc -Force -ErrorAction SilentlyContinue; & sc.exe delete $svc | Out-Null; Start-Sleep 3
   }
@@ -210,16 +246,43 @@ function Get-ReadyState([string]$Url) {
   & sc.exe config $svc start= delayed-auto depend= $sqlSvcName | Out-Null
   & sc.exe failure $svc reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
   & sc.exe failureflag $svc 1 | Out-Null
-  $envList = @('ASPNETCORE_ENVIRONMENT=Production','ASPNETCORE_URLS=http://localhost:5153',
-    "ConnectionStrings__DefaultConnection=$connStr",
-    'Authentication__Jwt__Issuer=ghost-local','Authentication__Jwt__Audience=ghost-local',"Authentication__Jwt__SigningKey=$jwtKey",'Authentication__Jwt__AccessTokenLifetimeMinutes=10',
-    'Authentication__RefreshToken__AllowedOrigins__0=http://localhost:3000','Authentication__RefreshToken__AllowedOrigins__1=http://127.0.0.1:3000',
-    "Logging__File__Directory=$logDir",
-    'Backup__Enabled=true',"Backup__Directory=$DataBackupDir",'Backup__RetentionCount=7','Backup__DailyAt=03:00','Backup__BackupOnShiftClose=true')
-  if ($ExternalBackupDir) { $envList += "Backup__ExternalDirectory=$ExternalBackupDir", "Backup__ExternalDriveMarker=$((Split-Path -Qualifier $ExternalBackupDir) + '\.ghost-backup-drive')" }
-  if ($ExternalDriveId) { $envList += "Backup__ExternalDriveId=$ExternalDriveId" }
+  # The identity, connection string, URLs and log folder are always recalculated. The backup settings and any entry a
+  # technician added by hand are kept from the previous install unless this run sets them: a re-install without
+  # -ExternalBackupDir used to drop Backup__External* and silently stop the external backup (reviewer #1, round 14).
+  $recomputed = @{
+    'ASPNETCORE_ENVIRONMENT' = 'Production'
+    'ASPNETCORE_URLS' = 'http://localhost:5153'
+    'ConnectionStrings__DefaultConnection' = $connStr
+    'Authentication__Jwt__Issuer' = 'ghost-local'
+    'Authentication__Jwt__Audience' = 'ghost-local'
+    'Authentication__Jwt__SigningKey' = $jwtKey
+    'Authentication__Jwt__AccessTokenLifetimeMinutes' = '10'
+    'Authentication__RefreshToken__AllowedOrigins__0' = 'http://localhost:3000'
+    'Authentication__RefreshToken__AllowedOrigins__1' = 'http://127.0.0.1:3000'
+    'Logging__File__Directory' = $logDir
+  }
+  $fresh = [ordered]@{
+    'Backup__Enabled' = 'true'
+    'Backup__Directory' = $DataBackupDir
+    'Backup__RetentionCount' = '7'
+    'Backup__DailyAt' = '03:00'
+    'Backup__BackupOnShiftClose' = 'true'
+  }
+  $explicit = @{}
+  if ($PSBoundParameters.ContainsKey('DataBackupDir')) { $explicit['Backup__Directory'] = $DataBackupDir }
+  if ($ExternalBackupDir) {
+    $explicit['Backup__ExternalDirectory'] = $ExternalBackupDir
+    $explicit['Backup__ExternalDriveMarker'] = (Split-Path -Qualifier $ExternalBackupDir) + '\.ghost-backup-drive'
+  }
+  if ($ExternalDriveId) { $explicit['Backup__ExternalDriveId'] = $ExternalDriveId }
+  $mergedEnv = Merge-ServiceEnvironment -Old $oldEnv -Recomputed $recomputed -Fresh $fresh -Explicit $explicit
+  $envList = $mergedEnv.Entries
+  if ($mergedEnv.Carried.Count -gt 0) { Write-Host ("Kept from the previous install: " + (($mergedEnv.Carried | Sort-Object) -join ', ')) }
+  if ($oldEnv -and -not $ExternalBackupDir -and ($oldEnv -like 'Backup__ExternalDirectory=*')) {
+    Write-Host 'The external backup folder from the previous install was kept. Pass -ExternalBackupDir to change it.' -ForegroundColor Yellow
+  }
   Set-ItemProperty -Path $regPath -Name Environment -Value $envList -Type MultiString
-  $jwtKey = $null; $envList = $null
+  $jwtKey = $null; $envList = $null; $recomputed = $null; $explicit = $null
 
   # The API service runs as LocalSystem and connects with Integrated Security, so that Windows identity needs a login on
   # this instance and rights in the database. Without it the service starts and every request fails on a login error, which
