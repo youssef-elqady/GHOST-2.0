@@ -9,17 +9,35 @@ namespace GHOST.Application.Common;
 /// </summary>
 public static class VenueClock
 {
-    public static TimeZoneInfo Zone { get; } = Load();
+    public const string VenueTimeZoneId = "Africa/Cairo";
 
-    private static TimeZoneInfo Load()
+    private static readonly (TimeZoneInfo Zone, string? Warning) Loaded = Resolve(TimeZoneInfo.FindSystemTimeZoneById);
+
+    public static TimeZoneInfo Zone => Loaded.Zone;
+
+    /// <summary>
+    /// Set when the machine had no time-zone data and the venue fell back to a fixed UTC+2. That fallback is right in
+    /// winter and one hour wrong all summer, so the API reports it loudly at startup instead of printing invoices an hour
+    /// off in silence. Null when the real Cairo rules are in force.
+    /// </summary>
+    public static string? FallbackWarning => Loaded.Warning;
+
+    /// <summary>
+    /// Resolves the venue zone, and says so when it had to fall back. Separated from the static field so the fallback can
+    /// be exercised: a machine without time-zone data must keep working and must not do it quietly.
+    /// </summary>
+    public static (TimeZoneInfo Zone, string? Warning) Resolve(Func<string, TimeZoneInfo> find)
     {
         try
         {
-            return TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+            return (find(VenueTimeZoneId), null);
         }
         catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
-            return TimeZoneInfo.CreateCustomTimeZone("Cairo-fixed", TimeSpan.FromHours(2), "Cairo", "Cairo");
+            return (TimeZoneInfo.CreateCustomTimeZone("Cairo-fixed", TimeSpan.FromHours(2), "Cairo", "Cairo"),
+                $"No time-zone data for {VenueTimeZoneId} on this machine: the venue clock fell back to a fixed UTC+2, " +
+                "which is one hour behind Cairo all summer. Install time-zone data; until then every summer timestamp and " +
+                "every day boundary is an hour off.");
         }
     }
 

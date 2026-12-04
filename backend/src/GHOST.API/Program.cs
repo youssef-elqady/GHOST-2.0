@@ -191,6 +191,11 @@ builder.Services.AddSingleton<GHOST.API.Backup.ShiftCloseBackupTrigger>();
 
 var app = builder.Build();
 
+// The venue clock is the one clock that decides which day an invoice belongs to. A machine without time-zone data gets a
+// fixed UTC+2 fallback, which is an hour off all summer, so it is reported as an error at startup instead of being silent.
+if (GHOST.Application.Common.VenueClock.FallbackWarning is { } venueClockWarning)
+    app.Logger.LogError("{VenueClockWarning}", venueClockWarning);
+
 app.UseCors("GhostFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
