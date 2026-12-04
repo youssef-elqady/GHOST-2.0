@@ -102,3 +102,42 @@ export async function openShiftWithDrawer(
   const opened = await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: expected.amount ?? 0 }, headers })
   if (opened.status() >= 300) throw new Error(`opening the shift failed: ${opened.status()} ${await opened.text()}`)
 }
+
+/**
+ * CI-only clock control (the API maps /api/test/clock only when GHOST_TEST_CLOCK=1, the database is named GHOST_E2E_<digits>
+ * and SQL Server is on the runner loopback). The attendance card's hour is the venue's hour, so a spec that needs the
+ * evening moves the server clock to a chosen hour of the shift's day instead of waiting for it.
+ */
+export async function setVenueHour(
+  request: import('@playwright/test').APIRequestContext,
+  adminHeaders: Record<string, string>,
+  day: string,
+  hour: number,
+  minute = 0,
+) {
+  const target = cairoInstant(day, hour, minute)
+  const set = await request.post(`${API}/api/test/clock`, { headers: adminHeaders, data: { utcNow: target.toISOString() } })
+  if (set.status() >= 300) throw new Error(`the test clock is not available on this stack: ${set.status()} ${await set.text()}`)
+  return target
+}
+
+/** Puts the server back on the real clock. Always call it in a finally: the clock is one per process and the suite shares it. */
+export async function realClock(request: import('@playwright/test').APIRequestContext, adminHeaders: Record<string, string>) {
+  const set = await request.post(`${API}/api/test/clock`, { headers: adminHeaders, data: { utcNow: new Date().toISOString() } })
+  if (set.status() >= 300) throw new Error(`resetting the test clock failed: ${set.status()} ${await set.text()}`)
+}
+
+/** The UTC instant of a venue wall-clock time, read through the zone's own offset so a DST day cannot shift the hour. */
+function cairoInstant(day: string, hour: number, minute: number): Date {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const naive = Date.parse(`${day}T${pad(hour)}:${pad(minute)}:00Z`)
+  const offsetMinutes = (t: number) => {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', timeZoneName: 'longOffset' })
+      .formatToParts(new Date(t)).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT+00:00'
+    const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name)
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0
+  }
+  let instant = naive - offsetMinutes(naive) * 60_000
+  instant = naive - offsetMinutes(instant) * 60_000
+  return new Date(instant)
+}

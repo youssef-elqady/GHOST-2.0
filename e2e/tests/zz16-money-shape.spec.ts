@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, API, openShiftWithDrawer, pw, settle, staffPage } from './support/helpers'
+import { adminPage, API, openShiftWithDrawer, pw, realClock, settle, setVenueHour, staffPage } from './support/helpers'
 
 // Owner, 4 Dec 2026: a whole amount shows without the two zeros (100 ج.م) and a fraction keeps two decimals (12.50 ج.م).
 // Calculation stays at two decimals everywhere; this is display only, and admin and staff come through one shared
@@ -29,7 +29,9 @@ test('a whole amount drops the two zeros and a fraction keeps two decimals on th
   await makeWorker(wholeName, 70)
   await makeWorker(fractionName, 12.5)
 
-  // The staff screen: the pinned attendance card names each rate in the app's shape.
+  // The staff screen: the pinned attendance card names each rate in the app's shape. The card appears at eight in the
+  // evening (owner, 4 Dec 2026), so the CI test clock puts the venue at 20:30 for this check and the clock goes back after.
+  await setVenueHour(request, admin, day, 20, 30)
   const staffCtx = await staffPage(browser)
   try {
     const card = staffCtx.page.getByTestId('attendance-card')
@@ -40,7 +42,7 @@ test('a whole amount drops the two zeros and a fraction keeps two decimals on th
     await expect(wholeRow.getByTestId('attendance-rate'), 'a whole rate on the staff screen drops the two zeros').toHaveText('70 ج.م')
     await expect(fractionRow.getByTestId('attendance-rate'), 'a fractional rate on the staff screen keeps two decimals').toHaveText('12.50 ج.م')
     await staffCtx.page.screenshot({ path: 'test-results/money-shape-staff.png', fullPage: true })
-  } finally { await staffCtx.ctx.close() }
+  } finally { await realClock(request, admin); await staffCtx.ctx.close() }
 
   // The admin screen: the same two numbers, same shape, from the same formatter.
   const adminCtx = await adminPage(browser)

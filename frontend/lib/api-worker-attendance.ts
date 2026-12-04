@@ -11,7 +11,7 @@ const put = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(
 
 export type WorkerAttendanceStatus = 'Present' | 'Absent' | 'NotAnswered'
 export type WorkerAttendanceRow = { workerId: string; name: string; dayRate: number; status: WorkerAttendanceStatus; answeredByName: string | null; answeredAt: string | null }
-export type WorkerAttendanceDay = { day: string; shiftOpen: boolean; unanswered: number; rows: WorkerAttendanceRow[] }
+export type WorkerAttendanceDay = { day: string; shiftOpen: boolean; available: boolean; unanswered: number; rows: WorkerAttendanceRow[] }
 
 export function getAttendanceDay(token: string, day?: string) {
   return apiRequest<WorkerAttendanceDay>(`/api/worker-attendance/day${day ? `?day=${enc(day)}` : ''}`, undefined, token)

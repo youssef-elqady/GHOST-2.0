@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { answerAttendance, getAttendanceDay, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
+import { attendanceCardVisible } from '@/lib/attendance-card'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { translateServerMessage } from '@/lib/server-messages'
 import { useLoad } from '@/components/admin-common'
@@ -25,8 +26,8 @@ export function WorkerAttendanceCard({ token, digits = 'western', title = 'حض�
     finally { setBusy('') }
   }
 
-  // Nothing to ask: no shift open, or nobody on a day rate.
-  if (!data || !data.shiftOpen || data.rows.length === 0) return null
+  // Nothing to ask: before the hour, no shift open, or nobody on a day rate.
+  if (!data || !attendanceCardVisible(data)) return null
   const money = (v: number) => formatCurrency(v, digits)
 
   return <section className="panel attendance-card" data-testid="attendance-card" aria-label={title}>

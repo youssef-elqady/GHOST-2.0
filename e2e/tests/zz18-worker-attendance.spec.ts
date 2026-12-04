@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { adminPage, API, openShiftWithDrawer, pw, settle, staffPage } from './support/helpers'
+import { adminPage, API, openShiftWithDrawer, pw, realClock, settle, setVenueHour, staffPage } from './support/helpers'
 
 // Owner, 4 Dec 2026: Mahmoud Sabry is on a fixed 70 EGP day. Every day a shift is open the screen asks whether he came.
 // حاضر counts that day at the rate in force that day and goes into his money; مجاش is recorded, adds nothing and takes
@@ -25,7 +25,9 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
   const rate = await request.put(`${API}/api/workers/${workerId}/day-rate`, { headers: admin, data: { dailyRate: 70, effectiveFrom: day } })
   expect(rate.status(), `set the day rate: ${await rate.text()}`).toBeLessThan(300)
 
-  // The staff screen: the card is there for him, unanswered, and it names his rate.
+  // The staff screen: the card is there for him, unanswered, and it names his rate. It appears at eight in the evening
+  // (owner, 4 Dec 2026), so the CI test clock puts the venue at 20:30 for this check and the clock goes back after.
+  await setVenueHour(request, admin, day, 20, 30)
   const staffCtx = await staffPage(browser)
   try {
     const card = staffCtx.page.getByTestId('attendance-card')
@@ -69,7 +71,7 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     expect(afterAbsent.balance, 'and never deducts').toBe(0)
     expect(afterAbsent.daysPresent, 'the absent day does not count as attended').toBe(0)
     await staffCtx.page.screenshot({ path: 'test-results/attendance-3-absent.png', fullPage: true })
-  } finally { await staffCtx.ctx.close() }
+  } finally { await realClock(request, admin); await staffCtx.ctx.close() }
 
   // The admin sees the same person with his rate and his attended days.
   const adminCtx = await adminPage(browser)

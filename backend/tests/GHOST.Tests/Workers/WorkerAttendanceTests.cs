@@ -484,4 +484,50 @@ public sealed class WorkerAttendanceTests
 
         Assert.False(moved.IsSuccess);
     }
+
+    // Owner (4 Dec 2026): the card appears at 8 in the evening, or with the shift if the shift opens later, and stays until
+    // the person answers. The hour decides when the card shows and nothing else: the day is still the shift's day.
+
+    [Theory]
+    [InlineData(19, 59, false)]
+    [InlineData(20, 0, true)]
+    [InlineData(23, 0, true)]
+    public async Task The_card_appears_at_20_and_stays_late(int hour, int minute, bool expected)
+    {
+        var (handler, _, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        var at = new DateTimeOffset(Day1.ToDateTime(new TimeOnly(hour, minute)), TimeSpan.FromHours(2));
+
+        var card = (await handler.DayAsync(at)).Value!;
+
+        Assert.Equal(expected, card.Available);
+        Assert.Equal(Day1.ToString("yyyy-MM-dd"), card.Day); // the hour never moves the day
+    }
+
+    [Fact]
+    public async Task Without_a_shift_the_card_does_not_appear_even_at_20()
+    {
+        var (handler, _, _, _, worker) = Build(shiftOpen: false);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        var at = new DateTimeOffset(Day1.ToDateTime(new TimeOnly(21, 0)), TimeSpan.FromHours(2));
+
+        var card = (await handler.DayAsync(at)).Value!;
+
+        Assert.False(card.Available);
+        Assert.False(card.ShiftOpen);
+    }
+
+    [Fact]
+    public async Task A_shift_that_opens_after_20_shows_the_card_with_the_shift()
+    {
+        var (handler, _, _, days, worker) = Build(shiftOpen: false);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        days.Open = OpenDay(Day1);
+        var at = new DateTimeOffset(Day1.ToDateTime(new TimeOnly(22, 0)), TimeSpan.FromHours(2));
+
+        var card = (await handler.DayAsync(at)).Value!;
+
+        Assert.True(card.Available);
+        Assert.Equal(Day1.ToString("yyyy-MM-dd"), card.Day);
+    }
 }

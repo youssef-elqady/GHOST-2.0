@@ -14,8 +14,12 @@ namespace GHOST.Application.Workers;
 /// <summary>One worker on the day's attendance card. Status is Present, Absent, or NotAnswered when nobody has answered yet.</summary>
 public sealed record AttendanceRowDto(Guid WorkerId, string Name, decimal DayRate, string Status, string? AnsweredByName, DateTimeOffset? AnsweredAt);
 
-/// <summary>The card itself: the venue day it belongs to, whether a shift is open (the card only shows then), and one row per day-rate worker.</summary>
-public sealed record AttendanceDayDto(string Day, bool ShiftOpen, int Unanswered, IReadOnlyList<AttendanceRowDto> Rows);
+/// <summary>
+/// The card itself: the venue day it belongs to, whether a shift is open, whether the card may show yet, and one row per
+/// day-rate worker. <paramref name="Available"/> is the owner's 20:00 rule (4 Dec 2026): the card appears from eight in the
+/// evening while a shift is open, and stays until the person answers.
+/// </summary>
+public sealed record AttendanceDayDto(string Day, bool ShiftOpen, bool Available, int Unanswered, IReadOnlyList<AttendanceRowDto> Rows);
 
 public sealed record AnswerAttendanceCommand(Guid WorkerId, string? Status, string? Day);
 
@@ -54,6 +58,14 @@ public sealed class AttendanceHandler
 
     /// <summary>After this hour a shift left open overnight no longer owns yesterday: it is a shift nobody closed.</summary>
     public const int OvernightCutoffHour = 6;
+
+    /// <summary>
+    /// The venue hour the day's card appears at (owner, 4 Dec 2026: 8 or 9 in the evening, and the admin picked 8). The
+    /// card shows from here on while a shift is open and stays until the person answers; it never disappears at a cutoff, so
+    /// someone who opens the screen at 23:00 still finds it waiting. The hour decides nothing about the day: the mark
+    /// follows the shift it is recorded in.
+    /// </summary>
+    public const int CardAppearsAtHour = 20;
 
     /// <summary>The venue's calendar day right now, in Cairo.</summary>
     public static DateOnly CalendarDay(DateTimeOffset now) => ReportDays.LocalDay(now, ReportDays.Cairo());
@@ -126,7 +138,13 @@ public sealed class AttendanceHandler
         // nobody left unanswered shows no card at all. The admin's own day view is not filtered - there he is reading what
         // was recorded, which is the whole point of asking for a past day.
         if (onlyUnanswered) rows = rows.Where(r => r.Status == "NotAnswered").ToList();
-        return new AttendanceDayDto(day.ToString("yyyy-MM-dd"), await ShiftIsOpenAsync(cancellationToken), rows.Count(r => r.Status == "NotAnswered"), rows);
+        var shiftOpen = await ShiftIsOpenAsync(cancellationToken);
+        // Owner (4 Dec 2026): eight in the evening, while a shift is open, and then it stays. A shift that opens later than
+        // that shows the card with itself, because the hour is already past eight. The hour is read on the venue clock and
+        // it only decides whether the card shows: the day is decided by the shift.
+        var venueHour = TimeZoneInfo.ConvertTime(now, ReportDays.Cairo()).Hour;
+        var available = shiftOpen && venueHour >= CardAppearsAtHour;
+        return new AttendanceDayDto(day.ToString("yyyy-MM-dd"), shiftOpen, available, rows.Count(r => r.Status == "NotAnswered"), rows);
     }
 
     /// <summary>The rate in force on a day. One implementation, in WorkerPay, so the balance and the card cannot disagree.</summary>
