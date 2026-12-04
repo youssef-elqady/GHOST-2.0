@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Status, useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
@@ -8,11 +8,16 @@ import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { parseMoney } from '@/lib/money'
+import { foldName } from '@/lib/customer-search'
+import { debtPersonRequest, type DebtPerson } from '@/lib/manual-debt-person'
 import { newIdempotencyKey } from '@/lib/ghost-api'
 import { listCustomers, listWorkers, type Customer, type Worker } from '@/lib/api-v2'
 import { hideManualDebt, listManualDebts, recordManualDebt, reverseManualDebt, settleManualDebt, type ManualDebtRow } from '@/lib/api-manual-debts'
 
 const statusLabel: Record<string, string> = { Open: 'غير مسدد', Settled: 'مسدد بالكامل', Reversed: 'ملغي', Hidden: 'مخفي' }
+
+/** One person a debt can belong to: a customer or a worker already on the system. */
+type Person = DebtPerson
 
 /** Debts the Admin writes on any person by name. Recording moves no cash; settlement brings money into the open drawer. No edit, no delete: reverse (before any money) or hide. */
 export function AdminManualDebts({ token, digits }: { token: string; digits: DigitMode }) {
@@ -23,11 +28,13 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
   const list = useLoad(() => listManualDebts(token, showHidden), [token, showHidden, tick])
   const people = useLoad(async () => ({ customers: await listCustomers(token), workers: await listWorkers(token) }), [token])
 
-  const [name, setName] = useState('')
+  // Owner (4 Dec 2026): the person is picked from the people already on the system, and a name that is not there yet
+  // becomes a new person. There is no free-text name that quietly makes a second, separate person.
+  const [person, setPerson] = useState<Person | null>(null)
+  const [personQuery, setPersonQuery] = useState('')
+  const [newName, setNewName] = useState('')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
-  const [customerId, setCustomerId] = useState('')
-  const [workerId, setWorkerId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
@@ -42,17 +49,25 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
 
   const fail = (err: unknown, fallback: string) => { setError(err instanceof Error ? err.message : fallback); setErrorDetails(rawErrorDetails(err)) }
   const value = parseMoney(amount)
-  const valid = name.trim().length > 0 && Number.isFinite(value) && value > 0 && reason.trim().length > 0
+  const everyone = useMemo<Person[]>(() => [
+    ...(people.data?.customers ?? []).map((c: Customer): Person => ({ kind: 'customer', id: c.id, name: c.name })),
+    ...(people.data?.workers ?? []).map((w: Worker): Person => ({ kind: 'worker', id: w.id, name: w.name })),
+  ], [people.data])
+  const query = foldName(personQuery)
+  const matches = query.length === 0 ? [] : everyone.filter((p) => foldName(p.name).includes(query)).slice(0, 8)
+  const exact = everyone.some((p) => foldName(p.name) === query)
+  const personName = person ? person.name : newName
+  const valid = personName.length > 0 && Number.isFinite(value) && value > 0 && reason.trim().length > 0
 
   async function record(e: FormEvent) {
     e.preventDefault()
     if (busy || !valid) return
     setBusy(true); setError(''); setErrorDetails(undefined)
     try {
-      await recordManualDebt(token, { debtorName: name.trim(), amount: value, reason: reason.trim(), customerId: customerId || null, workerId: workerId || null, idempotencyKey: keyRef.current })
+      await recordManualDebt(token, { ...debtPersonRequest(person, newName), amount: value, reason: reason.trim(), idempotencyKey: keyRef.current })
       keyRef.current = newIdempotencyKey()
-      toast.success(`تم تسجيل دين ${m(value)} على ${name.trim()}. لم يتحرك أي نقد.`)
-      setName(''); setAmount(''); setReason(''); setCustomerId(''); setWorkerId(''); setTick((t) => t + 1)
+      toast.success(`تم تسجيل دين ${m(value)} على ${personName}. لم يتحرك أي نقد.`)
+      setPerson(null); setPersonQuery(''); setNewName(''); setAmount(''); setReason(''); setTick((t) => t + 1)
     } catch (err) { fail(err, 'تعذر تسجيل الدين.') }
     finally { setBusy(false) }
   }
@@ -98,11 +113,27 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
       <p className="modal-note">تسجيل الدين لا يحرك أي نقد. التحصيل هو اللي بيدخل الفلوس في الخزنة، وميزيدش عن المتبقي. مفيش تعديل أو حذف: الغلط يتلغي بسبب، أو يتخفى.</p>
       {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
       <form onSubmit={(e) => void record(e)} className="calm-device-fields" aria-label="تسجيل دين">
-        <label>اسم الشخص<input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} data-testid="md-name" /></label>
+        {person ? (
+          <p data-testid="md-person-picked">الشخص: <strong>{person.name}</strong> <small>{person.kind === 'customer' ? 'عميل' : 'عامل'}</small>{' '}
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setPerson(null); setPersonQuery('') }}>تغيير</Button>
+          </p>
+        ) : newName ? (
+          <p data-testid="md-person-new">شخص جديد: <strong>{newName}</strong> <small>هيتضاف للناس أول مرة</small>{' '}
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setNewName(''); setPersonQuery('') }}>تغيير</Button>
+          </p>
+        ) : (
+          <>
+            <label>الشخص<input value={personQuery} onChange={(e) => setPersonQuery(e.target.value)} placeholder="ابحث بالاسم في العملاء والعاملين" maxLength={100} data-testid="md-person-search" /></label>
+            {matches.length > 0 && <ul aria-label="نتائج البحث" className="md-people">{matches.map((p) => (
+              <li key={`${p.kind}-${p.id}`}>
+                <button type="button" onClick={() => { setPerson(p); setPersonQuery('') }} data-testid={`md-pick-${p.kind}-${p.id}`}>{p.name} <small>{p.kind === 'customer' ? 'عميل' : 'عامل'}</small></button>
+              </li>
+            ))}</ul>}
+            {personQuery.trim().length > 0 && !exact && <Button type="button" variant="secondary" size="sm" onClick={() => setNewName(personQuery.trim())} data-testid="md-add-person">إضافة «{personQuery.trim()}» كشخص جديد</Button>}
+          </>
+        )}
         <label>المبلغ (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} data-testid="md-amount" /></label>
         <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} data-testid="md-reason" /></label>
-        <label>عميل مسجل (اختياري)<select value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">بدون</option>{(people.data?.customers ?? []).map((c: Customer) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label>عامل مسجل (اختياري)<select value={workerId} onChange={(e) => setWorkerId(e.target.value)}><option value="">بدون</option>{(people.data?.workers ?? []).map((w: Worker) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         <Button type="submit" disabled={busy || !valid} data-testid="md-record">{busy ? 'جارٍ الحفظ…' : 'تسجيل الدين'}</Button>
       </form>
       <label className="admin-check"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> عرض المخفي أيضًا</label>
