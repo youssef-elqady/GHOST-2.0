@@ -26,6 +26,18 @@ export class RefreshUnavailableError extends Error {
   ambiguous: boolean
   constructor(ambiguous = false) { super(ambiguous ? 'تعذر تأكيد تجديد الجلسة. سجّل الدخول مجددًا لاستعادة الاتصال بأمان.' : 'النظام غير متاح مؤقتًا. نحاول استعادة الاتصال دون إنهاء جلستك.'); this.ambiguous = ambiguous }
 }
+/**
+ * A navigation aborts the requests the page still has in flight, and that abort arrives as the same kind of error as a lost
+ * answer (reviewer round 5, 4 Dec 2026: the browser suite failed with "sign in again" shown after a plain navigation). The
+ * page records that it is going away, so an abort at that moment is a teardown, not a lost rotation: it must not retry the
+ * rotating token and must not latch the portal as uncertain, or the next page shows the banner for nothing.
+ */
+let pageUnloading = false
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => { pageUnloading = true })
+}
+const leaving = () => pageUnloading || (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+
 const uncertainPortals = new Set<string>()
 const refreshPortal = () => 'X-GHOST-Portal' in portalHeader() ? 'admin' : 'staff'
 const uncertaintyKey = () => `ghost-refresh-uncertain-${refreshPortal()}`
@@ -68,10 +80,16 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
     try {
       response = await postRefresh()
     } catch (first) {
+      // The page is going away: the abort is the navigation, so nothing was learned about the token. No retry, no latch.
+      if (leaving()) throw new RefreshUnavailableError()
       if (!noAnswer(first)) { markUncertain(); throw new RefreshUnavailableError(true) }
       retried = true
-      try { response = await postRefresh() } catch { markUncertain(); throw new RefreshUnavailableError(true) }
+      try { response = await postRefresh() } catch {
+        if (leaving()) throw new RefreshUnavailableError()
+        markUncertain(); throw new RefreshUnavailableError(true)
+      }
     }
+    if (leaving()) throw new RefreshUnavailableError()
     const body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
     if (response.status === 401 && body?.error === 'invalid_session') {
       // After a retry this answer may be our own doing: the first attempt could have rotated the token and lost the
