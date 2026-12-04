@@ -244,7 +244,7 @@
 .admin-sidebar-bottom { padding-top:11px; border-top:1px solid var(--admin-line); }.admin-account { display:flex; align-items:center; gap:9px; padding:6px; }.admin-avatar { width:31px;height:31px; display:grid;place-items:center; border-radius:50%;background:var(--admin-green-soft);color:var(--admin-green);font-weight:700; }.admin-account>span:last-child { min-width:0;display:grid;gap:2px; }.admin-account strong,.admin-account small { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.admin-account strong { font-size:11px; }.admin-account small { color:var(--admin-muted);font-size:10px; }
 .admin-logout { width:100%; display:flex;align-items:center;gap:9px; padding:9px 8px;border:0;background:transparent;color:var(--admin-muted);font:inherit;font-size:11px;cursor:pointer; }.admin-logout:hover { color:#b44949; }.admin-logout svg { width:15px;height:15px; }
 .admin-main-column { min-width:0; width:calc(100% - 252px); margin-right:252px; }.admin-topbar { height:58px; display:flex;align-items:center;gap:15px;padding:0 27px;background:var(--admin-surface);border-bottom:1px solid var(--admin-line); }.admin-crumb { display:flex;align-items:center;gap:9px;color:var(--admin-muted);font-size:11px; }.admin-crumb svg { width:13px;height:13px; }.admin-crumb strong { color:var(--admin-text);font-weight:600; }.admin-top-actions { display:flex;align-items:center;gap:10px;margin-right:auto; }.admin-api-state { color:var(--admin-muted);font-size:10px; }.admin-icon-button { width:33px;height:33px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--admin-muted);cursor:pointer; }.admin-icon-button:hover { background:var(--admin-bg);color:var(--admin-text); }.admin-icon-button svg { width:16px;height:16px; }.admin-menu-open,.admin-mobile-close,.admin-scrim { display:none; }
-.admin-page-content { max-width:1440px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
+.admin-page-content { max-width:1440px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green-ink); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
 .admin-timezone { display:flex;align-items:center;gap:7px;color:var(--admin-muted);font-size:11px; }.admin-timezone svg { width:15px;height:15px; }
 .admin-source { display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--admin-muted);font-size:10px; }.admin-source i { width:6px;height:6px;border-radius:50%;background:#b7c0bc; }.admin-source--live i { background:#2f986b; }.admin-source--demo i { background:#bf9146; }.admin-source--unavailable i { background:#9ba6a1; }.admin-source--local i { background:#708394; }
 .admin-stat-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin-bottom:14px; }.admin-stat-grid--three { grid-template-columns:repeat(3,minmax(0,1fr)); }.admin-stat-card { min-width:0;padding:14px 15px; }.admin-stat-top { display:flex;align-items:center;justify-content:space-between;gap:7px; }.admin-stat-icon { width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--admin-green-soft);color:var(--admin-green); }.admin-stat-icon svg { width:16px;height:16px; }.admin-stat-card>p { margin:13px 0 4px;color:var(--admin-muted);font-size:11px; }.admin-stat-card>strong { font-size:21px;font-weight:650;letter-spacing:-.025em; }
@@ -267,6 +267,9 @@
   --admin-muted: #566472;
   --admin-line: #e0e7ec;
   --admin-green: #147653;
+  /* The eyebrow is 10px green on the page's pale green: #147653 measured 4.31 against #d6e5e1, under the 4.5 small-text
+     line. This is the same green darkened, 5.51, and it is used only for that label. */
+  --admin-green-ink: #116444;
   --admin-green-soft: #e8f3ed;
   --admin-gold: #9b7437;
   --admin-navy: #10202e;
@@ -1214,3 +1217,94 @@ a.ui-button { text-decoration: none; }
 /* A filter or a short field sizes to its content instead of spanning the row. */
 .admin-filter select { max-width: 220px; }
 .content-area form select, .content-area form input[type=text], .content-area form input[type=number], .content-area form input:not([type]) { max-width: 360px; }
+
+/* The intake form fills its card: two equal columns, every field under its own label, the wide rows spanning both.
+   It was a wrapping flex row, so three fields came out 254px, 640px and 313px wide and the card kept a blank half. */
+.content-area form.intake-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+.content-area form.intake-form > label { min-width: 0; width: 100%; }
+.content-area form.intake-form > label > input, .content-area form.intake-form > label > select { width: 100%; max-width: none; }
+.content-area form.intake-form .intake-wide { grid-column: 1 / -1; }
+/* The intake form is as wide as its card (owner, 4 Dec 2026): it kept a 640px cap, so the two columns sat against the
+   right edge and the card kept a blank half. The product search fills the row it spans, and the mode row starts on the
+   same edge as the fields under it. */
+.content-area form.intake-form { max-width: none; }
+.content-area form.intake-form .intake-picker > input { width: 100%; max-width: none; }
+.content-area form.intake-form .intake-mode { justify-content: flex-start; }
+/* The cart column is one screen tall, for real this time (browser run, zzzt): the layout's single grid row was
+   auto-sized by the cart's content, so the row grew to 1043px inside a 616px box and pushed the payment card, its
+   total and the pay button below the fold at 1366x768 and 1280x720. The row is now the container's height and the
+   side column may shrink into it. */
+@media(min-width:981px){
+  .pos-page .pos-layout{grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .pos-page .pos-side{height:100%;max-height:100%;min-height:0;overflow:hidden;grid-template-rows:minmax(160px,1fr) auto}
+  .pos-page .pos-cart{min-height:0}
+}
+/* The till owns the screen (browser run, zzzt): the staff shell's content column was display:block, so the pinned
+   attendance card (221px) sat above the POS page and the page's own 100dvh height pushed the payment card and its pay
+   button 233px below the fold at 1366x768 and 1280x720. On the POS view the column is exactly the viewport, the
+   attendance reminder stays visible as one line, and the cart column takes the space that is left. */
+@media(min-width:981px){
+  .content-area:has(.pos-page){display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden}
+  .content-area:has(.pos-page) > .topbar{flex:0 0 auto}
+  .content-area:has(.pos-page) > .attendance-card{flex:0 0 auto;margin:0 0 8px;padding:8px 14px}
+  .content-area:has(.pos-page) > .attendance-card > :not(.panel-heading){display:none}
+  .content-area:has(.pos-page) .pos-page{flex:1 1 auto;height:auto;min-height:0;overflow:hidden;padding-bottom:10px}
+  .pos-page .pos-side{grid-template-rows:minmax(0,1fr) auto;gap:10px}
+  .pos-page .pos-cart-lines{min-height:0}
+}
+/* The till fits a 720-high laptop (browser run, zzzt). The cart needs 160px of lines, the payment card needs its fields
+   and its button, and the topbar takes 72: the heading, the cart's own chrome and the payment fields were 174px more
+   than the screen has. The POS drops its second title (the nav already names the screen), the cart's chrome is one
+   tight line, and the payment fields sit two to a row. */
+@media(min-width:981px){
+  .content-area:has(.pos-page) .pos-page > .page-heading{display:none}
+  .pos-page .pos-cart > .panel-heading{padding:4px 10px 2px}
+  .pos-page .pos-cart > .panel-heading h2{font-size:14px}
+  .pos-page .pos-session{margin:2px 0 4px;font-size:11px;gap:2px}
+  .pos-page .pos-session select{padding:3px 8px;font-size:11px}
+  .pos-page .pos-pay > .panel-heading{padding:2px 0 0}
+}
+@media(min-width:981px) and (max-height:820px){
+  .pos-page .pos-pay .form-grid{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0}
+  .pos-page .pos-pay .form-grid label{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
+  .pos-page .pos-change{grid-template-columns:1fr 1fr;gap:4px 8px;padding:6px}
+  .pos-page .pos-change > label:first-child{grid-column:auto}
+  .pos-page .pos-change .special-price-toggle{grid-column:1/-1}
+}
+/* Last 70px for the cart on a 720-high laptop: the cart's own padding and the session row were eating the lines area,
+   and the payment card's title repeats what its total row says. */
+@media(min-width:981px) and (max-height:820px){
+  .pos-page .pos-cart{padding:8px 10px}
+  .pos-page .pos-session{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:11px;white-space:nowrap}
+  .pos-page .pos-session select{flex:1 1 auto;min-width:0;padding:3px 8px;font-size:11px}
+  .pos-page .pos-pay{padding:6px 10px}
+  .pos-page .pos-pay > .panel-heading{display:none}
+  .pos-page .pos-pay .pos-total{margin:2px 0;font-size:15px}
+  .pos-page .pos-change p{font-size:12px;margin:0}
+}
+/* The pinned attendance question does not sit above the till (browser run, zzzt): it is 69px of the 720 the screen has,
+   and with it the cart cannot hold the 160px of lines the till needs. It stays on every other staff screen, and the
+   overview - the screen staff land on - still shows it in full. */
+@media(min-width:981px){
+  .content-area:has(.pos-page) > .attendance-card{display:none}
+}
+/* The discount control sat stranded in the middle of the payment card with an empty half beside it: the label and its
+   select now share one line across the card, with the cap line under them. */
+@media(min-width:981px) and (max-height:820px){
+  .pos-page .pos-pay .form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:2px 0}
+  .pos-page .pos-pay .form-grid label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0;white-space:nowrap}
+  .pos-page .pos-pay .form-grid label select{width:100%;min-width:0}
+  .pos-page .pos-pay .form-grid .ov-empty{margin:0;font-size:10px}
+}
+/* A list that scrolls inside a card says so (owner, 4 Dec 2026): the last visible row fades while there is more below.
+   It is a mask on the scroll region, so nothing is added to the list, no scroll height changes and no measurement moves.
+   The class is set from the DOM, so the fade is only there while the list actually has more to show. */
+.pos-cart.is-overflowing .pos-cart-lines,
+.admin-tabbar-scroll.is-overflowing {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+.admin-tabbar-scroll.is-overflowing {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 26px), transparent);
+}

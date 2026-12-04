@@ -244,7 +244,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ، اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>
         </label>
         <label>رقم فاتورة المورد<input placeholder="مثال: 1042" value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} maxLength={100} aria-label="رقم الفاتورة" /></label>
-        <label className="intake-wide">ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
+        <label>ملاحظة (إجبارية لو لا يوجد رقم فاتورة)<input placeholder="سبب أو تفاصيل التوريد" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} aria-label="ملاحظة" /></label>
         {entry.q > 0 ? <p className="subheading intake-wide" data-testid="intake-total">يدخل المخزون: <strong>{qty(entry.q)} {pickedProduct?.unit ?? ''}</strong> · تكلفة الوحدة <strong>{money(entry.cost)}</strong> · إجمالي التوريد <strong>{money(entry.total)}</strong></p> : null}
         <p className="subheading intake-wide">التوريد يُسجَّل معتمدًا فورًا ويظهر في «آخر التوريدات». الآجل يُسجَّل على حساب المورد، والنقدي فقط يُخصم من الدرج.</p>
         {submitError && <Alert variant="warning" className="intake-wide"><div>{submitError}<ErrorDetails text={errorDetails} /></div></Alert>}
