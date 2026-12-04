@@ -181,8 +181,16 @@ test('adversarial phase', async ({ playwright }) => {
   record('a cashier refunding a gaming invoice (products only for cashiers)', 'refused', rfOwnLater.status, JSON.stringify(rfOwnLater.body)?.slice(0, 160) ?? '', rfOwnLater.status >= 400)
 
   // ---------- 5. permissions (backend, not the buttons)
-  const staffCreatesProduct = await call('S', 'post', '/api/products', { name: 'منتج ممنوع', category: 'اختبار', unit: 'قطعة', salePrice: 10, minStock: 0, trackStock: false })
-  record('a cashier creating a product', '403', staffCreatesProduct.status, String(staffCreatesProduct.status), staffCreatesProduct.status === 403 || staffCreatesProduct.status === 401, 'Critical')
+  // A cashier may create a product (the intake screen lets a delivery bring a new item), but it must stay unsellable
+  // until an Admin prices it. That is the intended split, so it is checked as a workflow rule rather than an attack.
+  const staffCreatesProduct = await call('S', 'post', '/api/products', { name: 'منتج من الموظف', category: 'اختبار', unit: 'قطعة', salePrice: 10, minStock: 0, trackStock: true })
+  const unpricedSale = staffCreatesProduct.status < 300
+    ? await call('S', 'post', '/api/sales/checkout', { shiftId, items: [{ productId: staffCreatesProduct.body.id, quantity: 1 }], idempotencyKey: 'adv-unpriced' })
+    : { status: 0, body: null }
+  record('a product created by a cashier stays unsellable until an Admin prices it', 'created, then refused at the till', unpricedSale.status, `create ${staffCreatesProduct.status}, sell ${unpricedSale.status} ${JSON.stringify(unpricedSale.body)?.slice(0, 140)}`, staffCreatesProduct.status < 300 && unpricedSale.status >= 400, 'High')
+
+  const staffPrice = await call('S', 'put', `/api/products/${cheap}/price`, { price: 1, reason: 'تخفيض' })
+  record('a cashier setting a product price', '403', staffPrice.status, String(staffPrice.status), staffPrice.status === 403 || staffPrice.status === 401, 'Critical')
 
   const staffRates = await call('S', 'put', `/api/devices/${dev.id}/rates`, { rates: [{ playType: 'Single', hourlyRate: 1 }] })
   record('a cashier changing device prices', '403', staffRates.status, String(staffRates.status), staffRates.status === 403 || staffRates.status === 401, 'Critical')
