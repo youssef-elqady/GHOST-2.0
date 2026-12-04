@@ -44,6 +44,7 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
   const [ready, setReady] = useState(false)
   const [menu, setMenu] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
+  const [overflowing, setOverflowing] = useState(false)
 
   useEffect(() => {
     const stored = readTabs()
@@ -63,18 +64,34 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tabs, current])
 
-  // The strip only says it scrolls while it actually does: the fade is gated on is-overflowing, so two tabs with room
-  // to spare show no fade at all. Measured on the element, so it follows the window size as well as the tab count.
+  // The strip scrolls sideways and says so with a fade whose length is measured, not chosen: it runs from the strip's
+  // edge to the edge of the first tab that is wholly inside, so the cue ends exactly where a whole tab begins and no
+  // fully visible tab is ever dimmed. One pass over the tabs, on mount, on resize and once the scrolling stops - never
+  // per frame. The variable and the class live on this element only.
   useEffect(() => {
     const el = scroller.current
     if (!el) return
-    const sync = () => el.classList.toggle('is-overflowing', el.scrollWidth > el.clientWidth + 1)
-    sync()
-    el.addEventListener('scroll', sync, { passive: true })
-    const observer = new ResizeObserver(sync)
-    observer.observe(el)
-    return () => { el.removeEventListener('scroll', sync); observer.disconnect() }
-  }, [tabs, ready])
+    let timer = 0
+    const measure = () => {
+      const strip = el.getBoundingClientRect()
+      const nodes = Array.from(el.querySelectorAll<HTMLElement>('.admin-tab'))
+      let left = 0, right = 0
+      for (const n of nodes) {
+        const b = n.getBoundingClientRect()
+        if (b.left < strip.left && b.right > strip.left + 1) left = Math.round(b.right - strip.left)
+        if (b.right > strip.right && b.left < strip.right - 1) right = Math.round(strip.right - b.left)
+      }
+      const len = left > 0 ? left : right
+      el.style.setProperty('--fade-len', `${Math.min(len, 48)}px`)
+      el.style.setProperty('--fade-dir', left > 0 ? 'left' : 'right')
+      setOverflowing(len > 0)
+    }
+    const onScroll = () => { window.clearTimeout(timer); timer = window.setTimeout(measure, 120) }
+    measure()
+    el.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => { window.clearTimeout(timer); el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
+  }, [tabs.length, current])
 
   function close(href: string) {
     const next = tabs.filter((t) => t.href !== href)
@@ -87,7 +104,7 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
 
   if (!ready) return null
   return <div className="admin-tabbar" data-testid="admin-tabbar">
-    <nav className="admin-tabbar-scroll" aria-label="الصفحات المفتوحة" ref={scroller}>
+    <nav className={`admin-tabbar-scroll${overflowing ? ' is-overflowing' : ''}`} aria-label="الصفحات المفتوحة" ref={scroller}>
       {tabs.map((t) => <span key={t.href} className={`admin-tab ${t.href === current ? 'is-active' : ''}`} data-testid="admin-tab">
         <Link prefetch={false} href={t.href} aria-current={t.href === current ? 'page' : undefined} className="admin-tab-link">{t.label}</Link>
         {tabs.length > 1 && <button type="button" className="admin-tab-close" aria-label={`إغلاق ${t.label}`} onClick={() => close(t.href)}><X size={13} /></button>}
