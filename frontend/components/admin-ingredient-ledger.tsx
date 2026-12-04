@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad, when } from '@/components/admin-common'
-import { formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatDate, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { getIngredientLedger, type ApiIngredientLedger } from '@/lib/api-v2'
 import { ledgerKindLabel, ledgerRange, ledgerReference, signedQuantity } from '@/lib/ingredient-ledger'
 import { stockLabel } from '@/lib/ingredients'
@@ -45,6 +45,7 @@ export function AdminIngredientLedger({ token, digits, timezone, ingredientId }:
       <label className="admin-filter">إلى <input type="date" aria-label="إلى تاريخ" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       {(from || to) && <button type="button" className="admin-secondary-button" onClick={() => { setFrom(''); setTo('') }}>كل الفترة</button>}
     </div>
+    {(from || to) && !range.invalid && <p className="subheading" data-testid="ledger-range-text">{from ? `من ${formatDate(from, timezone, digits)}` : 'من أول حركة'} {to ? `إلى ${formatDate(to, timezone, digits)}` : 'إلى آخر حركة'}</p>}
     {range.invalid && <p role="alert" className="admin-login-error">تاريخ النهاية قبل تاريخ البداية.</p>}
 
     {ledger && <>

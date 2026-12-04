@@ -92,6 +92,7 @@ test('the ingredient ledger: deliveries, sale deductions, adjustments and the ru
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
     await page.getByLabel('إلى تاريخ').fill(yesterday)
     await settle(page)
+    await expect(page.getByTestId('ledger-range-text'), 'the range is also written in Arabic words').toContainText('إلى')
     await expect(page.getByText('لا توجد حركات'), 'nothing before today').toBeVisible()
     await page.screenshot({ path: 'test-results/ingredient-ledger-filter-empty.png' })
     await page.getByRole('button', { name: 'كل الفترة' }).click()
