@@ -42,7 +42,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const confirm = useConfirm()
   const list = useLoad(() => getWorkerBalances(token, month), [month, tick, token])
   const m = (v: number) => formatCurrency(v, digits)
-  useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(r.items) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
+  useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(Array.isArray(r?.items) ? r.items : []) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
   const nameTaken = (list.data ?? []).some((w) => foldName(w.name) === foldName(newName))
   function addPerson() {
     const name = newName.trim()
