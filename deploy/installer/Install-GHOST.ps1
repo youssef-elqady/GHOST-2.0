@@ -55,6 +55,30 @@ function Get-ReadyState([string]$Url) {
     }
 }
 
+# Registers a scheduled task and tries once more if the first attempt throws. A failed registration used to abort the whole
+# install at step 7, after the API service had already been created, which left the machine half installed with no
+# instructions; the caller now gets a plain result and prints what to do (reviewer #1, round 15).
+function Register-GhostTaskSafe {
+  param([string]$TaskName, [scriptblock]$Register)
+  $last = $null
+  for ($attempt = 1; $attempt -le 2; $attempt++) {
+    try { & $Register; return [pscustomobject]@{ Ok = $true; Attempts = $attempt; Error = $null } }
+    catch { $last = $_.Exception.Message; Start-Sleep -Seconds 2 }
+  }
+  return [pscustomobject]@{ Ok = $false; Attempts = 2; Error = $last }
+}
+
+# The watchdog trigger. RepetitionDuration is deliberately not set: on Windows 10 and 11 a repetition with no duration means
+# "repeat with no end", while [TimeSpan]::MaxValue serialises to P99999999DT23H59M59S and the task scheduler refuses that
+# with "The task XML contains a value which is incorrectly formatted or out of range" (reported to Microsoft for Windows
+# Server 2016, which shares this scheduler with Windows 10). A large finite duration is used only on a build that insists
+# on being given one.
+function New-GhostWatchdogTrigger([datetime]$StartAt, [int]$EveryMinutes) {
+  $interval = New-TimeSpan -Minutes $EveryMinutes
+  try { return (New-ScheduledTaskTrigger -Once -At $StartAt -RepetitionInterval $interval) }
+  catch { return (New-ScheduledTaskTrigger -Once -At $StartAt -RepetitionInterval $interval -RepetitionDuration (New-TimeSpan -Days 3650)) }
+}
+
 # Builds the service environment for the new install. The old entries are the starting point: anything the installer does
 # not recalculate is kept, which is how the external backup settings, and anything a technician added by hand, survive an
 # upgrade run that does not repeat the matching parameters. Kept as a function of its own so it can be tested without
@@ -338,20 +362,50 @@ function Merge-ServiceEnvironment {
   Step '7/9 Screen (frontend) startup task'
   $task = 'GHOST Frontend'
   $arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Start-GHOST-Frontend.ps1`" -AppDir `"$app`" -LogDir `"$logDir`""
-  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
-  $trigger = New-ScheduledTaskTrigger -AtStartup
-  $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-  Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+  $argCmd = $arg -replace '"', '\"'
+  $screenTaskOk = $true
+  $watchdogOk = $true
+  $screenTaskError = $null
+  $watchdogError = $null
+  # The API service already exists at this point, so a task that cannot be registered must not stop the install: it prints
+  # what to run and carries on, because a machine with a working API and a missing task can be repaired in one line, while
+  # a machine that stopped at step 7 looks like a failed install with nothing to go on.
+  try {
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartOnBatteries -DontStopIfGoingOnBatteries
+    $r = Register-GhostTaskSafe -TaskName $task -Register { Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null }
+    $screenTaskOk = $r.Ok; $screenTaskError = $r.Error
+  } catch { $screenTaskOk = $false; $screenTaskError = $_.Exception.Message }
+  if (-not $screenTaskOk) {
+    Write-Host ''
+    Write-Host "WARNING: the screen task '$task' could not be created." -ForegroundColor Yellow
+    Write-Host "Reason: $screenTaskError" -ForegroundColor Yellow
+    Write-Host 'Without it the screen does not open by itself. Either fix the reason and run the installer again, or create' -ForegroundColor Yellow
+    Write-Host 'the task with this line in a window opened as administrator:' -ForegroundColor Yellow
+    Write-Host ("  schtasks /create /tn `"$task`" /tr `"powershell.exe $argCmd`" /sc onstart /ru SYSTEM /rl highest /f") -ForegroundColor Yellow
+  }
 
   # Watchdog: every 2 minutes, if the API service stopped or stopped answering, start it again. The service's own failure
   # recovery only acts when the process dies; a hung process or a stopped service needs someone to notice (reviewer #2).
   $wdTask = 'GHOST API Watchdog'
   $wdArg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$app\installer\Watch-GHOST-API.ps1`" -ServiceName `"$svc`" -LogDir `"$logDir`""
-  $wdAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $wdArg
-  $wdTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
-  $wdTrigger.RepetitionDuration = ([TimeSpan]::MaxValue)
-  $wdSettings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-  Register-ScheduledTask -TaskName $wdTask -Action $wdAction -Trigger $wdTrigger -Settings $wdSettings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+  $wdArgCmd = $wdArg -replace '"', '\"'
+  try {
+    $wdAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $wdArg
+    $wdTrigger = New-GhostWatchdogTrigger -StartAt (Get-Date).AddMinutes(1) -EveryMinutes 2
+    $wdSettings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+    $r2 = Register-GhostTaskSafe -TaskName $wdTask -Register { Register-ScheduledTask -TaskName $wdTask -Action $wdAction -Trigger $wdTrigger -Settings $wdSettings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null }
+    $watchdogOk = $r2.Ok; $watchdogError = $r2.Error
+  } catch { $watchdogOk = $false; $watchdogError = $_.Exception.Message }
+  if (-not $watchdogOk) {
+    Write-Host ''
+    Write-Host "WARNING: the watchdog task '$wdTask' could not be created." -ForegroundColor Yellow
+    Write-Host "Reason: $watchdogError" -ForegroundColor Yellow
+    Write-Host 'The API still restarts itself if its process dies, but a stopped or hung service will not be noticed.' -ForegroundColor Yellow
+    Write-Host 'Create the task with this line in a window opened as administrator:' -ForegroundColor Yellow
+    Write-Host ("  schtasks /create /tn `"$wdTask`" /tr `"powershell.exe $wdArgCmd`" /sc minute /mo 2 /ru SYSTEM /rl highest /f") -ForegroundColor Yellow
+  }
 
   Step '8/9 Shortcuts'
   $wsh = New-Object -ComObject WScript.Shell
@@ -407,7 +461,7 @@ function Merge-ServiceEnvironment {
 
   Step '9/9 Starting and checking'
   Start-Service $svc
-  Start-ScheduledTask -TaskName $task
+  if ($screenTaskOk) { Start-ScheduledTask -TaskName $task }
   $ready = $false
   $lastReady = $null
   for ($i = 0; $i -lt 40; $i++) {
@@ -471,6 +525,7 @@ function Merge-ServiceEnvironment {
   }
   Write-Host ''
   $how = if ($hasDesktop) { 'the GHOST app' } else { 'Chrome or Edge' }
-  Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: C:\GHOST\logs. Backups: $DataBackupDir" -ForegroundColor Green
+  if (-not $screenTaskOk -or -not $watchdogOk) { Write-Host 'One or both scheduled tasks were not created: see the WARNING lines above.' -ForegroundColor Yellow }
+  Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: $logDir. Backups: $DataBackupDir" -ForegroundColor Green
 } catch { Write-Host ("STOPPED: " + $_.Exception.Message) -ForegroundColor Red; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
 try { Stop-Transcript | Out-Null } catch {}
