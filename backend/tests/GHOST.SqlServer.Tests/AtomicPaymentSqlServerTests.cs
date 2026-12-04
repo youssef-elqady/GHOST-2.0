@@ -22,13 +22,16 @@ public sealed class AtomicPaymentSqlServerTests : IAsyncLifetime
     public async Task Rows_saved_inside_a_failed_unit_of_work_are_not_persisted()
     {
         var (admin, _, _) = await ScratchDb.SeedOpenShiftAsync();
+        // The name is unique to this test: the scratch database is shared with the other tests in the suite, and the
+        // commit control below writes a row of its own, so the read must be able to tell them apart.
+        var name = "تراجع_" + Guid.NewGuid().ToString("N")[..10];
 
         await using (var db = ScratchDb.NewContext())
         {
             var unit = new UnitOfWork(db);
             var rolledBack = await unit.InTransactionAsync<bool>(async ct =>
             {
-                await db.Set<ManualDebt>().AddAsync(ManualDebt.Create("تراجع_" + Guid.NewGuid().ToString("N")[..6], null, null, 40m, "اختبار", admin), ct);
+                await db.Set<ManualDebt>().AddAsync(ManualDebt.Create(name, null, null, 40m, "اختبار", admin), ct);
                 await db.SaveChangesAsync(ct);
                 return (false, true); // the work says: do not keep any of this
             }, CancellationToken.None);
@@ -36,7 +39,7 @@ public sealed class AtomicPaymentSqlServerTests : IAsyncLifetime
         }
 
         await using var read = ScratchDb.NewContext();
-        Assert.Empty(await read.Set<ManualDebt>().Where(d => d.Reason == "اختبار").ToListAsync());
+        Assert.Empty(await read.Set<ManualDebt>().Where(d => d.DebtorName == name).ToListAsync());
     }
 
     [ScratchFact]

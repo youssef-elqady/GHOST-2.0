@@ -3,7 +3,9 @@ import { adminPage, API, openShiftWithDrawer, pw, settle, staffPage } from './su
 
 // Owner, 4 Dec 2026: Mahmoud Sabry is on a fixed 70 EGP day. Every day a shift is open the screen asks whether he came.
 // حاضر counts that day at the rate in force that day and goes into his money; مجاش is recorded, adds nothing and takes
-// nothing away. The card stays pinned until every day-rate worker is answered, and it says who answered.
+// nothing away. A person who has answered leaves the card at once (owner, 4 Dec 2026), so the card only ever holds the
+// people still to answer, and a day with nobody left unanswered shows no card at all. Who answered is read on the admin's
+// own day view.
 const H = { 'X-GHOST-Request': '1' }
 
 test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes nothing', async ({ browser, request }) => {
@@ -34,10 +36,9 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     await expect(row.getByTestId('attendance-present')).toBeVisible()
     await staffCtx.page.screenshot({ path: 'test-results/attendance-1-unanswered.png', fullPage: true })
 
-    // حاضر: the day counts for him at 70.
+    // حاضر: the day counts for him at 70, and his row leaves the card at once.
     await row.getByTestId('attendance-present').click()
-    await expect(row.getByTestId('attendance-status')).toHaveText('حاضر')
-    await expect(row, 'the card says who answered').toContainText('سجّله')
+    await expect(row, 'an answered person is not on the card any more').toHaveCount(0, { timeout: 15_000 })
     await staffCtx.page.screenshot({ path: 'test-results/attendance-2-present.png', fullPage: true })
 
     const month = day.slice(0, 7)
@@ -47,9 +48,13 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     expect(afterPresent.daysPresent, 'one attended day').toBe(1)
     expect(afterPresent.earned, 'the attended day is 70').toBe(70)
 
-    // مجاش: recorded, adds nothing, and takes nothing away.
-    await row.getByTestId('attendance-change').click()
-    await expect(row.getByTestId('attendance-status')).toHaveText('مجاش')
+    // مجاش: recorded, adds nothing, and takes nothing away. The staff card no longer offers a change once the row is gone,
+    // so the admin makes the correction for that day - which is also the only way a wrong tap can be fixed now.
+    const corrected = await request.post(`${API}/api/worker-attendance/${workerId}`, { headers: admin, data: { status: 'Absent', day } })
+    expect(corrected.status(), `the admin records مجاش: ${await corrected.text()}`).toBeLessThan(300)
+    await staffCtx.page.reload()
+    await settle(staffCtx.page)
+    await expect(staffCtx.page.locator(`[data-testid="attendance-row"][data-worker="${name}"]`), 'still not on the card after the correction').toHaveCount(0, { timeout: 15_000 })
     const afterAbsent = await balanceOf()
     expect(afterAbsent.earned, 'an absence adds nothing').toBe(0)
     expect(afterAbsent.balance, 'and never deducts').toBe(0)
