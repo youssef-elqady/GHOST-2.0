@@ -129,7 +129,9 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     // Stage 6: opening the drink itself shows what is in it, how much, and what the drink costs (his 22:46(b)).
     await page.goto('/admin/products')
     await settle(page)
-    await page.getByPlaceholder(/بحث/).first().fill(drinkName)
+    // The products search has no placeholder at all: it is a label plus aria-label "بحث عن منتج" (admin-products.tsx:100),
+    // so a placeholder locator could never have matched it. The stage above already uses this same accessible name.
+    await page.getByLabel('بحث عن منتج').fill(drinkName)
     await settle(page)
     const drinkRow = page.locator('article.calm-device-row', { hasText: drinkName }).first()
     await expect(drinkRow, 'the drink is on the products list').toBeVisible()

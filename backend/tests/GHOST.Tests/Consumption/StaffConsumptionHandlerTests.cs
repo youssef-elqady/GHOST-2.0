@@ -1,4 +1,5 @@
 using GHOST.Application.Consumption;
+using GHOST.Application.Sales;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Identity;
@@ -258,16 +259,47 @@ public sealed class StaffConsumptionHandlerTests
         var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
         await using var _ = db;
 
-        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cup.Id, 1m, null, null));
+        // Two cups, so the cost can only read as a line total: a per-unit cost would give 3, not 6.
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cup.Id, 2m, null, null));
 
         Assert.True(taken.IsSuccess, taken.Error);
-        // 10 g from the mojito plus 20 g from the mix, both reaching the lime.
-        Assert.Equal(470m, db.Products.Single(p => p.Id == lime.Id).StockQuantity);
+        // 30 g a cup (10 from the mojito plus 20 from the mix), 60 g for two, both reaching the lime.
+        Assert.Equal(440m, db.Products.Single(p => p.Id == lime.Id).StockQuantity);
         // The sub-drink's own row is not a balance and never moves.
         Assert.Equal(0m, db.Products.Single(p => p.Id == mix.Id).StockQuantity);
         Assert.DoesNotContain(db.Products.Single(p => p.Id == mix.Id).Movements, m => m.Type == StockMovementType.StaffConsumption);
-        // 30 g x 0.1 = 3.0 charged to the shop, not 0.
-        Assert.Equal(3m, db.StaffConsumptions.Single().Cost);
+        // 60 g x 0.1 = 6 charged to the shop, not 0 and not 3.
+        Assert.Equal(6m, db.StaffConsumptions.Single().Cost);
+    }
+
+    /// <summary>
+    /// Rounding happens once, on the amount actually taken. The expansion rounds at the end of the walk, so a take of
+    /// seven must consume exactly what the sale of seven consumes; expanding one serving and multiplying afterwards
+    /// rounds twice and drifts by a thousandth per leaf, which is the same drink costing two different amounts.
+    /// </summary>
+    [Fact]
+    public async Task RecipeDrink_TakeOfSeven_ConsumesTheSameLeavesAsASaleOfSeven()
+    {
+        var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
+        var lime = Product.CreateIngredient("Lime", "g", Admin);
+        lime.ApplyMovement(StockMovementType.Purchase, 100, Admin, "seed", unitCost: 0.1m);
+        var mix = Product.CreateActive("Mix", null, null, "Cold", "cup", 30m, Admin);
+        var cup = Product.CreateActive("Cup", null, null, "Cold", "cup", 60m, Admin, trackStock: false);
+        db.Products.AddRange(lime, mix, cup);
+        db.SaveChanges();
+        var recipes = new Recipes();
+        recipes.Lines.Add(RecipeLine.Create(mix.Id, lime.Id, 0.333m));
+        recipes.Lines.Add(RecipeLine.Create(cup.Id, mix.Id, 0.333m));
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        await using var _ = db;
+
+        // What a sale of seven consumes: one expansion, one rounding at the end of the walk.
+        var asSale = await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [cup.Id] = 7m }, recipes.GetRecipesAsync);
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cup.Id, 7m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        Assert.Equal(100m - asSale[lime.Id], db.Products.Single(p => p.Id == lime.Id).StockQuantity);
     }
 
     /// <summary>

@@ -80,10 +80,17 @@ public sealed class StaffConsumptionHandler
             _catalog is null
                 ? (_, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(Array.Empty<RecipeLine>())
                 : (productIds, ct) => _catalog.GetRecipesAsync(productIds, ct);
-        var leaves = recipes.Count == 0
+        // Two expansions, each mirroring the sale exactly: the sale consumes the expansion of the quantity sold
+        // (SaleHandler.cs:377) and prices the line from the expansion of one serving (SaleHandler.cs:522). One expansion
+        // for both would round the leaf twice and drift the stock by a thousandth per unit taken; expanding once and
+        // dividing would put the stored unit cost up to 0.0001 away from the sale's snapshot.
+        var perServing = recipes.Count == 0
             ? new Dictionary<Guid, decimal>()
             : (await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [command.ProductId] = 1m }, loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
-        await _tx.LockProductsAsync(leaves.Keys.Append(command.ProductId).Distinct().ToList(), cancellationToken);
+        var takeLeaves = recipes.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : (await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [command.ProductId] = command.Quantity }, loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        await _tx.LockProductsAsync(perServing.Keys.Concat(takeLeaves.Keys).Append(command.ProductId).Distinct().ToList(), cancellationToken);
         if (!await _ledger.StaffExistsAsync(command.StaffUserId, cancellationToken))
             return Result<ConsumptionSnapshot>.Failure("Staff member not found.");
 
@@ -110,10 +117,11 @@ public sealed class StaffConsumptionHandler
             // A drink made from a recipe costs the shop its ingredients (same rule as a sale); anything else costs its own
             // average cost. The cost is read from the same leaves the sale prices from (SaleHandler.cs:522), so a cup that
             // names another drink is not charged as if the sub-drink were free.
-            var ingredients = leaves.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(leaves.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
-            var unitCost = leaves.Count == 0
+            var ingredientIds = perServing.Keys.Concat(takeLeaves.Keys).Distinct().ToList();
+            var ingredients = ingredientIds.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(ingredientIds, cancellationToken)).ToDictionary(p => p.Id);
+            var unitCost = perServing.Count == 0
                 ? product.AvgCost
-                : decimal.Round(leaves.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ing) ? leaf.Value * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
+                : decimal.Round(perServing.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ing) ? leaf.Value * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
             entry = StaffConsumption.Record(
                 command.StaffUserId,
                 product.Id,
@@ -141,11 +149,11 @@ public sealed class StaffConsumptionHandler
             // its own (a can poured into a drink) is consumed by a recipe the same way, but it may not go negative: the
             // same rule as SaleHandler.ConsumeRecipesAsync, which this loop has to match or a staff take costs less than
             // the sale of the same drink.
-            foreach (var leaf in leaves)
+            foreach (var leaf in takeLeaves)
             {
                 var ingredientId = leaf.Key;
-                var perServing = leaf.Value;
-                var quantity = decimal.Round(perServing * command.Quantity, 3, MidpointRounding.AwayFromZero);
+                // The expansion already rounded the total for this take; rounding again here would undo that.
+                var quantity = leaf.Value;
                 if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
                     continue;
                 if (!ingredient.IsIngredient && !ingredient.IsSellable)
