@@ -19,6 +19,9 @@
  */
 
 const { app, BrowserWindow, Menu, ipcMain, session, shell, dialog, nativeTheme, screen } = require('electron')
+
+// The opening splash plays a short recitation before anyone has clicked; Chromium blocks that unless told otherwise.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
