@@ -138,7 +138,9 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
     await form.getByLabel('سبب النقل').fill(`رجّعته بالشاشة ${stamp}`)
     await adminCtx.page.screenshot({ path: 'test-results/attendance-move-2-form.png', fullPage: true })
     await form.getByTestId('admin-attendance-move-confirm').click()
-    await expect(row, 'the row leaves the day it moved from').toHaveCount(0, { timeout: 20_000 })
+    // The admin's day view lists every day-rate worker on the day, answered or not, so the row stays and goes back to
+    // "not recorded yet" - the answer left the day, which is what the move means.
+    await expect(row.getByTestId('admin-attendance-day-status'), 'the answer leaves the day it moved from').toHaveText('لسه ما اتسجلش', { timeout: 20_000 })
     await expect(panel.getByTestId('admin-attendance-error')).toHaveCount(0)
 
     await panel.getByLabel('اليوم', { exact: true }).fill(day)
