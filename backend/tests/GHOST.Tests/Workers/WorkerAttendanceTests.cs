@@ -92,7 +92,13 @@ public sealed class WorkerAttendanceTests
     {
         /// <summary>Every audit action this class's handler wrote. One test class runs its tests in turn, so one list is enough.</summary>
         public static readonly List<string> Actions = new();
-        public void Record(Guid actor, string action, string entityType, string entityId, string? json = null) => Actions.Add(action);
+        /// <summary>The payloads, so a test can check what the audit kept about a move.</summary>
+        public static readonly List<(string Action, string? Json)> Entries = new();
+        public void Record(Guid actor, string action, string entityType, string entityId, string? json = null)
+        {
+            Actions.Add(action);
+            Entries.Add((action, json));
+        }
     }
 
     /// <summary>A business day with one shift actually open in it: attendance is recorded inside a shift.</summary>
@@ -108,6 +114,7 @@ public sealed class WorkerAttendanceTests
         var store = new Store();
         var attendance = new Attendance();
         Audit.Actions.Clear();
+        Audit.Entries.Clear();
         var days = new Days { Open = shiftOpen ? OpenDay(Day1) : null };
         var handler = new AttendanceHandler(attendance, store, days, new Names(), new Uow(), new Audit());
         var worker = Worker.Create("محمود صبري", Admin);
@@ -529,5 +536,89 @@ public sealed class WorkerAttendanceTests
 
         Assert.True(card.Available);
         Assert.Equal(Day1.ToString("yyyy-MM-dd"), card.Day);
+    }
+
+    // Owner's review, 4 Dec 2026, item A: the card appears at eight in the evening and stays until the person answers. It
+    // must not fall off at midnight while the same shift is still open - the evening's shift is the one still waiting.
+
+    [Theory]
+    [InlineData(0, 5)]
+    [InlineData(3, 0)]
+    [InlineData(5, 59)]
+    public async Task The_card_stays_up_after_midnight_while_the_shift_is_still_open(int hour, int minute)
+    {
+        var (handler, _, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        // The evening's shift was never closed, so past midnight it is still the card of its own day, still unanswered.
+        var at = new DateTimeOffset(Day1.AddDays(1).ToDateTime(new TimeOnly(hour, minute)), TimeSpan.FromHours(2));
+
+        var card = (await handler.DayAsync(at)).Value!;
+
+        Assert.Equal(Day1.ToString("yyyy-MM-dd"), card.Day);
+        Assert.True(card.ShiftOpen);
+        Assert.True(card.Available, "the card stays until the person answers, whatever the hour");
+        Assert.Equal(1, card.Unanswered);
+    }
+
+    // Owner's review, 4 Dec 2026, item B: the admin moves a wrong day, and the shift must then still be able to record its
+    // own day. The moved row keeps its day and its status; it stops claiming to be the shift's day.
+
+    [Fact]
+    public async Task A_day_moved_earlier_no_longer_blocks_the_shift_from_recording_its_own_day()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        var day0 = Day1.AddDays(-1);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, day0.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+        var moved = await handler.MoveAsync(worker.Id, Day1.ToString("yyyy-MM-dd"), day0.ToString("yyyy-MM-dd"), "الاسم اتسجل في اليوم الغلط", Admin, GhostNow(Day1));
+        Assert.True(moved.IsSuccess, moved.Error);
+
+        var again = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
+
+        Assert.True(again.IsSuccess, again.Error);
+        Assert.Equal(2, attendance.Rows.Count);
+        var corrected = attendance.Rows.Single(r => r.Day == day0);
+        Assert.Null(corrected.ShiftId); // it is no longer the shift's day, so it no longer claims to be
+        Assert.Equal(Day1, attendance.Rows.Single(r => r.ShiftId is not null).Day);
+    }
+
+    // Owner's review, 4 Dec 2026, item E: a move is audited, and the audit keeps who recorded the answer and which shift
+    // it came from, so unbinding the row on a move loses nothing.
+
+    [Fact]
+    public async Task The_move_audit_keeps_who_recorded_it_and_which_shift_it_came_from()
+    {
+        var (handler, _, _, days, worker) = Build();
+        var day0 = Day1.AddDays(-1);
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, day0.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+        var shiftId = days.Open!.Shifts.Single().Id;
+
+        Assert.True((await handler.MoveAsync(worker.Id, Day1.ToString("yyyy-MM-dd"), day0.ToString("yyyy-MM-dd"), "نقل", Admin, GhostNow(Day1))).IsSuccess);
+
+        var entry = Audit.Entries.Single(e => e.Action == "Worker.AttendanceMoved");
+        Assert.Contains(Cashier.ToString(), entry.Json);
+        Assert.Contains(shiftId.ToString(), entry.Json);
+        Assert.Contains(day0.ToString("yyyy-MM-dd"), entry.Json);
+    }
+
+    // Owner's review, 4 Dec 2026, item C: this is what the system does TODAY when a shift is left open for days, pinned so
+    // that changing it is a decision and not an accident. It is not a rule the owner has given - he is being asked.
+
+    [Fact]
+    public async Task Current_behaviour_a_shift_left_open_for_days_keeps_answering_its_first_business_day()
+    {
+        var (handler, attendance, _, days, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        // The shift opened on Day1 and nobody closed it. Three calendar days later it is still the open shift.
+        var later = Day1.AddDays(3);
+        Assert.Same(days.Open, days.Open); // the same business day is still the open one
+
+        var card = (await handler.DayAsync(GhostNow(later))).Value!;
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(later))).IsSuccess);
+
+        Assert.Equal(Day1.ToString("yyyy-MM-dd"), card.Day);   // the card is still the first day's
+        Assert.Equal(Day1, attendance.Rows.Single().Day);       // and the answer lands on it, not on the day it was tapped
+        Assert.Empty(attendance.Rows.Where(r => r.Day != Day1));
     }
 }

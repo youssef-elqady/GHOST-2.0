@@ -66,7 +66,19 @@ test('the card is not up at 19:59, is up at 20:00, and is still waiting at 23:00
     await expect(row, 'and the person is still being asked at 23:00').toBeVisible({ timeout: 20_000 })
     await staffCtx.page.screenshot({ path: 'test-results/attendance-gate-3-2300.png', fullPage: true })
 
-    // Answering at 23:00 records on the shift's day, which is the only day the hour must never move.
+    // Past midnight the same shift is still open and still waiting: the card must stay up, not fall off at 00:00.
+    const nextDay = new Date(`${day}T00:00:00Z`)
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+    await setVenueHour(request, admin, nextDay.toISOString().slice(0, 10), 0, 30)
+    const afterMidnight = await staffCard()
+    expect(afterMidnight.day, 'the card is still the shift\'s own day after midnight').toBe(day)
+    expect(afterMidnight.available, 'and it is still up at 00:30 while the shift is open').toBe(true)
+    await staffCtx.page.reload()
+    await settle(staffCtx.page)
+    await expect(row, 'the person is still being asked after midnight').toBeVisible({ timeout: 20_000 })
+    await staffCtx.page.screenshot({ path: 'test-results/attendance-gate-4-0030.png', fullPage: true })
+
+    // Answering records on the shift's day, which is the only day the hour must never move.
     await row.getByTestId('attendance-present').click()
     await expect(row, 'the answered person leaves the card').toHaveCount(0, { timeout: 20_000 })
     const recorded = await (await request.get(`${API}/api/worker-attendance/day?day=${day}`, { headers: admin })).json() as { rows: { workerId: string; status: string }[] }

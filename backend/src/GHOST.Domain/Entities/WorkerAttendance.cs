@@ -35,7 +35,10 @@ public sealed class WorkerAttendance : BaseEntity
 
     /// <summary>
     /// The admin's correction of a wrong day (owner, 4 Dec 2026). Once a shift records one day per person there is no second
-    /// row to add, so the row itself moves to the day it belongs to and keeps the shift that recorded it. Audited.
+    /// row to add, so the row itself moves to the day it belongs to. It keeps its status and who recorded it, and it stops
+    /// being bound to the shift: a shift's day is not another day, so a moved row must not go on claiming it - otherwise the
+    /// shift could never record the day it actually worked (owner's review, 4 Dec 2026). The audit keeps the shift it came
+    /// from. Audited.
     /// </summary>
     public void MoveToDay(DateOnly day, Guid actorId)
     {
@@ -44,6 +47,7 @@ public sealed class WorkerAttendance : BaseEntity
         if (day == Day)
             return;
         Day = day;
+        ShiftId = null;
         MarkAsUpdated();
     }
 
