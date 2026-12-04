@@ -200,13 +200,13 @@ function Merge-ServiceEnvironment {
 
   Step '4/9 Copying program files'
   $app = Join-Path $InstallDir 'app'
+  $prev = Join-Path $InstallDir 'app-previous'
   foreach ($s in 'GHOST API','GHOST Frontend') { if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue } }
   Stop-ScheduledTask -TaskName 'GHOST Frontend' -ErrorAction SilentlyContinue
   Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Get-Process -Name GHOST -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
   if ($isUpgrade -and (Test-Path $app)) {
-    $prev = Join-Path $InstallDir 'app-previous'
     try {
       if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
       Rename-Item $app $prev
@@ -215,13 +215,39 @@ function Merge-ServiceEnvironment {
       Write-Host "Could not keep the previous version ($($_.Exception.Message)). The program files are replaced in place." -ForegroundColor Yellow
     }
   }
-  New-Item -ItemType Directory -Force $app | Out-Null
-  $dirs = @('api','frontend','bootstrap','migrations','installer','seed')
-  if ($hasDesktop) { $dirs += 'desktop' }
-  foreach ($d in $dirs) {
-    $dst = Join-Path $app $d
-    if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
-    Copy-Item (Join-Path $pkg $d) $dst -Recurse
+  # A copy that dies halfway leaves the services stopped and the program folder half-written. The database is untouched, so
+  # the way back is to put the previous folder back; the instructions are printed here instead of a bare error, because
+  # whoever is standing at the counter needs them then (reviewer #1, round 14).
+  try {
+    New-Item -ItemType Directory -Force $app | Out-Null
+    $dirs = @('api','frontend','bootstrap','migrations','installer','seed')
+    if ($hasDesktop) { $dirs += 'desktop' }
+    foreach ($d in $dirs) {
+      $dst = Join-Path $app $d
+      if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+      Copy-Item (Join-Path $pkg $d) $dst -Recurse
+    }
+  } catch {
+    Write-Host ''
+    Write-Host 'STOPPED: the program files could not be copied. The services are stopped and the program folder is only' -ForegroundColor Red
+    Write-Host 'part written. The database and its data were not touched.' -ForegroundColor Red
+    Write-Host "Reason: $($_.Exception.Message)" -ForegroundColor Red
+    if ($isUpgrade -and (Test-Path $prev)) {
+      Write-Host ''
+      Write-Host 'To put the previous version back, run these lines one at a time in a PowerShell window opened as' -ForegroundColor Yellow
+      Write-Host 'administrator, then fix whatever stopped the copy and run the installer again:' -ForegroundColor Yellow
+      Write-Host "  Get-Service 'GHOST API' -ErrorAction SilentlyContinue | Stop-Service -Force" -ForegroundColor Yellow
+      Write-Host "  Remove-Item '$app' -Recurse -Force" -ForegroundColor Yellow
+      Write-Host "  Rename-Item '$prev' '$app'" -ForegroundColor Yellow
+      Write-Host "  Start-Service 'GHOST API'" -ForegroundColor Yellow
+      Write-Host "  Start-ScheduledTask -TaskName 'GHOST Frontend'" -ForegroundColor Yellow
+      Write-Host "The previous version is in $prev and is still whole." -ForegroundColor Yellow
+    } else {
+      Write-Host ''
+      Write-Host "There is no previous version to go back to. Delete '$app' and run the installer again." -ForegroundColor Yellow
+    }
+    try { Stop-Transcript | Out-Null } catch { }
+    exit 1
   }
 
   Step '5/9 Backup folders'
