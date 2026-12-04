@@ -1,4 +1,5 @@
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Sales;
 using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -72,7 +73,17 @@ public sealed class StaffConsumptionHandler
     private async Task<Result<ConsumptionSnapshot>> RecordLockedAsync(RecordConsumptionCommand command, CancellationToken cancellationToken)
     {
         var recipes = _catalog is null ? Array.Empty<RecipeLine>() : (IReadOnlyList<RecipeLine>)await _catalog.GetRecipesAsync(new[] { command.ProductId }, cancellationToken);
-        await _tx.LockProductsAsync(recipes.Select(r => r.IngredientId).Append(command.ProductId).Distinct().ToList(), cancellationToken);
+        // A mixed cup names other drinks, so what really leaves the shelf is only known after walking every level down
+        // to ingredients - the same expansion a sale does (SaleHandler.cs:377). Reading the direct lines alone skipped
+        // everything a sub-drink is made of, which made a staff take cost less than the sale of the same drink.
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<RecipeLine>>> loadRecipes =
+            _catalog is null
+                ? (_, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(Array.Empty<RecipeLine>())
+                : (productIds, ct) => _catalog.GetRecipesAsync(productIds, ct);
+        var leaves = recipes.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : (await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [command.ProductId] = 1m }, loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        await _tx.LockProductsAsync(leaves.Keys.Append(command.ProductId).Distinct().ToList(), cancellationToken);
         if (!await _ledger.StaffExistsAsync(command.StaffUserId, cancellationToken))
             return Result<ConsumptionSnapshot>.Failure("Staff member not found.");
 
@@ -96,11 +107,13 @@ public sealed class StaffConsumptionHandler
             var price = product.StaffPrice ?? product.SalePrice;
             if (price <= 0)
                 return Result<ConsumptionSnapshot>.Failure("This product has no price, so it cannot be charged to a staff member. Ask the Admin to set its price.");
-            // A drink made from a recipe costs the shop its ingredients (same rule as a sale); anything else costs its own average cost.
-            var ingredients = recipes.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(recipes.Select(r => r.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
-            var unitCost = recipes.Count == 0
+            // A drink made from a recipe costs the shop its ingredients (same rule as a sale); anything else costs its own
+            // average cost. The cost is read from the same leaves the sale prices from (SaleHandler.cs:522), so a cup that
+            // names another drink is not charged as if the sub-drink were free.
+            var ingredients = leaves.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(leaves.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
+            var unitCost = leaves.Count == 0
                 ? product.AvgCost
-                : decimal.Round(recipes.Sum(r => ingredients.TryGetValue(r.IngredientId, out var ing) ? r.Quantity * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
+                : decimal.Round(leaves.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ing) ? leaf.Value * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
             entry = StaffConsumption.Record(
                 command.StaffUserId,
                 product.Id,
@@ -128,10 +141,12 @@ public sealed class StaffConsumptionHandler
             // its own (a can poured into a drink) is consumed by a recipe the same way, but it may not go negative: the
             // same rule as SaleHandler.ConsumeRecipesAsync, which this loop has to match or a staff take costs less than
             // the sale of the same drink.
-            foreach (var group in recipes.GroupBy(r => r.IngredientId))
+            foreach (var leaf in leaves)
             {
-                var quantity = decimal.Round(group.Sum(r => r.Quantity) * command.Quantity, 3, MidpointRounding.AwayFromZero);
-                if (quantity <= 0 || !ingredients.TryGetValue(group.Key, out var ingredient))
+                var ingredientId = leaf.Key;
+                var perServing = leaf.Value;
+                var quantity = decimal.Round(perServing * command.Quantity, 3, MidpointRounding.AwayFromZero);
+                if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
                     continue;
                 if (!ingredient.IsIngredient && !ingredient.IsSellable)
                     continue;

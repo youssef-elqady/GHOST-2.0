@@ -233,6 +233,70 @@ public sealed class StaffConsumptionHandlerTests
         Assert.Contains(db.Products.Single(p => p.Id == can.Id).Movements, m => m.Type == StockMovementType.RecipeConsumption && m.QtyDelta == -2m);
     }
 
+    /// <summary>
+    /// A recipe line may name another drink, not only a raw ingredient. A sale walks the whole graph down to what really
+    /// leaves the shelf, so a staff take has to walk it too: reading only the direct lines either refused the take or
+    /// charged the shop nothing for the sub-drink, whose own average cost is zero because it was never bought.
+    /// </summary>
+    [Fact]
+    public async Task RecipeDrink_WhoseRecipeNamesAnotherDrink_DeductsTheLeaves()
+    {
+        var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
+        var lime = Product.CreateIngredient("Lime", "g", Admin);
+        lime.ApplyMovement(StockMovementType.Purchase, 500, Admin, "seed", unitCost: 0.1m);
+        var mix = Product.CreateActive("Mix", null, null, "Cold", "cup", 30m, Admin);          // never purchased: its own row is 0
+        var mojito = Product.CreateActive("Mojito", null, null, "Cold", "cup", 45m, Admin, trackStock: false);
+        var cup = Product.CreateActive("Cup", null, null, "Cold", "cup", 60m, Admin, trackStock: false);
+        db.Products.AddRange(lime, mix, mojito, cup);
+        db.SaveChanges();
+        var recipes = new Recipes();
+        recipes.Lines.Add(RecipeLine.Create(mix.Id, lime.Id, 20m));
+        recipes.Lines.Add(RecipeLine.Create(mojito.Id, lime.Id, 10m));
+        recipes.Lines.Add(RecipeLine.Create(cup.Id, mojito.Id, 1m));
+        recipes.Lines.Add(RecipeLine.Create(cup.Id, mix.Id, 1m));
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, cup.Id, 1m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        // 10 g from the mojito plus 20 g from the mix, both reaching the lime.
+        Assert.Equal(470m, db.Products.Single(p => p.Id == lime.Id).StockQuantity);
+        // The sub-drink's own row is not a balance and never moves.
+        Assert.Equal(0m, db.Products.Single(p => p.Id == mix.Id).StockQuantity);
+        Assert.DoesNotContain(db.Products.Single(p => p.Id == mix.Id).Movements, m => m.Type == StockMovementType.StaffConsumption);
+        // 30 g x 0.1 = 3.0 charged to the shop, not 0.
+        Assert.Equal(3m, db.StaffConsumptions.Single().Cost);
+    }
+
+    /// <summary>
+    /// A sellable can named by a recipe may not go negative on a staff take: the shop cannot hand out what it does not
+    /// have. Refused before anything is written, so no consumption row survives and the stock is untouched.
+    /// </summary>
+    [Fact]
+    public async Task RecipeDrink_RefusesASellableCanTheShopDoesNotHave_AndWritesNoRow()
+    {
+        var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+        db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
+        var can = Product.CreateActive("Soda can", null, null, "Drinks", "can", 15m, Admin);
+        can.ApplyMovement(StockMovementType.Purchase, 1, Admin, "seed", unitCost: 6m);
+        var drink = Product.CreateActive("Mojito", null, null, "Mojito", "cup", 45m, Admin, trackStock: false);
+        db.Products.AddRange(can, drink);
+        db.SaveChanges();
+        var recipes = new Recipes();
+        recipes.Lines.Add(RecipeLine.Create(drink.Id, can.Id, 1m));
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+
+        Assert.False(taken.IsSuccess);
+        Assert.Contains("Insufficient stock", taken.Error);
+        Assert.Equal(1m, db.Products.Single(p => p.Id == can.Id).StockQuantity);
+        Assert.Empty(db.StaffConsumptions);
+    }
+
     [Fact]
     public async Task Reversal_PutsBackExactlyWhatTheEntryTook_EvenIfTheRecipeChangedSince()
     {

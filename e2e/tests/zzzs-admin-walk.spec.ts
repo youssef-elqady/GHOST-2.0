@@ -44,9 +44,14 @@ test('every staff screen opens with a heading, no script error and no failing re
       if (await button.count() === 0) continue
       await button.click()
       await settle(page)
-      // The page's own header, not just any visible heading: the pinned attendance card carries an h2 of its own and
-      // would satisfy a loose match wherever the card is shown. Every staff screen renders its title in .page-heading.
-      await expect(page.locator('.page-heading h1').first(), `${tab} shows its own page heading`).toBeVisible()
+      // The page's own title is not always on screen: at 1280 the POS view hides its .page-heading (globals.css:1262) and
+      // keeps the title in the breadcrumb. So the guarantee is the breadcrumb naming this tab, plus one element that only
+      // this screen renders - not a loose "some heading is visible", which the pinned attendance card satisfied on its own.
+      await expect(page.locator('.breadcrumbs strong').first(), `${tab} names itself in the breadcrumb`).toHaveText(tab)
+      const anchor = tab === 'الطلبات والمنتجات'
+        ? page.getByLabel('بحث عن منتج أو باركود')
+        : page.locator('.page-heading h1', { hasText: tab === 'شيفتي' ? 'الشيفت الحالي' : 'سجل نشاطي' })
+      await expect(anchor.first(), `${tab} rendered its own screen`).toBeVisible()
       expect(errors, `${tab} had no failing request or script error`).toEqual([])
     }
   } finally { await ctx.close() }
