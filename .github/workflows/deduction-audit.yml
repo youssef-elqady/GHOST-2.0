@@ -1,0 +1,126 @@
+name: Drink deduction audit (branch only)
+
+# Read-only audit branch for the owner's question of 4 Dec 2026: does a drink really take its raw materials
+# out of stock, and are the numbers right. Runs the whole unit suite (in-memory) and a focused SQL Server
+# suite (two tills at the same instant, refused sale rollback). The SQL Server database exists only inside
+# this run; no repository secret is used and no local or production database is reachable.
+
+on:
+  push:
+    branches:
+      - test/ingredient-deduction-audit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deduction-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore and build
+        run: |
+          dotnet restore backend/GHOST.slnx
+          dotnet build backend/GHOST.slnx --configuration Release --no-restore
+      - name: Unit tests (in-memory database)
+        run: |
+          set -uo pipefail
+          mkdir -p ci-out
+          dotnet test backend/tests/GHOST.Tests/GHOST.Tests.csproj --configuration Release --no-build \
+            --logger "console;verbosity=normal" --logger "trx;LogFileName=unit.trx" --results-directory ci-out 2>&1 | tee ci-out/unit.log
+          exit "${PIPESTATUS[0]}"
+      - name: Upload unit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deduction-audit-unit
+          path: ci-out/
+          if-no-files-found: warn
+
+  sqlserver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          mkdir -p ci-out
+          case "$(dotnet --version)" in 10.0.*) ;; *) echo "Wrong SDK in use"; exit 1;; esac
+      - name: Start a temporary SQL Server container
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" \
+            -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+      - name: Wait until SQL Server accepts real connections
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            if docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server ready after about $((i*2)) seconds"; exit 0
+            fi
+            sleep 2
+          done
+          echo "SQL Server did not become ready"; docker logs ghost-sql 2>&1 | tail -40; exit 1
+      - name: Create the isolated database
+        run: |
+          set -euo pipefail
+          IT_DB="GHOST_IT_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          case "$IT_DB" in GHOST_IT_[0-9]*_[0-9]*) ;; *) echo "Unexpected database name"; exit 1;; esac
+          echo "IT_DB=$IT_DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$IT_DB];"
+      - name: Install dotnet-ef, build, and migrate
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          dotnet restore backend/GHOST.slnx
+          dotnet build backend/GHOST.slnx --configuration Release --no-restore
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci
+          export Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789
+          export Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          CS="Server=127.0.0.1,1433;Database=$IT_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -20
+      - name: Run the drink deduction SQL Server tests
+        run: |
+          set -uo pipefail
+          mkdir -p ci-out
+          export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$IT_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj --configuration Release --no-build \
+            --filter "FullyQualifiedName~DrinkDeductionSqlServerTests" \
+            --logger "console;verbosity=detailed" --logger "trx;LogFileName=deduction.trx" --results-directory ci-out 2>&1 \
+            | sed "s/$SQL_PW/***/g" | tee ci-out/sql.log
+          exit "${PIPESTATUS[0]}"
+      - name: Upload SQL results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deduction-audit-sql
+          path: ci-out/
+          if-no-files-found: warn
+      - name: Remove the container
+        if: always()
+        run: docker rm -f ghost-sql > /dev/null 2>&1 || true
