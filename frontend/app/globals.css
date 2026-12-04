@@ -1171,3 +1171,7 @@ html.dark [class*="tabActive"]{color:#f1cf82}
 html.dark .nav-label{color:#bfb292}
 html.dark :is(.sidebar-credit,.admin-sidebar-credit){opacity:.78}
 html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#d6c9aa}
+html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#efe4c8}
+/* Disabled controls stay readable: no fading into the background, a flat muted look instead */
+html.dark :is(button,.pos-tile,.pos-card,.session-item-btn):disabled{opacity:.78}
+html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.admin-login-submit,:where(.content-area) form button):disabled{opacity:1;background:#3a2f18!important;border-color:#5a4623;color:#d6c9aa!important}
