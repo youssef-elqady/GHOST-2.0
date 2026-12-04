@@ -51,6 +51,22 @@ export function saveCheckoutKey(storage: KeyStorage | null, fingerprint: string,
   try { storage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify({ fingerprint, key, at: now })) } catch { /* storage full or blocked: the key still lives in memory for this mount */ }
 }
 
+/**
+ * Re-stamp the stored key's clock when the sale is sent (reviewer #2, 4 Dec 2026, P3). The five minutes used to run from
+ * when the cart was built, so a cashier who took six minutes to pay, lost the response and reloaded got a NEW key and the
+ * server recorded the sale twice. The clock now runs from the send: the key a reload finds is the one the server saw.
+ */
+export function touchCheckoutKey(storage: KeyStorage | null, fingerprint: string, now: number = Date.now()): void {
+  if (!storage) return
+  try {
+    const raw = storage.getItem(CHECKOUT_KEY_STORAGE)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as { fingerprint?: string; key?: string; at?: number }
+    if (parsed.fingerprint !== fingerprint || !parsed.key) return
+    storage.setItem(CHECKOUT_KEY_STORAGE, JSON.stringify({ fingerprint, key: parsed.key, at: now }))
+  } catch { /* storage blocked: the in-memory key still covers this mount */ }
+}
+
 export function clearCheckoutKey(storage: KeyStorage | null): void {
   if (!storage) return
   try { storage.removeItem(CHECKOUT_KEY_STORAGE) } catch { /* nothing to clear */ }

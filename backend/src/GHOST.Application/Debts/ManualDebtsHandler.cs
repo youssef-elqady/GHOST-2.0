@@ -9,6 +9,8 @@ using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
 
+using GHOST.Domain.Common;
+
 namespace GHOST.Application.Debts;
 
 public interface IManualDebtStore
@@ -116,7 +118,15 @@ public sealed class ManualDebtsHandler
             // The same way a worker withdrawal does it: 100 recorded, the same key with 500 is a mistake, not a replay.
             // The amount always has to match. The person is compared only when the caller named one explicitly: a typed name
             // is resolved to a person after this check, so a replay of the same command must not be refused for that.
+            // Round 4, 4 Dec 2026: the reason and a typed name were not compared, so 100 "إيجار" and 100 "كهربا" with one key
+            // replayed silently and the second debt was never recorded, and so did a debt for one typed name and another.
+            // Both are part of what the debt is, so a key reused for either is refused like a different amount.
+            var sameReason = string.Equals((already.Reason ?? string.Empty).Trim(), (command.Reason ?? string.Empty).Trim(), StringComparison.Ordinal);
+            var sameTypedName = command.CustomerId is not null || command.WorkerId is not null
+                || NameNormalizer.Fold(already.DebtorName) == NameNormalizer.Fold(command.DebtorName);
             if (already.Amount != command.Amount
+                || !sameReason
+                || !sameTypedName
                 || (command.CustomerId is { } customer && already.CustomerId != customer)
                 || (command.WorkerId is { } worker && already.WorkerId != worker))
                 return Result<ManualDebtSnapshot>.Failure("The idempotency key is already used for a different debt. Refresh and record this debt as a new one.");

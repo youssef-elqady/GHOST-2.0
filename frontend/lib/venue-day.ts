@@ -32,28 +32,39 @@ export function listDayDate(businessDay: string | null | undefined, venueToday: 
 /*
  * One rule for turning a picked date into the instant the server stores (reviewer #2, 4 Dec 2026).
  *
- * A range is midnight to midnight on the machine's clock, which on the till PC is the venue's clock.
- * A single recorded date - a payment, an expense - is stored at NOON of that day, not at midnight: noon sits safely inside
- * the day whichever side of a zone boundary the browser happens to be on, while a midnight picked on a PC set to another
- * zone can land on the day before. Expenses and supplier payments used to send one each; they send noon now.
+ * A range is midnight to midnight on the VENUE clock. A single recorded date - a payment, an expense - is stored at NOON
+ * of that day: noon sits safely inside the day, while midnight picked on a PC set to another zone can land on the day
+ * before. Expenses and supplier payments used to send one each; they send noon now.
  */
-export function dayStartInstant(ymd: string): string {
-  return new Date(`${ymd}T00:00:00`).toISOString()
+/** An instant on the venue clock for a date and an hour of that date. Never the browser's own zone. */
+function zonedInstant(ymd: string, hour: number, timezone: string): Date {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) throw new Error(`Not a venue date: ${ymd}`)
+  const base = zonedMidnight(y, m, d, timezone)
+  return hour === 0 ? base : new Date(base.getTime() + hour * 3_600_000)
 }
 
-export function dayEndInstant(ymd: string): string {
-  const next = new Date(`${ymd}T00:00:00`)
-  next.setDate(next.getDate() + 1)
-  return next.toISOString()
+/**
+ * Reviewer #2, 4 Dec 2026 (P3): these used the browser's own clock, so a PC set to another zone recorded a payment on the
+ * wrong venue day. They are built on the venue zone (Africa/Cairo) now, whatever the machine is set to.
+ */
+export function dayStartInstant(ymd: string, timezone: string = VENUE_TIMEZONE): string {
+  return zonedInstant(ymd, 0, timezone).toISOString()
 }
 
-/** The instant recorded for a single date: noon of that day, on the browser's clock. */
-export function dayNoonInstant(ymd: string): string {
-  return new Date(`${ymd}T12:00:00`).toISOString()
+export function dayEndInstant(ymd: string, timezone: string = VENUE_TIMEZONE): string {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
+  const next = new Date(Date.UTC(y, m - 1, d + 1))
+  return dayStartInstant(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`, timezone)
 }
 
-/** True when the instant falls inside the venue day that starts at `dayStart` (midnight local of that date). */
-export function isInDay(instant: string, ymd: string): boolean {
+/** The instant recorded for a single date: noon of that day on the venue clock, so it sits inside the day in every zone. */
+export function dayNoonInstant(ymd: string, timezone: string = VENUE_TIMEZONE): string {
+  return zonedInstant(ymd, 12, timezone).toISOString()
+}
+
+/** True when the instant falls inside the venue day that starts at the venue's midnight of that date. */
+export function isInDay(instant: string, ymd: string, timezone: string = VENUE_TIMEZONE): boolean {
   const t = Date.parse(instant)
-  return t >= Date.parse(dayStartInstant(ymd)) && t < Date.parse(dayEndInstant(ymd))
+  return t >= Date.parse(dayStartInstant(ymd, timezone)) && t < Date.parse(dayEndInstant(ymd, timezone))
 }

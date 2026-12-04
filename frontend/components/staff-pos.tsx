@@ -17,7 +17,7 @@ import { DEFAULT_CATEGORIES, tileKeyOf } from '@/lib/tiles'
 import { getCategories, type ApiCategory } from '@/lib/api-v2'
 import { PosCategoryTiles } from '@/components/pos-category-tiles'
 import { ProductCardSheet } from '@/components/product-card-sheet'
-import { cartFingerprint, checkoutKeyFor, clearCheckoutKey } from '@/lib/checkout-key'
+import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, touchCheckoutKey } from '@/lib/checkout-key'
 import { confirmBlockedReason } from '@/lib/confirm-gate'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
 import { formatClock, VENUE_TZ } from '@/lib/dates'
@@ -311,6 +311,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
           : `تغيّر سعر: ${drift.changed.join('، ')}. راجع السلة ثم اضغط تأكيد البيع مرة أخرى لإتمام البيع بالأسعار الجديدة.`)
         return
       }
+      // The key's five minutes run from the send, not from when the cart was built (reviewer #2, 4 Dec 2026, P3).
+      touchCheckoutKey(typeof window !== 'undefined' ? window.sessionStorage : null, saleFingerprint)
       const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(canDiscount && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       // Flag any difference between the preview and the server: full invoice total for a plain cash

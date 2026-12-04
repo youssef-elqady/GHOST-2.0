@@ -122,6 +122,53 @@ public sealed class ManualDebtTests
     }
 
     [Fact]
+    public async Task The_same_key_with_the_same_amount_but_another_reason_is_refused()
+    {
+        // Backend review round 4, 4 Dec 2026: the reason was not compared, so 100 "إيجار" and 100 "كهربا" with one key
+        // silently answered with the first debt and the second one was never recorded.
+        var parts = Build();
+        var first = await parts.Handler.RecordAsync(new RecordManualDebtCommand("عميل تجريبي", null, null, 100m, "إيجار", Admin, "reason-key"));
+        Assert.True(first.IsSuccess);
+
+        var reused = await parts.Handler.RecordAsync(new RecordManualDebtCommand("عميل تجريبي", null, null, 100m, "كهربا", Admin, "reason-key"));
+
+        Assert.False(reused.IsSuccess);
+        Assert.Contains("different debt", reused.Error);
+        Assert.Single(parts.Store.Debts);
+    }
+
+    [Fact]
+    public async Task The_same_key_for_a_typed_name_and_another_typed_name_is_refused()
+    {
+        // Round 4: the person was compared only when the caller sent an id, so a typed-name debt for one person and the
+        // same key for another person replayed silently.
+        var parts = Build();
+        var first = await parts.Handler.RecordAsync(new RecordManualDebtCommand("أحمد", null, null, 100m, "سبب", Admin, "name-key"));
+        Assert.True(first.IsSuccess);
+
+        var reused = await parts.Handler.RecordAsync(new RecordManualDebtCommand("محمد", null, null, 100m, "سبب", Admin, "name-key"));
+
+        Assert.False(reused.IsSuccess);
+        Assert.Contains("different debt", reused.Error);
+    }
+
+    [Fact]
+    public async Task The_same_command_with_the_same_key_still_replays_as_one_debt()
+    {
+        // The replay that must keep working: the same debt sent twice (double tap, lost response) is one debt, and the
+        // typed name is folded the same way the person lookup folds it, so a spacing difference is not a different person.
+        var parts = Build();
+        var first = await parts.Handler.RecordAsync(new RecordManualDebtCommand("أحمد  علي", null, null, 100m, "سبب", Admin, "replay-key"));
+        Assert.True(first.IsSuccess);
+
+        var again = await parts.Handler.RecordAsync(new RecordManualDebtCommand(" أحمد علي ", null, null, 100m, "سبب ", Admin, "replay-key"));
+
+        Assert.True(again.IsSuccess);
+        Assert.Equal(first.Value!.Id, again.Value!.Id);
+        Assert.Single(parts.Store.Debts);
+    }
+
+    [Fact]
     public async Task Record_IsLedgerOnly_NoCashMoves()
     {
         var open = OpenShift(500m);

@@ -23,3 +23,20 @@ test('noon keeps the day even when the clock is twelve hours away from the venue
   const hoursFromVenueMidnight = (Date.parse(instant) - Date.parse(dayStartInstant('2026-12-04'))) / 3_600_000
   assert.equal(hoursFromVenueMidnight, 12)
 })
+
+test('a PC set to another zone still records the venue day', () => {
+  // Reviewer #2, 4 Dec 2026 (P3): these instants were built from the browser's own clock, so a PC in another zone could
+  // record a payment on the wrong venue day. Node reads process.env.TZ at runtime, so this really is another zone.
+  const original = process.env.TZ
+  try {
+    process.env.TZ = 'America/Los_Angeles'
+    assert.equal(dayNoonInstant('2026-12-04'), '2026-12-04T10:00:00.000Z') // noon in Cairo (UTC+2 in December)
+    assert.equal(dayStartInstant('2026-12-04'), '2026-12-03T22:00:00.000Z')
+    assert.equal(isInDay('2026-12-04T10:00:00.000Z', '2026-12-04'), true)
+    process.env.TZ = 'Asia/Tokyo'
+    assert.equal(dayNoonInstant('2026-12-04'), '2026-12-04T10:00:00.000Z')
+  } finally {
+    if (original === undefined) delete process.env.TZ
+    else process.env.TZ = original
+  }
+})

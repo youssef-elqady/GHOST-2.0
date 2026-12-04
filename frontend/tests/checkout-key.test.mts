@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, loadCheckoutKey, saveCheckoutKey, CHECKOUT_KEY_STORAGE, CHECKOUT_KEY_TTL_MS } from '../lib/checkout-key.ts'
+import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, loadCheckoutKey, saveCheckoutKey, touchCheckoutKey, CHECKOUT_KEY_STORAGE, CHECKOUT_KEY_TTL_MS } from '../lib/checkout-key.ts'
 
 // Reviewer #2, 4 Dec 2026: a reload after a lost response must not bill twice. The key survives in sessionStorage bound to
 // what is being sold, so the retry carries the key the server already saw.
@@ -62,4 +62,35 @@ test('a key older than the TTL is not reused: the same cart later is a new sale'
   assert.equal(loadCheckoutKey(storage, fingerprint, stored.at + 1000), 'old-key') // within the window: still the same attempt
   assert.equal(loadCheckoutKey(storage, fingerprint, stored.at + CHECKOUT_KEY_TTL_MS + 1), null) // abandoned: a new sale
   assert.equal(checkoutKeyFor(storage, fingerprint, () => 'new-key', stored.at + CHECKOUT_KEY_TTL_MS + 1), 'new-key')
+})
+
+// Reviewer #2, 4 Dec 2026 (P3): the five minutes ran from when the cart was built. A cart that took six minutes to pay,
+// then a lost response and a reload, produced a NEW key and the sale was recorded twice.
+test('a reload after the send reuses the key the server already saw, even six minutes after the cart was built', () => {
+  const storage = memoryStorage()
+  const built = 1_000_000
+  const first = checkoutKeyFor(storage, 'sale-a', () => 'key-1', built)
+  assert.equal(first, 'key-1')
+
+  // The cashier takes six minutes to pay; the key is re-stamped at the moment of the send.
+  const sentAt = built + 6 * 60_000
+  touchCheckoutKey(storage, 'sale-a', sentAt)
+
+  // The response is lost and the screen reloads a minute after the send: same key, so the server answers with the first invoice.
+  assert.equal(checkoutKeyFor(storage, 'sale-a', () => 'key-2', sentAt + 60_000), 'key-1')
+})
+
+test('without a send, an old key is still dropped after five minutes', () => {
+  const storage = memoryStorage()
+  const built = 1_000_000
+  assert.equal(checkoutKeyFor(storage, 'sale-a', () => 'key-1', built), 'key-1')
+  assert.equal(checkoutKeyFor(storage, 'sale-a', () => 'key-2', built + 6 * 60_000), 'key-2')
+})
+
+test('a touch never resurrects a key for a different cart', () => {
+  const storage = memoryStorage()
+  const built = 1_000_000
+  checkoutKeyFor(storage, 'sale-a', () => 'key-1', built)
+  touchCheckoutKey(storage, 'sale-b', built + 1000)
+  assert.equal(checkoutKeyFor(storage, 'sale-b', () => 'key-2', built + 2000), 'key-2')
 })
