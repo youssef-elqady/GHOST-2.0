@@ -50,7 +50,10 @@ const ROLES = {
     route: '/',
     partition: 'ghost-staff',
     icon: 'icon-staff.png',
-    windowTitle: 'GHOST — شاشة الموظف'
+    windowTitle: 'GHOST — شاشة الموظف',
+    // The staff screen is the venue's own world: full screen, no frame, no taskbar,
+    // no window controls. Leaving it takes the deliberate exit below.
+    kiosk: true
   },
   admin: {
     key: 'admin',
@@ -59,7 +62,10 @@ const ROLES = {
     route: '/admin',
     partition: 'ghost-admin',
     icon: 'icon-admin.png',
-    windowTitle: 'GHOST — شاشة الإدارة'
+    windowTitle: 'GHOST — شاشة الإدارة',
+    // The admin screen is a normal, resizable window: the owner moves it between the
+    // two screens and works in it with the keyboard (F11 for full screen).
+    kiosk: false
   }
 }
 
@@ -392,13 +398,60 @@ function cascadeFromOtherRole(bounds) {
   return { ...bounds, x, y, width, height }
 }
 
+/**
+ * The only way out of the staff screen: Ctrl+Shift+Q, or the window close that Windows
+ * still sends (Alt+F4). It asks, "إلغاء" is the default, and a confirmed exit goes back
+ * to the screen picker instead of leaving the PC with nothing on it.
+ */
+function requestStaffExit(win) {
+  if (!win || win.isDestroyed() || win.__ghostExitPending) return
+  win.__ghostExitPending = true
+  dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['خروج من الشاشة', 'إلغاء'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    title: 'GHOST',
+    message: 'الخروج من شاشة الموظف؟',
+    detail: 'هتقفل الشاشة وترجع لشاشة اختيار الشاشات.'
+  }).then(({ response }) => {
+    win.__ghostExitPending = false
+    if (win.isDestroyed()) return
+    if (response !== 0) {
+      log('staff exit cancelled')
+      return
+    }
+    win.__ghostExitAllowed = true
+    const others = allWindows().filter((other) => other !== win)
+    if (others.length === 0) createPickerWindow()
+    log('staff exit confirmed')
+    win.close()
+  }).catch((error) => {
+    win.__ghostExitPending = false
+    log(`staff exit dialog failed: ${error.message}`)
+  })
+}
+
 function createRoleWindow(role) {
   const meta = ROLES[role]
   const fallback = { width: 1440, height: 900 }
+  const kiosk = Boolean(meta.kiosk)
+  const screenBounds = screen.getPrimaryDisplay().bounds
   const win = new BrowserWindow({
-    ...cascadeFromOtherRole(boundsOnScreen(role, fallback)),
-    minWidth: 1024,
-    minHeight: 680,
+    ...(kiosk
+      ? { x: screenBounds.x, y: screenBounds.y, width: screenBounds.width, height: screenBounds.height }
+      : cascadeFromOtherRole(boundsOnScreen(role, fallback))),
+    minWidth: kiosk ? undefined : 1024,
+    minHeight: kiosk ? undefined : 680,
+    frame: !kiosk,
+    kiosk,
+    fullscreen: kiosk,
+    fullscreenable: !kiosk,
+    resizable: !kiosk,
+    movable: !kiosk,
+    minimizable: !kiosk,
+    maximizable: !kiosk,
     show: false,
     backgroundColor: '#0e0e0d',
     title: meta.windowTitle,
@@ -417,7 +470,8 @@ function createRoleWindow(role) {
 
   win.once('ready-to-show', () => {
     win.show()
-    if (windowState[role] && windowState[role].maximized) win.maximize()
+    if (kiosk) win.setKiosk(true)
+    else if (windowState[role] && windowState[role].maximized) win.maximize()
   })
 
   const contentsId = win.webContents.id
@@ -427,7 +481,29 @@ function createRoleWindow(role) {
   win.on('focus', () => {
     if (!win.isDestroyed()) win.webContents.send('ghost:window-focus')
   })
-  win.on('close', () => saveWindowState(role, win))
+  if (!kiosk) {
+    // A PC that loses power should still open where the owner left the admin window.
+    let saveTimer = null
+    const saveSoon = () => {
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(() => saveWindowState(role, win), 800)
+    }
+    win.on('resize', saveSoon)
+    win.on('move', saveSoon)
+    win.on('maximize', saveSoon)
+    win.on('unmaximize', saveSoon)
+    win.on('closed', () => clearTimeout(saveTimer))
+  }
+  // Closing the staff screen is not a click away: it asks first, and the safe answer is
+  // the default one. The admin window keeps the normal behaviour and remembers its place.
+  win.on('close', (event) => {
+    if (kiosk && !quitting && !win.__ghostExitAllowed) {
+      event.preventDefault()
+      requestStaffExit(win)
+      return
+    }
+    if (!kiosk) saveWindowState(role, win)
+  })
   win.on('closed', () => {
     // webContents is already gone here: only the id captured at creation is safe.
     roleByContents.delete(contentsId)
@@ -451,6 +527,20 @@ function createRoleWindow(role) {
 
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return
+    const pressed = String(input.key || '').toLowerCase()
+    if (kiosk) {
+      // The deliberate way out. Everything that would open another screen or drop the
+      // full screen from the keyboard is swallowed here.
+      if (input.control && input.shift && pressed === 'q') {
+        event.preventDefault()
+        requestStaffExit(win)
+        return
+      }
+      if (input.alt || input.key === 'F11' || (input.control && (pressed === 'n' || pressed === 'w'))) {
+        event.preventDefault()
+        return
+      }
+    }
     if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
       event.preventDefault()
       loadRolePage(win, role)
@@ -640,6 +730,7 @@ if (!gotLock) {
     quitting = true
     stopServiceWatch()
     for (const key of Object.keys(ROLES)) {
+      if (ROLES[key].kiosk) continue
       for (const win of windowsOfRole(key)) saveWindowState(key, win)
     }
   })
