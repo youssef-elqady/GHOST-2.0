@@ -16,7 +16,12 @@ public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal A
 /// One person's month. <paramref name="Earned"/> is the whole month: the salary part for the days before a day rate started
 /// plus the attended days at their rate (review P1-2: the part before the switch used to disappear silently).
 /// </summary>
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0, decimal SalaryEarned = 0, decimal DayEarned = 0, decimal? SalaryMonthly = null);
+/// <summary>
+/// One person's money for the month. HasOpenShift and OpenShiftStartedAt are display only (owner, 4 Dec 2026): a shift left
+/// open keeps earning with no cap, so the admin must be able to see that the figure is still growing and since when.
+/// They never take part in Earned, Balance or any other number here.
+/// </summary>
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0, decimal SalaryEarned = 0, decimal DayEarned = 0, decimal? SalaryMonthly = null, bool HasOpenShift = false, DateTimeOffset? OpenShiftStartedAt = null);
 public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
@@ -274,6 +279,10 @@ public sealed class WorkersHandler
         var withdrawn = await _workers.WithdrawnByWorkerAsync(from, to, cancellationToken);
         var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
         var minutes = await _workers.ShiftMinutesByUserAsync(from, to, now, cancellationToken);
+        // Display only: which of these people has a shift open right now, and since when. Read once for the whole page.
+        var openSince = (await _shifts.GetOpenShiftsWithCashAsync(cancellationToken))
+            .GroupBy(shift => shift.StaffUserId)
+            .ToDictionary(group => group.Key, group => (DateTimeOffset?)group.Min(shift => shift.OpenedAt));
         // A day-rate worker earns by attendance, each present day at the rate in force on that day (owner, 4 Dec 2026).
         var dayRates = await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
         var present = (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
@@ -315,8 +324,10 @@ public sealed class WorkersHandler
                 }
                 var earnedByDay = decimal.Round(salaryEarned + dayEarned, 2, MidpointRounding.AwayFromZero);
                 var takenByDay = withdrawn.GetValueOrDefault(w.Id);
+                var dayAccount = w.LinkedUserId is { } linkedDayAccount ? openSince.GetValueOrDefault(linkedDayAccount) : null;
                 rows.Add(new WorkerBalanceDto(w.Id, w.Name, salaryMonthly, 0m, hisDays.Length, false, earnedByDay, takenByDay, earnedByDay - takenByDay,
-                    w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly));
+                    w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly,
+                    dayAccount is not null, dayAccount));
                 continue;
             }
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
@@ -326,7 +337,9 @@ public sealed class WorkersHandler
             var shifts = fromCashier ? WorkerPay.Shifts(mins) : days.GetValueOrDefault(w.Id); // helpers: admin-entered days count as shifts
             var earned = WorkerPay.Earned(wage?.MonthlySalary ?? 0m, shifts);
             var taken = withdrawn.GetValueOrDefault(w.Id);
-            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier));
+            var cashierOpenSince = w.LinkedUserId is { } linkedAccount ? openSince.GetValueOrDefault(linkedAccount) : null;
+            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
+                HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);
     }

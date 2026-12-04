@@ -6,11 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace GHOST.Tests.Workers;
 
 /// <summary>
-/// PIN ONLY. This records what the payroll figure does today; it does not bless it.
-/// A shift left open for days keeps counting up to the moment payroll is calculated, with no cap: the minutes are
-/// (closedAt ?? now) - openedAt, so a forgotten shift pays for every hour it was forgotten. The owner decides whether
-/// that is the money rule he wants (asked 4 Dec 2026); until he answers, nothing here changes and this test must stay
-/// green exactly as written. If it ever fails, the payroll number changed and he has to hear about it.
+/// The owner's money rule for a shift left open (4 Dec 2026): NO cap and NO auto-close, because closing a shift under a live
+/// session would break it. While the shift stays open, time and pay keep accruing, and the admin is meant to see that.
+/// A shift's minutes are (ClosedAt ?? now) - OpenedAt, so a shift forgotten for three days pays for three days.
+/// This test states that rule, so a future change to it has to come through here and be put to him again.
 /// </summary>
 public sealed class WorkerShiftMinutesPinTests
 {
@@ -42,7 +41,7 @@ public sealed class WorkerShiftMinutesPinTests
         var minutes = await store.ShiftMinutesByUserAsync(
             DateTimeOffset.Parse("2026-12-01T00:00:00+00:00"), DateTimeOffset.Parse("2027-01-01T00:00:00+00:00"), now);
 
-        // Current behaviour: 3 days x 24 h x 60 = 4320 minutes, and it would keep growing every day the shift stays open.
+        // The rule: 3 days x 24 h x 60 = 4320 minutes, and it keeps growing every day the shift stays open.
         Assert.Equal(4320m, minutes[staff]);
     }
 

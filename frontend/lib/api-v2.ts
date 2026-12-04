@@ -47,7 +47,7 @@ export type MyWorkerWithdrawal = { id: string; workerName: string; amount: numbe
 export function listMyWorkerWithdrawals(token: string) { return apiRequest<MyWorkerWithdrawal[]>('/api/worker-withdrawals/mine', undefined, token) }
 export function recordWorkerWithdrawal(token: string, input: { workerId: string; amount: number; note?: string; idempotencyKey: string }) { return apiRequest<MyWorkerWithdrawal>('/api/worker-withdrawals', json(input), token) }
 
-export type WorkerBalance = { workerId: string; name: string; monthlySalary: number | null; hoursOpen: number; shifts: number; shiftsFromCashier: boolean; earned: number; withdrawn: number; balance: number; isStaffAccount?: boolean; dayRate?: number | null; daysPresent?: number }
+export type WorkerBalance = { workerId: string; name: string; monthlySalary: number | null; hoursOpen: number; shifts: number; shiftsFromCashier: boolean; earned: number; withdrawn: number; balance: number; isStaffAccount?: boolean; dayRate?: number | null; daysPresent?: number; hasOpenShift?: boolean; openShiftStartedAt?: string | null }
 /** Admin only. balance = earned (monthly salary / 30 x shifts; 1 shift = 12 open cashier hours) minus withdrawn in that month. */
 export function getWorkerBalances(token: string, month: string) { return apiRequest<WorkerBalance[]>(`/api/workers/balances?month=${enc(month)}`, undefined, token) }
 export function setWorkerWage(token: string, workerId: string, input: { monthlySalary: number; effectiveFrom: string }) { return apiRequest<unknown>(`/api/workers/${enc(workerId)}/wage`, put(input), token) }
