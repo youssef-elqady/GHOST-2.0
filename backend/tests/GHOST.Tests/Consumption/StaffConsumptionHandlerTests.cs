@@ -136,7 +136,7 @@ public sealed class StaffConsumptionHandlerTests
         public void RemoveRecipeLine(RecipeLine l) => throw new NotSupportedException();
     }
 
-    private static (GHOSTDbContext db, StaffConsumptionHandler handler, Recipes recipes, Product beans, Product cup, Product drink) BuildRecipeWorld(decimal beansStock)
+    private static (GHOSTDbContext db, StaffConsumptionHandler handler, Recipes recipes, Product beans, Product cup, Product drink) BuildRecipeWorld(decimal beansStock, bool drinkTracksStock = false)
     {
         var db = new GHOSTDbContext(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
         db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
@@ -144,7 +144,7 @@ public sealed class StaffConsumptionHandlerTests
         beans.ApplyMovement(StockMovementType.Purchase, beansStock, Admin, "seed", unitCost: 0.5m);
         var cup = Product.CreateIngredient("Cup", "pcs", Admin);
         cup.ApplyMovement(StockMovementType.Purchase, 100, Admin, "seed", unitCost: 2m);
-        var drink = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin, trackStock: false);
+        var drink = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin, trackStock: drinkTracksStock);
         db.Products.AddRange(beans, cup, drink);
         db.SaveChanges();
         var recipes = new Recipes();
@@ -182,6 +182,27 @@ public sealed class StaffConsumptionHandlerTests
 
         Assert.True(taken.IsSuccess, taken.Error);
         Assert.Equal(-5m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+    }
+
+    /// <summary>
+    /// A made drink whose own row still says "track stock": the intake screen refuses made items, so that row can only be
+    /// empty or wrong. Taking the drink must charge its ingredients and leave the drink's own row alone, exactly as a sale
+    /// does (Sale.cs:310). Moving that row too refused the take, or double-counted the drink.
+    /// </summary>
+    [Fact]
+    public async Task RecipeDrink_WhoseOwnRowTracksStock_IsChargedToItsIngredientsOnly()
+    {
+        var (db, handler, _, beans, cup, drink) = BuildRecipeWorld(1000m, drinkTracksStock: true);
+        await using var _ = db;
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        Assert.Equal(980m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+        Assert.Equal(98m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
+        // The drink's own row never moves: it is not a stock balance.
+        Assert.Equal(0m, db.Products.Single(p => p.Id == drink.Id).StockQuantity);
+        Assert.DoesNotContain(db.Products.Single(p => p.Id == drink.Id).Movements, m => m.Type == StockMovementType.StaffConsumption);
     }
 
     [Fact]

@@ -255,6 +255,36 @@ public sealed class SaleHandlerIdempotencyTests
         Assert.Contains(canMovements, m => m.Type == StockMovementType.Sale && m.QtyDelta == -1m);
     }
 
+    /// <summary>
+    /// A made drink whose own product row still says "track stock" (the intake screen refuses made items on purpose, so
+    /// that row can only be empty or wrong). The sale must go through on the recipe alone: the drink's row never moves,
+    /// the ingredients do. Without the made flag on the line, the empty row refuses the sale of a drink that is fine.
+    /// </summary>
+    [Fact]
+    public async Task A_made_drink_whose_row_tracks_stock_is_sold_without_moving_its_own_row()
+    {
+        var w = new World();
+        var beans = Product.CreateIngredient("Beans", "g", Admin);
+        beans.ApplyMovement(StockMovementType.Purchase, 1000, Admin, "seed", unitCost: 0.5m);
+        var coffee = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin); // trackStock stays on
+        w.Products.Map[beans.Id] = beans;
+        w.Products.Map[coffee.Id] = coffee;
+        var catalog = new RecipeCatalog();
+        catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+
+        var result = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2) }, null, null, "made-row-1"));
+
+        Assert.True(result.IsSuccess, result.Error);
+        // The beans left the shelf; the drink's own row did not move.
+        Assert.Equal(980m, beans.StockQuantity);
+        Assert.Equal(0m, coffee.StockQuantity);
+        Assert.DoesNotContain(coffee.Movements, m => m.Type == StockMovementType.Sale);
+        // The recipe cost is still frozen on the line: 10 g x 0.5 = 5 per drink.
+        Assert.Equal(5m, w.Sales.Rows.Single().Items.Single(i => i.ProductId == coffee.Id).UnitCostSnapshot);
+    }
+
     [Fact]
     public async Task A_drink_is_refused_with_a_clear_message_when_the_sellable_can_has_no_stock()
     {

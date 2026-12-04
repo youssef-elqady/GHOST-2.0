@@ -113,7 +113,9 @@ public sealed class StaffConsumptionHandler
                 command.Note,
                 command.IdempotencyKey);
 
-            if (recipes.Count == 0 || product.TrackStock)
+            // Same predicate as a sale (Sale.cs:310): only a product that tracks stock and is not made from a recipe moves
+            // its own row. A made drink's row is not a balance, and a product that does not track stock has none.
+            if (product.TrackStock && recipes.Count == 0)
                 product.ApplyMovement(
                     StockMovementType.StaffConsumption,
                     command.Quantity,
