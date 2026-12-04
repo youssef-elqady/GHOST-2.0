@@ -45,7 +45,7 @@ public sealed class EndpointRoleMatrixTests
         ["ReportsController.Employees"] = A, ["ReportsController.Devices"] = A, ["ReportsController.InvoiceNumberGaps"] = A,
         ["ReportsController.Profit"] = A, ["ReportsController.Margins"] = A, ["ReportsController.ProfitByActivity"] = A,
         ["ReportsController.SessionCancellations"] = A,
-        ["RecipesController.ListIngredients"] = A, ["RecipesController.IngredientUsage"] = A, ["RecipesController.SetIngredientUnit"] = A,
+        ["RecipesController.ListIngredients"] = A, ["RecipesController.IngredientUsage"] = A, ["RecipesController.IngredientLedger"] = A, ["RecipesController.SetIngredientUnit"] = A,
         ["SalesController.Checkout"] = S, ["SalesController.Quote"] = S, ["SalesController.List"] = S, ["SalesController.Get"] = S, ["SalesController.Print"] = S, ["SalesController.MovieAmount"] = A, ["SalesController.Refund"] = S, ["SalesController.DiscountPolicy"] = S,
         ["SessionsController.Start"] = S, ["SessionsController.Pause"] = S, ["SessionsController.Resume"] = S,
         ["SessionsController.ListItems"] = S, ["SessionsController.AddItem"] = S, ["SessionsController.RemoveItem"] = S,

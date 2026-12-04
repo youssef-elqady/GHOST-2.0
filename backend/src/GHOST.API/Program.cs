@@ -132,6 +132,8 @@ builder.Services.AddScoped<GHOST.Application.Debts.IStaffDebtStore, GHOST.Infras
 builder.Services.AddScoped<GHOST.Application.Customers.CustomersHandler>();
 builder.Services.AddScoped<GHOST.Application.Customers.ICustomerStore, GHOST.Infrastructure.Persistence.Repositories.CustomerStore>();
 builder.Services.AddScoped<GHOST.Application.Catalog.CatalogHandler>();
+builder.Services.AddScoped<GHOST.Application.Inventory.IIngredientLedgerStore, GHOST.Infrastructure.Persistence.Repositories.IngredientLedgerStore>();
+builder.Services.AddScoped<GHOST.Application.Inventory.IngredientLedgerHandler>();
 builder.Services.AddScoped<GHOST.Application.Catalog.ICatalogStore, GHOST.Infrastructure.Persistence.Repositories.CatalogStore>();
 builder.Services.AddScoped<GHOST.Application.SpecialPrices.SpecialPricesHandler>();
 builder.Services.AddScoped<GHOST.Application.SpecialPrices.ISpecialPriceStore, GHOST.Infrastructure.Persistence.Repositories.SpecialPriceStore>();

@@ -45,6 +45,22 @@ public sealed class RecipesController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
     }
 
+    /// <summary>
+    /// The movement ledger of one ingredient, newest first, with the stored running balance. Optional range: from (inclusive), to (exclusive).
+    /// Read-only: the history is append-only and nothing here can change it.
+    /// </summary>
+    [HttpGet("ingredients/{ingredientId:guid}/ledger")]
+    public async Task<IActionResult> IngredientLedger(
+        Guid ingredientId,
+        [FromServices] GHOST.Application.Inventory.IngredientLedgerHandler ledger,
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken ct)
+    {
+        var result = await ledger.GetAsync(ingredientId, from, to, ct);
+        return result is null ? NotFound(new { error = "Ingredient was not found." }) : Ok(result);
+    }
+
     /// <summary>How an ingredient is measured (weight, volume, piece) and its pack.</summary>
     [HttpPut("ingredients/{ingredientId:guid}/unit")]
     public async Task<IActionResult> SetIngredientUnit(Guid ingredientId, [FromBody] DefineIngredientUnitRequest request, CancellationToken ct)
