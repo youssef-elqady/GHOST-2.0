@@ -36,7 +36,11 @@ export async function staffPage(browser: Browser, theme?: 'dark' | 'light'): Pro
 export function amountRe(value: number | string): RegExp {
   const v = Number(value)
   const esc = (s: string) => s.replace(/\./g, '\\.')
-  return new RegExp(`(?:${esc(String(v))}|${esc(v.toFixed(2))})(?:\\s|$)`)
+  // Anchored to the number itself, not to a substring of a bigger one: the old pattern let 10 match inside "1,100" and
+  // 100 match inside "1,100", so zz14 passed on numbers the screen never showed (review P2-6). No digit, comma or dot may
+  // touch either end, and the amount may not continue into a decimal part.
+  const grouped = String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return new RegExp(`(?<![\\d.,])(?:${esc(String(v))}|${esc(v.toFixed(2))}|${esc(grouped)})(?![\\d])(?!\\.\\d)`)
 }
 
 /** Visible text of the page, minus script/style, as the user reads it. */

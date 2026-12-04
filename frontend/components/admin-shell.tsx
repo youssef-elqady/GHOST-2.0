@@ -48,6 +48,10 @@ const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'people', label: 'الأفراد', keys: ['employees', 'workers', 'attendance', 'tasks', 'users-roles'] },
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
+/** The role is shown in Arabic: the sidebar never prints "Admin" under an Arabic name (4 Dec 2026). */
+const ROLE_AR: Record<string, string> = { Admin: 'مدير', Staff: 'موظف', Cashier: 'كاشير' }
+const roleLabel = (roles?: string[] | null) => (roles && roles.length ? roles.map((r) => ROLE_AR[r] ?? r).join('، ') : 'موظف')
+
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
 const adminTabPages = items.map((i) => ({ href: i.key === 'overview' ? '/admin' : `/admin/${i.key}`, label: i.label }))
 const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
@@ -113,7 +117,7 @@ export function AdminShell({ section = 'overview', deviceId, recordId }: { secti
           </div>
         })}
       </nav>
-      <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{user?.roles?.join('، ') || 'موظف'}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div><p className="admin-sidebar-credit">تطوير يوسف القاضي</p>
+      <div className="admin-sidebar-bottom"><div className="admin-account"><span className="admin-avatar">{user?.fullName?.slice(0, 1) || 'م'}</span><span><strong>{user?.fullName || user?.username}</strong><small>{roleLabel(user?.roles)}</small></span></div><button className="admin-logout" aria-label="تسجيل الخروج" onClick={logout}><LogOut /><span>تسجيل الخروج</span></button></div><p className="admin-sidebar-credit">تطوير يوسف القاضي</p>
     </aside>
     <section className="admin-main-column">
       <AdminTabs current={section === 'overview' ? '/admin' : `/admin/${section}`} label={title} pages={adminTabPages} />

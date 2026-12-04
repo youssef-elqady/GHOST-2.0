@@ -49,9 +49,9 @@ export function AdminCustomers({ token }: { token: string }) {
     <summary>العملاء (تعديل وإخفاء)</summary>
     <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
       {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="admin-table-tools">
         <input placeholder="بحث بالاسم" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="بحث بالاسم" />
-        <label className="modal-note"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> عرض المخفي أيضًا</label>
+        <label className="admin-check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> عرض المخفي أيضًا</label>
       </div>
       <Status loading={list.loading} error={list.error} />
       {rows.length === 0 && !list.loading ? <p className="subheading">لا توجد أسماء.</p> : (

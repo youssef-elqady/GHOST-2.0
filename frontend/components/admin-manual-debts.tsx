@@ -105,7 +105,7 @@ export function AdminManualDebts({ token, digits }: { token: string; digits: Dig
         <label>عامل مسجل (اختياري)<select value={workerId} onChange={(e) => setWorkerId(e.target.value)}><option value="">بدون</option>{(people.data?.workers ?? []).map((w: Worker) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         <Button type="submit" disabled={busy || !valid} data-testid="md-record">{busy ? 'جارٍ الحفظ…' : 'تسجيل الدين'}</Button>
       </form>
-      <label className="modal-note"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> عرض المخفي أيضًا</label>
+      <label className="admin-check"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> عرض المخفي أيضًا</label>
       <Status loading={list.loading} error={list.error} />
       {rows.length === 0 && !list.loading ? <p className="subheading">لا توجد ديون مسجلة.</p> : (
         <div className="record-table-wrap"><table className="record-table" aria-label="الديون المسجلة">

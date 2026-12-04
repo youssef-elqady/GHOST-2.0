@@ -1117,3 +1117,22 @@ a.ui-button { text-decoration: none; }
 .admin-tab-menu a{padding:7px 9px;border-radius:7px;font-size:12.5px;color:var(--admin-text,inherit);text-decoration:none}
 .admin-tab-menu a:hover{background:color-mix(in srgb,var(--admin-green-soft,#e9f4ef) 70%,transparent)}
 .record-table .rec-time{white-space:nowrap;color:var(--muted,#6d7a75)}
+
+/* /admin/debts and the other admin pages: the KPI row fills the width and each number sits with its own label. */
+.admin-stat-grid--three{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+/* one card style on every admin page: the same padding, label size and number size as the base card,
+   with the number sitting under its own label instead of being pushed to the far edge */
+.admin-stat-card{min-height:98px}
+.admin-stat-grid--three .admin-stat-card{display:grid;grid-template-columns:1fr;column-gap:0;row-gap:2px;align-items:start;padding:14px 15px}
+.admin-stat-grid--three .admin-stat-top{grid-row:auto;margin:0 0 10px;justify-content:flex-start}
+.admin-stat-grid--three .admin-stat-card p{margin:13px 0 4px;font-size:11px}
+.admin-stat-grid--three .admin-stat-card strong{font-size:21px !important}
+.admin-stat-card .admin-mono{direction:rtl;unicode-bidi:isolate;text-align:start;font-variant-numeric:tabular-nums}
+/* The decorative ghost shapes stay behind the page content instead of showing through the cards. */
+.admin-main-column{position:relative;z-index:1}
+/* A checkbox in a toolbar reads as a checkbox, not as a blue note box. */
+.admin-check{display:inline-flex !important;flex-direction:row !important;align-items:center;gap:7px;line-height:1.25;padding:7px 11px;border:1px solid var(--admin-line,#dfe6e3);border-radius:8px;background:var(--admin-surface,#fff);color:var(--admin-text,inherit);font-size:12px;white-space:nowrap;cursor:pointer}
+.admin-table-tools .admin-check{margin:0}
+/* a search box in a table toolbar takes the free width instead of sitting at a fixed 284px */
+.admin-table-tools>input{flex:1 1 240px;min-width:190px;height:34px;padding:0 10px;border:1px solid var(--admin-line,#dfe6e3);border-radius:7px;background:var(--admin-bg,#f3f6f5);color:var(--admin-text,inherit);font:inherit;font-size:12px;outline:0}
+.admin-table-tools>input:focus{border-color:var(--admin-green,#1f7a5c)}
