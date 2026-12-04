@@ -416,7 +416,7 @@ public sealed class SaleHandler
                 shift,
                 command.ActorUserId,
                 invoiceNumber,
-                saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity, recipeCosts.TryGetValue(l.ProductId, out var recipeCost) ? recipeCost : (decimal?)null)).ToList(),
+                saleLines.Select(l => new Sale.ProductLine(products[l.ProductId], l.Quantity, recipeCosts.TryGetValue(l.ProductId, out var recipeCost) ? recipeCost : (decimal?)null, withRecipe.Contains(l.ProductId))).ToList(),
                 gaming,
                 discount,
                 command.IdempotencyKey,
@@ -640,10 +640,15 @@ public sealed class SaleHandler
 
         var ids = sale.Items.Where(i => i.ProductId is not null).Select(i => i.ProductId!.Value).Distinct().ToList();
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
+        // A drink prepared from a recipe is a made item: a refund never puts the drink itself back into stock, because
+        // its own stock row was never a real balance (the ingredients are what left the shelf).
+        var madeProductIds = _catalog is null
+            ? new HashSet<Guid>()
+            : (await _catalog.GetRecipesAsync(ids, cancellationToken)).Select(r => r.ProductId).ToHashSet();
 
         try
         {
-            sale.RefundAll(adminUserId, reason, returnToStock, shift, products);
+            sale.RefundAll(adminUserId, reason, returnToStock, shift, products, madeProductIds);
 
             _audit.Record(
                 adminUserId,
