@@ -69,6 +69,11 @@ public sealed class AttendanceHandler
         var calendar = CalendarDay(now);
         if (await _businessDays.GetOpenAsync(cancellationToken) is { } open)
         {
+            // Owner (4 Dec 2026): the mark follows the shift it is recorded in. One shift is one day, so the day is the
+            // shift's business day whatever the clock says when the tap comes - an evening's shift answered at noon the
+            // next day still counts the evening's day, instead of landing on a day that is not the shift's day.
+            if (open.Shifts.Any(shift => shift.Status == ShiftStatus.Open))
+                return open.BusinessDate;
             if (open.BusinessDate == calendar)
                 return calendar;
             var localHour = TimeZoneInfo.ConvertTime(now, ReportDays.Cairo()).Hour;
@@ -81,6 +86,10 @@ public sealed class AttendanceHandler
     /// <summary>The card only exists on a day a shift was opened: no shift, nothing to answer.</summary>
     public async Task<bool> ShiftIsOpenAsync(CancellationToken cancellationToken = default)
         => await _businessDays.GetOpenAsync(cancellationToken) is not null;
+
+    /// <summary>The one open shift, or null. The venue keeps one treasury, so there is never more than one.</summary>
+    private async Task<Shift?> OpenShiftAsync(CancellationToken cancellationToken)
+        => (await _businessDays.GetOpenWithShiftsAsync(cancellationToken))?.Shifts.FirstOrDefault(s => s.Status == ShiftStatus.Open);
 
     public async Task<Result<AttendanceDayDto>> DayAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
@@ -151,8 +160,12 @@ public sealed class AttendanceHandler
         else if (!string.IsNullOrWhiteSpace(command.Day) && !TryParseDay(command.Day, out _))
             return Result<AttendanceRowDto>.Failure("The date must look like 2026-12-04.");
 
-        if (day == today && !actorIsAdmin && !await ShiftIsOpenAsync(cancellationToken))
+        var openShift = await OpenShiftAsync(cancellationToken);
+        if (day == today && !actorIsAdmin && openShift is null)
             return Result<AttendanceRowDto>.Failure("Open a shift first: attendance belongs to the day a shift is open.");
+        // The shift binds a live answer: the day being answered now is the day that shift is working. A correction of another
+        // day is not that shift's day, so it is recorded unbound and only the one-row-per-day rule applies to it.
+        var shift = day == today ? openShift : null;
         var rate = RateOn(await _attendance.DayRatesAsync(day, cancellationToken), worker.Id, day);
         if (rate is null)
             return Result<AttendanceRowDto>.Failure("This person is not on a day rate.");
@@ -162,9 +175,23 @@ public sealed class AttendanceHandler
         try
         {
             var existing = await _attendance.GetAttendanceAsync(worker.Id, day, cancellationToken);
+            if (shift is not null)
+            {
+                // Owner (4 Dec 2026): one shift records one day per person. A shift open from the evening answers the
+                // evening's day before the morning cutoff and the new calendar day after it, so the same shift could count
+                // two days for one night's work - marked 05:50 and again 06:10. That second mark is refused here.
+                var sameShift = await _attendance.GetAttendanceForShiftAsync(worker.Id, shift.Id, cancellationToken);
+                if (sameShift is not null && sameShift.Day != day)
+                    return Result<AttendanceRowDto>.Failure("This shift already recorded a day for this worker. One shift is one day; the admin can move the day if it is wrong.");
+                if (existing is not null && existing.ShiftId is { } otherShift && otherShift != shift.Id)
+                    return Result<AttendanceRowDto>.Failure("This worker already has a day recorded for that day.");
+            }
+            // Owner (4 Dec 2026): staff pick once and cannot change it; only the admin corrects.
+            if (existing is not null && !actorIsAdmin)
+                return Result<AttendanceRowDto>.Failure("The answer is already recorded. Only the Admin can change it.");
             if (existing is null)
             {
-                existing = WorkerAttendance.Record(worker.Id, day, status, actorUserId);
+                existing = WorkerAttendance.Record(worker.Id, day, status, actorUserId, shift?.Id);
                 await _attendance.AddAttendanceAsync(existing, cancellationToken);
             }
             else existing.Change(status, actorUserId);
@@ -173,6 +200,50 @@ public sealed class AttendanceHandler
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
                 worker.Id, worker.Name, rate.Value, status.ToString(), await _names.GetNameAsync(actorUserId, cancellationToken), now));
+        }
+        catch (BusinessRuleValidationException ex) { return Result<AttendanceRowDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<AttendanceRowDto>.Failure("Another answer was saved at the same moment. Refresh and try again."); }
+    }
+
+    /// <summary>
+    /// Admin only. Moves a recorded day to the day it belongs to (owner, 4 Dec 2026). With one row per shift there is no
+    /// second row to add, so a wrong day is corrected by moving the row itself: it keeps the shift that recorded it, the
+    /// money follows the day it lands on, and the move is audited with the reason the admin typed.
+    /// </summary>
+    public async Task<Result<AttendanceRowDto>> MoveAsync(
+        Guid workerId, string? fromDay, string? toDay, string? reason, Guid adminUserId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        if (adminUserId == Guid.Empty)
+            return Result<AttendanceRowDto>.Failure("The acting user is required.");
+        if (!TryParseDay(fromDay, out var from))
+            return Result<AttendanceRowDto>.Failure("The date must look like 2026-12-04.");
+        if (!TryParseDay(toDay, out var to))
+            return Result<AttendanceRowDto>.Failure("The date must look like 2026-12-04.");
+        var worker = await _workers.GetAsync(workerId, cancellationToken);
+        if (worker is null || !worker.IsActive)
+            return Result<AttendanceRowDto>.Failure("The worker was not found.");
+        if (to > CalendarDay(now))
+            return Result<AttendanceRowDto>.Failure("A day that has not happened yet cannot be answered.");
+        if (from == to)
+            return Result<AttendanceRowDto>.Failure("Pick a different day to move the answer to.");
+
+        var row = await _attendance.GetAttendanceAsync(worker.Id, from, cancellationToken);
+        if (row is null)
+            return Result<AttendanceRowDto>.Failure("No attendance was recorded for that day.");
+        if (await _attendance.GetAttendanceAsync(worker.Id, to, cancellationToken) is not null)
+            return Result<AttendanceRowDto>.Failure("This worker already has a day recorded for that day.");
+        var rate = RateOn(await _attendance.DayRatesAsync(to, cancellationToken), worker.Id, to);
+        if (rate is null)
+            return Result<AttendanceRowDto>.Failure("This person is not on a day rate on that day.");
+
+        try
+        {
+            row.MoveToDay(to, adminUserId);
+            _audit.Record(adminUserId, "Worker.AttendanceMoved", "Worker", worker.Id.ToString(),
+                JsonSerializer.Serialize(new { from = from.ToString("yyyy-MM-dd"), to = to.ToString("yyyy-MM-dd"), status = row.Status.ToString(), reason = reason?.Trim() }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
+                worker.Id, worker.Name, rate.Value, row.Status.ToString(), await _names.GetNameAsync(adminUserId, cancellationToken), now));
         }
         catch (BusinessRuleValidationException ex) { return Result<AttendanceRowDto>.Failure(ex.Message); }
         catch (PersistenceConflictException) { return Result<AttendanceRowDto>.Failure("Another answer was saved at the same moment. Refresh and try again."); }

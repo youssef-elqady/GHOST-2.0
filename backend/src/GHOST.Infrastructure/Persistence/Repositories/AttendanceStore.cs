@@ -29,6 +29,9 @@ public sealed class AttendanceStore : IAttendanceStore
     public Task<WorkerAttendance?> GetAttendanceAsync(Guid workerId, DateOnly day, CancellationToken cancellationToken = default)
         => _db.WorkerAttendance.FirstOrDefaultAsync(a => a.WorkerId == workerId && a.Day == day, cancellationToken);
 
+    public Task<WorkerAttendance?> GetAttendanceForShiftAsync(Guid workerId, Guid shiftId, CancellationToken cancellationToken = default)
+        => _db.WorkerAttendance.FirstOrDefaultAsync(a => a.WorkerId == workerId && a.ShiftId == shiftId, cancellationToken);
+
     public async Task AddAttendanceAsync(WorkerAttendance row, CancellationToken cancellationToken = default)
         => await _db.WorkerAttendance.AddAsync(row, cancellationToken);
 }

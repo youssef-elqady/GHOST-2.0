@@ -14,5 +14,7 @@ public interface IAttendanceStore
     Task AddDayRateAsync(WorkerDayRate rate, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<WorkerAttendance>> AttendanceAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default);
     Task<WorkerAttendance?> GetAttendanceAsync(Guid workerId, DateOnly day, CancellationToken cancellationToken = default);
+    /// <summary>The row this shift recorded for this worker, if it already recorded one.</summary>
+    Task<WorkerAttendance?> GetAttendanceForShiftAsync(Guid workerId, Guid shiftId, CancellationToken cancellationToken = default);
     Task AddAttendanceAsync(WorkerAttendance row, CancellationToken cancellationToken = default);
 }

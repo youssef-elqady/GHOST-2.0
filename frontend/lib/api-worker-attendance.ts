@@ -22,6 +22,11 @@ export function answerAttendance(token: string, workerId: string, input: { statu
   return apiRequest<WorkerAttendanceRow>(`/api/worker-attendance/${enc(workerId)}`, json(input), token)
 }
 
+/** Admin only: moves a wrong day's answer to the day it belongs to. One shift records one day, so there is no second row. */
+export function moveAttendance(token: string, workerId: string, input: { fromDay: string; toDay: string; reason?: string }) {
+  return apiRequest<WorkerAttendanceRow>(`/api/worker-attendance/${enc(workerId)}/move`, json(input), token)
+}
+
 /** Admin only. The rate starts on a date; a day already earned keeps the rate it was earned at. */
 export function setWorkerDayRate(token: string, workerId: string, input: { dailyRate: number; effectiveFrom: string }) {
   return apiRequest<unknown>(`/api/workers/${enc(workerId)}/day-rate`, put(input), token)

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { answerAttendance, getAttendanceDay, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
+import { answerAttendance, getAttendanceDay, moveAttendance, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { translateServerMessage } from '@/lib/server-messages'
 import { Status, useLoad } from '@/components/admin-common'
@@ -18,6 +18,11 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
   const [tick, setTick] = useState(0)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  // Owner (4 Dec 2026): one shift records one day per person, so a wrong day has no second row to add. The admin moves the
+  // row itself to the day it belongs to, and the move is audited with the reason typed here.
+  const [moveFor, setMoveFor] = useState('')
+  const [moveDay, setMoveDay] = useState('')
+  const [moveReason, setMoveReason] = useState('')
   const list = useLoad<WorkerAttendanceDay>(() => getAttendanceDay(token, day), [day, tick])
   const data = list.data ?? null
 
@@ -25,6 +30,16 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
     setBusy(workerId); setError('')
     try { await answerAttendance(token, workerId, { status, day }); setTick((t) => t + 1) }
     catch (e) { setError(translateServerMessage(e instanceof Error ? e.message : '') ?? 'تعذر تغيير الإجابة.') }
+    finally { setBusy('') }
+  }
+
+  async function move(workerId: string) {
+    if (!moveDay) { setError('اختار اليوم اللي هتنقل إليه.'); return }
+    setBusy(workerId); setError('')
+    try {
+      await moveAttendance(token, workerId, { fromDay: day, toDay: moveDay, ...(moveReason.trim() ? { reason: moveReason.trim() } : {}) })
+      setMoveFor(''); setMoveDay(''); setMoveReason(''); setTick((t) => t + 1)
+    } catch (e) { setError(translateServerMessage(e instanceof Error ? e.message : '') ?? 'تعذر نقل اليوم.') }
     finally { setBusy('') }
   }
 
@@ -55,7 +70,17 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
                       <Button size="sm" variant="secondary" disabled={busy === row.workerId} onClick={() => void change(row.workerId, 'Present')}>حاضر</Button>
                       <Button size="sm" variant="secondary" disabled={busy === row.workerId} onClick={() => void change(row.workerId, 'Absent')}>مجاش</Button>
                     </>
-                  : <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-day-change" onClick={() => void change(row.workerId, row.status === 'Present' ? 'Absent' : 'Present')}>{row.status === 'Present' ? 'غيّر لمجاش' : 'غيّر لحاضر'}</Button>}
+                  : <>
+                      <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-day-change" onClick={() => void change(row.workerId, row.status === 'Present' ? 'Absent' : 'Present')}>{row.status === 'Present' ? 'غيّر لمجاش' : 'غيّر لحاضر'}</Button>
+                      {moveFor === row.workerId ? (
+                        <span className="calm-device-fields" data-testid="admin-attendance-move-form">
+                          <input type="date" value={moveDay} max={todayYmd(timezone)} onChange={(e) => setMoveDay(e.target.value)} aria-label="اليوم اللي هتنقل إليه" />
+                          <input value={moveReason} onChange={(e) => setMoveReason(e.target.value)} maxLength={500} placeholder="سبب النقل (اختياري)" aria-label="سبب النقل" />
+                          <Button size="sm" disabled={busy === row.workerId} data-testid="admin-attendance-move-confirm" onClick={() => void move(row.workerId)}>نقل</Button>
+                          <Button size="sm" variant="secondary" onClick={() => { setMoveFor(''); setMoveDay(''); setMoveReason('') }}>رجوع</Button>
+                        </span>
+                      ) : <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-move" onClick={() => { setMoveFor(row.workerId); setMoveDay(''); setMoveReason('') }}>نقل ليوم آخر</Button>}
+                    </>}
               </td>
             </tr>)}</tbody>
           </table></div>}
