@@ -12,6 +12,10 @@ import { ledgerKindLabel, ledgerRange, ledgerReference, signedQuantity } from '@
 import { stockLabel } from '@/lib/ingredients'
 import { stockMovementLabel } from '@/lib/labels'
 
+function Stat({ label, value }: { label: string; value: string }) {
+  return <div className="admin-stat-card ui-card"><p>{label}</p><strong className="admin-mono">{value}</strong></div>
+}
+
 type Props = { token: string; digits: DigitMode; timezone: string; ingredientId: string }
 
 /**
@@ -45,10 +49,10 @@ export function AdminIngredientLedger({ token, digits, timezone, ingredientId }:
 
     {ledger && <>
       <div className="admin-stat-grid" data-testid="ledger-totals">
-        <div className="admin-stat-card"><span>الرصيد الحالي</span><strong>{stockLabel(ledger.currentStock, ledger.unit, ledger.packName, ledger.packSize, d)}</strong></div>
-        <div className="admin-stat-card"><span>رصيد أول الفترة</span><strong>{`${d(ledger.openingBalance)} ${ledger.unit}`}</strong></div>
-        <div className="admin-stat-card"><span>داخل</span><strong>{`${d(ledger.totalIn)} ${ledger.unit}`}</strong></div>
-        <div className="admin-stat-card"><span>خارج</span><strong>{`${d(ledger.totalOut)} ${ledger.unit}`}</strong></div>
+        <Stat label="الرصيد الحالي" value={stockLabel(ledger.currentStock, ledger.unit, ledger.packName, ledger.packSize, d)} />
+        <Stat label="رصيد أول الفترة" value={`${d(ledger.openingBalance)} ${ledger.unit}`} />
+        <Stat label="داخل" value={`${d(ledger.totalIn)} ${ledger.unit}`} />
+        <Stat label="خارج" value={`${d(ledger.totalOut)} ${ledger.unit}`} />
       </div>
       {ledger.truncated && <p role="status" className="subheading">الفترة طويلة، فالمعروض أحدث ٢٠٠٠ حركة. اختار فترة أقصر لو عايز تشوف الأقدم.</p>}
 
@@ -58,7 +62,7 @@ export function AdminIngredientLedger({ token, digits, timezone, ingredientId }:
           <tbody>{ledger.rows.map((r) => <tr key={r.id} data-kind={r.kind}>
             <td>{when(r.at, timezone)}</td>
             <td><strong>{ledgerKindLabel(r.kind)}</strong>{r.movementType !== 'Purchase' && r.movementType !== 'RecipeConsumption' && r.movementType !== 'Sale' && <small className="subheading calm-block">{stockMovementLabel(r.movementType)}</small>}</td>
-            <td className="admin-mono"><bdi dir="ltr">{signedQuantity(r.quantity, d)}</bdi> {ledger.unit}{r.quantityInPacks !== null && <small className="subheading calm-block"><bdi dir="ltr">{signedQuantity(r.quantityInPacks, d)}</bdi> {packName}</small>}</td>
+            <td className="admin-mono"><bdi dir="ltr">{signedQuantity(r.quantity, d)} {ledger.unit}</bdi>{r.quantityInPacks !== null && <small className="subheading calm-block"><bdi dir="ltr">{signedQuantity(r.quantityInPacks, d)} {packName}</bdi></small>}</td>
             <td>{ledgerReference(r.referenceKind, r.reference)}</td>
             <td>{r.userName ?? '—'}</td>
             <td className="admin-mono">{d(r.balanceAfter)} {ledger.unit}{r.balanceAfterInPacks !== null && <small className="subheading calm-block">{packs(r.balanceAfterInPacks)}</small>}</td>
