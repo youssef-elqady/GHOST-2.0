@@ -399,27 +399,53 @@ function cascadeFromOtherRole(bounds) {
 }
 
 /**
- * The only way out of the staff screen: Ctrl+Shift+Q, or the window close that Windows
- * still sends (Alt+F4). It asks, "إلغاء" is the default, and a confirmed exit goes back
- * to the screen picker instead of leaving the PC with nothing on it.
+ * The only way out of the staff screen: Ctrl+Shift+Q, or the window close Windows still
+ * sends (Alt+F4). It asks in the shell's own window, centred over the screen it covers,
+ * with إلغاء as the default answer; a confirmed exit goes back to the screen picker
+ * instead of leaving the PC with nothing on it.
  */
+let exitConfirmWindow = null
+
 function requestStaffExit(win) {
-  if (!win || win.isDestroyed() || win.__ghostExitPending) return
-  win.__ghostExitPending = true
-  dialog.showMessageBox(win, {
-    type: 'question',
-    buttons: ['خروج من الشاشة', 'إلغاء'],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
+  if (!win || win.isDestroyed() || exitConfirmWindow) return
+  const width = 460
+  const height = 236
+  const parent = win.getBounds()
+  exitConfirmWindow = new BrowserWindow({
+    width,
+    height,
+    x: parent.x + Math.round((parent.width - width) / 2),
+    y: parent.y + Math.round((parent.height - height) / 2),
+    parent: win,
+    modal: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    backgroundColor: '#12120f',
     title: 'GHOST',
-    message: 'الخروج من شاشة الموظف؟',
-    detail: 'هتقفل الشاشة وترجع لشاشة اختيار الشاشات.'
-  }).then(({ response }) => {
-    win.__ghostExitPending = false
-    if (win.isDestroyed()) return
-    if (response !== 0) {
+    webPreferences: {
+      preload: path.join(__dirname, 'renderer', 'confirm-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: false
+    }
+  })
+  const confirm = exitConfirmWindow
+  const settle = (value) => {
+    if (!exitConfirmWindow) return
+    exitConfirmWindow = null
+    if (!confirm.isDestroyed()) confirm.destroy()
+    if (value !== 'exit' || win.isDestroyed()) {
       log('staff exit cancelled')
+      if (!win.isDestroyed()) win.focus()
       return
     }
     win.__ghostExitAllowed = true
@@ -427,10 +453,17 @@ function requestStaffExit(win) {
     if (others.length === 0) createPickerWindow()
     log('staff exit confirmed')
     win.close()
-  }).catch((error) => {
-    win.__ghostExitPending = false
-    log(`staff exit dialog failed: ${error.message}`)
+  }
+  ipcMain.once('ghost:staff-exit-answer', (_event, value) => settle(value))
+  confirm.on('closed', () => {
+    exitConfirmWindow = null
+    if (!win.isDestroyed() && !win.__ghostExitAllowed) win.focus()
   })
+  confirm.once('ready-to-show', () => {
+    confirm.show()
+    confirm.focus()
+  })
+  confirm.loadFile(path.join(__dirname, 'renderer', 'confirm.html'))
 }
 
 function createRoleWindow(role) {
