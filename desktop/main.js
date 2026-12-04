@@ -411,6 +411,15 @@ let exitConfirmWindow = null
 
 function requestStaffExit(win) {
   if (!win || win.isDestroyed() || exitConfirmWindow) return
+  if (win.isMinimized()) {
+    // A modal question over a minimized owner may never show. Bring the screen back first
+    // (the 'restore' handler puts the kiosk back), then ask.
+    win.restore()
+    win.show()
+    win.focus()
+    setTimeout(() => requestStaffExit(win), 400)
+    return
+  }
   const width = 460
   const height = 236
   const parent = win.getBounds()
@@ -442,9 +451,20 @@ function requestStaffExit(win) {
     }
   })
   const confirm = exitConfirmWindow
+  let showGuard = null
+  const answerListener = (event, value) => {
+    // Only this dialog's own page may answer.
+    if (confirm.isDestroyed() || event.sender !== confirm.webContents) return
+    settle(value)
+  }
+  const cleanup = () => {
+    clearTimeout(showGuard)
+    ipcMain.removeListener('ghost:staff-exit-answer', answerListener)
+    if (exitConfirmWindow === confirm) exitConfirmWindow = null
+  }
   const settle = (value) => {
-    if (!exitConfirmWindow) return
-    exitConfirmWindow = null
+    if (exitConfirmWindow !== confirm) return
+    cleanup()
     if (!confirm.isDestroyed()) confirm.destroy()
     if (value !== 'exit' || win.isDestroyed()) {
       log('staff exit cancelled')
@@ -457,15 +477,23 @@ function requestStaffExit(win) {
     log('staff exit confirmed')
     win.close()
   }
-  ipcMain.once('ghost:staff-exit-answer', (_event, value) => settle(value))
+  ipcMain.on('ghost:staff-exit-answer', answerListener)
+  // Any way the dialog disappears (answer, Alt+F4 on it, crash) clears the guard and the listener.
   confirm.on('closed', () => {
-    exitConfirmWindow = null
+    cleanup()
     if (!win.isDestroyed() && !win.__ghostExitAllowed) win.focus()
   })
   confirm.once('ready-to-show', () => {
     confirm.show()
     confirm.focus()
   })
+  // If the dialog never shows, do not leave the guard set: staff must be able to ask again.
+  showGuard = setTimeout(() => {
+    if (exitConfirmWindow === confirm && !confirm.isDestroyed() && !confirm.isVisible()) {
+      log('staff exit dialog did not show, guard reset')
+      confirm.destroy()
+    }
+  }, 4000)
   confirm.loadFile(path.join(__dirname, 'renderer', 'confirm.html'))
 }
 
@@ -495,7 +523,6 @@ function attachStaffMinimize(win) {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: true,
     show: false,
     focusable: false,
     backgroundColor: '#12120f',
