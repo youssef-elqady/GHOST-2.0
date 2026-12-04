@@ -118,7 +118,7 @@ export function AdminSaleDetail({ token, digits, timezone, saleId }: Props & { s
     if (printing) return
     setPrinting(true)
     setPrintErr(''); setPrintMsg('')
-    try { const r = await printInvoice(token, saleId); setPrintMsg(r.label); setCopy(r.isCopy); setGaming(r.gaming ?? null); document.body.classList.add('receipt-printing'); const restorePageSize = useReceiptPageSize(); window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize(); setPrinting(false) }, { once: true }); setTimeout(() => window.print(), 50); setTimeout(() => setPrinting(false), 5000) }
+    try { const r = await printInvoice(token, saleId); setPrintMsg(r.label); setCopy(r.isCopy); setGaming(r.gaming ?? null); document.body.classList.add('receipt-printing'); window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); setPrinting(false) }, { once: true }); setTimeout(() => { const restorePageSize = useReceiptPageSize(); window.addEventListener('afterprint', () => restorePageSize(), { once: true }); window.print() }, 50); setTimeout(() => setPrinting(false), 5000) }
     catch (e) { setPrintErr(e instanceof Error ? e.message : 'تعذر تسجيل الطباعة.'); setPrinting(false) }
   }
   return <div className="admin-page-content">
