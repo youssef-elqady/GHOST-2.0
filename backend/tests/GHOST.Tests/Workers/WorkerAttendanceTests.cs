@@ -49,14 +49,20 @@ public sealed class WorkerAttendanceTests
         public Task<bool> IsReversedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
         public Task AddWithdrawalAsync(WorkerWithdrawal w, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<MyWorkerWithdrawalDto>> ListForShiftByUserAsync(Guid a, Guid b, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<WorkerWage?> GetWageInForceAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerWage?>(null);
+        public WorkerWage? Wage { get; set; }
+        public decimal DaysEntered { get; set; }
+        public Task<WorkerWage?> GetWageInForceAsync(Guid w, DateOnly d, CancellationToken ct = default)
+            => Task.FromResult(Wage is not null && Wage.EffectiveFrom <= d ? Wage : null);
         public Task<WorkerWage?> GetWageStartingAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerWage?>(null);
         public Task AddWageAsync(WorkerWage w, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<WorkerMonthDays?> GetDaysAsync(Guid w, DateOnly d, CancellationToken ct = default) => Task.FromResult<WorkerMonthDays?>(null);
         public Task AddDaysAsync(WorkerMonthDays d, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, decimal>> WithdrawnByWorkerAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(Withdrawals.Where(x => x.CreatedAt >= a && x.CreatedAt < b).GroupBy(x => x.WorkerId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount)));
-        public Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly m, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
+        public Task<IReadOnlyDictionary<Guid, decimal>> DaysByWorkerAsync(DateOnly m, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(DaysEntered == 0m
+                ? new Dictionary<Guid, decimal>()
+                : Workers.ToDictionary(w => w.Id, _ => DaysEntered));
         public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
     }
 
@@ -212,6 +218,29 @@ public sealed class WorkerAttendanceTests
 
         Assert.False(rewrite.IsSuccess);
         Assert.Contains("history is never rewritten", rewrite.Error);
+    }
+
+    [Fact]
+    public async Task A_monthly_wage_keeps_the_salary_for_the_days_before_a_day_rate_starts()
+    {
+        // Review P1-2. A helper on a monthly salary who is put on a day rate in the middle of the month used to lose that
+        // month's salary entirely: the balance switched to the day rate and the salary part vanished. The salary is paid for
+        // the days before the first rate (the admin's own day count for a helper), the day rate from that day on.
+        var (handler, attendance, store, _, worker) = Build();
+        var monthStart = new DateOnly(2026, 12, 1);
+        var today = AttendanceHandler.CalendarDay(GhostNow(Day1));
+        store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
+        store.DaysEntered = 10m; // the admin counted 10 days before the switch
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin)).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Admin, true, GhostNow(today))).IsSuccess);
+
+        var balances = new WorkersHandler(store, null!, new Uow(), new Audit(), attendance);
+        var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.Equal(3000m, row.SalaryMonthly);
+        Assert.Equal(1000m, row.SalaryEarned); // 3000 x 10 / 30, the days before the day rate
+        Assert.Equal(70m, row.DayEarned);
+        Assert.Equal(1070m, row.Earned);
     }
 
     [Fact]
