@@ -1,5 +1,6 @@
 using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Customers;
 using GHOST.Application.Debts;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -47,10 +48,29 @@ public sealed class ManualDebtTests
 
     private sealed class Uow : IUnitOfWork { public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1); }
 
+    private sealed class Customers : ICustomerStore
+    {
+        public readonly List<Customer> All = new();
+        public Task<IReadOnlyList<Customer>> ListAsync(string? search, int take, bool includeInactive, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<Customer>>(All.Take(take).ToList());
+        public Task<Customer?> FindByNormalizedNameAsync(string normalizedName, CancellationToken ct = default)
+            => Task.FromResult(All.FirstOrDefault(c => c.NormalizedName == normalizedName));
+        public Task<Customer?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(All.FirstOrDefault(c => c.Id == id));
+        public Task AddAsync(Customer customer, CancellationToken ct = default) { All.Add(customer); return Task.CompletedTask; }
+    }
+
+    private sealed record Parts(ManualDebtsHandler Handler, Store Store, Audit Audit, Customers People);
+
+    private static Parts Build(params Shift[] shifts)
+    {
+        var store = new Store(); var audit = new Audit(); var people = new Customers();
+        return new Parts(new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit, people), store, audit, people);
+    }
+
     private static (ManualDebtsHandler Handler, Store Store, Audit Audit) Sut(params Shift[] shifts)
     {
-        var store = new Store(); var audit = new Audit();
-        return (new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit), store, audit);
+        var parts = Build(shifts);
+        return (parts.Handler, parts.Store, parts.Audit);
     }
 
     private static Shift OpenShift(decimal opening) => new BusinessDay(new DateOnly(2026, 11, 21)).OpenShift(Admin, opening);
@@ -219,5 +239,78 @@ public sealed class ManualDebtTests
         Assert.Empty((await handler.ListAsync(false)).Value!);
         Assert.Single((await handler.ListAsync(true)).Value!);
         Assert.Contains("ManualDebt.Hidden", audit.Actions);
+    }
+
+    // Owner (4 Dec 2026): a debt belongs to a person, never to a name typed into a box. The person is picked from the
+    // people already on the system, and a name that is not there yet becomes a new person. The person is what makes a
+    // person's debts add up, so the debt must carry the person's id, not only the name that was typed.
+
+    [Fact]
+    public async Task Record_WithANewName_MakesThePerson_AndLinksTheDebt()
+    {
+        var parts = Build();
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("رضا", null, null, 100m, "سلفة", Admin, null));
+
+        Assert.True(result.IsSuccess, result.Error);
+        var person = Assert.Single(parts.People.All);
+        var debt = Assert.Single(parts.Store.Debts);
+        Assert.Equal(person.Id, debt.CustomerId);
+        Assert.Equal("رضا", debt.DebtorName);
+        Assert.Contains("Customer.Created", parts.Audit.Actions);
+    }
+
+    [Fact]
+    public async Task Record_Twice_WithTheSameName_LandsOnOnePerson()
+    {
+        var parts = Build();
+
+        Assert.True((await parts.Handler.RecordAsync(new RecordManualDebtCommand("رضا", null, null, 100m, "سلفة", Admin, null))).IsSuccess);
+        Assert.True((await parts.Handler.RecordAsync(new RecordManualDebtCommand("  رضا ", null, null, 25m, "من الشيفت", Admin, null))).IsSuccess);
+
+        var person = Assert.Single(parts.People.All);
+        Assert.Equal(2, parts.Store.Debts.Count);
+        Assert.All(parts.Store.Debts, d => Assert.Equal(person.Id, d.CustomerId));
+    }
+
+    [Fact]
+    public async Task Record_WithAPickedPerson_UsesThePersonName_NotTheTypedOne()
+    {
+        var parts = Build();
+        var person = Customer.Create("رضا محمد", null, Admin);
+        parts.People.All.Add(person);
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("رضا", person.Id, null, 100m, "سلفة", Admin, null));
+
+        Assert.True(result.IsSuccess, result.Error);
+        var debt = Assert.Single(parts.Store.Debts);
+        Assert.Equal(person.Id, debt.CustomerId);
+        Assert.Equal("رضا محمد", debt.DebtorName);
+        Assert.Single(parts.People.All); // the typed name did not make a second person
+    }
+
+    [Fact]
+    public async Task Record_WithTwoPeople_IsRefused()
+    {
+        var parts = Build();
+        var person = Customer.Create("رضا", null, Admin);
+        parts.People.All.Add(person);
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("رضا", person.Id, Guid.NewGuid(), 100m, "سلفة", Admin, null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(parts.Store.Debts);
+    }
+
+    [Fact]
+    public async Task Record_WithAPersonThatDoesNotExist_IsRefused()
+    {
+        var parts = Build();
+
+        var result = await parts.Handler.RecordAsync(new RecordManualDebtCommand("رضا", Guid.NewGuid(), null, 100m, "سلفة", Admin, null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty(parts.Store.Debts);
+        Assert.Empty(parts.People.All);
     }
 }

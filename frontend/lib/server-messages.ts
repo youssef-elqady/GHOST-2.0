@@ -65,6 +65,8 @@ const RULES: [RegExp, string][] = [
   [/^A day that has not happened yet/, 'مينفعش تسجل حضور ليوم لسه مجاش.'],
   [/^A withdrawal must be greater than zero|^The amount must be greater than zero/, 'المبلغ يجب أن يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
   [/^Customer was not found|^The customer was not found|^The customer is required/, 'العميل غير موجود. اختره من القائمة.'],
+  [/^A debt belongs to one person/, 'الدين على شخص واحد: عميل أو عامل، مش الاتنين.'],
+  [/^The person was not found|^Choose the person this debt belongs to|^The person's name is required/, 'اختر الشخص اللي عليه الدين من القائمة، أو ضيف اسم جديد.'],
   [/^Days worked must be between/, 'أيام العمل يجب أن تكون بين 0 و31 (يُسمح بنصف يوم).'],
   [/^Device rate was not found/, 'سعر الجهاز غير موجود.'],
   [/^The customer could not be saved|^The worker could not be saved/, 'تعذر الحفظ. أعد المحاولة.'],

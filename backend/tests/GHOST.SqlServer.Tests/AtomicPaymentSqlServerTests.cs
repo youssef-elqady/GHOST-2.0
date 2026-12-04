@@ -1,4 +1,5 @@
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Customers;
 using GHOST.Application.Debts;
 using GHOST.Domain.Entities;
 using GHOST.Infrastructure.Persistence;
@@ -95,7 +96,7 @@ public sealed class AtomicPaymentSqlServerTests : IAsyncLifetime
             var handler = new PeopleDebtPaymentHandler(
                 new PeopleDebtQueries(db),
                 new DebtsHandler(new DebtStore(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
-                new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
+                new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new CustomerStore(db)),
                 new UnitOfWork(db));
             try
             {

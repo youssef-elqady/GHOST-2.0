@@ -3,6 +3,7 @@ using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Common.Exceptions;
 using GHOST.Application.Common.Result;
+using GHOST.Application.Customers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
@@ -32,17 +33,58 @@ public sealed class ManualDebtsHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly ICustomerStore _customers;
 
-    public ManualDebtsHandler(IManualDebtStore debts, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit)
+    public ManualDebtsHandler(IManualDebtStore debts, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, ICustomerStore customers)
     {
         _debts = debts;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _customers = customers;
     }
 
     private static ManualDebtSnapshot Snapshot(ManualDebt d) =>
         new(d.Id, d.DebtorName, d.Amount, d.SettledAmount, d.Remaining, d.Status.ToString());
+
+    /// <summary>
+    /// The person a manual debt belongs to. A picked person is used as it stands, name included, so the debt cannot carry
+    /// a second spelling of the same person. A name with no person behind it becomes one: an existing person with the same
+    /// folded name is reused, otherwise a new person is added and audited as any other new person.
+    /// A worker debt keeps the name the picker sent, because the worker's id is what its person key is built from.
+    /// </summary>
+    private async Task<Result<(Guid? CustomerId, string Name)>> ResolvePersonAsync(RecordManualDebtCommand command, CancellationToken cancellationToken)
+    {
+        if (command.CustomerId is not null && command.WorkerId is not null)
+            return Result<(Guid?, string)>.Failure("A debt belongs to one person: a customer or a worker, not both.");
+
+        if (command.CustomerId is { } customerId)
+        {
+            var person = await _customers.GetAsync(customerId, cancellationToken);
+            return person is null
+                ? Result<(Guid?, string)>.Failure("The person was not found.")
+                : Result<(Guid?, string)>.Success((person.Id, person.Name));
+        }
+
+        if (command.WorkerId is not null)
+            return Result<(Guid?, string)>.Success((null, command.DebtorName));
+
+        var typed = command.DebtorName?.Trim() ?? string.Empty;
+        if (typed.Length == 0)
+            return Result<(Guid?, string)>.Failure("Choose the person this debt belongs to.");
+
+        Customer candidate;
+        try { candidate = Customer.Create(typed, null, command.ActorUserId); }
+        catch (BusinessRuleValidationException exception) { return Result<(Guid?, string)>.Failure(exception.Message); }
+
+        if (await _customers.FindByNormalizedNameAsync(candidate.NormalizedName, cancellationToken) is { } existing)
+            return Result<(Guid?, string)>.Success((existing.Id, existing.Name));
+
+        await _customers.AddAsync(candidate, cancellationToken);
+        _audit.Record(command.ActorUserId, "Customer.Created", "Customer", candidate.Id.ToString(),
+            JsonSerializer.Serialize(new { candidate.Name }));
+        return Result<(Guid?, string)>.Success((candidate.Id, candidate.Name));
+    }
 
     public async Task<Result<IReadOnlyList<ManualDebtSnapshot>>> ListAsync(bool includeHidden, CancellationToken cancellationToken = default)
         => Result<IReadOnlyList<ManualDebtSnapshot>>.Success(
@@ -50,9 +92,17 @@ public sealed class ManualDebtsHandler
 
     public async Task<Result<ManualDebtSnapshot>> RecordAsync(RecordManualDebtCommand command, CancellationToken cancellationToken = default)
     {
+        // Owner (4 Dec 2026): a debt belongs to a person, never to a name typed into a box. The person is picked from the
+        // people already on the system, and a name that is not there yet becomes a new person - once, because the same
+        // folded name is the same person. The debt carries the person's id, which is what makes everything one person owes
+        // add up on one row instead of splitting into a typed-name bucket beside their invoices.
+        var person = await ResolvePersonAsync(command, cancellationToken);
+        if (!person.IsSuccess)
+            return Result<ManualDebtSnapshot>.Failure(person.Error);
+
         try
         {
-            var debt = ManualDebt.Create(command.DebtorName, command.CustomerId, command.WorkerId, command.Amount, command.Reason ?? string.Empty, command.ActorUserId);
+            var debt = ManualDebt.Create(person.Value!.Name, person.Value.CustomerId, command.WorkerId, command.Amount, command.Reason ?? string.Empty, command.ActorUserId);
             await _debts.AddAsync(debt, cancellationToken);
             _audit.Record(command.ActorUserId, "ManualDebt.Recorded", "ManualDebt", debt.Id.ToString(),
                 JsonSerializer.Serialize(new { debt.DebtorName, debt.Amount, debt.Reason, debt.CustomerId, debt.WorkerId }));
