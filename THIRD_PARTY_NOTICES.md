@@ -7,3 +7,8 @@ https://github.com/arhamkhnz/next-shadcn-admin-dashboard, re-implemented for thi
 No source files were copied. The project is MIT licensed:
 
 MIT License. Copyright (c) the repository author (arhamkhnz). Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the software without restriction, subject to including the copyright notice and this permission notice in copies or substantial portions of the software. The software is provided "as is", without warranty of any kind.
+
+## Opening recitation (audio)
+
+`frontend/public/brand/opening-recitation.mp3` is cut from two per-ayah recordings of Sheikh Mohamed Siddiq Al-Minshawi (Murattal), taken from the public archive everyayah.com:
+https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3 (the basmala) and https://everyayah.com/data/Minshawy_Murattal_128kbps/020114.mp3 (the last clause of Ta-Ha 114, from 15.2 s to the end).

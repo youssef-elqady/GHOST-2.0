@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  SPLASH_BASMALA, SPLASH_BRAND, SPLASH_DUA_LEAD, SPLASH_DUA_REST, SPLASH_SEEN_KEY, SPLASH_SHOW_MS,
+  SPLASH_AUDIO_CEILING_MS, SPLASH_AUDIO_SRC, SPLASH_AUDIO_VOLUME, SPLASH_BASMALA, SPLASH_BRAND, SPLASH_DUA_LEAD, SPLASH_DUA_REST, SPLASH_SEEN_KEY, SPLASH_SHOW_MS,
   SPLASH_VERSE, SPLASH_VERSE_SOURCE, shouldShowSplash,
 } from '@/lib/opening-splash'
 
@@ -10,20 +10,40 @@ import {
 // delay or block it: it ends by itself after a fixed time, or on any click, tap or key. Any failure means "no splash".
 export function OpeningSplash() {
   const [open, setOpen] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     let hide: ReturnType<typeof setTimeout> | undefined
+    const stop = () => setOpen(false)
     const show = setTimeout(() => {
       try {
         const seen = window.sessionStorage.getItem(SPLASH_SEEN_KEY)
         if (!shouldShowSplash(seen, navigator.webdriver === true)) return
         window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1')
         setOpen(true)
-        hide = setTimeout(() => setOpen(false), SPLASH_SHOW_MS)
+        // Silent path first: this timer closes the screen unless sound really starts.
+        hide = setTimeout(stop, SPLASH_SHOW_MS)
+        try {
+          const audio = new Audio(SPLASH_AUDIO_SRC)
+          audioRef.current = audio
+          audio.volume = SPLASH_AUDIO_VOLUME
+          audio.addEventListener('playing', () => {
+            clearTimeout(hide)
+            hide = setTimeout(stop, SPLASH_AUDIO_CEILING_MS)
+          })
+          audio.addEventListener('ended', stop)
+          audio.play().catch(() => { /* blocked or missing: the short timer closes the screen */ })
+        } catch { /* no audio support: same */ }
       } catch { /* storage unavailable: the app simply opens */ }
     }, 0)
-    return () => { clearTimeout(show); if (hide) clearTimeout(hide) }
+    return () => { clearTimeout(show); clearTimeout(hide) }
   }, [])
+
+  // Whatever closes the screen (timer, end of clip, click, key) also silences it.
+  useEffect(() => {
+    if (open) return
+    try { audioRef.current?.pause() } catch { /* ignore */ }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
