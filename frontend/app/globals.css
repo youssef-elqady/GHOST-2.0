@@ -1594,3 +1594,15 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .worker-edit-group { row-gap: 6px; }
 .worker-edit-label { margin-bottom: 2px; }
 .worker-edit { margin-top: 2px; }
+
+/* Workers body: the figures are label-and-value lines, so the block ends where its content ends and no
+   half-filled grid leaves an empty outlined box at the bottom. */
+.worker-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.worker-figures > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 9px 0; border: 0; background: transparent; border-bottom: 1px solid var(--admin-line, var(--line)); }
+.worker-figures > div dt { font-size: 12px; color: var(--admin-muted, var(--muted)); }
+.worker-figures > div dd { margin: 0; text-align: end; }
+.worker-figures > div dd .worker-formula { display: block; margin-top: 2px; }
+/* Shifts: the open-day text and the filters are two groups in one strip, so they need air between them. */
+.admin-filter-bar { gap: 34px; }
+.admin-filter-group { padding-inline-start: 26px; border-inline-start: 1px solid var(--admin-line, #dfe6e3); }
+@media (max-width: 1100px) { .admin-filter-group { padding-inline-start: 0; border-inline-start: 0; } }

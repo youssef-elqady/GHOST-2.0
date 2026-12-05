@@ -88,7 +88,9 @@ const browser = await chromium.launch()
 const out = []
 for (const t of targets) {
   for (const [w, h] of widths) {
-    const page = await browser.newPage({ viewport: { width: w, height: h } })
+    // ar-EG: a native date input draws in the browser's UI language, so the capture must use the venue PC's language
+    // or every date field photographs as mm/dd/yyyy while the app is already lang="ar-EG".
+    const page = await browser.newPage({ viewport: { width: w, height: h }, locale: 'ar-EG' })
     const errors = []
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 200)))
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)) })
