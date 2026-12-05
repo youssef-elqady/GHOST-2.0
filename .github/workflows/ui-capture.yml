@@ -6,6 +6,8 @@ name: UI capture (real API, throwaway DB)
 # FROZEN. The BEFORE and AFTER pair for a page is only comparable if both come from this file and e2e/ui-capture/
 # unchanged. Changing either invalidates every pair already taken, so change them only before a page's BEFORE.
 on:
+  push:
+    branches: [wip/ui-capture-sample]
   workflow_dispatch:
     inputs:
       route:
@@ -20,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ui-capture-${{ github.ref }}-${{ inputs.route }}
+  group: ui-capture-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -30,6 +32,13 @@ env:
 
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { route: '/', slug: staff }
+          - { route: '/admin/workers', slug: workers }
+          - { route: '/admin/expenses', slug: expenses }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -99,8 +108,8 @@ jobs:
       - name: Capture
         working-directory: e2e
         env:
-          CAPTURE_ROUTE: ${{ inputs.route }}
-          CAPTURE_LABEL: ${{ inputs.label }}
+          CAPTURE_ROUTE: ${{ matrix.route }}
+          CAPTURE_LABEL: sample
           E2E_PASSWORD: ${{ env.E2E_PASSWORD }}
         run: |
           set -euo pipefail
@@ -112,7 +121,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-capture-${{ inputs.label }}-${{ github.sha }}
+          name: ui-capture-sample-${{ matrix.slug }}-${{ github.sha }}
           path: |
             e2e/ui-capture
             api.log
