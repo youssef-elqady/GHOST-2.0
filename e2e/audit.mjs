@@ -133,9 +133,15 @@ for (const t of targets) {
       const box = content ? content.getBoundingClientRect() : null
       return { vw, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, bad, escapes, contentLeft: box ? Math.round(box.left) : null, contentWidth: box ? Math.round(box.width) : null }
     })
-    const file = `/downloads/audit-${t.name}-${w}x${h}.png`
-    if (mode === 'shots' || (w === 1920 && h === 1080)) await page.screenshot({ path: file, fullPage: true })
-    out.push({ screen: t.name, width: w, overflowPx: m.scrollW - m.clientW, clipped: m.bad, escapes: m.escapes, contentLeft: m.contentLeft, contentWidth: m.contentWidth, errors, file })
+    // Two captures per screen: the whole page, and exactly the first screenful with no scrolling. Names say which.
+    const full = `/downloads/audit-${t.name}-full-${w}x${h}.png`
+    const viewport = `/downloads/audit-${t.name}-viewport-${w}x${h}.png`
+    const file = full
+    if (mode === 'shots' || (w === 1920 && h === 1080)) {
+      await page.screenshot({ path: full, fullPage: true })
+      await page.screenshot({ path: viewport })
+    }
+    out.push({ screen: t.name, width: w, files: [full, viewport], overflowPx: m.scrollW - m.clientW, clipped: m.bad, escapes: m.escapes, contentLeft: m.contentLeft, contentWidth: m.contentWidth, errors, file })
     await page.close()
   }
 }
