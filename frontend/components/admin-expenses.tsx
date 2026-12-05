@@ -173,14 +173,14 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
               {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          <label>ملاحظة
+          <label className="app-form-span2">ملاحظة
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="اختياري" />
           </label>
-        </div>
-        <div className="app-form-actions app-form-wide">
+          <div className="app-form-actions">
           <button type="button" className="admin-primary-button" onClick={submitExpense} disabled={busy}>
             <Plus size={14} aria-hidden="true" /> تسجيل المصروف
           </button>
+          </div>
         </div>
       </div>
 

@@ -60,13 +60,15 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
   return <div className="admin-page-content">
     <PageHeader title={title} description={description} />
     <p className="subheading">{mode === 'cash' ? <>تفاصيل الشيفت وحركاته في <Link href="/admin/shifts">صفحة الشيفتات</Link>.</> : <>الأشخاص وساعات العمل وأيامه في <Link href="/admin/attendance">الحضور وساعات العمل</Link>، وملخص المبيعات في <Link href="/admin/reports">التقارير</Link>.</>}</p>
-    {mode === 'shifts' && <AdminBusinessDay token={token} />}
     {mode === 'shifts' && <div className="admin-table-tools admin-filter-bar">
+      <AdminBusinessDay token={token} />
+      <div className="admin-filter-group">
       <label className="admin-filter">الحالة<select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>
       <DateField label="من" ariaLabel="من تاريخ" value={fromDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setFromDay(v) }} />
       <DateField label="إلى" ariaLabel="إلى تاريخ" value={toDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setToDay(v) }} />
       <button type="button" className="admin-secondary-button" onClick={() => { setPage(1); setFromDay(''); setToDay('') }}>كل الفترة</button>
       {!validPeriod && <span role="alert">اختر فترة صحيحة.</span>}
+      </div>
     </div>}
     {mode === 'shifts' && staffHours.length > 0 && <div className="admin-table-scroll" data-testid="staff-hours"><table className="admin-data-table">
       <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>ساعات العمل لكل موظف في الفترة المحددة</caption>

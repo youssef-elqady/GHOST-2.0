@@ -1553,3 +1553,20 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 
 /* Two tables stacked on the shifts screen read as one table without a break between them. */
 .admin-table-scroll--spaced { margin-top: 16px; }
+
+/* Shifts: the open-day strip and the filters are one bar across the card, banner text on the start, filters on the end. */
+.admin-filter-bar { width: 100%; flex-wrap: nowrap; gap: 18px; }
+.admin-filter-bar .bd-card { width: auto; flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; }
+.admin-filter-bar .bd-icon { width: 34px; height: 34px; }
+.admin-filter-bar .bd-text p { font-size: 12px; }
+.admin-filter-group { display: flex; align-items: flex-end; gap: 12px; flex: 0 0 auto; margin-inline-start: auto; }
+@media (max-width: 1100px) { .admin-filter-bar { flex-wrap: wrap; } .admin-filter-group { margin-inline-start: 0; flex-wrap: wrap; } }
+/* Expenses form: the note takes the two columns the employee field left, and the button sits in the last one. */
+.app-form > .app-form-span2 { grid-column: span 2; }
+/* Workers: the month picker sits level with the heading it belongs to. */
+.worker-list-head h3 { align-self: center; }
+.workers-top .worker-add .modal-note { background: transparent; border: 0; padding: 0; margin: 0; }
+.workers-top .worker-add-primary { gap: 8px; justify-items: start; }
+/* Close card: the three numbers belong together, so the input keeps the width and the two figures sit close beside it. */
+.shift-close-card.app-form { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr); }
+@media (max-width: 1100px) { .shift-close-card.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
