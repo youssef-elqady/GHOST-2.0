@@ -6,7 +6,7 @@ import { API, pw, staffPage, adminPage, settle } from './support/helpers'
 // that is owed on the supplier account and never touches the drawer.
 const H = { 'X-GHOST-Request': '1' }
 
-test('staff drawer withdrawals, blind close refusal, stock receipt on credit', async ({ browser, request }) => {
+test('@closes-shift staff drawer withdrawals, blind close refusal, stock receipt on credit', async ({ browser, request }) => {
   test.setTimeout(180_000)
   const tok = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: H })).json()).accessToken as string
   const A = { Authorization: `Bearer ${await tok('e2e_admin')}` }

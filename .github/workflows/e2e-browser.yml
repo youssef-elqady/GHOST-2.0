@@ -104,7 +104,13 @@ jobs:
           set -euo pipefail
           npm install
           npx playwright install --with-deps chromium
-          if [ -n "${E2E_GREP:-}" ]; then npx playwright test --grep "$E2E_GREP"; else npx playwright test; fi
+          # Specs that close a shift share one mutable shift, so they never run beside anything else: everything else
+          # runs in parallel first, then the closing specs run alone and serially. Two sequential passes remove the
+          # race (a session completing on a shift while another spec closes it) without serialising the whole suite.
+          if [ -n "${E2E_GREP:-}" ]; then npx playwright test --grep "$E2E_GREP"; else
+            npx playwright test --grep-invert "@closes-shift"
+            npx playwright test --grep "@closes-shift" --workers=1
+          fi
 
       - name: Upload report and screenshots
         if: always()

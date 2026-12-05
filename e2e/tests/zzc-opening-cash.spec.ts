@@ -5,7 +5,7 @@ import { API, openShiftWithDrawer, pw, settleOpenSessions, staffPage, settle } f
 // not have it; more than that, the person is opening with money that is not in the drawer. Real API, throwaway DB (CI only).
 const H = { 'X-GHOST-Request': '1' }
 
-test('the shift screen refuses an opening that does not match what the drawer holds', async ({ browser, request }) => {
+test('@closes-shift the shift screen refuses an opening that does not match what the drawer holds', async ({ browser, request }) => {
   test.setTimeout(180_000)
   const admin = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: pw }, headers: H })).json()).accessToken}`, ...H }
   const staff = { Authorization: `Bearer ${(await (await request.post(`${API}/api/auth/login`, { data: { username: 'e2e_staff', password: pw }, headers: H })).json()).accessToken}`, ...H }
