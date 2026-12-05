@@ -26,6 +26,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [productId, setProductId] = useState('')
   const [productQuery, setProductQuery] = useState('')
   const [productOpen, setProductOpen] = useState(false)
+  const [activeOption, setActiveOption] = useState(-1)
   const [submitError, setSubmitError] = useState('')
   const submitRef = useRef<HTMLButtonElement | null>(null)
   const [quantity, setQuantity] = useState('')
@@ -155,12 +156,15 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
 
   const norm = (t: string) => t.replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase()
   const needle = norm(productQuery)
-  const matches = (needle === '' ? [] : products.filter((p) => norm(p.name).includes(needle))).slice(0, 8)
+  // The list opens whole on focus. A field that shows nothing until you type reads as "there is no list, and خامات and
+  // منتجات are the same thing" (owner's screenshot, 5 Dec 2026). Typing narrows it; خامات first, then ready-made items.
+  const matches = needle === '' ? products : products.filter((p) => norm(p.name).includes(needle)).slice(0, 8)
   // خامات first (what a delivery usually is), then ready-made items, so a long list reads in two short groups.
   const groups: { label: string; rows: ApiProduct[] }[] = [
     { label: 'خامات', rows: matches.filter((p) => p.isIngredient) },
     { label: 'منتجات جاهزة', rows: matches.filter((p) => !p.isIngredient) },
   ].filter((g) => g.rows.length > 0)
+  const flatOptions = groups.flatMap((g) => g.rows)
   const pickedProduct = products.find((p) => p.id === productId)
   // What this delivery will actually add to stock and what one unit of it costs, whatever way it was written down.
   const entry = (() => {
@@ -196,21 +200,31 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       <form onSubmit={submit} className="intake-form">
         <h3 className="intake-title">تسجيل توريد</h3>
         <div className="intake-wide intake-picker">
-          <label htmlFor="intake-product-search">المنتج</label>
+          <label htmlFor="intake-product-search">الخامة أو المنتج</label>
           {/* Searchable by name (Arabic-safe): the list is long, a plain dropdown meant scrolling past 200 items. */}
           <input id="intake-product-search" role="combobox" aria-expanded={productOpen} aria-controls="intake-product-options"
-            placeholder="اكتب أول حروف اسم المنتج" value={productQuery} autoComplete="off"
-            onFocus={() => setProductOpen(true)}
-            onChange={(e) => { setProductQuery(e.target.value); setProductOpen(true); setProductId('') }} />
-          {productId && <p className="subheading" data-testid="intake-picked">{products.find((p) => p.id === productId)?.name} · الحالي {qty(products.find((p) => p.id === productId)?.stockQuantity ?? 0)}</p>}
+            placeholder="اختر من القائمة أو اكتب أول حروف الاسم" value={productQuery} autoComplete="off"
+            onFocus={() => { setProductOpen(true); setActiveOption(-1) }}
+            onChange={(e) => { setProductQuery(e.target.value); setProductOpen(true); setProductId(''); setActiveOption(-1) }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setProductOpen(true); setActiveOption((i) => Math.min(i + 1, flatOptions.length - 1)) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption((i) => Math.max(i - 1, 0)) }
+              else if (e.key === 'Enter' && productOpen && activeOption >= 0 && flatOptions[activeOption]) {
+                e.preventDefault()
+                const p = flatOptions[activeOption]
+                setProductId(p.id); setProductQuery(p.name); setProductOpen(false); setActiveOption(-1)
+                setMode(p.packSize && p.packSize > 0 ? 'pack' : 'unit')
+              } else if (e.key === 'Escape') { setProductOpen(false) }
+            }} />
+          {productId && <p className="subheading" data-testid="intake-picked">{products.find((p) => p.id === productId)?.name} · {pickedProduct?.isIngredient ? 'خامة' : 'منتج جاهز'} · الحالي {qty(products.find((p) => p.id === productId)?.stockQuantity ?? 0)}</p>}
           {productOpen && (
             <div className="intake-options" id="intake-product-options" role="listbox" aria-label="نتائج البحث">
-              {matches.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'اكتب اسم المنتج لتظهر النتائج.'}</p>}
+              {matches.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد خامة أو منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'لا توجد خامات أو منتجات مسجلة بعد.'}</p>}
               {groups.map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
                   <p className="subheading" data-testid={`intake-group-${g.label}`}>{g.label}</p>
                   {g.rows.map((p) => (
-                    <button key={p.id} type="button" role="option" aria-selected={p.id === productId} data-testid="intake-option"
+                    <button key={p.id} type="button" role="option" aria-selected={p.id === productId} className={flatOptions[activeOption]?.id === p.id ? 'is-active' : undefined} data-testid="intake-option"
                       onClick={() => { setProductId(p.id); setProductQuery(p.name); setProductOpen(false); setMode(p.packSize && p.packSize > 0 ? 'pack' : 'unit') }}>
                       <span>{p.name}</span><small>الحالي {qty(p.stockQuantity)}{!p.isIngredient && p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}{p.packSize ? ` · ${p.packName ?? 'عبوة'} ${qty(p.packSize)} ${p.unit}` : ''}</small>
                     </button>
