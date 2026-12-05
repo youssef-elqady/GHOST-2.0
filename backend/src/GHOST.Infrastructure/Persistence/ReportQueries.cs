@@ -49,7 +49,18 @@ public sealed class ReportQueries : IReportQueries
             .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
         var expenseGivenBack = await cash.Where(c => c.Type == CashTransactionType.Adjustment && c.Direction == CashDirection.In && c.SourceType == "ExpenseEntry")
             .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
-        var expenses = expensesGross - expenseGivenBack;
+        // An expense is a cost of the venue whoever paid it (owner, 5 Dec 2026). The drawer rows above only cover money that
+        // left the treasury, so the entries paid from outside it - rent, repairs, anything from the owner's pocket - are
+        // added here. This is the one place the period's expense figure is built: the reports cards, the profit statement
+        // and the CSV exports all read it, so an outside-paid expense can never show as zero on one screen and be counted
+        // on another. A treasury settlement with no open shift moves no cash either, so it joins the same list; one that
+        // rode an open shift wrote its cash row (CashTransactionId set) and is already counted above.
+        var outsideExpenses = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.PaidAt >= from && e.PaidAt < to
+                        && (e.Source == MoneySource.Outside
+                            || (e.Source == MoneySource.Treasury && e.CashTransactionId == null)))
+            .SumAsync(e => (decimal?)(e.ReversalOfId == null ? e.Amount : -e.Amount), cancellationToken) ?? 0m;
+        var expenses = expensesGross - expenseGivenBack + outsideExpenses;
         var withdrawals = await cash.Where(c => c.Type == CashTransactionType.Withdrawal)
             .SumAsync(c => (decimal?)c.Amount, cancellationToken) ?? 0m;
         var purchases = await cash.Where(c => c.Type == CashTransactionType.StockPurchase)
@@ -142,8 +153,6 @@ public sealed class ReportQueries : IReportQueries
             })
             .ToListAsync(cancellationToken);
 
-        var outsideTotal = outside.Sum(e => e.Amount);
-
         // Staff consumption is a sale at the staff price: it adds revenue and its cost, never hiding the goods the shop gave away.
         var staff = await _db.StaffConsumptions.AsNoTracking()
             .Where(c => c.TakenAt >= from && c.TakenAt < to)
@@ -184,7 +193,7 @@ public sealed class ReportQueries : IReportQueries
             dashboard.ProductRevenue,
             dashboard.Discounts,
             dashboard.ProductCost,
-            dashboard.Expenses + outsideTotal,
+            dashboard.Expenses,
             dashboard.Withdrawals,
             dashboard.StockPurchases,
             staff.Sum(x => x.Amount),
