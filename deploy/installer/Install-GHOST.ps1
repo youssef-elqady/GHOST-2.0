@@ -260,14 +260,12 @@ function Merge-ServiceEnvironment {
     if ($answer -cne "CREATE $DatabaseName") { Fail 'Not confirmed. Nothing was changed.' }
     Invoke-Sql 'master' "CREATE DATABASE [$DatabaseName]"
     Write-Host 'Database created. Applying the GHOST schema...'
-    # The migration bundle is built from the API, so it builds the API host before it applies anything, and that host
-    # refuses to run without ConnectionStrings:DefaultConnection (DatabaseConnectionOptionsValidator, ValidateOnStart).
-    # --connection alone is not enough: the host reads configuration, and a fresh PC has none except environment
-    # variables. Without this the schema step failed on the first real install with "ConnectionStrings:DefaultConnection
-    # is required. Configure it explicitly for this environment." (reviewer, round 18, real install on Youssef's laptop).
-    $env:ConnectionStrings__DefaultConnection = $connStr
-    try { & (Join-Path $pkg 'migrations\ghost-migrate.exe') --connection $connStr; $migrateCode = $LASTEXITCODE }
-    finally { Remove-Item Env:\ConnectionStrings__DefaultConnection -ErrorAction SilentlyContinue }
+    # The bundle is built from the API, so it builds the API host first, and that host validates the connection string
+    # and the four Authentication:Jwt settings at startup, so --connection alone is not enough (first real install,
+    # round 18). Apply-Migrations.ps1 gives the bundle exactly those settings and is also the line printed for the owner
+    # when migrations are pending, so both paths run the same code.
+    & (Join-Path $pkg 'installer\Apply-Migrations.ps1') -MigratorPath (Join-Path $pkg 'migrations\ghost-migrate.exe') -Connection $connStr
+    $migrateCode = $LASTEXITCODE
     if ($migrateCode -ne 0) { Fail 'Schema setup failed. The new empty database was left in place for inspection (it holds no business data).' }
     $freshInstall = $true
   } else { Write-Host "Using the existing database '$DatabaseName' as is. No schema change is made. If /health/ready says migrations are pending, apply them yourself after your approval." }
@@ -625,8 +623,7 @@ function Merge-ServiceEnvironment {
     Write-Host "NOT FINISHED: GHOST is installed, but the tills will not open, because $($outcome.Reason)." -ForegroundColor Red
     if ($lastReady -and $lastReady.migrationsApplied -eq $false) {
       Write-Host 'Once the owner approves the database update, apply it and start everything again, one line at a time:' -ForegroundColor Yellow
-      Write-Host "  `$env:ConnectionStrings__DefaultConnection = `"$connStr`"" -ForegroundColor Yellow
-      Write-Host "  `"$app\migrations\ghost-migrate.exe`" --connection `"$connStr`"" -ForegroundColor Yellow
+      Write-Host "  & `"$app\installer\Apply-Migrations.ps1`" -MigratorPath `"$app\migrations\ghost-migrate.exe`" -Connection `"$connStr`"" -ForegroundColor Yellow
       Write-Host "  Start-Service 'GHOST API'" -ForegroundColor Yellow
       Write-Host "  Start-ScheduledTask -TaskName 'GHOST Frontend'" -ForegroundColor Yellow
     }
