@@ -98,6 +98,13 @@ public sealed class Product : BaseEntity
 
     public ProductStatus Status { get; private set; }
 
+    /// <summary>Whether this drink's recipe deducts stock on a real sale (owner, 6 Dec 2026): Draft deducts nothing until it is weighed, tasted and approved in the venue.</summary>
+    public GHOST.Domain.Enums.RecipeStatus RecipeStatus { get; private set; }
+
+    public Guid? RecipeApprovedById { get; private set; }
+
+    public DateTimeOffset? RecipeApprovedAtUtc { get; private set; }
+
     public Guid? CreatedById { get; private set; }
 
     /// <summary>A raw material or packaging item used in recipes. Never sold directly; its stock may go below zero (sell and flag).</summary>
@@ -268,6 +275,54 @@ public sealed class Product : BaseEntity
         ValidateThresholds(minStock, warningStock);
         MinStock = minStock;
         WarningStock = warningStock;
+        MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// Starts or stops counting this item's own stock row (owner, 6 Dec 2026: each ready product - a can, a bottle -
+    /// deducts one unit per sale). An ingredient always tracks: every recipe draws from it. A made drink must never get
+    /// here with tracking on - the handler refuses it first - because its ingredients are what leave the shelf, not a
+    /// row of its own.
+    /// </summary>
+    public void SetTrackStock(bool track)
+    {
+        if (IsIngredient && !track)
+            throw new BusinessRuleValidationException("An ingredient always tracks stock: the recipes draw from it.");
+        TrackStock = track;
+        MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// A recipe that exists but is not yet approved in the venue (owner, 6 Dec 2026). Any edit to the lines returns an
+    /// approved recipe here too: what was weighed no longer matches the lines, so it waits for a fresh approval.
+    /// </summary>
+    public void MarkRecipeDraft()
+    {
+        RecipeStatus = GHOST.Domain.Enums.RecipeStatus.Draft;
+        RecipeApprovedById = null;
+        RecipeApprovedAtUtc = null;
+        MarkAsUpdated();
+    }
+
+    /// <summary>The last line left the recipe: there is nothing to approve and nothing to deduct.</summary>
+    public void MarkRecipeCleared()
+    {
+        RecipeStatus = GHOST.Domain.Enums.RecipeStatus.None;
+        RecipeApprovedById = null;
+        RecipeApprovedAtUtc = null;
+        MarkAsUpdated();
+    }
+
+    /// <summary>Approves the draft after it was weighed and tasted in the venue: from this sale on, the recipe deducts.</summary>
+    public void ApproveRecipe(Guid userId)
+    {
+        if (IsIngredient)
+            throw new BusinessRuleValidationException("An ingredient has no recipe to approve.");
+        if (RecipeStatus != GHOST.Domain.Enums.RecipeStatus.Draft)
+            throw new BusinessRuleValidationException("Only a draft recipe can be approved.");
+        RecipeStatus = GHOST.Domain.Enums.RecipeStatus.Approved;
+        RecipeApprovedById = userId;
+        RecipeApprovedAtUtc = GhostClock.UtcNow;
         MarkAsUpdated();
     }
 

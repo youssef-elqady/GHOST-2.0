@@ -14,7 +14,11 @@ public sealed record ProductCardIngredientDto(string Name, string Unit, decimal 
 /// <summary>What the staff card shows for a product: how it is made and what goes in it. Prices and costs are never here.</summary>
 public sealed record ProductCardDto(Guid ProductId, string Name, string Category, string? PrepSteps, IReadOnlyList<ProductCardIngredientDto> Ingredients);
 public sealed record RecipeLineDto(Guid IngredientId, string IngredientName, string Unit, decimal Quantity, decimal UnitCost, decimal LineCost);
-public sealed record RecipeDto(Guid ProductId, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
+/// <summary>
+/// A drink's recipe with its state (owner, 6 Dec 2026): None means no lines, Draft is loaded but deducts nothing until
+/// the venue approves it, Approved deducts on a real sale.
+/// </summary>
+public sealed record RecipeDto(Guid ProductId, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost, string RecipeStatus, DateTimeOffset? RecipeApprovedAtUtc);
 /// <summary>One drink with its recipe cost, for the Admin's cost list. Same math as the cost frozen on a sale.</summary>
 public sealed record DrinkCostDto(Guid ProductId, string Name, decimal SalePrice, IReadOnlyList<RecipeLineDto> Lines, decimal TotalCost);
 
@@ -32,6 +36,8 @@ public interface ICatalogStore
     /// <summary>Active and inactive lines, so a re-added ingredient reactivates its old row instead of duplicating it.</summary>
     Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
+    /// <summary>Only lines whose drink's recipe the venue approved: what a real sale reads to deduct stock.</summary>
+    Task<IReadOnlyList<RecipeLine>> GetApprovedRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default);
     Task AddRecipeLineAsync(RecipeLine line, CancellationToken cancellationToken = default);
     void RemoveRecipeLine(RecipeLine line);
 }
@@ -206,7 +212,37 @@ public sealed class CatalogHandler
         var product = await _products.GetAsync(productId, cancellationToken);
         if (product is null)
             return Result<RecipeDto>.Failure("The product was not found.");
-        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(product, cancellationToken));
+    }
+
+    /// <summary>
+    /// Approves a draft recipe after it was weighed and tasted in the venue (owner, 6 Dec 2026): from the next sale the
+    /// recipe deducts. Editing the lines later returns it to Draft, so a changed recipe never deducts unweighed.
+    /// </summary>
+    public async Task<Result<RecipeDto>> ApproveRecipeAsync(Guid productId, Guid actorUserId, CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<RecipeDto>.Failure("The product was not found.");
+        if (product.IsIngredient)
+            return Result<RecipeDto>.Failure("An ingredient has no recipe to approve.");
+        var lines = await _store.GetRecipeAsync(productId, cancellationToken);
+        if (lines.Count == 0)
+            return Result<RecipeDto>.Failure("This drink has no recipe lines to approve.");
+        if (product.RecipeStatus == GHOST.Domain.Enums.RecipeStatus.Approved)
+            return Result<RecipeDto>.Success(await BuildRecipeAsync(product, cancellationToken));
+        try
+        {
+            // A product whose lines predate the state column: the lines make it a draft, then it is approved.
+            if (product.RecipeStatus == GHOST.Domain.Enums.RecipeStatus.None)
+                product.MarkRecipeDraft();
+            product.ApproveRecipe(actorUserId);
+            _audit.Record(actorUserId, "Recipe.Approved", "Product", productId.ToString(), JsonSerializer.Serialize(new { lines = lines.Count }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<RecipeDto>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<RecipeDto>.Failure("The recipe changed meanwhile. Reload and try again."); }
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(product, cancellationToken));
     }
 
     /// <summary>Adds an ingredient to a drink, or changes its quantity when it is already there.</summary>
@@ -243,27 +279,51 @@ public sealed class CatalogHandler
                 }
             }
             else existing.SetQuantity(quantity);
+            // An edited recipe is a draft again: what the venue weighed is no longer these lines (owner, 6 Dec 2026).
+            if (drink.RecipeStatus != GHOST.Domain.Enums.RecipeStatus.Draft)
+            {
+                var was = drink.RecipeStatus;
+                drink.MarkRecipeDraft();
+                _audit.Record(actorUserId, "Recipe.Drafted", "Product", productId.ToString(), JsonSerializer.Serialize(new { reason = "edited", was = was.ToString() }));
+            }
             _audit.Record(actorUserId, "Recipe.LineSet", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredient = ingredient.Name, quantity }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (BusinessRuleValidationException ex) { return Result<RecipeDto>.Failure(ex.Message); }
         catch (PersistenceConflictException) { return Result<RecipeDto>.Failure("The recipe changed meanwhile. Reload and try again."); }
-        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(drink, cancellationToken));
     }
 
     public async Task<Result<RecipeDto>> RemoveRecipeLineAsync(Guid productId, Guid ingredientId, Guid actorUserId, CancellationToken cancellationToken = default)
     {
-        var line = (await _store.GetRecipeAsync(productId, cancellationToken)).FirstOrDefault(l => l.IngredientId == ingredientId);
+        var lines = await _store.GetRecipeAsync(productId, cancellationToken);
+        var line = lines.FirstOrDefault(l => l.IngredientId == ingredientId);
         if (line is null)
             return Result<RecipeDto>.Failure("The ingredient is not in this recipe.");
+        var drink = await _products.GetAsync(productId, cancellationToken);
+        if (drink is null)
+            return Result<RecipeDto>.Failure("The product was not found.");
         line.Deactivate();
+        // Removing a line changes what deducts: back to draft, or no recipe at all when it was the last line.
+        if (lines.Count <= 1)
+        {
+            drink.MarkRecipeCleared();
+            _audit.Record(actorUserId, "Recipe.Cleared", "Product", productId.ToString(), JsonSerializer.Serialize(new { reason = "last line removed" }));
+        }
+        else if (drink.RecipeStatus != GHOST.Domain.Enums.RecipeStatus.Draft)
+        {
+            var was = drink.RecipeStatus;
+            drink.MarkRecipeDraft();
+            _audit.Record(actorUserId, "Recipe.Drafted", "Product", productId.ToString(), JsonSerializer.Serialize(new { reason = "line removed", was = was.ToString() }));
+        }
         _audit.Record(actorUserId, "Recipe.LineRemoved", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredientId }));
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<RecipeDto>.Success(await BuildRecipeAsync(productId, cancellationToken));
+        return Result<RecipeDto>.Success(await BuildRecipeAsync(drink, cancellationToken));
     }
 
-    private async Task<RecipeDto> BuildRecipeAsync(Guid productId, CancellationToken cancellationToken)
+    private async Task<RecipeDto> BuildRecipeAsync(Product product, CancellationToken cancellationToken)
     {
+        var productId = product.Id;
         var lines = await _store.GetRecipeAsync(productId, cancellationToken);
         var ingredients = (await _products.GetManyAsync(lines.Select(l => l.IngredientId).ToList(), cancellationToken)).ToDictionary(p => p.Id);
         var dtos = lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Select(l =>
@@ -272,7 +332,8 @@ public sealed class CatalogHandler
             return new RecipeLineDto(i.Id, i.Name, i.Unit, l.Quantity, i.AvgCost, decimal.Round(l.Quantity * i.AvgCost, 4, MidpointRounding.AwayFromZero));
         }).OrderBy(d => d.IngredientName).ToList();
         // Same rounding as the cost a sale freezes (sum of qty x average cost, rounded to 4 places), so the number the Admin reads here is the number profit uses.
-        return new RecipeDto(productId, dtos, decimal.Round(lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Sum(l => l.Quantity * ingredients[l.IngredientId].AvgCost), 4, MidpointRounding.AwayFromZero));
+        return new RecipeDto(productId, dtos, decimal.Round(lines.Where(l => ingredients.ContainsKey(l.IngredientId)).Sum(l => l.Quantity * ingredients[l.IngredientId].AvgCost), 4, MidpointRounding.AwayFromZero),
+            product.RecipeStatus.ToString(), product.RecipeApprovedAtUtc);
     }
 
     /// <summary>Every drink that has a recipe, with its cost lines. Admin only.</summary>

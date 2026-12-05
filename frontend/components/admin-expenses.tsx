@@ -11,7 +11,7 @@ import { useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, todayYmd, type DigitMode } from '@/lib/admin-format'
 import {
   getExpenseCategories,
   getExpenses,
@@ -29,7 +29,9 @@ import { listAllProducts, listUsers } from '@/lib/ghost-api'
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// Dates are venue days (Africa/Cairo), never the browser's: a window built from the browser clock hides money
+// recorded after the venue's midnight (suite 47575473817, 6 Dec 2026).
+const localDay = (d: Date, timezone: string) => todayYmd(timezone, d)
 const dayStart = dayStartInstant
 const dayEnd = dayEndInstant
 
@@ -48,11 +50,11 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
  * the attendance and the المستحق formula), so this page never shows a salary figure of its own.
  */
 export function AdminExpenses({ token, digits, timezone }: Props) {
-  const [from, setFrom] = useState(() => localDay(new Date(new Date().getFullYear(), new Date().getMonth(), 1)))
-  const [to, setTo] = useState(() => localDay(new Date()))
+  const [from, setFrom] = useState(() => `${todayYmd(timezone).slice(0, 7)}-01`)
+  const [to, setTo] = useState(() => todayYmd(timezone))
   const valid = !!from && !!to && to >= from
 
-  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: localDay(new Date()), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
+  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: todayYmd(timezone), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
   const [takeForm, setTakeForm] = useState({ staffUserId: '', productId: '', quantity: '1' })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string; details?: string } | null>(null)

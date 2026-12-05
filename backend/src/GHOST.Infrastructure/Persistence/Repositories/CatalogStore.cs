@@ -41,6 +41,17 @@ public sealed class CatalogStore : ICatalogStore
     public async Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
         => await _db.RecipeLines.AsNoTracking().Where(l => productIds.Contains(l.ProductId) && l.IsActive).ToListAsync(cancellationToken);
 
+    /// <summary>Only recipes the venue approved deduct stock on a real sale (owner, 6 Dec 2026): a draft deducts nothing.</summary>
+    public async Task<IReadOnlyList<RecipeLine>> GetApprovedRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken = default)
+        => await _db.RecipeLines.AsNoTracking()
+            .Where(l => productIds.Contains(l.ProductId) && l.IsActive)
+            .Join(
+                _db.Products.AsNoTracking().Where(p => p.RecipeStatus == GHOST.Domain.Enums.RecipeStatus.Approved),
+                l => l.ProductId,
+                p => p.Id,
+                (l, p) => l)
+            .ToListAsync(cancellationToken);
+
     public async Task AddRecipeLineAsync(RecipeLine line, CancellationToken cancellationToken = default)
         => await _db.RecipeLines.AddAsync(line, cancellationToken);
 

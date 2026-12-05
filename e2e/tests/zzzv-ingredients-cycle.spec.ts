@@ -27,6 +27,13 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
 
   // 2. The recipe: a quarter kilo of the ingredient per cup.
   expect((await request.put(`${API}/api/products/${drink.id}/recipe/${ing.id}`, { headers: A, data: { quantity: 0.25 } })).status(), 'recipe line').toBeLessThan(300)
+  // Owner, 6 Dec 2026: a recipe loads as a DRAFT and deducts nothing until it is approved. The line above made it a draft;
+  // this spec sells the drink, so it approves the recipe the way the admin does after weighing it in the venue.
+  const draftRecipe = await (await request.get(`${API}/api/products/${drink.id}/recipe`, { headers: A })).json() as { recipeStatus?: string }
+  expect(draftRecipe.recipeStatus, 'a new recipe is a draft').toBe('Draft')
+  expect((await request.post(`${API}/api/products/${drink.id}/recipe/approve`, { headers: A })).status(), 'recipe approval').toBeLessThan(300)
+  const approvedRecipe = await (await request.get(`${API}/api/products/${drink.id}/recipe`, { headers: A })).json() as { recipeStatus?: string }
+  expect(approvedRecipe.recipeStatus, 'the approved recipe deducts from now on').toBe('Approved')
 
   // Ingredients live in their own list now, not among the products the POS sells.
   const stockOf = async (id: string): Promise<number> => {

@@ -15,6 +15,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             table.HasCheckConstraint("CK_Products_StockQuantity", "[StockQuantity] >= 0 OR [IsIngredient] = 1");
             table.HasCheckConstraint("CK_Products_SalePrice", "[SalePrice] >= 0");
             table.HasCheckConstraint("CK_Products_Status", "[Status] IN (1, 2, 3)");
+            table.HasCheckConstraint("CK_Products_RecipeStatus", "[RecipeStatus] IN (0, 1, 2)");
         });
 
         builder.HasKey(x => x.Id);
@@ -41,6 +42,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property<byte[]>("RowVersion").IsRowVersion();
 
         builder.Property(x => x.IsIngredient).HasDefaultValue(false);
+        // Owner, 6 Dec 2026: a recipe loads as a draft and deducts nothing until the venue approves it.
+        builder.Property(x => x.RecipeStatus).HasDefaultValue(GHOST.Domain.Enums.RecipeStatus.None);
+        builder.Property(x => x.RecipeApprovedById);
+        builder.Property(x => x.RecipeApprovedAtUtc).HasColumnType("datetimeoffset(7)");
         builder.Property(x => x.UnitKind).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(x => x.IsSellable);
         builder.Ignore(x => x.StockLevel);

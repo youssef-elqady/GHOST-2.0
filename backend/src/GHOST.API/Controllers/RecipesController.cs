@@ -80,4 +80,16 @@ public sealed class RecipesController : ControllerBase
         var result = await _handler.RemoveRecipeLineAsync(productId, ingredientId, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
+
+    /// <summary>
+    /// Approves a draft recipe after it was weighed and tasted in the venue (owner, 6 Dec 2026). Until this is called the
+    /// recipe is visible here but deducts nothing on a sale; any later edit returns it to draft.
+    /// </summary>
+    [HttpPost("products/{productId:guid}/recipe/approve")]
+    public async Task<IActionResult> ApproveRecipe(Guid productId, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId) return Unauthorized();
+        var result = await _handler.ApproveRecipeAsync(productId, userId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
 }

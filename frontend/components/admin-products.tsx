@@ -16,7 +16,7 @@ import { getRecipe, type Recipe } from '@/lib/api-v2'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
-import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName, setProductPack } from '@/lib/ghost-api'
+import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, setProductTrackStock, setProductStockThreshold, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName, setProductPack } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -42,6 +42,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const [moves, setMoves] = useState<{ id: string; rows: ApiStockMovement[] } | null>(null)
+  const [thresholdFor, setThresholdFor] = useState<string | null>(null); const [threshold, setThreshold] = useState('10')
   const [recipe, setRecipe] = useState<{ id: string; data: Recipe } | null>(null)
   // One fetch per opened product, and only for a drink: his 3 Dec 22:46(b).
   const openProduct = state.data?.find((p) => p.id === selectedId) ?? null
@@ -51,7 +52,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     let live = true
     getRecipe(token, selectedId).then(
       (data) => { if (live) setRecipe({ id: selectedId, data }) },
-      () => { if (live) setRecipe({ id: selectedId, data: { productId: selectedId, lines: [], totalCost: 0 } }) })
+      () => { if (live) setRecipe({ id: selectedId, data: { productId: selectedId, lines: [], totalCost: 0, recipeStatus: 'None', recipeApprovedAtUtc: null } }) })
     return () => { live = false }
   }, [token, selectedId, openIsDrink])
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('all')
@@ -59,7 +60,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
-  const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات غازية', unit: 'قطعة', price: '', minStock: '0' })
+  const [np, setNp] = useState({ name: '', barcode: '', category: 'مشروبات غازية', unit: 'قطعة', price: '', minStock: '10' })
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true); setError(''); setErrorDetails(undefined)
@@ -104,7 +105,9 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
     <div>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <article key={p.id} className="calm-device-row">
       <strong>{p.name}</strong><Badge tone={p.status === 'Disabled' ? 'danger' : p.status !== 'Active' ? 'warning' : 'success'}>{productStatus(p.status)}</Badge>
-      <span className="calm-device-rate">{formatCurrency(p.salePrice, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(p.id); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>تفاصيل</Button>
+      {p.trackStock && p.stockQuantity < p.minStock && <Badge tone="danger" data-testid="low-stock-badge">قليل في المخزون</Badge>}
+      {/* Owner's rule 1 (6 Dec 2026): a product with no price is never shown as 0 ج.م. A raw material has no price at all. */}
+      <span className="calm-device-rate">{p.isIngredient ? '—' : p.status === 'PendingPricing' ? 'بانتظار التسعير' : formatCurrency(p.salePrice, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(p.id); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>تفاصيل</Button>
     </article>)}</div>
     {selected && <Drawer title={selected.name} onClose={() => { setSelectedId(null); setPriceFor(null); setStaffPriceFor(null); setMoves(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
@@ -121,7 +124,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           </>
         })()}
       </section>}
-      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd>{formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}</dd></div></dl>
+      <dl className="calm-detail-list"><div><dt>الحالة</dt><dd>{productStatus(selected.status)}</dd></div><div><dt>سعر البيع</dt><dd data-testid="product-price">{selected.isIngredient ? '—' : selected.status === 'PendingPricing' ? 'بانتظار التسعير' : formatCurrency(selected.salePrice, digits)}</dd></div><div><dt>المخزون</dt><dd>{selected.trackStock ? formatDigits(selected.stockQuantity, digits) : 'غير متتبع'}{selected.trackStock && selected.stockQuantity < selected.minStock && <strong className="calm-danger"> · قليل في المخزون</strong>}</dd></div><div><dt>حد التحذير</dt><dd>{formatDigits(selected.minStock, digits)}</dd></div></dl>
       <DrawerMore><dl className="calm-detail-list"><div><dt>أضافه</dt><dd data-testid="product-created-by">{selected.createdById ? (users.data?.[selected.createdById] ?? '—') : '—'}</dd></div><div><dt>تاريخ الإضافة</dt><dd data-testid="product-created-at">{selected.createdAt ? when(selected.createdAt, timezone) : '—'}</dd></div><div><dt>الباركود</dt><dd><bdi>{selected.barcode ?? '—'}</bdi></dd></div><div><dt>الفئة</dt><dd>{selected.category}</dd></div><div><dt>تكلفة الشراء</dt><dd data-testid="product-cost">{selected.avgCost > 0 ? formatCurrency(selected.avgCost, digits) : 'بدون تكلفة'}</dd></div>
         <div><dt>ربح القطعة</dt><dd data-testid="product-profit" className={selected.avgCost > 0 && selected.salePrice > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? formatCurrency(selected.salePrice - selected.avgCost, digits) : '—'}</dd></div>
         <div><dt>الهامش</dt><dd data-testid="product-margin" className={selected.avgCost > 0 && selected.salePrice < selected.avgCost ? 'calm-danger' : ''}>{selected.avgCost > 0 && selected.salePrice > 0 ? `${formatDigits(String(Math.round(((selected.salePrice - selected.avgCost) / selected.salePrice) * 10000) / 100), digits)}%` : '—'}</dd></div>
@@ -129,17 +132,26 @@ export function AdminProducts({ token, digits, timezone }: Props) {
       </dl></DrawerMore>
       <div className="calm-device-fields">{[selected].map((p) => <div key={p.id}>
           <Button variant="secondary" size="sm" onClick={() => { setNameFor(nameFor === p.id ? null : p.id); setNewName(p.name) }}>الاسم</Button>{' '}
-          <Button variant="secondary" size="sm" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(String(p.salePrice)); setReason('') }}>السعر</Button>{' '}
+          <Button variant="secondary" size="sm" onClick={() => { setPriceFor(priceFor === p.id ? null : p.id); setPrice(p.status === 'PendingPricing' ? '' : String(p.salePrice)); setReason('') }}>السعر</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setStaffPriceFor(staffPriceFor === p.id ? null : p.id); setStaffPrice(p.staffPrice != null ? String(p.staffPrice) : '') }}>الستاف</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { setPackFor(packFor === p.id ? null : p.id); setPackName(p.packName ?? ''); setPackSize(p.packSize != null ? String(p.packSize) : '') }}>العبوة</Button>{' '}
+          <Button variant="secondary" size="sm" onClick={() => { setThresholdFor(thresholdFor === p.id ? null : p.id); setThreshold(String(p.minStock)) }}>حد التحذير</Button>{' '}
           <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.status === 'Disabled' ? 'تفعيل منتج' : 'تعطيل منتج', danger: p.status !== 'Disabled', confirmLabel: p.status === 'Disabled' ? 'تفعيل' : 'تعطيل', message: p.status === 'Disabled'
               ? `تفعيل ${p.name}؟ هيرجع يظهر للبيع بسعره الحالي.`
               : `تعطيل ${p.name}؟ مش هيظهر للكاشير ومش هينفع يتباع، وكل سجله (المبيعات والتوريد والحركات) بيفضل زي ما هو، وتقدر ترجعه في أي وقت.` })) void run(() => setProductEnabled(token, p.id, p.status === 'Disabled'), p.status === 'Disabled' ? 'تم تفعيل المنتج.' : 'تم تعطيل المنتج.') }}>{p.status === 'Disabled' ? 'تفعيل' : 'تعطيل'}</Button>{' '}
+          <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: p.trackStock ? 'إيقاف تتبع المخزون' : 'تتبع المخزون', confirmLabel: p.trackStock ? 'إيقاف التتبع' : 'تتبع', message: p.trackStock
+              ? `إيقاف تتبع مخزون ${p.name}؟ البيع مش هيخصم من رصيده بعد كده، وكل حركاته السابقة بتفضل كما هي.`
+              : `تتبع مخزون ${p.name}؟ كل بيعة هيخصم وحدة من رصيده، والكاشير هيتمنع من البيع لو الرصيد خلص. الرصيد الافتتاحي بتدخله انت من توريد المخزون.` })) void run(() => setProductTrackStock(token, p.id, !p.trackStock), p.trackStock ? 'تم إيقاف تتبع المخزون.' : 'تم تفعيل تتبع المخزون.') }}>{p.trackStock ? 'إيقاف التتبع' : 'تتبع المخزون'}</Button>{' '}
           <Button variant="secondary" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'حذف منتج', danger: true, confirmLabel: 'حذف نهائي', message: `حذف ${p.name} نهائيًا؟ المنتج هيتشال من القائمة، وبياناته هتضيع ومش هينفع ترجعه. المسح مسموح بس للمنتج اللي ما اتباعش ولا ليه حركة مخزون ولا داخل في وصفة؛ غير كده هيرفض وهتقدر تعطله.` })) void run(() => deleteProduct(token, p.id), 'تم حذف المنتج.') }}>حذف</Button>{' '}
           <Button variant="secondary" size="sm" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</Button>
           {nameFor === p.id && <div>
             <label>الاسم الجديد <input value={newName} maxLength={150} onChange={(e) => setNewName(e.target.value)} aria-label={`اسم ${p.name} الجديد`} /></label>{' '}
             <Button variant="secondary" size="sm" disabled={busy || newName.trim() === '' || newName.trim() === p.name} onClick={() => void run(() => renameProduct(token, p.id, newName.trim()), 'اتحفظ الاسم الجديد').then((ok) => { if (ok) setNameFor(null) })}>حفظ الاسم</Button>
+          </div>}
+          {thresholdFor === p.id && <div>
+            <label>حد تحذير المخزون <input inputMode="decimal" dir="ltr" value={threshold} onChange={(e) => setThreshold(e.target.value)} aria-label={`حد التحذير ${p.name}`} /></label>{' '}
+            <Button variant="secondary" size="sm" disabled={busy || !(Number(threshold) >= 0)} onClick={() => void run(() => setProductStockThreshold(token, p.id, Number(threshold)), 'اتحفظ حد التحذير').then((ok) => { if (ok) setThresholdFor(null) })}>حفظ الحد</Button>
+            <p className="subheading">لما المخزون ينزل تحت الرقم ده، المنتج يتعلّم «قليل في المخزون» ويظهر في لوحة الإدارة.</p>
           </div>}
           {packFor === p.id && <div>
             <label>اسم العبوة <input value={packName} maxLength={30} onChange={(e) => setPackName(e.target.value)} aria-label={`عبوة ${p.name}`} placeholder="كرتونة، شيكارة، علبة" /></label>{' '}

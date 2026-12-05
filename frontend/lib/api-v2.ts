@@ -71,9 +71,11 @@ export type ApiIngredientUsage = { drinkId: string; drinkName: string; quantity:
 export function getIngredientUsage(token: string, id: string) { return apiRequest<ApiIngredientUsage[]>(`/api/ingredients/${enc(id)}/usage`, undefined, token) }
 export function setIngredientUnit(token: string, id: string, input: { kind: IngredientUnitKindName; packName?: string | null; packSize?: number | null }) { return apiRequest<ApiIngredient>(`/api/ingredients/${enc(id)}/unit`, put(input), token) }
 export type RecipeLine = { ingredientId: string; ingredientName: string; unit: string; quantity: number; unitCost: number; lineCost: number }
-export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number }
+export type Recipe = { productId: string; lines: RecipeLine[]; totalCost: number; recipeStatus: 'None' | 'Draft' | 'Approved' | string; recipeApprovedAtUtc: string | null }
 export type DrinkCost = { productId: string; name: string; salePrice: number; lines: RecipeLine[]; totalCost: number }
 export function getDrinkCosts(token: string) { return apiRequest<DrinkCost[]>('/api/recipes/costs', undefined, token) }
 export function getRecipe(token: string, productId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe`, undefined, token) }
 export function setRecipeLine(token: string, productId: string, ingredientId: string, quantity: number) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, put({ quantity }), token) }
 export function removeRecipeLine(token: string, productId: string, ingredientId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/${enc(ingredientId)}`, { method: 'DELETE' }, token) }
+/** Owner, 6 Dec 2026: a draft recipe deducts nothing until it is weighed and approved in the venue. */
+export function approveRecipe(token: string, productId: string) { return apiRequest<Recipe>(`/api/products/${enc(productId)}/recipe/approve`, { method: 'POST' }, token) }

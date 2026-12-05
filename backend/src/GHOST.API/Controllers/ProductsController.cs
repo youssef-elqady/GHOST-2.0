@@ -50,6 +50,8 @@ public sealed class ProductsController : ControllerBase
 
     public sealed record SetStaffPriceRequest(decimal? StaffPrice);
 
+    public sealed record TrackStockRequest(bool Track);
+
     public sealed record RenameProductRequest(string? Name);
 
     public sealed record SetPriceRequest(decimal Price, string? Reason);
@@ -234,6 +236,32 @@ public sealed class ProductsController : ControllerBase
             return Unauthorized();
 
         var result = await _stocktakeHandler.GenerateBarcodeAsync(id, actorId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Starts or stops counting the product's own stock row (owner, 6 Dec 2026: the ready products each deduct one unit per sale).</summary>
+    public sealed record StockThresholdRequest(decimal MinStock);
+
+    /// <summary>Owner, 6 Dec 2026: the low-stock threshold per product (10 by default), so "قليل في المخزون" fires at his number.</summary>
+    [HttpPost("{id:guid}/stock-threshold")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> StockThreshold(Guid id, [FromBody] StockThresholdRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var result = await _handler.SetStockThresholdAsync(id, request.MinStock, actorId, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost("{id:guid}/track-stock")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> TrackStock(Guid id, [FromBody] TrackStockRequest request, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
+        var result = await _handler.SetTrackStockAsync(id, request.Track, actorId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

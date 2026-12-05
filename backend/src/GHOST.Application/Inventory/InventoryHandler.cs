@@ -295,6 +295,85 @@ public sealed class InventoryHandler
         }
     }
 
+    /// <summary>
+    /// Starts or stops counting a product's own stock row (owner, 6 Dec 2026: the ready products each deduct one unit
+    /// per sale, and the venue enters the opening balances itself). A made drink is refused: its recipe lines are what
+    /// leave the shelf, so an own row would double-count. Re-running the same state is a no-op, so an import can ask
+    /// again without writing audit noise. Nothing about the stock history changes either way.
+    /// </summary>
+    public async Task<Result<ProductDto>> SetTrackStockAsync(
+        Guid productId,
+        bool track,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<ProductDto>.Failure("Product was not found.");
+
+        if (product.TrackStock == track)
+            return Result<ProductDto>.Success(ToDto(product));
+
+        if (track && _catalog is not null)
+        {
+            var recipes = await _catalog.GetRecipesAsync(new[] { productId }, cancellationToken);
+            if (recipes.Count > 0)
+                return Result<ProductDto>.Failure("A made item's ingredients are what leave the shelf, so it has no stock row of its own. Remove its recipe before tracking it.");
+        }
+
+        try
+        {
+            product.SetTrackStock(track);
+
+            _audit.Record(
+                actorUserId,
+                track ? "Product.TrackStockEnabled" : "Product.TrackStockDisabled",
+                "Product",
+                product.Id.ToString(),
+                null);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto>.Success(ToDto(product));
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<ProductDto>.Failure(exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Owner, 6 Dec 2026: a ready product warns "قليل في المخزون" when its stock drops below its threshold (10 by default).
+    /// The Admin may change that number per product. The warning band never sits below the critical line.
+    /// </summary>
+    public async Task<Result<ProductDto>> SetStockThresholdAsync(
+        Guid productId,
+        decimal minStock,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await _products.GetAsync(productId, cancellationToken);
+        if (product is null)
+            return Result<ProductDto>.Failure("Product was not found.");
+
+        try
+        {
+            var before = new { product.MinStock, product.WarningStock };
+            product.SetStockThresholds(minStock, Math.Max(product.WarningStock, minStock));
+            _audit.Record(
+                actorUserId,
+                "Product.StockThresholdSet",
+                "Product",
+                product.Id.ToString(),
+                JsonSerializer.Serialize(new { before, after = new { product.MinStock, product.WarningStock } }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<ProductDto>.Success(ToDto(product));
+        }
+        catch (BusinessRuleValidationException exception)
+        {
+            return Result<ProductDto>.Failure(exception.Message);
+        }
+    }
+
     public async Task<Result<StockMovementDto>> AdjustStockAsync(
         AdjustStockCommand command,
         bool actorIsAdmin,

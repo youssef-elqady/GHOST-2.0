@@ -11,17 +11,18 @@ import { Status, useLoad } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { percentText } from '@/lib/span'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// Venue days (Africa/Cairo), not the browser's: see admin-expenses for why.
+const localDay = (d: Date, timezone: string) => todayYmd(timezone, d)
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d }
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
-const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01` }
+const monthStart = (timezone: string) => `${todayYmd(timezone).slice(0, 7)}-01`
 
 const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a === 'Multi' ? 'ألعاب متعددة' : a === 'Movie' ? 'أفلام' : a === 'Products' ? 'منتجات' : a
 
@@ -35,8 +36,8 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
 
 /** Profit page: a real income statement from invoices, product cost and recorded expenses, plus margins per item. */
 export function AdminProfit({ token, digits, timezone }: Props) {
-  const [from, setFrom] = useState(() => localDay(daysAgo(29)))
-  const [to, setTo] = useState(() => localDay(new Date()))
+  const [from, setFrom] = useState(() => localDay(daysAgo(29), timezone))
+  const [to, setTo] = useState(() => todayYmd(timezone))
   const valid = !!from && !!to && to >= from
 
   const state = useLoad<{ profit: ProfitReport; margins: MarginRow[]; byActivity: ActivityProfitRow[] } | null>(async () => {
@@ -110,10 +111,10 @@ export function AdminProfit({ token, digits, timezone }: Props) {
     <div className="admin-table-tools no-print">
       <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
       <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(new Date())); setTo(localDay(new Date())) }}>اليوم</button>
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(6))); setTo(localDay(new Date())) }}>آخر 7 أيام</button>
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(29))); setTo(localDay(new Date())) }}>آخر 30 يوم</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(todayYmd(timezone)); setTo(todayYmd(timezone)) }}>اليوم</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(6), timezone)); setTo(todayYmd(timezone)) }}>آخر 7 أيام</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart(timezone)); setTo(todayYmd(timezone)) }}>هذا الشهر</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(daysAgo(29), timezone)); setTo(todayYmd(timezone)) }}>آخر 30 يوم</button>
       {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
     </div>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />

@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
-import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { AdminSupplierPayments } from '@/components/admin-supplier-payments'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
@@ -18,17 +18,18 @@ import { pageCount } from '@/lib/pagination'
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// Venue days (Africa/Cairo), not the browser's: see admin-expenses for why.
+const localDay = (d: Date, timezone: string) => todayYmd(timezone, d)
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
-const defaultFrom = () => { const d = new Date(); d.setDate(d.getDate() - 89); return localDay(d) }
-const today = () => localDay(new Date())
+const defaultFrom = (timezone: string) => { const d = new Date(); d.setDate(d.getDate() - 89); return localDay(d, timezone) }
+const today = (timezone: string) => todayYmd(timezone)
 const statusAr = (s: string) => s === 'Approved' ? 'معتمد' : s === 'Pending' ? 'بانتظار المراجعة' : s === 'Rejected' ? 'مرفوض' : s
 
 /** Date range picker shared by the list and the supplier report. Clearing both boxes means "all time". */
 function useRange(timezone: string, digits: DigitMode) {
-  const [from, setFrom] = useState(defaultFrom)
-  const [to, setTo] = useState(today)
+  const [from, setFrom] = useState(() => defaultFrom(timezone))
+  const [to, setTo] = useState(() => today(timezone))
   const valid = (!from || !to || to >= from)
   const picker = <div className="admin-table-tools no-print">
     <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />

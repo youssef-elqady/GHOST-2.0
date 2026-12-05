@@ -72,6 +72,8 @@ public sealed class StockReceiptMadeItemTests
         public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(lines.Where(l => productIds.Contains(l.ProductId))
                 .Select(l => RecipeLine.Create(l.ProductId, l.IngredientId, 1m)).ToList());
+        public Task<IReadOnlyList<RecipeLine>> GetApprovedRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
+            => throw new NotSupportedException(); // the receipt path asks whether a recipe exists, never whether it is approved
         public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
             => GetRecipesAsync(new[] { productId }, ct);
         public Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken ct = default)

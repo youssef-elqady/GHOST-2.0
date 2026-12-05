@@ -166,8 +166,18 @@ public sealed class SaleHandlerIdempotencyTests
     private sealed class RecipeCatalog : GHOST.Application.Catalog.ICatalogStore
     {
         public List<RecipeLine> Lines = new();
+        // Owner, 6 Dec 2026: a recipe deducts only after it is approved in the venue; a draft deducts nothing.
+        public HashSet<Guid> Approved = new();
+        public void Approve(Product drink)
+        {
+            drink.MarkRecipeDraft();
+            drink.ApproveRecipe(Admin);
+            Approved.Add(drink.Id);
+        }
         public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId) && l.IsActive).ToList());
+        public Task<IReadOnlyList<RecipeLine>> GetApprovedRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId) && l.IsActive && Approved.Contains(l.ProductId)).ToList());
         public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId && l.IsActive).ToList());
         public Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken ct = default)
@@ -198,6 +208,7 @@ public sealed class SaleHandlerIdempotencyTests
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, milk.Id, 120m));
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, cup.Id, 1m));
+        catalog.Approve(coffee);
         var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
@@ -233,6 +244,7 @@ public sealed class SaleHandlerIdempotencyTests
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, mint.Id, 10m));
+        catalog.Approve(mojito);
         var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var drink = await handler.CheckoutCashAsync(new CheckoutCommand(
@@ -271,6 +283,7 @@ public sealed class SaleHandlerIdempotencyTests
         w.Products.Map[coffee.Id] = coffee;
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
+        catalog.Approve(coffee);
         var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
@@ -294,6 +307,7 @@ public sealed class SaleHandlerIdempotencyTests
         foreach (var p in new[] { colaCan, mojito }) w.Products.Map[p.Id] = p;
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
+        catalog.Approve(mojito);
         var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
@@ -302,6 +316,40 @@ public sealed class SaleHandlerIdempotencyTests
         Assert.False(result.IsSuccess);
         Assert.Contains("Soda can", result.Error!);
         Assert.Equal(0m, colaCan.StockQuantity);
+    }
+
+    /// <summary>
+    /// Owner, 6 Dec 2026: a recipe loads as a DRAFT and deducts nothing until the venue weighs, tastes and approves it.
+    /// The draft sale takes no ingredient out of stock and freezes no recipe cost; after approval the same sale deducts.
+    /// </summary>
+    [Fact]
+    public async Task A_draft_recipe_deducts_nothing_until_it_is_approved()
+    {
+        var w = new World();
+        var beans = Product.CreateIngredient("Beans", "g", Admin);
+        beans.ApplyMovement(StockMovementType.Purchase, 1000, Admin, "seed", unitCost: 0.5m);
+        var coffee = Product.CreateActive("Iced coffee", null, null, "Cold", "cup", 40m, Admin, trackStock: false);
+        w.Products.Map[beans.Id] = beans;
+        w.Products.Map[coffee.Id] = coffee;
+        var catalog = new RecipeCatalog();
+        catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
+        coffee.MarkRecipeDraft(); // the importer's state: lines exist, nothing approved yet
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+
+        var draft = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2) }, null, null, "draft-recipe-1"));
+
+        Assert.True(draft.IsSuccess, draft.Error);
+        Assert.Equal(1000m, beans.StockQuantity); // the draft took nothing out of stock
+        Assert.Equal(0m, w.Sales.Rows.Single().Items.Single(i => i.ProductId == coffee.Id).UnitCostSnapshot); // no recipe cost frozen
+
+        catalog.Approve(coffee);
+        var approved = await handler.CheckoutCashAsync(new CheckoutCommand(
+            w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 1) }, null, null, "approved-recipe-1"));
+
+        Assert.True(approved.IsSuccess, approved.Error);
+        Assert.Equal(990m, beans.StockQuantity); // one drink x 10 g
+        Assert.Equal(5m, w.Sales.Rows.Last().Items.Single(i => i.ProductId == coffee.Id).UnitCostSnapshot);
     }
 
     [Fact]

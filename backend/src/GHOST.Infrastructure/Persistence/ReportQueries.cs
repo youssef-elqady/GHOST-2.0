@@ -85,7 +85,9 @@ public sealed class ReportQueries : IReportQueries
             .ToListAsync(cancellationToken);
 
         var lowStock = await _db.Products.AsNoTracking()
-            .Where(p => p.TrackStock && p.Status != ProductStatus.Disabled && p.StockQuantity <= p.WarningStock)
+            // Owner, 6 Dec 2026: "قليل في المخزون" is fewer than the product's threshold (10 by default), not the wider
+            // early-warning band, so the dashboard card fires at the number he set.
+            .Where(p => p.TrackStock && p.Status != ProductStatus.Disabled && p.StockQuantity < p.MinStock)
             .OrderBy(p => p.StockQuantity)
             .Take(20)
             .ToListAsync(cancellationToken);

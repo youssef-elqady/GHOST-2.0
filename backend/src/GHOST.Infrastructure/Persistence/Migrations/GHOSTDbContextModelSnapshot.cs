@@ -700,6 +700,17 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<DateTimeOffset?>("RecipeApprovedAtUtc")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<Guid?>("RecipeApprovedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RecipeStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -761,6 +772,8 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Products", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Products_RecipeStatus", "[RecipeStatus] IN (0, 1, 2)");
+
                             t.HasCheckConstraint("CK_Products_SalePrice", "[SalePrice] >= 0");
 
                             t.HasCheckConstraint("CK_Products_Status", "[Status] IN (1, 2, 3)");

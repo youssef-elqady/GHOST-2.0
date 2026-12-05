@@ -189,6 +189,10 @@ try
     foreach (var (k, v) in created) all[k] = v;
     foreach (var r in plan.NewRecipeLines)
         db.RecipeLines.Add(RecipeLine.Create(all[NameNormalizer.Fold(r.Product)].Id, all[NameNormalizer.Fold(r.Ingredient)].Id, r.Quantity));
+    // Owner, 6 Dec 2026: recipes load as drafts and deduct nothing until each one is weighed, tasted and approved in the
+    // venue. Every product that just received lines is a draft now.
+    foreach (var name in plan.NewRecipeLines.Select(r => r.Product).DistinctBy(NameNormalizer.Fold))
+        all[NameNormalizer.Fold(name)].MarkRecipeDraft();
 
     // Staff accounts: created with a random password nobody sees (it is not printed, logged or stored anywhere else). They cannot be
     // used until the admin sets a real password from the users screen, which also forces a change at first login.

@@ -27,7 +27,7 @@ export function ProductCardSheet({ token, product, onClose, extras = [], onAddEx
   const quantity = (value: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value * cups)
   const prep = prepCard(card?.prepSteps)
   return <StaffDialog label={`بطاقة ${product.name}`} onClose={onClose} className="product-card-sheet">
-    <div className="panel-heading"><div><h2>{product.name}</h2><p className="ov-empty">{product.category || 'بدون تصنيف'} · {money(product.salePrice)}</p></div><button type="button" aria-label="إغلاق" className="pos-del" onClick={onClose}><X size={16} /></button></div>
+    <div className="panel-heading"><div><h2>{product.name}</h2><p className="ov-empty">{product.category || 'بدون تصنيف'} · {product.status === 'PendingPricing' ? 'بانتظار التسعير' : money(product.salePrice)}</p></div><button type="button" aria-label="إغلاق" className="pos-del" onClick={onClose}><X size={16} /></button></div>
     {error && <p role="alert" className="admin-login-error">{error}</p>}
     {!card && !error && <p aria-live="polite">جاري تحميل البطاقة…</p>}
     {card && <>

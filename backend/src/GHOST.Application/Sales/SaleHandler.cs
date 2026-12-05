@@ -366,7 +366,9 @@ public sealed class SaleHandler
         Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<GHOST.Domain.Entities.RecipeLine>>> loadRecipes =
             _catalog is null
                 ? (_, _) => Task.FromResult<IReadOnlyList<GHOST.Domain.Entities.RecipeLine>>(Array.Empty<GHOST.Domain.Entities.RecipeLine>())
-                : (productIds, ct) => _catalog.GetRecipesAsync(productIds, ct);
+                // Owner, 6 Dec 2026: a recipe loads as a draft and deducts nothing until the venue approves it, so a sale
+                // reads only approved recipes. A drink on a draft recipe sells with no ingredient deduction.
+                : (productIds, ct) => _catalog.GetApprovedRecipesAsync(productIds, ct);
 
         // Recipe ingredients are locked in the same ordered pass as the sold products, so two sales that use the same
         // ingredient queue instead of deadlocking or overwriting each other's stock balance.

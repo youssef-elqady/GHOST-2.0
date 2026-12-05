@@ -5,11 +5,12 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
+import { useConfirm } from '@/components/confirm-dialog'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { IconByKey, ICONS } from '@/components/product-thumb'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
-import { createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
+import { approveRecipe, createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
 import { setProductPrepSteps, createProduct, listAllProducts } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
 import { ALL_CATEGORIES } from '@/lib/categories'
@@ -200,12 +201,13 @@ function NewDrink({ token, err, onCreated }: { token: string; err: Err; onCreate
       </span>
       <Button size="sm" disabled={!ready || busy} onClick={() => void save()} data-testid="new-drink-save">{busy ? 'جارٍ الحفظ…' : 'أضف المشروب'}</Button>
       {msg && <p className="subheading" role="status" data-testid="new-drink-msg">{msg}</p>}
-      <p className="subheading">السعر والوصفة بيتحفظوا مع بعض. المشروب بيظهر للكاشير على طول، والخامات بتنقص من المخزون مع كل كوب.</p>
+      <p className="subheading">السعر والوصفة بيتحفظوا مع بعض. المشروب بيظهر للكاشير على طول، والخامات بتنقص من المخزون بعد ما تعتمد الوصفة.</p>
     </div>
   </details>
 }
 
 function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMode; tick: number; err: Err }) {
+  const confirm = useConfirm()
   const all = useLoad(() => listAllProducts(token), [tick, token])
   const [drinkId, setDrinkId] = useState(''); const [rev, setRev] = useState(0); const [prepText, setPrepText] = useState('')
   const [ingId, setIngId] = useState(''); const [qty, setQty] = useState('')
@@ -233,6 +235,11 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
       </label>
       <Button size="sm" onClick={() => void err.run(() => setProductPrepSteps(token, drinkId, prepText.trim() || null), 'اتحفظت طريقة التحضير')}>حفظ طريقة التحضير</Button>
       <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
+      {recipe.data.lines.length > 0 && recipe.data.recipeStatus !== 'Approved' && <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }} data-testid="recipe-draft">
+        <span className="calm-device-rate">الوصفة مسودة: مكوناتها مش بتتخصم من المخزون لحد ما توزنها وتجربها وتعتمدها.</span>
+        <Button size="sm" onClick={() => void confirm({ title: 'اعتماد الوصفة', confirmLabel: 'اعتماد', message: `اعتماد وصفة ${drinks.find((d) => d.id === drinkId)?.name ?? 'المشروب'}؟ من أول بيعة بعد كده مكوناتها هتتخصم من المخزون.` }).then((okay) => { if (okay) void err.run(() => approveRecipe(token, drinkId), 'اتعتمدت الوصفة').then((ok) => ok && setRev((r) => r + 1)) })} data-testid="recipe-approve">اعتماد الوصفة</Button>
+      </div>}
+      {recipe.data.recipeStatus === 'Approved' && <p className="subheading" data-testid="recipe-approved">الوصفة معتمدة: مكوناتها بتتخصم من المخزون مع كل بيعة.</p>}
       <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit}){i.isIngredient ? '' : ' - يُباع'}</option>)}</select>
         <input aria-label="الكمية" inputMode="decimal" dir="ltr" placeholder="الكمية" value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 100 }} />
@@ -252,7 +259,7 @@ function DrinkCosts({ token, digits, tick }: { token: string; digits: DigitMode;
     <p className="subheading">تكلفة كل مشروب علينا</p>
     {costs.data.map((d) => <div key={d.productId} className="invoice-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
       <button type="button" onClick={() => setOpen(open === d.productId ? null : d.productId)} aria-expanded={open === d.productId} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
-        <strong>{d.name}</strong><span className="admin-mono">{m(d.totalCost)}</span><span className="calm-device-rate">سعر البيع {m(d.salePrice)}</span><span aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
+        <strong>{d.name}</strong><span className="admin-mono">{m(d.totalCost)}</span><span className="calm-device-rate">{d.salePrice > 0 ? `سعر البيع ${m(d.salePrice)}` : 'سعر البيع: بانتظار التسعير'}</span><span aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
       </button>
       {open === d.productId && <div>
         {d.lines.map((l) => <div key={l.ingredientId} className="invoice-row"><span>{l.ingredientName}</span><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit} × {m(l.unitCost)}</span><span className="admin-mono">{m(l.lineCost)}</span></div>)}

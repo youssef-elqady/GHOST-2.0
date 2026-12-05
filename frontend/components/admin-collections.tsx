@@ -5,7 +5,7 @@ import { parseMoney } from '@/lib/money'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
-import { formatCurrency, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool } from '@/lib/ghost-api'
 import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
 import { AdminWithdrawalLabels } from '@/components/admin-withdrawal-labels'
@@ -13,10 +13,11 @@ import { AdminWithdrawalLabels } from '@/components/admin-withdrawal-labels'
 type Props = { token: string; digits: DigitMode; timezone: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// Venue days (Africa/Cairo), not the browser's: see admin-expenses for why.
+const localDay = (d: Date, timezone: string) => todayYmd(timezone, d)
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d }
 const monthsAgo = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setDate(1); return d }
-const monthStart = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01` }
+const monthStart = (timezone: string) => `${todayYmd(timezone).slice(0, 7)}-01`
 const dayStart = (d: string) => new Date(`${d}T00:00:00`).toISOString()
 const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 1); return x.toISOString() }
 
@@ -62,8 +63,8 @@ function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number)
 }
 
 export function AdminCollections({ token, digits, timezone }: Props) {
-  const [from, setFrom] = useState(() => localDay(monthsAgo(5)))
-  const [to, setTo] = useState(() => localDay(new Date()))
+  const [from, setFrom] = useState(() => localDay(monthsAgo(5), timezone))
+  const [to, setTo] = useState(() => todayYmd(timezone))
   const [granularity, setGranularity] = useState<PeriodGranularity>('month')
   const valid = !!from && !!to && to >= from
   const [reload, setReload] = useState(0)
@@ -77,9 +78,9 @@ export function AdminCollections({ token, digits, timezone }: Props) {
     <div className="admin-table-tools no-print">
       <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
       <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart()); setTo(localDay(new Date())) }}>هذا الشهر</button>
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(2))); setTo(localDay(new Date())) }}>آخر 3 شهور</button>
-      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(5))); setTo(localDay(new Date())) }}>آخر 6 شهور</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(monthStart(timezone)); setTo(todayYmd(timezone)) }}>هذا الشهر</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(2), timezone)); setTo(todayYmd(timezone)) }}>آخر 3 شهور</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setFrom(localDay(monthsAgo(5), timezone)); setTo(todayYmd(timezone)) }}>آخر 6 شهور</button>
       {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
     </div>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />

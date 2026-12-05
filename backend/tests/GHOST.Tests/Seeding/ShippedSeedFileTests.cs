@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GHOST.Application.Seeding;
 using GHOST.Domain.Common;
 using GHOST.Domain.Entities;
@@ -8,6 +9,8 @@ namespace GHOST.Tests.Seeding;
 /// The file the installer ships (deploy/seed/venue-seed.json) is the venue's starting data. It must plan clean:
 /// the owner's 197 products with no price, the default devices with no rates, and the two staff accounts.
 /// Nothing here invents a price: an unpriced product is created "waiting for pricing" and cannot be sold.
+/// Nothing here invents stock or cost either: every unit that enters stock comes through the intake flow with its
+/// quantity and its real cost (owner, 6 Dec 2026: never assume stock, opening balances are his).
 /// </summary>
 public sealed class ShippedSeedFileTests
 {
@@ -57,6 +60,42 @@ public sealed class ShippedSeedFileTests
         Assert.True(plan.NewRecipeLines.Count > 1000, $"expected the full menu recipes, got {plan.NewRecipeLines.Count}");
         Assert.DoesNotContain(plan.NewRecipeLines, l => l.Ingredient.Contains("سكر") && !l.Ingredient.Contains("سيرب"));
         Assert.Contains(plan.NewProducts, p => !string.IsNullOrWhiteSpace(p.PrepSteps));
+    }
+
+    /// <summary>
+    /// The seed never carries a stock balance or a cost. A number here would show as real stock value with no purchase
+    /// behind it, and the owner's rule is that no stock is ever assumed: an opening balance is his to enter, with its
+    /// cost, through the intake flow.
+    /// </summary>
+    [Fact]
+    public void The_shipped_file_carries_no_stock_balance_and_no_cost()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(SeedPath()));
+        string[] forbidden = ["stockQuantity", "stock", "openingStock", "avgCost", "cost", "unitCost", "minStock"];
+        var offenders = new List<string>();
+        foreach (var section in new[] { "products", "ingredients" })
+        {
+            if (!doc.RootElement.TryGetProperty(section, out var rows) || rows.ValueKind != JsonValueKind.Array) continue;
+            foreach (var row in rows.EnumerateArray())
+            {
+                var name = row.TryGetProperty("name", out var n) ? n.GetString() : "?";
+                foreach (var field in forbidden)
+                    if (row.TryGetProperty(field, out _)) offenders.Add($"{section}/{name}: {field}");
+            }
+        }
+        Assert.True(offenders.Count == 0, "the seed must not carry a stock balance or a cost: " + string.Join(", ", offenders));
+    }
+
+    /// <summary>
+    /// Stock and cost cannot even be expressed by the shipped types, so a later edit cannot slip an illustrative
+    /// balance back in without a decision.
+    /// </summary>
+    [Fact]
+    public void The_seed_types_cannot_carry_a_stock_balance_or_a_cost()
+    {
+        foreach (var type in new[] { typeof(SeedProduct), typeof(SeedIngredient) })
+            Assert.DoesNotContain(type.GetProperties(), p =>
+                p.Name.Contains("Stock", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Cost", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
