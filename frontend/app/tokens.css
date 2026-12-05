@@ -1,0 +1,39 @@
+/* Design tokens (owner's CSS spec, STEP 2).
+   This file is the only place a spacing, radius, type or control size is decided. STEP 3 builds
+   Card, Stack, Grid, DataTable and Drawer from these names and nothing else, and STEP 4 moves the
+   pages onto those primitives.
+
+   Colours are deliberately NOT here: the palette stays exactly where it is (globals.css :root),
+   untouched, because the owner asked for that. These are the non-colour scales only. */
+
+:root {
+  /* Spacing. One scale, seven steps: 4 8 12 16 24 32 48. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius. Three shapes only: a small control, a card, and a pill. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+
+  /* Type sizes. Six steps: 12 13 14 16 20 28. Nothing below 12 exists. */
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+
+  /* Control heights. Two: a compact control, and the standard one. */
+  --control-h-sm: 36px;
+  --control-h: 40px;
+
+  /* Card padding. Two densities. */
+  --card-pad: 16px;
+  --card-pad-lg: 20px;
+}

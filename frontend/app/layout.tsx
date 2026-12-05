@@ -5,6 +5,8 @@ import { ToastProvider } from '@/components/toast'
 import { OpeningSplash } from '@/components/opening-splash'
 import { SPLASH_BOOTSTRAP } from '@/lib/opening-splash'
 import { THEME_BOOTSTRAP } from '@/lib/theme-bootstrap'
+// Tokens first: every spacing, radius, type and control size comes from here.
+import './tokens.css'
 import './globals.css'
 
 export const metadata: Metadata = {
