@@ -1032,14 +1032,18 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
    separate the sections inside it. Sideways scrolling is never allowed, and a panel never scrolls inside itself.
    The page has to be the thing that scrolls: the backdrop is fixed at the window height, so a drawer taller than the
    window had its bottom cut off with no way to reach it (Youssef, 5 Dec 2026: the price form on a product was below the
-   edge, السبب and all). The backdrop scrolls and the drawer grows past the window instead. */
+   edge, السبب and all). The backdrop scrolls and the drawer grows past the window instead.
+   The session dialog is the exception and stays at the window height. Its action buttons are pinned to its bottom edge
+   (position:sticky), which only holds while the dialog is exactly the window: grown to its content it put نقل الجلسة at
+   895px in a 720px window and the browser suite caught it (measured on the packaged build, 5 Dec 2026). It scrolls
+   inside itself, and everything in it is reachable that way. */
 .drawer-backdrop{background:var(--background);padding:0;display:block;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
 .drawer{width:100%;height:auto;min-height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;animation:none}
 .drawer-header{position:sticky;top:0;z-index:2;background:var(--card);padding:16px 28px;border-bottom:1px solid var(--line)}
 .drawer-header h2{font-size:22px}
 .drawer-body{padding:20px 28px 40px;overflow-y:visible;gap:16px;max-width:1200px;width:100%}
-.modal-backdrop{background:var(--background);padding:0;display:block;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
-.session-modal{width:100%;max-width:none;height:auto;min-height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;padding:20px 28px 40px;overflow-y:visible}
+.modal-backdrop{background:var(--background);padding:0;display:block}
+.session-modal{width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;padding:20px 28px 40px;overflow-y:visible}
 .session-modal>.modal-header{padding-bottom:12px;border-bottom:1px solid var(--line)}
 @media(min-width:981px){
   .drawer-body>.calm-detail-list{grid-template-columns:repeat(3,minmax(0,1fr))}
