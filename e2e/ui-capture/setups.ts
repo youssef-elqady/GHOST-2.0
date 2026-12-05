@@ -67,7 +67,7 @@ export const SETUPS: Record<string, Setup> = {
     // one live session on جهاز 1, started through the dialog the staff actually uses
     await page.getByRole('button', { name: /جهاز 1/ }).first().click()
     await expect(page.getByRole('heading', { name: 'بدء جلسة جديدة' })).toBeVisible()
-    await page.getByRole('button', { name: 'فردية' }).click()
+    await page.getByRole('button', { name: 'فردية', exact: true }).click()
     await page.getByRole('button', { name: /بدء الجلسة/ }).click()
     await page.waitForTimeout(1500)
 
