@@ -82,7 +82,7 @@ export async function settleOpenSessions(
     if (done.status() >= 300) failures.push(`complete ${s.id}: ${done.status()} ${await done.text()}`)
   }
   // Ended sessions left without an invoice by earlier specs block the close just the same.
-  for (const s of await list('Ended')) {
+  for (const s of await list('Completed')) {
     const billed = await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-ended-${s.id}` } })
     // A session that already carries an invoice is settled, not a failure.
     if (billed.status() >= 300 && !/already has an invoice/i.test(await billed.clone().text())) failures.push(`invoice ${s.id}: ${billed.status()} ${await billed.text()}`)
