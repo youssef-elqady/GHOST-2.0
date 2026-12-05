@@ -133,6 +133,32 @@ for (const t of targets) {
       const box = content ? content.getBoundingClientRect() : null
       return { vw, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, bad, escapes, contentLeft: box ? Math.round(box.left) : null, contentWidth: box ? Math.round(box.width) : null }
     })
+    if (process.env.AUDIT_PROBE === '1') {
+      const dump = await page.evaluate(() => {
+        const chain = (el) => { const c = []; let n = el; for (let i = 0; i < 8 && n; i++, n = n.parentElement) c.push(n.tagName.toLowerCase() + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ').slice(0, 2).join('.') : '')); return c }
+        const hits = []
+        for (const [x, y] of [[220, 640], [220, 680], [220, 715], [200, 660]]) {
+          const el = document.elementFromPoint(x, y)
+          hits.push({ at: [x, y], tag: el ? el.tagName : null, text: el ? (el.textContent || '').trim().slice(0, 30) : null, chain: el ? chain(el) : [] })
+        }
+        const owners = []
+        const walk = document.querySelectorAll('body *')
+        for (const el of walk) {
+          if (el.children.length) continue
+          const t = (el.textContent || '').trim()
+          if (!t) continue
+          if (!/سكينة|علياء|مني|محمود/.test(t)) continue
+          const r = el.getBoundingClientRect()
+          owners.push({ tag: el.tagName.toLowerCase(), cls: typeof el.className === 'string' ? el.className : '', text: t.slice(0, 20), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], parent: el.parentElement ? el.parentElement.tagName.toLowerCase() + '.' + (typeof el.parentElement.className === 'string' ? el.parentElement.className : '') : null })
+        }
+        const sels = [...document.querySelectorAll('select')].map((s) => { const r = s.getBoundingClientRect(); return { label: s.getAttribute('aria-label') || s.className, size: s.size, multiple: s.multiple, options: s.options.length, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] } })
+        const lb = document.querySelector('[data-testid=deficit-label]')
+        let anc = []
+        if (lb) { let n = lb; for (let i = 0; i < 7 && n; i++, n = n.parentElement) { const r = n.getBoundingClientRect(); const cs = getComputedStyle(n); anc.push({ tag: n.tagName.toLowerCase(), cls: typeof n.className === 'string' ? n.className : '', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], display: cs.display, cols: cs.gridTemplateColumns, pos: cs.position }) } }
+        return { hits, sels, owners: owners.slice(0, 12), anc }
+      })
+      console.log('PROBE ' + JSON.stringify(dump))
+    }
     // Two captures per screen: the whole page, and exactly the first screenful with no scrolling. Names say which.
     const full = `/downloads/audit-${t.name}-full-${w}x${h}.png`
     const viewport = `/downloads/audit-${t.name}-viewport-${w}x${h}.png`
