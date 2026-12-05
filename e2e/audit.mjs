@@ -101,20 +101,41 @@ for (const t of targets) {
     }
     const m = await page.evaluate(() => {
       const vw = window.innerWidth
+      const name = (el) => {
+        const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').slice(0, 2).join('.') : ''
+        return el.tagName.toLowerCase() + cls
+      }
       const bad = []
       for (const el of document.querySelectorAll('body *')) {
         const r = el.getBoundingClientRect()
         if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) {
-          const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').slice(0, 2).join('.') : ''
-          bad.push(`${el.tagName.toLowerCase()}${cls} [${Math.round(r.left)}..${Math.round(r.right)}]`)
-          if (bad.length >= 5) break
+          bad.push(`${name(el)} [${Math.round(r.left)}..${Math.round(r.right)}]`)
+          if (bad.length >= 6) break
         }
       }
-      return { vw, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, bad }
+      // Anything drawn outside the card it belongs to.
+      const escapes = []
+      for (const card of document.querySelectorAll('.ui-card, .panel, .admin-table-card, .worker-card, section[aria-label]')) {
+        const cr = card.getBoundingClientRect()
+        if (cr.width === 0) continue
+        for (const el of card.querySelectorAll('*')) {
+          const r = el.getBoundingClientRect()
+          if (r.width === 0 || r.height === 0) continue
+          if (r.right > cr.right + 1 || r.left < cr.left - 1) {
+            escapes.push(`${name(card)} <- ${name(el)} [${Math.round(r.left)}..${Math.round(r.right)}]`)
+            break
+          }
+        }
+        if (escapes.length >= 6) break
+      }
+      // The content column's own position, so an off-centre page shows up as a number.
+      const content = document.querySelector('.admin-page-content, .inner-page')
+      const box = content ? content.getBoundingClientRect() : null
+      return { vw, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, bad, escapes, contentLeft: box ? Math.round(box.left) : null, contentWidth: box ? Math.round(box.width) : null }
     })
     const file = `/downloads/audit-${t.name}-${w}x${h}.png`
     if (mode === 'shots' || (w === 1920 && h === 1080)) await page.screenshot({ path: file, fullPage: true })
-    out.push({ screen: t.name, width: w, overflowPx: m.scrollW - m.clientW, offenders: m.bad, errors, file })
+    out.push({ screen: t.name, width: w, overflowPx: m.scrollW - m.clientW, clipped: m.bad, escapes: m.escapes, contentLeft: m.contentLeft, contentWidth: m.contentWidth, errors, file })
     await page.close()
   }
 }

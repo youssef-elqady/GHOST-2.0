@@ -122,7 +122,10 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
       </div>}
     </form>
-    <div className="admin-table-tools no-print"><MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} /></div>
+    <div className="worker-list-head no-print">
+      <h3>أرصدة الشهر</h3>
+      <MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} />
+    </div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => {

@@ -1499,3 +1499,12 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 .app-form > label.app-check { display: flex !important; flex-direction: row; align-items: center; gap: 10px; width: auto; }
 .app-form > label.app-check > span { flex: 1 1 auto; }
 .app-form > label.app-check > input[type="checkbox"] { order: 0; }
+/* Cards end where their content ends (owner, 5 Dec 2026). The add-person card and the day card held one field each across
+   a 950px card, which is the "wide empty rectangle" he photographed. They size to their fields now. */
+.admin-page-content .worker-add { max-width: 560px; }
+.admin-page-content .worker-add .modal-note { margin: 4px 0 0; }
+.admin-page-content .attendance-card,
+.admin-page-content [data-testid="admin-attendance-day"] { max-width: 720px; }
+/* The month picker belongs to the list it filters: one compact row, not a control floating between two cards. */
+.worker-list-head { display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin: 6px 0 10px; }
+.worker-list-head h3 { margin: 0; font-size: 14px; }
