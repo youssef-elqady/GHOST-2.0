@@ -63,6 +63,16 @@ public sealed class ExpectedOpeningTests
     }
 
     [Fact]
+    public async Task A_surplus_of_100_carries_the_counted_1100_forward_not_the_expected_1000()
+    {
+        // The owner's worked example: expected 1,000, counted 1,100, surplus 100. The next shift opens with the counted
+        // 1,100. The expected 1,000 and the 100 surplus are not part of the opening figure and are never sent to staff.
+        var latest = new ClosedShiftCashSnapshot(Guid.NewGuid(), ActualCash: 1100m, DateTimeOffset.UtcNow, AlreadyCollected: 0m);
+
+        Assert.Equal(1100m, await Handler(latest).GetExpectedOpeningAsync());
+    }
+
+    [Fact]
     public async Task Opening_on_a_database_that_never_closed_a_shift_is_zero()
     {
         Assert.Equal(0m, await Handler(null).GetExpectedOpeningAsync());

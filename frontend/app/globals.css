@@ -1608,3 +1608,6 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .admin-filter-bar { gap: 34px; }
 .admin-filter-group { padding-inline-start: 26px; border-inline-start: 1px solid var(--admin-line, #dfe6e3); }
 @media (max-width: 1100px) { .admin-filter-group { padding-inline-start: 0; border-inline-start: 0; } }
+
+/* Staff close card: one field and the button. The two figure cells are gone with the blind-close rule. */
+.shift-close-card.app-form { grid-template-columns: minmax(0, 1fr); }

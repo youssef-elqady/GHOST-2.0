@@ -163,7 +163,7 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
   if (!response.ok) {
     // Only an explicit invalid_session from refresh ends a session.
     if (response.status === 401 && token && !NO_REFRESH_PATHS.includes(path)) throw new RefreshUnavailableError()
-    const payload = await response.json().catch(() => null) as { error?: string; title?: string; codes?: string[] } | null
+    const payload = await response.json().catch(() => null) as { error?: string; title?: string; codes?: string[]; code?: string } | null
     const error = payload?.error ?? payload?.title
     const messages: Record<string, string> = {
       invalid_credentials: 'اسم المستخدم أو كلمة المرور غير صحيحة.', account_locked: 'تم إيقاف الحساب مؤقتًا بعد محاولات فاشلة.',
@@ -173,8 +173,9 @@ export async function request<T>(path: string, init?: RequestInit, token?: strin
     const passwordCodes = payload?.codes?.map((code) => ({ PasswordTooShort: 'كلمة المرور أقصر من 8 أحرف.', PasswordRequiresDigit: 'أضف رقمًا واحدًا على الأقل.', PasswordRequiresLower: 'أضف حرفًا صغيرًا واحدًا على الأقل.', PasswordRequiresUpper: 'أضف حرفًا كبيرًا واحدًا على الأقل.', PasswordRequiresLetter: 'أضف حرفًا واحدًا على الأقل.', PasswordMismatch: 'كلمة المرور الحالية غير صحيحة.' }[code])).filter(Boolean)
     const known = (error && messages[error]) || passwordCodes?.join(' ') || translateServerMessage(error)
     const fallback = response.status === 404 ? 'غير موجود.' : response.status === 403 ? 'غير مسموح لك بهذا الإجراء.' : response.status >= 500 ? 'حدث خطأ في النظام. حاول مرة أخرى، وإن تكرر أبلغ المدير.' : 'تعذر إكمال الطلب.'
-    if (!known && error) throw new ServerMessageError(fallback, error, response.status)
-    throw Object.assign(new Error(known || fallback), { status: response.status })
+    if (!known && error) throw Object.assign(new ServerMessageError(fallback, error, response.status), { code: payload?.code })
+    // The code travels with the error: the staff close screen decides from it whether to ask for a reason, never by reading copy.
+    throw Object.assign(new Error(known || fallback), { status: response.status, code: payload?.code })
   }
   onHeaders?.(response.headers)
   if (response.status === 204) return undefined as T

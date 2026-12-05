@@ -14,10 +14,16 @@ const auth = {
   expiresAtUtc: new Date(Date.now() + 3600e3).toISOString(),
   user: { id: 'u1', username: 'admin', fullName: 'مدير النظام', roles: ['Admin', 'Staff'], welcomeName: null },
 }
+// The owner's worked example: a shift expected to hold 1,000 closed with 1,100 counted, so the next one opens on 1,100.
 const shift = {
   id: 'sh1', businessDayId: 'bd1', staffUserId: 'u1', staffName: 'مدير النظام', status: 'Open',
-  openedAt: now, closedAt: null, openingCash: 1500, expectedCash: 3260.5, actualCash: null, cashDifference: null, closingReason: null,
+  openedAt: now, closedAt: null, openingCash: 1100, expectedCash: 3260.5, actualCash: null, cashDifference: null, closingReason: null,
 }
+// What a staff token actually receives (ReadApisControllers.ForCaller): no expected, no counted, no difference. The opening
+// amount stays because it is the one figure the blind-close rule allows.
+const staffShift = { ...shift, expectedCash: 0, actualCash: null, cashDifference: null }
+// Copy that must never reach a staff screen: the expected figure, the difference, and the words that name them.
+const staffForbidden = ['المتوقع', 'الفرق', 'زيادة', 'عجز', '3,260', '3260', '2,160', '2160', '1,000', '1000']
 const workers = [
   { workerId: 'w-roi', name: 'روي', monthlySalary: 9000, hoursOpen: 11.34, shifts: 0.94, shiftsFromCashier: true, earned: 282, withdrawn: 0, balance: 282, isStaffAccount: true, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null, linkedUserId: 'u-roi' },
   { workerId: 'w-hassan', name: 'حسن', monthlySalary: null, hoursOpen: 0, shifts: 12, shiftsFromCashier: false, earned: 3000, withdrawn: 500, balance: 2500, isStaffAccount: false, dayRate: 250, daysPresent: 12, hasOpenShift: false, openShiftStartedAt: null },
@@ -50,8 +56,8 @@ function body(url, method, roles = ['Admin']) {
   if (p.endsWith('/alerts')) return []
   if (p.includes('/sessions/outage-review')) return []
   if (p.endsWith('/devices')) return []
-  if (p.endsWith('/shifts/current')) return shift
-  if (p.endsWith('/shifts/expected-opening')) return { amount: 1500 }
+  if (p.endsWith('/shifts/current')) return roles.includes('Staff') ? staffShift : shift
+  if (p.endsWith('/shifts/expected-opening')) return { amount: 1100 }
   if (p.endsWith('/business-days/current')) return { id: 'bd1', businessDate: day, openedAt: now }
   if (p.endsWith('/business-days/venue-today')) return { date: day }
   if (p.endsWith('/sessions')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
@@ -75,6 +81,8 @@ function body(url, method, roles = ['Admin']) {
 
 const allTargets = [
   { name: 'staff-shift', path: '/', nav: 'شيفتي' },
+  // The opening step: no shift is open, so the screen is the one line that carries the drawer's amount forward.
+  { name: 'staff-open', path: '/', nav: 'شيفتي', noShift: true },
   { name: 'staff-intake', path: '/', nav: 'توريد المخزون' },
   { name: 'admin-expenses', path: '/admin/expenses', group: 'المالية' },
   { name: 'admin-shifts', path: '/admin/shifts', group: 'المالية' },
@@ -100,7 +108,12 @@ for (const t of targets) {
     await page.addInitScript(() => { try { window.localStorage.setItem('ghost-theme', 'light'); window.localStorage.setItem('ghost-admin-theme', 'light') } catch {} })
     await page.route('**/health/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ready"}' }))
     const roles = t.name.startsWith('staff') ? ['Staff'] : ['Admin']
-    await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body(r.request().url(), r.request().method(), roles)) }))
+    await page.route('**/api/**', (r) => {
+      // No open shift: the real API answers 404 on /shifts/current and the screen falls back to the opening step.
+      if (t.noShift && new URL(r.request().url()).pathname.endsWith('/shifts/current'))
+        return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body(r.request().url(), r.request().method(), roles)) })
+    })
     await page.goto(base + t.path, { waitUntil: 'load', timeout: 120000 })
     // AUDIT_EXPAND opens the first expandable row so the body of a card can be captured too.
     if (process.env.AUDIT_EXPAND === '1') { await page.waitForSelector('button.worker-head', { timeout: 15000 }).catch(() => null); await page.evaluate(() => { const b = document.querySelector('button.worker-head'); if (b) b.click() }); await page.waitForTimeout(900) }
@@ -201,7 +214,14 @@ for (const t of targets) {
       await page.screenshot({ path: full, fullPage: true })
       await page.screenshot({ path: viewport })
     }
-    out.push({ screen: t.name, width: w, files: [full, viewport], overflowPx: m.scrollW - m.clientW, clipped: m.bad, escapes: m.escapes, contentLeft: m.contentLeft, contentWidth: m.contentWidth, errors, file })
+    // Blind close: a staff screen must not carry the expected figure, the difference, or the words that name them. Read the
+    // rendered text, not the markup, so a figure hidden with CSS still counts as a leak.
+    let blind = null
+    if (t.name.startsWith('staff')) {
+      const text = await page.evaluate(() => document.body.innerText.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))
+      blind = staffForbidden.filter((token) => text.includes(token))
+    }
+    out.push({ screen: t.name, width: w, files: [full, viewport], overflowPx: m.scrollW - m.clientW, clipped: m.bad, escapes: m.escapes, contentLeft: m.contentLeft, contentWidth: m.contentWidth, blindCloseLeaks: blind, errors, file })
     await page.close()
   }
 }

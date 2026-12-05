@@ -70,10 +70,15 @@ public sealed class ShiftsController : ControllerBase
         Ok(new { amount = await _treasury.GetExpectedOpeningAsync(ct) });
 
     /// <summary>Staff never see drawer money (opening balance, expected, counted, difference). Admin sees everything.</summary>
+    /// <summary>
+    /// Staff close blind: the expected cash, the counted cash and the difference never leave the server for a staff token.
+    /// The opening amount stays because it is the one figure the rule allows (the shift's own opening, carried from the
+    /// last close). Admin gets everything.
+    /// </summary>
     private ReadResult<ShiftDto> ForCaller(ReadResult<ShiftDto> r) =>
         _currentUser.IsAdmin || r.Outcome != ReadOutcome.Ok || r.Value is null
             ? r
-            : ReadResult<ShiftDto>.Ok(r.Value with { OpeningCash = 0m, ExpectedCash = 0m, ActualCash = null, CashDifference = null });
+            : ReadResult<ShiftDto>.Ok(r.Value with { ExpectedCash = 0m, ActualCash = null, CashDifference = null });
 
     /// <summary>The caller's own open shift, or 404 when none.</summary>
     [HttpGet("current")]
