@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, request as pwRequest, type Page } from '@playwright/test'
 
 // Deterministic seeds, one per captured route. Each one leaves the database in exactly the state the page is meant to
 // be judged in, and touches nothing the page does not show. Fixed names, fixed amounts, fixed order - a BEFORE and an
@@ -79,8 +79,11 @@ export const SETUPS: Record<string, Setup> = {
 const API = 'http://localhost:5153'
 const H = { 'X-GHOST-Request': '1' }
 
-async function adminHeaders(page: Page) {
-  const r = await page.request.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: PW }, headers: H })
+// A standalone request context: the page's own context would keep the refresh cookie and the login page would then
+// redirect away from the form.
+async function adminHeaders(_page: Page) {
+  const api = await pwRequest.newContext()
+  const r = await api.post(`${API}/api/auth/login`, { data: { username: 'e2e_admin', password: PW }, headers: H })
   const token = (await r.json()).accessToken as string
   return { Authorization: `Bearer ${token}`, ...H }
 }
@@ -89,13 +92,14 @@ async function adminHeaders(page: Page) {
 // rates, then the admin signed in so the workers page is judged with real rows.
 SETUPS['/admin/workers'] = async (page) => {
   const admin = await adminHeaders(page)
-  await page.request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: admin })
-  const day = (await (await page.request.get(`${API}/api/business-days/current`, { headers: admin })).json()).businessDate as string
+  const api = await pwRequest.newContext()
+  await api.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: admin })
+  const day = (await (await api.get(`${API}/api/business-days/current`, { headers: admin })).json()).businessDate as string
   for (const [name, rate] of [['محمود صبري', 70], ['أحمد علي', 60], ['كريم حسن', 80]] as const) {
-    const made = await page.request.post(`${API}/api/workers`, { headers: admin, data: { name } })
+    const made = await api.post(`${API}/api/workers`, { headers: admin, data: { name } })
     expect(made.status(), `create worker ${name}`).toBeLessThan(300)
     const id = (await made.json()).id as string
-    const put = await page.request.put(`${API}/api/workers/${id}/day-rate`, { headers: admin, data: { dailyRate: rate, effectiveFrom: day } })
+    const put = await api.put(`${API}/api/workers/${id}/day-rate`, { headers: admin, data: { dailyRate: rate, effectiveFrom: day } })
     expect(put.status(), `rate for ${name}`).toBeLessThan(300)
   }
   await loginAdmin(page)

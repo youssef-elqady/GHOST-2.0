@@ -35,10 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { route: '/', slug: staff }
-          - { route: '/admin/workers', slug: workers }
-          - { route: '/admin/expenses', slug: expenses }
+        route: ['/', '/admin/workers', '/admin/expenses']
+        vp: ['1920x1080', '1366x768']
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -110,6 +108,7 @@ jobs:
         env:
           CAPTURE_ROUTE: ${{ matrix.route }}
           CAPTURE_LABEL: sample
+          CAPTURE_VIEWPORT: ${{ matrix.vp }}
           E2E_PASSWORD: ${{ env.E2E_PASSWORD }}
         run: |
           set -euo pipefail
@@ -121,7 +120,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-capture-sample-${{ matrix.slug }}-${{ github.sha }}
+          name: ui-capture-sample-${{ strategy.job-index }}-${{ github.sha }}
           path: |
             e2e/ui-capture
             api.log
