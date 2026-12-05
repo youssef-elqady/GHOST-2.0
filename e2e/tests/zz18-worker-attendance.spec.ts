@@ -82,7 +82,8 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     await expect(workerCard, 'the worker is on the admin page').toBeVisible({ timeout: 20_000 })
     await workerCard.locator('.worker-head').click()
     await expect(workerCard.getByTestId('worker-day-rate')).toContainText('70')
-    await expect(workerCard.getByTestId('worker-days-present')).toHaveText('0')
+    // The card's days figure carries its own testid since the 5 Dec 2026 rework (أيام العمل, with hours beside it).
+    await expect(workerCard.getByTestId('worker-days')).toHaveText('0')
     await adminCtx.page.screenshot({ path: 'test-results/attendance-4-admin.png', fullPage: true })
   } finally { await adminCtx.ctx.close() }
 })
