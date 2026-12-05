@@ -63,3 +63,19 @@ test('arrow keys stay inside the list', () => {
   assert.equal(nextIntakeOption(0, 0, 'ArrowDown'), -1)
   assert.equal(nextIntakeOption(-1, 0, 'ArrowUp'), -1)
 })
+
+test('a group title is never left as the last visible line', async () => {
+  const { strandedHeaderFix } = await import('../lib/intake-picker.ts')
+  // header 0-20, rows 20-60, 60-100, header 100-120, row 120-160
+  const slots = [
+    { top: 0, bottom: 20, header: true }, { top: 20, bottom: 60, header: false }, { top: 60, bottom: 100, header: false },
+    { top: 100, bottom: 120, header: true }, { top: 120, bottom: 160, header: false },
+  ]
+  assert.equal(strandedHeaderFix(slots, 0, 123, 200), 100) // header visible, its row only 3px in
+  assert.equal(strandedHeaderFix(slots, 0, 110, 200), 100) // header half visible, no row
+  assert.equal(strandedHeaderFix(slots, 0, 100, 60), null) // header not visible yet
+  assert.equal(strandedHeaderFix(slots, 0, 140, 20), null) // a row is visible under it
+  assert.equal(strandedHeaderFix(slots, 0, 129, 200), 100) // 9px of a 40px row is a sliver, not a row
+  assert.equal(strandedHeaderFix(slots, 40, 100, 60), null)
+  assert.equal(strandedHeaderFix(slots, 0, 110, 10), 10) // never scrolls past the end of the box
+})

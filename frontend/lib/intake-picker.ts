@@ -52,3 +52,24 @@ export function nextIntakeOption(current: number, count: number, key: 'ArrowDown
   if (key === 'ArrowDown') return Math.min(current + 1, count - 1)
   return Math.max(current - 1, 0)
 }
+
+export type IntakeSlot = { top: number; bottom: number; header: boolean }
+
+/**
+ * A group title must never be the last thing visible in the scroll box with no row under it (it reads as a cut-off
+ * label). Slots are the box's children in order, tops/bottoms relative to the scrolled content. Returns the scrollTop that
+ * brings such a header to the top of the box, or the end of the box's range, or null when nothing is stranded.
+ */
+export function strandedHeaderFix(slots: IntakeSlot[], scrollTop: number, height: number, maxScroll: number): number | null {
+  const viewBottom = scrollTop + height
+  for (let i = 0; i < slots.length; i++) {
+    const s = slots[i]
+    if (!s.header || s.top >= viewBottom || s.bottom <= scrollTop) continue
+    const next = slots[i + 1]
+    // a sliver of the row does not count: at least half of it (up to 20px) must be inside the box
+    const rowShown = next && !next.header && next.top + Math.min((next.bottom - next.top) / 2, 20) <= viewBottom
+    if (rowShown) continue
+    return Math.min(s.top, maxScroll)
+  }
+  return null
+}

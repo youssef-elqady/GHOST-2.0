@@ -11,7 +11,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatDayTime, VENUE_TZ } from '@/lib/dates'
-import { intakeFlat, intakeGroups, intakeMatches, nextIntakeOption } from '@/lib/intake-picker'
+import { intakeFlat, intakeGroups, intakeMatches, nextIntakeOption, strandedHeaderFix, type IntakeSlot } from '@/lib/intake-picker'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -30,6 +30,22 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [activeOption, setActiveOption] = useState(-1)
   const [submitError, setSubmitError] = useState('')
   const submitRef = useRef<HTMLButtonElement | null>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const slotsOf = (list: HTMLDivElement): IntakeSlot[] => {
+    const base = list.getBoundingClientRect().top - list.scrollTop
+    return [...list.querySelectorAll<HTMLElement>('[data-testid^="intake-group-"], [role="option"]')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top - base, bottom: r.bottom - base, header: el.dataset.testid?.startsWith('intake-group-') ?? false }
+    })
+  }
+  // A group title must never be the last visible line of the scroll box (it reads as a cut-off label): trim the box
+  // to end before such a title when opened, and snap a scroll that strands one.
+  const fixStranded = (list: HTMLDivElement) => {
+    const slots = slotsOf(list)
+    const max = list.scrollHeight - list.clientHeight
+    const fix = strandedHeaderFix(slots, list.scrollTop, list.clientHeight, max)
+    if (fix !== null) list.scrollTo({ top: fix })
+  }
   const [quantity, setQuantity] = useState('')
   const [unitCost, setUnitCost] = useState('')
   // Three ways to write down a delivery: by the pack (كرتونة of 12), by a net weighed quantity at the total paid,
@@ -160,6 +176,15 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const matches = intakeMatches(products, productQuery)
   const groups = intakeGroups(matches)
   const flatOptions = intakeFlat(groups)
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || !productOpen) return
+    list.style.maxHeight = ''
+    list.scrollTop = 0
+    const slots = slotsOf(list)
+    const fix = strandedHeaderFix(slots, 0, list.clientHeight, Infinity)
+    if (fix !== null && fix > 0) list.style.maxHeight = `${Math.ceil(fix - 4)}px`
+  }, [productOpen, productQuery, products])
   const pickedProduct = products.find((p) => p.id === productId)
   // What this delivery will actually add to stock and what one unit of it costs, whatever way it was written down.
   const entry = (() => {
@@ -213,7 +238,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
             }} />
           {productId && <p className="subheading" data-testid="intake-picked">{products.find((p) => p.id === productId)?.name} · {pickedProduct?.isIngredient ? 'خامة' : 'منتج جاهز'} · الحالي {qty(products.find((p) => p.id === productId)?.stockQuantity ?? 0)}</p>}
           {productOpen && (
-            <div className="intake-options" id="intake-product-options" role="listbox" aria-label="نتائج البحث">
+            <div className="intake-options" id="intake-product-options" role="listbox" aria-label="نتائج البحث" ref={listRef}
+              onScroll={(e) => { const l = e.currentTarget; window.clearTimeout(Number(l.dataset.snap)); l.dataset.snap = String(window.setTimeout(() => fixStranded(l), 90)) }}>
               {matches.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد خامة أو منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'لا توجد خامات أو منتجات مسجلة بعد.'}</p>}
               {groups.map((g) => (
                 <div key={g.label} role="group" aria-label={g.label}>
