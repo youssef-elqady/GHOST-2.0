@@ -60,7 +60,7 @@ export function AdminWithdrawalLabels({ token, digits, from, to }: Props) {
     <Status loading={totals.loading} error={totals.error} errorDetails={totals.errorDetails} />
     {(totals.data ?? []).length === 0
       ? <p className="subheading">مفيش سحوبات مسجلة في الفترة دي.</p>
-      : <table className="admin-table" data-testid="withdrawal-totals">
+      : <table className="admin-data-table" data-testid="withdrawal-totals">
           <thead><tr><th scope="col">البند</th><th scope="col">عدد المرات</th><th scope="col">الإجمالي</th></tr></thead>
           <tbody>
             {(totals.data ?? []).map((t) => <tr key={t.category}><td>{t.category === 'Advance' ? 'سلف' : t.category === 'Other' ? 'سحب آخر' : t.category}</td><td className="admin-mono">{t.count}</td><td className="admin-mono">{m(t.total)}</td></tr>)}

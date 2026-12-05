@@ -103,7 +103,7 @@ export function AdminOutageReview({ token, timezone }: { token: string; timezone
         <div key={item.sessionId} className="admin-table-card ui-card" style={{ marginTop: 10 }}>
           <h3>{item.deviceName ?? 'جهاز'}</h3>
           <p style={{ margin: '0 0 10px', opacity: 0.8 }}>بدأت {when(item.startedAt)} · آخر لحظة مسجّلة {when(item.outageStartedAt)} · عودة النظام {when(item.outageEndedAt)}</p>
-          <div className="admin-form-grid">
+          <div className="form-grid">
             <label>وقت النهاية الفعلي
               <input type="datetime-local" value={ends[item.sessionId] ?? ''} onChange={(e) => setEnds((p) => ({ ...p, [item.sessionId]: e.target.value }))} />
             </label>

@@ -28,7 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return <ToastContext.Provider value={value}>
     {children}
     <div className="toast-region" role="status" aria-live="polite" aria-atomic="false" data-testid="toast-region">
-      {toasts.map((t) => <div key={t.id} className="toast toast--success" data-testid="toast">
+      {toasts.map((t) => <div key={t.id} className="toast" data-testid="toast">
         <span>{t.text}</span>
         <button type="button" aria-label="إغلاق الإشعار" onClick={() => dismiss(t.id)}>×</button>
       </div>)}

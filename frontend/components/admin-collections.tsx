@@ -51,7 +51,7 @@ function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number)
   return <section className="ui-card ui-card--padded" data-testid="collections-collect">
     <h2>تحصيل من الخزنة</h2>
     <p className="subheading">اللي في الخزنة الآن {m(pool.poolTotal)}. التحصيل بيطلع المبلغ من الدرج، والشيفت الجاي بيفتح بالباقي.</p>
-    <div className="ov-collect" style={{ display: 'grid', gap: 8, marginTop: 8, maxWidth: 420 }}>
+    <div className="ov-collect ov-collect--narrow">
       <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="collections-collect-amount" /></label>
       <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(pool.poolTotal))} data-testid="collections-collect-all">كل المبلغ ({m(pool.poolTotal)})</button>
       <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="collections-collect-reason" /></label>

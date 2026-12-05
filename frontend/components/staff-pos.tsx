@@ -386,7 +386,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       const unpriced = p.status === 'PendingPricing'
       const reason = unpriced ? 'بانتظار التسعير' : !shiftId ? 'افتح شيفتك أولًا' : out ? (inCart(p.id) > 0 ? (runningId ? 'كل المتاح أضيف للجلسة' : 'كل المتاح في السلة') : 'نفد المخزون') : ''
       return <div key={p.id} className="pos-card-wrap">
-        <button className={`pos-card ${out ? 'is-out' : ''} ${unpriced ? 'is-unpriced' : ''}`} data-testid={unpriced ? 'pos-card-unpriced' : undefined} disabled={busy || !shiftId || out || unpriced || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
+        <button className={`pos-card ${unpriced ? 'is-unpriced' : ''}`} data-testid={unpriced ? 'pos-card-unpriced' : undefined} disabled={busy || !shiftId || out || unpriced || itemBusy} title={reason || undefined} onClick={() => pickProduct(p.id)}>
           <span className="pos-icon" aria-hidden="true"><IconByKey iconKey={iconOf(p)} size={20} /></span>
           <span className="pos-name">{p.name}</span>
           <span className="pos-foot">{unpriced ? <strong className="pos-unpriced">بانتظار التسعير</strong> : <strong>{money(p.salePrice)}</strong>}{p.trackStock && !unpriced && <small className={`pos-stock ${p.stockQuantity <= 0 ? 'is-zero' : ''}`}>{p.stockQuantity <= 0 ? 'نفد المخزون' : `متاح ${p.stockQuantity}`}</small>}</span>

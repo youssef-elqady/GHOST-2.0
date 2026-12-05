@@ -36,7 +36,7 @@ export function SessionEndWarning({ token, sessionId, deviceName, remainingSecon
   }
 
   return (
-    <div className="notice-bar session-end-warning" role="status" data-testid={`session-warning-${sessionId}`}>
+    <div className="notice-bar" role="status" data-testid={`session-warning-${sessionId}`}>
       <div>
         <strong>جهاز {deviceName}: باقي {formatWarningClock(remainingSeconds)} على نهاية الوقت</strong>
         <p>لو محدش اختار حاجة، الجلسة هتقفل لوحدها على الميعاد بالظبط. اللاعب هيكمل؟</p>

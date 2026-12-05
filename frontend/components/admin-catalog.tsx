@@ -50,7 +50,7 @@ function useErr(): Err {
 }
 
 function IconPicker({ value, onChange }: { value: string; onChange: (k: string) => void }) {
-  return <div className="catalog-icons" role="radiogroup" aria-label="الأيقونة" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+  return <div className="catalog-icons" role="radiogroup" aria-label="الأيقونة">
     {Object.keys(ICONS).map((k) => <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={k} className={`pos-tile ${value === k ? 'is-active' : ''}`} style={{ minHeight: 40, width: 44, padding: 6 }} onClick={() => onChange(k)}><IconByKey iconKey={k} size={20} /></button>)}
   </div>
 }

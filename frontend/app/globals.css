@@ -1660,3 +1660,67 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .admin-page-content .worker-figures dt { font-size: 12.5px; }
 .admin-page-content .worker-figures dd { font-size: 14px; }
 .admin-page-content .worker-pay-note { font-size: 12px; }
+
+/* ------------------------------------------------------------------------------------------------
+   Classes the markup has always used and globals.css never defined (owner's CSS spec, STEP 1a).
+   Every rule below uses the variables that already exist; no new colour, no !important. Sizes are
+   12px and up, which is where STEP 1b puts the rest of the sheet.
+   ------------------------------------------------------------------------------------------------ */
+
+/* Sign-in: the way back from the password step to the username step. */
+.admin-back-login { display: block; width: 100%; margin-top: 10px; padding: 6px 0; border: 0; background: none; color: var(--admin-muted, var(--muted)); font: inherit; font-size: 12px; text-align: center; cursor: pointer; }
+.admin-back-login:hover { color: var(--admin-text, var(--foreground)); }
+
+/* The screen a person sees while the shell decides who they are: one centred line, nothing else. */
+.admin-boot { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+
+/* Paging under a long table: السابق and التالي at the ends, where you are in the middle. */
+.admin-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.admin-pager button { padding: 6px 12px; border: 1px solid var(--admin-line, var(--line)); border-radius: 8px; background: var(--admin-surface, var(--card)); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.admin-pager button:disabled { opacity: .45; cursor: default; }
+.admin-pager span { font-size: 12px; color: var(--admin-muted, var(--muted)); }
+
+/* A list of session rows: the rows carry their own card, the list only sets the rhythm. */
+.calm-session-list { display: grid; gap: 8px; }
+
+/* The free-cancellation window: a box with its own frame, because it disappears when the window closes. */
+.cancel-session-box { display: grid; gap: 10px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--admin-line, var(--line)); border-radius: 10px; background: var(--admin-surface, transparent); }
+.cancel-session-box > p { margin: 0; font-size: 12px; line-height: 1.6; }
+
+/* The icon picker on the category form. It used to carry these three declarations inline. */
+.catalog-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* A fixed slot for the invoice's flag badge, so the money column does not jump between rows. */
+.invoice-flag-slot { display: inline-flex; align-items: center; min-width: 76px; }
+
+/* The people search under the debt form: results are buttons, the list is the frame. */
+.md-people { display: grid; gap: 4px; max-height: 220px; margin: 6px 0 0; padding: 0; list-style: none; overflow: auto; }
+.md-people button { width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
+.md-people button:hover { border-color: var(--admin-line, var(--line)); }
+.md-people small { margin-inline-start: 6px; color: var(--admin-muted, var(--muted)); }
+
+/* The name on a POS tile: one line, clipped, so tiles stay the same height whatever the product is called. */
+.pos-tile-name { max-width: 100%; overflow: hidden; font-size: 12px; font-weight: 600; line-height: 1.35; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The extras offered with a cup: a titled group of invoice rows. */
+.product-card-extras { display: grid; gap: 8px; margin-top: 12px; }
+.product-card-extras > h3 { margin: 0; font-size: 13px; }
+
+/* What is on the running session's bill. */
+.session-items-list { display: grid; gap: 8px; margin-top: 10px; }
+
+/* A day group on the activity timeline. */
+.tl-group { display: grid; gap: 8px; margin-top: 14px; }
+.tl-group > .tl-day { margin: 0; font-size: 12px; font-weight: 600; color: var(--admin-muted, var(--muted)); }
+
+/* The overview's own layer: the stats grid and the two small panels under it. They sit on .ui-card, so this
+   only decides how they stack and how much air they get. */
+.ov { display: grid; gap: 12px; }
+.ov-stat { display: grid; gap: 2px; align-content: start; }
+.ov-collect { display: grid; gap: 8px; margin-top: 8px; }
+.ov-collect--narrow { max-width: 420px; }
+.ov-chart-box { min-height: 190px; }
+
+/* A compact timer, for the row where a full-size countdown would push the row apart. */
+.live-timer.is-compact b { font-size: 14px; }
+.live-timer.is-compact small { font-size: 12px; }

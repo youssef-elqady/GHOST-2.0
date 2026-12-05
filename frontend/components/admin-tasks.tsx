@@ -60,7 +60,7 @@ export function AdminTasks({ token, timezone }: Props) {
 
       <div className="admin-table-card ui-card">
         <h3>مهمة جديدة</h3>
-        <div className="admin-form-grid">
+        <div className="form-grid">
           <label>الموظف
             <select value={form.staffUserId} onChange={(e) => setForm({ ...form, staffUserId: e.target.value })} data-testid="task-staff">
               <option value="">اختر الموظف</option>

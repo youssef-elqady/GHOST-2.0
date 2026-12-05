@@ -336,7 +336,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           {movements.map((m) => (
             <div key={m.id} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0' }}>
               <span>{when(m.createdAt)}</span><span>الكمية الأصلية {qty(m.qtyDelta)}</span>
-              {(m.correctedQuantity ?? 0) > 0 && <span className="admin-status-badge" data-testid="intake-corrected">تم التصحيح · خُصم {qty(m.correctedQuantity ?? 0)} · المتبقي {qty(m.qtyDelta - (m.correctedQuantity ?? 0))}</span>}
+              {(m.correctedQuantity ?? 0) > 0 && <span className="ui-badge ui-badge--warning" data-testid="intake-corrected">تم التصحيح · خُصم {qty(m.correctedQuantity ?? 0)} · المتبقي {qty(m.qtyDelta - (m.correctedQuantity ?? 0))}</span>}
               <input inputMode="decimal" disabled={m.qtyDelta <= (m.correctedQuantity ?? 0)} placeholder={`كمية الخصم (حتى ${qty(m.qtyDelta - (m.correctedQuantity ?? 0))})`} value={corrQty[m.id] ?? ''} onChange={(e) => setCorrQty((p) => ({ ...p, [m.id]: e.target.value }))} aria-label="كمية التصحيح" />
               <input placeholder="السبب (إجباري)" value={corrReason[m.id] ?? ''} onChange={(e) => setCorrReason((p) => ({ ...p, [m.id]: e.target.value }))} maxLength={300} aria-label="سبب التصحيح" />
               <button type="button" disabled={busy || m.qtyDelta <= (m.correctedQuantity ?? 0)} onClick={() => void correct(m)}>تصحيح</button>
@@ -354,7 +354,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           if (shown.length === 0) return <p className="subheading">{tab === 'ingredients' ? 'لا توجد توريدات خامات.' : 'لا توجد توريدات منتجات.'}</p>
           return shown.slice(0, 20).map((r) => (
           <div key={r.id} style={{ padding: '6px 0' }} data-testid={`receipt-${kindOf(r)}`}>
-            <span className="admin-status-badge">{({ ingredients: 'خامات', ready: 'منتجات', mixed: 'مختلط' } as Record<string, string>)[kindOf(r)]}</span> <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+            <span className="ui-badge ui-badge--neutral">{({ ingredients: 'خامات', ready: 'منتجات', mixed: 'مختلط' } as Record<string, string>)[kindOf(r)]}</span> <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
           ))
         })()}
