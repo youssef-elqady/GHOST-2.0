@@ -1570,3 +1570,7 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 /* Close card: the three numbers belong together, so the input keeps the width and the two figures sit close beside it. */
 .shift-close-card.app-form { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr); }
 @media (max-width: 1100px) { .shift-close-card.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* المتبقي: the month's salary total sits with the heading it belongs to, and each person's figure carries its formula. */
+.worker-list-total { display: inline-flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--admin-muted, var(--muted)); }
+.worker-list-total b { font-size: 14px; font-weight: 700; color: var(--admin-text, var(--foreground)); }

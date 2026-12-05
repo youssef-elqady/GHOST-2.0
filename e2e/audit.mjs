@@ -19,10 +19,18 @@ const shift = {
   openedAt: now, closedAt: null, openingCash: 1500, expectedCash: 3260.5, actualCash: null, cashDifference: null, closingReason: null,
 }
 const workers = [
-  { workerId: 'w-roi', name: 'روي', monthlySalary: 9000, hoursOpen: 11.34, shifts: 0.94, shiftsFromCashier: true, earned: 282, withdrawn: 0, balance: 282, isStaffAccount: true, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null },
+  { workerId: 'w-roi', name: 'روي', monthlySalary: 9000, hoursOpen: 11.34, shifts: 0.94, shiftsFromCashier: true, earned: 282, withdrawn: 0, balance: 282, isStaffAccount: true, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null, linkedUserId: 'u-roi' },
   { workerId: 'w-hassan', name: 'حسن', monthlySalary: null, hoursOpen: 0, shifts: 12, shiftsFromCashier: false, earned: 3000, withdrawn: 500, balance: 2500, isStaffAccount: false, dayRate: 250, daysPresent: 12, hasOpenShift: false, openShiftStartedAt: null },
-  { workerId: 'w-mohamed', name: 'محمد', monthlySalary: 7000, hoursOpen: 0, shifts: 0, shiftsFromCashier: false, earned: 0, withdrawn: 0, balance: 0, isStaffAccount: false, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null },
+  { workerId: 'w-mohamed', name: 'محمد', monthlySalary: 7000, hoursOpen: 0, shifts: 0, shiftsFromCashier: false, earned: 0, withdrawn: 0, balance: 0, isStaffAccount: false, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null, linkedUserId: 'u-mohamed' },
 ]
+const salaries = {
+  from: '2026-12-01', to: '2027-01-01',
+  items: [
+    { staffUserId: 'u-roi', name: 'روي', monthlyAmount: 9000, paid: 0, advances: 1200, remaining: 7800 },
+    { staffUserId: 'u-mohamed', name: 'محمد', monthlyAmount: 7000, paid: 3000, advances: 0, remaining: 4000 },
+  ],
+  totalMonthly: 16000, totalPaid: 3000, totalRemaining: 11800,
+}
 const expenses = {
   items: [
     { id: 'e1', paidAt: `${day}T12:00:00+02:00`, category: 'إيجار', amount: 10000, source: 'Outside', staffUserId: null, staffName: null, note: 'إيجار الشهر', isReversal: false },
@@ -52,6 +60,7 @@ function body(url, method, roles = ['Admin']) {
   if (p.endsWith('/workers/balances')) return workers
   if (/\/workers\/[^/]+\/withdrawals$/.test(p)) return []
   if (p.endsWith('/worker-attendance/day')) return { day, shiftOpen: true, available: true, unanswered: 0, rows: [] }
+  if (p.endsWith('/salaries')) return salaries
   if (p.endsWith('/expenses')) return method === 'POST' ? {} : expenses
   if (p.endsWith('/expenses/categories')) return ['مرتبات', 'إيجار', 'كهرباء ومياه', 'صيانة وتصليح', 'مستلزمات', 'سلف', 'أخرى']
   if (p.endsWith('/staff-consumptions')) return { items: [], total: 0, totalCost: 0 }
@@ -89,6 +98,8 @@ for (const t of targets) {
     const roles = t.name.startsWith('staff') ? ['Staff'] : ['Admin']
     await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body(r.request().url(), r.request().method(), roles)) }))
     await page.goto(base + t.path, { waitUntil: 'load', timeout: 120000 })
+    // AUDIT_EXPAND opens the first expandable row so the body of a card can be captured too.
+    if (process.env.AUDIT_EXPAND === '1') { await page.waitForSelector('button.worker-head', { timeout: 15000 }).catch(() => null); await page.evaluate(() => { const b = document.querySelector('button.worker-head'); if (b) b.click() }); await page.waitForTimeout(900) }
     await page.waitForSelector('.app-shell, .admin-page-content', { timeout: 60000 }).catch(() => {})
     await page.waitForTimeout(1500)
     if (t.nav) {

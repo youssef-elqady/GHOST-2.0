@@ -21,7 +21,7 @@ public sealed record MyWorkerWithdrawalDto(Guid Id, string WorkerName, decimal A
 /// open keeps earning with no cap, so the admin must be able to see that the figure is still growing and since when.
 /// They never take part in Earned, Balance or any other number here.
 /// </summary>
-public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0, decimal SalaryEarned = 0, decimal DayEarned = 0, decimal? SalaryMonthly = null, bool HasOpenShift = false, DateTimeOffset? OpenShiftStartedAt = null);
+public sealed record WorkerBalanceDto(Guid WorkerId, string Name, decimal? MonthlySalary, decimal HoursOpen, decimal Shifts, bool ShiftsFromCashier, decimal Earned, decimal Withdrawn, decimal Balance, bool IsStaffAccount = false, decimal? DayRate = null, decimal DaysPresent = 0, decimal SalaryEarned = 0, decimal DayEarned = 0, decimal? SalaryMonthly = null, bool HasOpenShift = false, DateTimeOffset? OpenShiftStartedAt = null, Guid? LinkedUserId = null);
 public sealed record WorkerWithdrawalRowDto(Guid Id, decimal Amount, string? Note, string? Reason, DateTimeOffset CreatedAt, string? CashierName, bool IsReversal, bool IsReversed);
 public sealed record RecordWorkerWithdrawalCommand(Guid WorkerId, decimal Amount, Guid StaffUserId, string? Note, string? IdempotencyKey);
 
@@ -327,7 +327,7 @@ public sealed class WorkersHandler
                 var dayAccount = w.LinkedUserId is { } linkedDayAccount ? openSince.GetValueOrDefault(linkedDayAccount) : null;
                 rows.Add(new WorkerBalanceDto(w.Id, w.Name, salaryMonthly, 0m, hisDays.Length, false, earnedByDay, takenByDay, earnedByDay - takenByDay,
                     w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly,
-                    dayAccount is not null, dayAccount));
+                    dayAccount is not null, dayAccount, w.LinkedUserId));
                 continue;
             }
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
@@ -339,7 +339,7 @@ public sealed class WorkersHandler
             var taken = withdrawn.GetValueOrDefault(w.Id);
             var cashierOpenSince = w.LinkedUserId is { } linkedAccount ? openSince.GetValueOrDefault(linkedAccount) : null;
             rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
-                HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince));
+                HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince, LinkedUserId: w.LinkedUserId));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);
     }

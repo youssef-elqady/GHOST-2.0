@@ -17,6 +17,7 @@ import { setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
+import { getSalaries } from '@/lib/api-expenses'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -45,6 +46,11 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const toast = useToast()
   const confirm = useConfirm()
   const list = useLoad(() => getWorkerBalances(token, month), [month, tick, token])
+  // المتبقي comes from the same source the old متبقي المرتبات block used: /api/salaries, remaining = the month's
+  // salary minus what was paid in category مرتبات minus advances (category سلف + drawer purchases + drawer advances).
+  // Nothing is recomputed here; the number is the server's.
+  const salaries = useLoad(() => getSalaries(token, month), [month, tick, token])
+  const salaryOf = (linkedUserId?: string | null) => (linkedUserId ? salaries.data?.items?.find((s) => s.staffUserId === linkedUserId) ?? null : null)
   const m = (v: number) => formatCurrency(v, digits)
   useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(Array.isArray(r?.items) ? r.items : []) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
   const nameTaken = (list.data ?? []).some((w) => foldName(w.name) === foldName(newName))
@@ -126,6 +132,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     </div>
     <div className="worker-list-head no-print">
       <h3>أرصدة الشهر</h3>
+      {salaries.data?.items && salaries.data.items.length > 0 && <span className="worker-list-total" data-testid="salary-remaining-total">متبقي المرتبات <b className="admin-mono">{m(salaries.data.totalRemaining)}</b></span>}
       <MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} />
     </div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
@@ -152,6 +159,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         {daily && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
         <div><dt>المستحق</dt><dd><span className="admin-mono">{m(w.earned)}</span><small className="worker-formula" data-testid="worker-formula">{formula}</small></dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
+        {salaryOf(w.linkedUserId) && (() => { const sal = salaryOf(w.linkedUserId)!; return <div data-testid="worker-salary-remaining"><dt>المتبقي من المرتب</dt><dd><span className="admin-mono">{m(sal.remaining)}</span><small className="worker-formula">المرتب {m(sal.monthlyAmount)} − المدفوع {m(sal.paid)} − السلف {m(sal.advances)} = {m(sal.remaining)}</small></dd></div> })()}
       </dl>
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
