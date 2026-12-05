@@ -56,6 +56,8 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
 
   const amount = parseMoney(cash)
   const validAmount = cash.trim() !== '' && Number.isFinite(amount) && amount >= 0
+  // The number the server will record: counted cash minus expected. Computed here only for display, never sent.
+  const difference = validAmount && shift ? amount - shift.expectedCash : null
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -106,7 +108,9 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <div className="panel-heading app-form-wide"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'الشيفت بيفتح برصيد الدرج المسجل، مفيش أرقام تتكتب هنا.'}</p></div></div>
       {!shift && <p className="subheading" data-testid="opening-drawer">{drawerHolds === null ? 'جاري تحميل رصيد الدرج…' : `الدرج فيه ${money(drawerHolds)} ج.م من آخر إغلاق، والشيفت هيفتح بيهم.`}</p>}
       {shift && <label>النقدية المعدودة (ج.م)<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>}
-      {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
+      {shift && <div className="close-figure"><span>المتوقع في الدرج</span><strong>{money(shift.expectedCash)}</strong></div>}
+      {shift && <div className="close-figure"><span>الفرق (المعدود − المتوقع)</span><strong data-testid="close-difference" className={difference === null ? 'is-idle' : difference < 0 ? 'is-short' : difference > 0 ? 'is-over' : 'is-even'}>{difference === null ? '—' : difference === 0 ? 'مطابق' : difference < 0 ? `عجز ${money(-difference)}` : `زيادة ${money(difference)}`}</strong></div>}
+      {cash.trim() !== '' && !validAmount && <p className="app-form-wide" role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
       {shift && <div className="shift-deficit" data-testid="deficit-row">
         <input type="checkbox" id="deficit-on-me" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" />
         <label htmlFor="deficit-on-me">العجز عليّ: سجّله دين باسمي يتسدد بعدين بدل ما يتحمله المكان.</label>

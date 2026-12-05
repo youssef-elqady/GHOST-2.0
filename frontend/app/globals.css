@@ -1516,3 +1516,11 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 .shift-deficit input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; min-height: 18px; margin: 2px 0 0; accent-color: var(--accent, #15803d); }
 .shift-deficit label { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; text-align: start; color: var(--admin-text, var(--foreground)); }
 .app-form > label > .app-form-hint { font-size: 11.5px; line-height: 1.5; color: var(--admin-muted, var(--muted)); }
+
+/* Close card: the three numbers the cashier decides on sit side by side, on the same baseline as the input.
+   Figure cells are not inputs, so they only borrow the input's height to line up. */
+.close-figure { display: grid; gap: 6px; min-width: 0; font-size: 12px; color: var(--admin-muted, var(--muted)); }
+.close-figure > strong { display: flex; align-items: center; height: 38px; min-height: 38px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--admin-text, var(--foreground)); }
+.close-figure > strong.is-short { color: var(--danger, #c0392b); }
+.close-figure > strong.is-over { color: var(--accent, #15803d); }
+.close-figure > strong.is-idle { color: var(--admin-muted, var(--muted)); font-weight: 500; }
