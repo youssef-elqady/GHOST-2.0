@@ -23,7 +23,7 @@ test('new product from stock intake, pending admin pricing', async ({ browser, r
   await f.getByRole('button', { name: 'إضافة المنتج' }).click()
   await expect(sp.getByText(/تمت إضافة المنتج/)).toBeVisible()
   // The product box is a searchable list now: typing filters by name, Arabic-safe.
-  await sp.getByLabel('المنتج', { exact: true }).fill('شيبسي')
+  await sp.getByLabel('الخامة أو المنتج', { exact: true }).fill('شيبسي')
   await expect(sp.getByTestId('intake-option').first()).toContainText('شيبسي جديد')
   await sp.getByTestId('intake-option').first().click()
   await sp.getByLabel('الكمية').fill('6'); await sp.getByLabel('تكلفة الوحدة').fill('5'); await sp.getByLabel('رقم الفاتورة').fill('N-1')

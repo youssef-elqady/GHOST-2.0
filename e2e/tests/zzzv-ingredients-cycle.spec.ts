@@ -48,9 +48,12 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
   try {
     await staff.page.getByRole('button', { name: /توريد المخزون/ }).first().click()
     await settle(staff.page)
-    await staff.page.getByLabel('المنتج', { exact: true }).fill(ingredientName.slice(0, 8))
+    await staff.page.getByLabel('الخامة أو المنتج', { exact: true }).fill(ingredientName.slice(0, 8))
     await settle(staff.page)
     await expect(staff.page.getByTestId('intake-group-خامات'), 'the picker shows the خامات tab').toBeVisible()
+    await expect(staff.page.getByTestId('intake-group-منتجات جاهزة'), 'and the منتجات جاهزة tab next to it').toBeVisible()
+    await expect(staff.page.getByTestId('intake-group-خامات'), 'خامات is the open tab').toHaveAttribute('aria-selected', 'true')
+    await expect(staff.page.getByTestId('intake-option').first(), 'the new ingredient is listed under خامات').toContainText(ingredientName.slice(0, 8))
     await staff.page.screenshot({ path: 'test-results/cycle-0-intake-groups.png', fullPage: true })
   } finally {
     await staff.ctx.close()
