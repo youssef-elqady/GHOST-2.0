@@ -50,7 +50,7 @@ test('the ingredients cycle: delivery, stock, recipe, sale deduction, reports', 
     await settle(staff.page)
     await staff.page.getByLabel('المنتج', { exact: true }).fill(ingredientName.slice(0, 8))
     await settle(staff.page)
-    await expect(staff.page.getByTestId('intake-group-خامات'), 'the picker groups raw materials first').toBeVisible()
+    await expect(staff.page.getByTestId('intake-group-خامات'), 'the picker shows the خامات tab').toBeVisible()
     await staff.page.screenshot({ path: 'test-results/cycle-0-intake-groups.png', fullPage: true })
   } finally {
     await staff.ctx.close()

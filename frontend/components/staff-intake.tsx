@@ -11,7 +11,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatDayTime, VENUE_TZ } from '@/lib/dates'
-import { intakeFlat, intakeGroups, intakeMatches, nextIntakeOption, strandedHeaderFix, type IntakeSlot } from '@/lib/intake-picker'
+import { INTAKE_TABS, intakeEffectiveTab, intakeMatches, intakeTabCounts, intakeTabRows, nextIntakeOption, otherIntakeTab, type IntakeTab } from '@/lib/intake-picker'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -28,24 +28,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [productQuery, setProductQuery] = useState('')
   const [productOpen, setProductOpen] = useState(false)
   const [activeOption, setActiveOption] = useState(-1)
+  const [chosenTab, setChosenTab] = useState<IntakeTab>('ingredients')
   const [submitError, setSubmitError] = useState('')
   const submitRef = useRef<HTMLButtonElement | null>(null)
-  const listRef = useRef<HTMLDivElement | null>(null)
-  const slotsOf = (list: HTMLDivElement): IntakeSlot[] => {
-    const base = list.getBoundingClientRect().top - list.scrollTop
-    return [...list.querySelectorAll<HTMLElement>('[data-testid^="intake-group-"], [role="option"]')].map((el) => {
-      const r = el.getBoundingClientRect()
-      return { top: r.top - base, bottom: r.bottom - base, header: el.dataset.testid?.startsWith('intake-group-') ?? false }
-    })
-  }
-  // A group title must never be the last visible line of the scroll box (it reads as a cut-off label): trim the box
-  // to end before such a title when opened, and snap a scroll that strands one.
-  const fixStranded = (list: HTMLDivElement) => {
-    const slots = slotsOf(list)
-    const max = list.scrollHeight - list.clientHeight
-    const fix = strandedHeaderFix(slots, list.scrollTop, list.clientHeight, max)
-    if (fix !== null) list.scrollTo({ top: fix })
-  }
   const [quantity, setQuantity] = useState('')
   const [unitCost, setUnitCost] = useState('')
   // Three ways to write down a delivery: by the pack (كرتونة of 12), by a net weighed quantity at the total paid,
@@ -174,17 +159,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   // The list opens whole on focus (owner's screenshot, 5 Dec 2026): an empty box that showed nothing read as "there is
   // no list, and خامات and منتجات are the same thing". Typing narrows it. Matching lives in lib/intake-picker.ts, tested.
   const matches = intakeMatches(products, productQuery)
-  const groups = intakeGroups(matches)
-  const flatOptions = intakeFlat(groups)
-  useEffect(() => {
-    const list = listRef.current
-    if (!list || !productOpen) return
-    list.style.maxHeight = ''
-    list.scrollTop = 0
-    const slots = slotsOf(list)
-    const fix = strandedHeaderFix(slots, 0, list.clientHeight, Infinity)
-    if (fix !== null && fix > 0) list.style.maxHeight = `${Math.ceil(fix - 4)}px`
-  }, [productOpen, productQuery, products])
+  const tabCounts = intakeTabCounts(matches)
+  const tab = intakeEffectiveTab(chosenTab, tabCounts)
+  const flatOptions = intakeTabRows(matches, tab)
   const pickedProduct = products.find((p) => p.id === productId)
   // What this delivery will actually add to stock and what one unit of it costs, whatever way it was written down.
   const entry = (() => {
@@ -234,24 +211,31 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
                 const p = flatOptions[activeOption]
                 setProductId(p.id); setProductQuery(p.name); setProductOpen(false); setActiveOption(-1)
                 setMode(p.packSize && p.packSize > 0 ? 'pack' : 'unit')
-              } else if (e.key === 'Escape') { setProductOpen(false) }
+              } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && productOpen) { e.preventDefault(); setChosenTab(otherIntakeTab(tab)); setActiveOption(-1) }
+              else if (e.key === 'Escape') { setProductOpen(false) }
             }} />
           {productId && <p className="subheading" data-testid="intake-picked">{products.find((p) => p.id === productId)?.name} · {pickedProduct?.isIngredient ? 'خامة' : 'منتج جاهز'} · الحالي {qty(products.find((p) => p.id === productId)?.stockQuantity ?? 0)}</p>}
           {productOpen && (
-            <div className="intake-options" id="intake-product-options" role="listbox" aria-label="نتائج البحث" ref={listRef}
-              onScroll={(e) => { const l = e.currentTarget; window.clearTimeout(Number(l.dataset.snap)); l.dataset.snap = String(window.setTimeout(() => fixStranded(l), 90)) }}>
-              {matches.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد خامة أو منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'لا توجد خامات أو منتجات مسجلة بعد.'}</p>}
-              {groups.map((g) => (
-                <div key={g.label} role="group" aria-label={g.label}>
-                  <p className="subheading" data-testid={`intake-group-${g.label}`}>{g.label}</p>
-                  {g.rows.map((p) => (
-                    <button key={p.id} type="button" role="option" aria-selected={p.id === productId} className={flatOptions[activeOption]?.id === p.id ? 'is-active' : undefined} data-testid="intake-option"
-                      onClick={() => { setProductId(p.id); setProductQuery(p.name); setProductOpen(false); setMode(p.packSize && p.packSize > 0 ? 'pack' : 'unit') }}>
-                      <span>{p.name}</span><small>الحالي {qty(p.stockQuantity)}{!p.isIngredient && p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}{p.packSize ? ` · ${p.packName ?? 'عبوة'} ${qty(p.packSize)} ${p.unit}` : ''}</small>
-                    </button>
-                  ))}
-                </div>
-              ))}
+            <div className="intake-dropdown">
+              <div className="intake-tabs" role="tablist" aria-label="نوع الصنف">
+                {INTAKE_TABS.map((t) => (
+                  <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-testid={`intake-group-${t.label}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { setChosenTab(t.id); setActiveOption(-1) }}>
+                    <span>{t.label}</span><b>{tabCounts[t.id]}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="intake-options" id="intake-product-options" role="listbox" aria-label={INTAKE_TABS.find((t) => t.id === tab)?.label}>
+                {flatOptions.length === 0 && <p className="subheading">{productQuery.trim() ? 'لا يوجد خامة أو منتج بهذا الاسم. تأكد من الاسم أو أضِفه كمنتج جديد.' : 'لا توجد خامات أو منتجات مسجلة بعد.'}</p>}
+                {flatOptions.map((p) => (
+                  <button key={p.id} type="button" role="option" aria-selected={p.id === productId} className={flatOptions[activeOption]?.id === p.id ? 'is-active' : undefined} data-testid="intake-option"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { setProductId(p.id); setProductQuery(p.name); setProductOpen(false); setMode(p.packSize && p.packSize > 0 ? 'pack' : 'unit') }}>
+                    <span>{p.name}</span><small>الحالي {qty(p.stockQuantity)}{!p.isIngredient && p.status === 'PendingPricing' ? ' · بانتظار تسعير المدير' : ''}{p.packSize ? ` · ${p.packName ?? 'عبوة'} ${qty(p.packSize)} ${p.unit}` : ''}</small>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>

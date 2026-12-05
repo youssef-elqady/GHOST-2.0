@@ -926,6 +926,13 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .intake-options [role='option']:hover,.intake-options [role='option'][aria-selected='true'],.intake-options [role='option'].is-active{background:var(--gold-soft);color:inherit}
 .intake-options [role='option'].is-active{outline:2px solid var(--brand-green);outline-offset:-2px}
 .intake-options small{color:var(--muted);font-size:11px}
+.intake-dropdown{display:grid;gap:6px}
+.intake-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.intake-tabs [role='tab']{display:flex;justify-content:center;align-items:center;gap:8px;height:auto;min-height:38px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.intake-tabs [role='tab'] b{min-width:22px;padding:1px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-size:12px;font-weight:700;text-align:center}
+.intake-tabs [role='tab'][aria-selected='true']{background:#1f7a5a;border-color:#1f7a5a;color:#fff}
+.intake-tabs [role='tab'][aria-selected='true'] b{background:rgba(255,255,255,.22);color:#fff}
+.intake-tabs [role='tab']:focus-visible{outline:2px solid var(--brand-green);outline-offset:2px}
 
 /* The drink card behind the counter: most of the screen, no sideways scrolling, steps numbered */
 .product-card-sheet{width:min(1080px,96vw);max-height:92vh;overflow-y:auto;overflow-x:hidden}
