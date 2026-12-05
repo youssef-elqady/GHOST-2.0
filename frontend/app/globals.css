@@ -1642,7 +1642,10 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .admin-page-content .workers-top > * { height: 100%; margin: 0; }
 .admin-page-content .workers-top .worker-add,
 .admin-page-content .workers-top .attendance-card { max-width: none; padding: 16px 18px; }
-@media (max-width: 1180px) { .admin-page-content .workers-top { grid-template-columns: minmax(0, 1fr); } }
+/* The pair only sits side by side when the window is wide enough for the withdrawals table inside it. At 1366 the
+   table overflowed its column and the page scrolled sideways (e2e zzzq), so the split point is 1440, the same
+   breakpoint the rest of the system uses. */
+@media (max-width: 1439px) { .admin-page-content .workers-top { grid-template-columns: minmax(0, 1fr); } }
 
 /* He said the page reads bigger than the window. The admin base drops one step and the padding scale tightens with it, so
    the same content occupies less of a 1536x864 viewport (1920x1080 at 125% Windows scaling). */
