@@ -169,16 +169,18 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures" data-testid="worker-figures">
-        <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}</dd></div>
+        <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}{w.shiftsFromCashier && w.hoursOpen > 0 ? <small className="worker-hours">{w.hoursOpen} ساعة عمل</small> : null}</dd></div>
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
         <div><dt>المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-full-salary">{fullSalary === null ? 'باليومية' : m(fullSalary)}</dd></div>
-        <div><dt>الفرق</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : `${gap > 0 ? '+' : ''}${m(gap)}`}</dd></div>
+        {/* No sign characters: in RTL a minus reads as a typo, so the label carries the direction and the amount stays positive. */}
+        <div><dt>الفرق عن المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : m(Math.abs(gap))}</dd></div>
       </dl>
-      <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b>{salaryOf(w.linkedUserId) ? <> · متبقي المرتب <b className="admin-mono">{m(salaryOf(w.linkedUserId)!.remaining)}</b></> : null}</p>
+      <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b></p>
       {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && <div className="worker-pay-full">
         <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>
-        <p className="modal-note" data-testid="pay-full-consequence">لو صرفت المرتب كامل ({m(fullSalary)}) والفرق ({m(Math.abs(gap))}) هيتسجل عليه ويتخصم من مرتب الشهر الجاي.</p>
+        {/* The other "remaining" lives here, where the money is handed over, so the card never shows two of them. */}
+        <p className="worker-pay-note" data-testid="pay-full-consequence">لو صرفت المرتب كامل ({m(fullSalary)}) والفرق ({m(Math.abs(gap))}) هيتسجل عليه ويتخصم من مرتب الشهر الجاي.{salaryOf(w.linkedUserId) ? ` المتبقي من المرتب بعد السلف ${m(salaryOf(w.linkedUserId)!.remaining)}.` : ''}</p>
       </div>}
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
