@@ -1,4 +1,4 @@
-import { zonedMidnight } from './admin-format.ts'
+import { todayYmd, zonedMidnight } from './admin-format.ts'
 
 /**
  * The venue's day on the one Cairo clock. The date itself comes from the server (GET /api/business-days/venue-today);
@@ -61,6 +61,20 @@ export function dayEndInstant(ymd: string, timezone: string = VENUE_TIMEZONE): s
 /** The instant recorded for a single date: noon of that day on the venue clock, so it sits inside the day in every zone. */
 export function dayNoonInstant(ymd: string, timezone: string = VENUE_TIMEZONE): string {
   return zonedInstant(ymd, 12, timezone).toISOString()
+}
+
+/**
+ * The instant to store for a single recorded date when the form's date is the venue's today.
+ *
+ * Noon of the current venue day is still in the future for the first twelve hours of that day: at 01:05 on the venue
+ * clock an expense stamped at noon is dated eleven hours ahead, and any report whose window ends now misses money that
+ * already left the drawer (suite 47580580011, 6 Dec 2026: zz-profit read 60 ج.م where the API said 97.5 ج.م, because
+ * the reversal of a 37.5 expense was in the window and its original, stamped at noon of the day just started, was not).
+ * A date already past keeps noon, so the record sits safely inside its own day whatever zone the PC is set to.
+ */
+export function recordedDayInstant(ymd: string, timezone: string = VENUE_TIMEZONE, now: Date = new Date()): string {
+  const day = ymd.slice(0, 10)
+  return day === todayYmd(timezone, now) ? now.toISOString() : dayNoonInstant(day, timezone)
 }
 
 /** True when the instant falls inside the venue day that starts at the venue's midnight of that date. */

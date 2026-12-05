@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { dayEndInstant, dayNoonInstant, dayStartInstant } from '@/lib/venue-day'
+import { dayEndInstant, dayStartInstant, recordedDayInstant } from '@/lib/venue-day'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
@@ -109,7 +109,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
     const done = await run(() => recordExpense(token, {
       category: form.category.trim(),
       amount,
-      paidAt: dayNoonInstant(form.paidAt),
+      paidAt: recordedDayInstant(form.paidAt, timezone),
       source: form.source,
       staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,
