@@ -509,7 +509,7 @@ button {cursor:pointer}
 .admin-data-integrity strong { color: var(--foreground); font-size: 12px; }
 .admin-data-integrity p { margin: 6px 0 0; color: var(--muted); font-size:12px; line-height: 1.8; }
 
-@media (max-width:1440px) {.admin-kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width:1024px) {.admin-kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .admin-analytics-grid { grid-template-columns: 1fr; }
 }
 @media (max-width:1024px) {.admin-overview { padding-left: 24px; padding-right: 24px; }
@@ -720,7 +720,7 @@ button {cursor:pointer}
 .admin-login-error { padding:9px 10px;border:1px solid #f0cdcd;border-radius:7px;background:#fff5f5;color:#9d4141;font-size:12px;line-height:1.7; }
 .admin-login-card .admin-source { margin-top:15px; }
 .admin-v2 button:focus-visible, .admin-v2 a:focus-visible, .admin-login-page button:focus-visible, .admin-login-page a:focus-visible { outline:2px solid #348765;outline-offset:2px; }
-@media(max-width:1440px) {.admin-stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:1024px) {.admin-stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .admin-overview-grid { grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr); }
 .admin-device-row { grid-template-columns:minmax(120px,1fr) minmax(105px,.8fr) minmax(105px,.8fr); }
 .admin-device-row button { grid-column:2/4;justify-self:start; } }
@@ -1313,7 +1313,6 @@ html.dark input::selection, html.dark textarea::selection { background: #2f7a60;
 /* The cart column is wide enough to hold the payment panel without squeezing it (my call, approved 3 Dec 23:25):
    400px from 1280 up, 360px on the smaller laptop, and the product grid takes the rest. */
 .pos-layout {grid-template-columns:minmax(0,1fr) 400px;gap:20px}
-@media(min-width:1024px) and (max-width:1440px){.pos-layout {grid-template-columns:minmax(0,1fr) 360px}}
 @media(max-width:1024px){.pos-layout {grid-template-columns:1fr}}
 .pos-products {min-width:0}
 .pos-search {padding:12px 16px;font-size:15px;border-radius:12px;margin-bottom:14px}
@@ -1963,21 +1962,11 @@ html.dark .admin-login-credit, html.dark .admin-login-credit * {color:#efe4c8}
 /* Disabled controls stay readable: no fading into the background, a flat muted look instead */
 html.dark :is(button,.pos-tile,.pos-card,.session-item-btn):disabled {opacity:.78}
 html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.admin-login-submit,:where(.content-area) form button):disabled {opacity:1;background:#3a2f18!important;border-color:#5a4623;color:#d6c9aa!important}
-/* The cart column is 360px between 981 and 1279 and its own content was setting a wider floor, so the column clipped
+/* The cart column is 400px from 1024 up and its own content was setting a wider floor, so the column clipped
    itself at 1093 and 1024 (his laptop at 125% is 1093 wide). Nothing in the cart may set a floor wider than the column:
    the line grid's name cell gives way, the fields shrink, and the two-up rows keep two-up but narrower. Above 1279 the
-   column is 400px and none of this applies, so 1366 and 1600 render exactly as before. */
-@media(min-width:1024px) and (max-width:1440px) {
-  .pos-side,.pos-side>*,.pos-cart,.pos-cart>*,.pos-cart-lines,.pos-pay,.pos-pay>*{min-width:0}
-  .pos-line{min-width:0;grid-template-columns:minmax(0,1fr) auto auto auto}
-  .pos-line-name{min-width:0;overflow-wrap:anywhere}
-  .pos-change{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .pos-change>*{min-width:0}
-  .pos-change label,.pos-change input,.pos-change select,.pos-change p{min-width:0;max-width:100%}
-  .pos-session select,.pos-pay .primary-button{min-width:0;max-width:100%}
-  .pos-total{gap:8px}
-  .pos-total strong,.pos-total span{min-width:0}
-}
+   rule below 1024. */
+
 /* إضافة شخص (owner, 5 Dec 2026): the employee list is the primary path and the name fills itself, so it sits alone at the
    top. Typing a name by hand is only for someone with no employee account, and it stays behind a quiet link until asked
    for, so the exception never reads as the default. */
@@ -1991,7 +1980,7 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
    above their field, every field is the same height, fields fall into columns that line up across the row, and the
    action ends the row. Screens opt in with .app-form instead of each panel inventing its own spacing. */
 .app-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; align-items: end; margin-top: 14px; }
-@media (max-width:1440px) {.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width:1024px) {.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width:1024px) {.app-form { grid-template-columns: minmax(0, 1fr); } }
 .app-form > label { display: grid; gap: 6px; font-size: 12px; color: var(--admin-muted, var(--muted)); min-width: 0; }
 .app-form > label > input, .app-form > label > select, .app-form > label > textarea { height: 38px; min-height: 38px; width: 100%; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--admin-line, var(--line)); border-radius: 8px; background: var(--admin-surface, var(--card)); color: var(--admin-text, var(--foreground)); font: inherit; font-size: 14px; }
@@ -2052,7 +2041,7 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 .workers-top { display: grid; grid-template-columns: minmax(320px, max-content) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
 .workers-top > * { margin: 0; }
 .admin-page-content .workers-top .worker-add { max-width: none; }
-@media (max-width:1440px) {.workers-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width:1024px) {.workers-top { grid-template-columns: minmax(0, 1fr); } }
 /* One column for the balance across every person, so the amounts line up instead of each sitting wherever the name ends. */
 button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 170px 200px; align-items: center; gap: 12px; }
 .worker-head-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2072,7 +2061,7 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .admin-filter-bar .bd-icon { width: 34px; height: 34px; }
 .admin-filter-bar .bd-text p { font-size: 12px; }
 .admin-filter-group { display: flex; align-items: flex-end; gap: 12px; flex: 0 0 auto; margin-inline-start: auto; }
-@media (max-width:1440px) {.admin-filter-bar { flex-wrap: wrap; }
+@media (max-width:1024px) {.admin-filter-bar { flex-wrap: wrap; }
 .admin-filter-group { margin-inline-start: 0; flex-wrap: wrap; } }
 /* Expenses form: the note takes the two columns the employee field left, and the button sits in the last one. */
 .app-form > .app-form-span2 { grid-column: span 2; }
@@ -2082,7 +2071,7 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .workers-top .worker-add-primary { gap: 8px; justify-items: start; }
 /* Close card: the three numbers belong together, so the input keeps the width and the two figures sit close beside it. */
 .shift-close-card.app-form { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.75fr) minmax(0, 0.75fr); }
-@media (max-width:1440px) {.shift-close-card.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width:1024px) {.shift-close-card.app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* المتبقي: the month's salary total sits with the heading it belongs to, and each person's figure carries its formula. */
 .worker-list-total { display: inline-flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--admin-muted, var(--muted)); }
 .worker-list-total b { font-size: 14px; font-weight: 700; color: var(--admin-text, var(--foreground)); }
@@ -2116,7 +2105,7 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 /* Shifts: the open-day text and the filters are two groups in one strip, so they need air between them. */
 .admin-filter-bar { gap: 34px; }
 .admin-filter-group { padding-inline-start: 26px; border-inline-start: 1px solid var(--admin-line, #dfe6e3); }
-@media (max-width:1440px) {.admin-filter-group { padding-inline-start: 0; border-inline-start: 0; } }
+@media (max-width:1024px) {.admin-filter-group { padding-inline-start: 0; border-inline-start: 0; } }
 /* Staff close card: one field and the button. The two figure cells are gone with the blind-close rule. */
 .shift-close-card.app-form { grid-template-columns: minmax(0, 1fr); }
 /* توريد: two separate intakes on one page. The strip sits above the form and reads as the page's own switch. */
