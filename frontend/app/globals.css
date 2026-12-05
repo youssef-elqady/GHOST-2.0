@@ -1029,14 +1029,17 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 
 /* His rule of 23:46: no side panels and no drawers that slide in sideways. Anything that used to open as a side panel or
    a small dialog is a full page now: the whole screen, a header with the way back, and ordinary page scrolling. Tabs
-   separate the sections inside it. Sideways scrolling is never allowed, and a panel never scrolls inside itself. */
-.drawer-backdrop{background:var(--background);padding:0;display:block}
-.drawer{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;animation:none}
+   separate the sections inside it. Sideways scrolling is never allowed, and a panel never scrolls inside itself.
+   The page has to be the thing that scrolls: the backdrop is fixed at the window height, so a drawer taller than the
+   window had its bottom cut off with no way to reach it (Youssef, 5 Dec 2026: the price form on a product was below the
+   edge, السبب and all). The backdrop scrolls and the drawer grows past the window instead. */
+.drawer-backdrop{background:var(--background);padding:0;display:block;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+.drawer{width:100%;height:auto;min-height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;animation:none}
 .drawer-header{position:sticky;top:0;z-index:2;background:var(--card);padding:16px 28px;border-bottom:1px solid var(--line)}
 .drawer-header h2{font-size:22px}
 .drawer-body{padding:20px 28px 40px;overflow-y:visible;gap:16px;max-width:1200px;width:100%}
-.modal-backdrop{background:var(--background);padding:0;display:block}
-.session-modal{width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;padding:20px 28px 40px;overflow-y:visible}
+.modal-backdrop{background:var(--background);padding:0;display:block;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+.session-modal{width:100%;max-width:none;height:auto;min-height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;padding:20px 28px 40px;overflow-y:visible}
 .session-modal>.modal-header{padding-bottom:12px;border-bottom:1px solid var(--line)}
 @media(min-width:981px){
   .drawer-body>.calm-detail-list{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1119,7 +1122,10 @@ a.ui-button { text-decoration: none; }
 .admin-tab-close{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-inline-end:4px;border:0;border-radius:6px;background:transparent;color:var(--admin-muted,#6d7a75);cursor:pointer}
 .admin-tab-close:hover{background:color-mix(in srgb,var(--admin-line,#dfe6e3) 60%,transparent);color:var(--admin-text,inherit)}
 .admin-tabbar-new{position:relative;padding-bottom:8px}
-.admin-tab-menu{position:absolute;inset-inline-start:0;top:100%;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:2px;padding:8px;border:1px solid var(--admin-line,#dfe6e3);border-radius:10px;background:var(--admin-surface,var(--card,#fff));box-shadow:0 12px 30px rgba(0,0,0,.14);max-height:60vh;overflow:auto}
+/* The + menu hangs off a button that sits at the end of the tab bar, so it has to open towards the page, not off the
+   window: anchored on the inline start it began 271px past the left edge at 1600x813 and dragged a horizontal scrollbar
+   under the whole admin (Youssef, 5 Dec 2026). */
+.admin-tab-menu{position:absolute;inset-inline-end:0;max-width:calc(100vw - 24px);top:100%;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:2px;padding:8px;border:1px solid var(--admin-line,#dfe6e3);border-radius:10px;background:var(--admin-surface,var(--card,#fff));box-shadow:0 12px 30px rgba(0,0,0,.14);max-height:60vh;overflow:auto}
 .admin-tab-menu a{padding:7px 9px;border-radius:7px;font-size:12.5px;color:var(--admin-text,inherit);text-decoration:none}
 .admin-tab-menu a:hover{background:color-mix(in srgb,var(--admin-green-soft,#e9f4ef) 70%,transparent)}
 .record-table .rec-time{white-space:nowrap;color:var(--muted,#6d7a75)}
