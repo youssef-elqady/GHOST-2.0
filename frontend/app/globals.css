@@ -1411,3 +1411,42 @@ html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#efe4c8}
 /* Disabled controls stay readable: no fading into the background, a flat muted look instead */
 html.dark :is(button,.pos-tile,.pos-card,.session-item-btn):disabled{opacity:.78}
 html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.admin-login-submit,:where(.content-area) form button):disabled{opacity:1;background:#3a2f18!important;border-color:#5a4623;color:#d6c9aa!important}
+
+/* ===========================================================================
+   Viewport fit (5 Dec 2026). A screen must fit the window it opens in: no
+   sideways scrolling of the page, no form or button below an edge that cannot
+   be reached, no menu drawn outside the window. Measured at 1024, 1093, 1152,
+   1280, 1366, 1440 and 1920 CSS px, the real viewports of 1280x720 /
+   1366x768 / 1440x900 / 1920x1080 screens at 100%, 125% and 150% scaling.
+   Guarded by e2e/tests/zzzx-viewport-fit.spec.ts.
+   =========================================================================== */
+
+/* 1. The page never scrolls sideways. `clip` rather than `hidden` keeps
+   position:sticky working and does not turn the body into a scroll container;
+   the guard test still measures every element against the viewport. */
+/* (overflow-x:clip on html/body was removed: Chromium makes it a containing
+   block for position:fixed, which unhooked the sidebar and the detail overlay.) */
+
+/* 2. A full-page detail view and the full-page dialog are the screen, and the
+   screen scrolls: the overlay is the scroll container, the card grows with its
+   content. Before this the card was a fixed 100dvh box with an overflow-y
+   visible body, so anything below the fold (the السبب field of the price form
+   and its save button) could not be reached at 1366x768. */
+.drawer-backdrop, .modal-backdrop { overflow-y: auto; overscroll-behavior: contain; }
+.drawer, .session-modal { height: auto; min-height: 100dvh; max-height: none; }
+.drawer-body { overflow-y: visible; }
+.drawer-header { position: sticky; top: 0; }
+
+/* 3. The tab menu opens inside the window. Anchored to the strip's start edge,
+   which in RTL is the far left, it was drawn 271px outside the viewport and
+   pushed the whole page sideways. */
+.admin-tab-menu { inset-inline-start: auto; inset-inline-end: 0; max-width: calc(100vw - 24px); max-height: min(70dvh, 520px); overflow-y: auto; }
+
+/* 4. A wide table scrolls inside its own card, never the page, and the card may
+   shrink with the window instead of forcing a minimum width. */
+.admin-table-scroll, .record-table-wrap { overflow-x: auto; overflow-y: visible; min-width: 0; max-width: 100%; }
+.admin-table-card, .admin-panel-card, .admin-financial-card, .admin-insights-card, .admin-shift-card { min-width: 0; }
+
+/* 5. No flex or grid child keeps a content-based minimum that makes its column
+   wider than the window. */
+.admin-v2, .admin-main-column, .admin-page-content { min-width: 0; max-width: 100%; }

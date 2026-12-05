@@ -603,12 +603,16 @@ function createRoleWindow(role) {
   const fallback = { width: 1440, height: 900 }
   const kiosk = Boolean(meta.kiosk)
   const screenBounds = screen.getPrimaryDisplay().bounds
+  const workArea = screen.getPrimaryDisplay().workArea
   const win = new BrowserWindow({
     ...(kiosk
       ? { x: screenBounds.x, y: screenBounds.y, width: screenBounds.width, height: screenBounds.height }
       : cascadeFromOtherRole(boundsOnScreen(role, fallback))),
-    minWidth: kiosk ? undefined : 1024,
-    minHeight: kiosk ? undefined : 680,
+    // The smallest window that still shows a whole admin screen at 100% scaling. It is
+    // also capped by the work area: a minimum larger than the screen (1366x768 at 150%
+    // scaling leaves 911x512) would open a window that cannot fit and clip the app.
+    minWidth: kiosk ? undefined : Math.min(900, workArea.width),
+    minHeight: kiosk ? undefined : Math.min(560, workArea.height),
     frame: !kiosk,
     kiosk,
     fullscreen: kiosk,
