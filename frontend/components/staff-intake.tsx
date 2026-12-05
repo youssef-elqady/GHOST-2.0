@@ -228,7 +228,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <button type="submit" disabled={busy}>إضافة المنتج</button>
         </form>
         <p>سعر البيع وحد التنبيه يحددهما المدير بعد الإضافة.</p>
-      </details>
+      </details>}
       {tab === 'ingredients' && <p className="subheading intake-wide" data-testid="raw-new-hint">الخامة الجديدة يضيفها المدير من شاشة المكونات، وبعدها تظهر هنا بالتوريد.</p>}
       <form onSubmit={submit} className="intake-form">
         <h3 className="intake-title">{tab === 'ingredients' ? 'تسجيل توريد خامات' : 'تسجيل توريد منتجات'}</h3>

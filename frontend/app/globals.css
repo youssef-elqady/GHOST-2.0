@@ -1617,3 +1617,14 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .intake-page-tabs button { appearance: none; border: 0; background: transparent; padding: 10px 16px; font: inherit; font-weight: 600; color: var(--muted, #6b7280); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .intake-page-tabs button[aria-selected='true'] { color: var(--fg, #111827); border-bottom-color: var(--accent, #16a34a); }
 .intake-net-toggle { font-size: 12px; font-weight: 500; text-align: start; padding: 0; }
+
+/* العاملون والمسحوبات: figures only, one row, no equations. Labels are quiet, values are the only weight on the row,
+   and every number lines up down the same edge. */
+/* One figure per line, top to bottom: he reads it as a sentence about the month, not as a dashboard. */
+.calm-detail-list.worker-figures { display: block; grid-template-columns: none; margin: 0; padding: 0; }
+.worker-figures > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--line, rgba(0, 0, 0, .06)); }
+.worker-figures > div:last-child { border-bottom: 0; }
+.worker-figures dt { margin: 0; font-size: 13px; font-weight: 400; color: var(--muted, #6b7280); }
+.worker-figures dd { margin: 0; font-size: 15px; font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+.worker-pay-full { display: flex; align-items: center; gap: 12px; padding: 10px 14px 0; flex-wrap: wrap; }
+.worker-pay-full .modal-note { margin: 0; font-size: 12px; }

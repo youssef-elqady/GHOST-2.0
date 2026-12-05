@@ -12,6 +12,8 @@ import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
+import { recordExpense } from '@/lib/api-expenses'
+import type { WorkerBalance } from '@/lib/api-v2'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
@@ -99,6 +101,22 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     void run(id + 'r', `يومية ${name} بقت ${m(v)} من النهاردة`, async () => { await setWorkerDayRate(token, id, { dailyRate: v, effectiveFrom: todayYmd(timezone) }); setDayRate((d) => { const n = { ...d }; delete n[id]; return n }) })
   }
 
+  // Paying the full month even though fewer days were worked: the difference stays against him and comes off next month,
+  // which is the recorded rule. The dialog states that before anything is recorded.
+  async function payFullSalary(w: WorkerBalance) {
+    const full = w.monthlySalary ?? 0
+    if (full <= 0) return
+    const gap = Math.round((w.earned - full) * 100) / 100
+    if (!(await confirm({
+      title: 'صرف المرتب الكامل',
+      confirmLabel: 'صرف',
+      message: `تسجيل صرف ${m(full)} لـ ${w.name} من الخزينة. الفرق ${m(Math.abs(gap))} هيتسجل عليه ويتخصم من مرتب الشهر الجاي.`,
+    }))) return
+    await run(w.workerId + 'p', `تم صرف ${m(full)} لـ ${w.name}`, async () => {
+      await recordExpense(token, { category: 'مرتبات', amount: full, paidAt: new Date().toISOString(), source: 'Treasury', staffUserId: w.linkedUserId, note: `مرتب ${month}` })
+    })
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -107,7 +125,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   }
 
   return <div className="admin-page-content">
-    <PageHeader title="العاملون والمسحوبات" description="المستحق = المرتب الشهري ÷ 30 × عدد الشيفتات (الشيفت = 12 ساعة فتح كاشير)، أو اليومية × أيام الحضور. الرصيد = المستحق − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
+    <PageHeader title="العاملون والمسحوبات" description="مرتب كل شخص في الشهر المختار، وما سحبه، والباقي له أو عليه." />
     <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
     <div className="workers-top">
     <WorkerAttendanceCard token={token} digits={digits} />
@@ -141,27 +159,27 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       // One person is paid one way: monthly (salary ÷ 30 × shifts) or daily (day rate × days present). The mode says which,
       // and the other way reads as not applicable instead of looking like data nobody entered.
       const daily = !w.shiftsFromCashier && w.dayRate != null
-      const mode = daily ? 'يومية (اليومية × أيام الحضور)' : 'شهري (المرتب الشهري ÷ 30 × الشيفتات)'
-      const formula = daily
-        ? `${m(w.dayRate ?? 0)} × ${w.daysPresent ?? 0} = ${m(w.earned)}`
-        : w.monthlySalary == null
-          ? 'المرتب الشهري مش متحدد، فالمستحق صفر لحد ما تحدده'
-          : `${m(w.monthlySalary)} ÷ 30 × ${w.shifts} = ${m(w.earned)}`
+      // Figures only, in the order he reads them: days worked, the day rate, what those days are worth, the full salary,
+      // then the difference between the two. No equation and no caption explaining the arithmetic.
+      const daysWorked = daily ? (w.daysPresent ?? 0) : w.shifts
+      const dayRateFigure = daily ? (w.dayRate ?? 0) : (w.monthlySalary == null ? 0 : Math.round((w.monthlySalary / 30) * 100) / 100)
+      const fullSalary = daily ? null : w.monthlySalary
+      const gap = fullSalary == null ? null : Math.round((w.earned - fullSalary) * 100) / 100
       return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
       <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
-      <dl className="calm-detail-list worker-figures">
-        <div><dt>طريقة الحساب</dt><dd data-testid="worker-pay-mode">{mode}</dd></div>
-        {!daily && <div><dt>المرتب الشهري</dt><dd className="admin-mono">{w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>}
-        {!daily && w.shiftsFromCashier && <div><dt>ساعات فتح الكاشير</dt><dd className="admin-mono" data-testid="worker-hours">{w.hoursOpen}</dd></div>}
-        {!daily && <div><dt>{w.shiftsFromCashier ? 'الشيفتات (تقريبًا)' : 'الشيفتات (أيام أدخلتها)'}</dt><dd className="admin-mono" data-testid="worker-shifts">{w.shifts}</dd></div>}
-        {daily && <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(w.dayRate ?? 0)}</dd></div>}
-        {daily && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
-        <div><dt>المستحق</dt><dd><span className="admin-mono">{m(w.earned)}</span><small className="worker-formula" data-testid="worker-formula">{formula}</small></dd></div>
-        <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
-        {salaryOf(w.linkedUserId) && (() => { const sal = salaryOf(w.linkedUserId)!; return <div data-testid="worker-salary-remaining"><dt>المتبقي من المرتب</dt><dd><span className="admin-mono">{m(sal.remaining)}</span><small className="worker-formula">المرتب {m(sal.monthlyAmount)} − المدفوع {m(sal.paid)} − السلف {m(sal.advances)} = {m(sal.remaining)}</small></dd></div> })()}
+      <dl className="calm-detail-list worker-figures" data-testid="worker-figures">
+        <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}</dd></div>
+        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
+        <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
+        <div><dt>المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-full-salary">{fullSalary === null ? 'باليومية' : m(fullSalary)}</dd></div>
+        <div><dt>الفرق</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : `${gap > 0 ? '+' : ''}${m(gap)}`}</dd></div>
       </dl>
-      <p className="worker-pay-note" data-testid="worker-other-mode">{daily ? 'شغال باليومية، المرتب الشهري مش بيتحسب.' : 'شغال بالمرتب الشهري، اليومية مش بتتحسب.'}</p>
+      <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b>{salaryOf(w.linkedUserId) ? <> · متبقي المرتب <b className="admin-mono">{m(salaryOf(w.linkedUserId)!.remaining)}</b></> : null}</p>
+      {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && <div className="worker-pay-full">
+        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>
+        <p className="modal-note" data-testid="pay-full-consequence">لو صرفت المرتب كامل ({m(fullSalary)}) والفرق ({m(Math.abs(gap))}) هيتسجل عليه ويتخصم من مرتب الشهر الجاي.</p>
+      </div>}
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
