@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
-import { DateField, MonthField } from '@/components/date-field'
+import { MonthField } from '@/components/date-field'
 import { formatClock, formatDayTime } from '@/lib/dates'
 import { openShiftNote } from '@/lib/work-hours'
 import { Button } from '@/components/ui/button'
@@ -103,6 +103,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   return <div className="admin-page-content">
     <PageHeader title="العاملون والمسحوبات" description="المستحق = المرتب الشهري ÷ 30 × عدد الشيفتات (الشيفت = 12 ساعة فتح كاشير)، أو اليومية × أيام الحضور. الرصيد = المستحق − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
     <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
+    <div className="workers-top">
     <WorkerAttendanceCard token={token} digits={digits} />
     <AdminAttendanceDay token={token} digits={digits} timezone={timezone} />
     <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addEmployee() }}>
@@ -122,6 +123,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
       </div>}
     </form>
+    </div>
     <div className="worker-list-head no-print">
       <h3>أرصدة الشهر</h3>
       <MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} />
@@ -139,7 +141,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           ? 'المرتب الشهري مش متحدد، فالمستحق صفر لحد ما تحدده'
           : `${m(w.monthlySalary)} ÷ 30 × ${w.shifts} = ${m(w.earned)}`
       return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></button>
+      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className="worker-head-earned"><small>المستحق</small><b className="admin-mono">{m(w.earned)}</b></span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures">
         <div><dt>طريقة الحساب</dt><dd data-testid="worker-pay-mode">{mode}</dd></div>

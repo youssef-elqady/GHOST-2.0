@@ -107,6 +107,8 @@ for (const t of targets) {
       }
       const bad = []
       for (const el of document.querySelectorAll('body *')) {
+        // The two blurred background ornaments are decoration drawn past the viewport on purpose and cause no scroll.
+        if (el.classList && el.classList.contains('ghost-glow')) continue
         const r = el.getBoundingClientRect()
         if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) {
           bad.push(`${name(el)} [${Math.round(r.left)}..${Math.round(r.right)}]`)

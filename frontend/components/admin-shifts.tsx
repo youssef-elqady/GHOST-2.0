@@ -61,11 +61,11 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     <PageHeader title={title} description={description} />
     <p className="subheading">{mode === 'cash' ? <>تفاصيل الشيفت وحركاته في <Link href="/admin/shifts">صفحة الشيفتات</Link>.</> : <>الأشخاص وساعات العمل وأيامه في <Link href="/admin/attendance">الحضور وساعات العمل</Link>، وملخص المبيعات في <Link href="/admin/reports">التقارير</Link>.</>}</p>
     {mode === 'shifts' && <AdminBusinessDay token={token} />}
-    {mode === 'shifts' && <label>الحالة <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>}
-    {mode === 'shifts' && <div className="admin-table-tools">
+    {mode === 'shifts' && <div className="admin-table-tools admin-filter-bar">
+      <label className="admin-filter">الحالة<select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="تصفية حسب الحالة"><option value="">الكل</option><option value="Open">مفتوحة</option><option value="Closed">مغلقة</option></select></label>
       <DateField label="من" ariaLabel="من تاريخ" value={fromDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setFromDay(v) }} />
       <DateField label="إلى" ariaLabel="إلى تاريخ" value={toDay} timezone={timezone} digits={digits} onChange={(v) => { setPage(1); setToDay(v) }} />
-      <button type="button" onClick={() => { setPage(1); setFromDay(''); setToDay('') }}>كل الفترة</button>
+      <button type="button" className="admin-secondary-button" onClick={() => { setPage(1); setFromDay(''); setToDay('') }}>كل الفترة</button>
       {!validPeriod && <span role="alert">اختر فترة صحيحة.</span>}
     </div>}
     {mode === 'shifts' && staffHours.length > 0 && <div className="admin-table-scroll" data-testid="staff-hours"><table className="admin-data-table">
@@ -75,7 +75,8 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
     </table></div>}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
-    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
+    {items.length > 0 && <div className="admin-table-scroll admin-table-scroll--spaced"><table className="admin-data-table">
+      <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>الشيفتات في الفترة المحددة</caption>
       <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th>{mode === 'shifts' && <th scope="col">مدة العمل</th>}<th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>

@@ -1524,3 +1524,32 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 .close-figure > strong.is-short { color: var(--danger, #c0392b); }
 .close-figure > strong.is-over { color: var(--accent, #15803d); }
 .close-figure > strong.is-idle { color: var(--admin-muted, var(--muted)); font-weight: 500; }
+
+/* Shifts screen: the filters are one bar of content-sized controls, not a full-width select and floating dates. */
+.admin-filter-bar { width: fit-content; align-items: flex-end; gap: 12px; padding: 12px 14px; border: 1px solid var(--admin-line, #dfe6e3); border-radius: 10px; background: var(--admin-surface, var(--card)); }
+.admin-filter-bar .admin-filter { display: grid; gap: 4px; align-items: stretch; font-size: 11px; }
+.admin-filter-bar .admin-filter select { min-width: 190px; height: 34px; }
+.admin-filter-bar > button { height: 34px; }
+/* The open-day banner carries one line, so it sizes to it instead of running the full column with an empty half. */
+.bd-card { width: fit-content; max-width: 100%; }
+.bd-text { flex: 0 1 auto; }
+/* Workers screen: attendance, the day sheet and the add form sit side by side, each sized to its own content. */
+.workers-top { display: grid; grid-template-columns: minmax(320px, max-content) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+.workers-top > * { margin: 0; }
+.admin-page-content .workers-top .worker-add { max-width: none; }
+@media (max-width: 1100px) { .workers-top { grid-template-columns: minmax(0, 1fr); } }
+/* One column for the balance across every person, so the amounts line up instead of each sitting wherever the name ends. */
+button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 170px 200px; align-items: center; gap: 12px; }
+.worker-head-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.worker-head-name strong { font-size: 16px; }
+.worker-head-earned, .worker-balance { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.worker-head-earned small, .worker-balance small { font-size: 10px; font-weight: 500; color: var(--admin-muted, var(--muted)); }
+.worker-head-earned b { font-size: 14px; font-weight: 600; }
+.worker-balance b { font-size: 16px; }
+.worker-list-head { justify-content: flex-start; align-items: flex-end; }
+
+/* Expenses totals: three figures, so three equal columns across the content width instead of three of five. */
+[data-testid="expense-totals"] { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+
+/* Two tables stacked on the shifts screen read as one table without a break between them. */
+.admin-table-scroll--spaced { margin-top: 16px; }
