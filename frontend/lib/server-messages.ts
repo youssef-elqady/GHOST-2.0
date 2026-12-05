@@ -1,5 +1,7 @@
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
+  [/^An opening balance needs a real cost per unit/, 'الرصيد الافتتاحي محتاج تكلفة حقيقية للوحدة: التكلفة دي هي اللي بتخلي قيمة المخزون صح.'],
+  [/^An opening balance is neither cash nor credit/, 'الرصيد الافتتاحي مش شراء آجل ولا دفع من الدرج: اختار طريقة واحدة.'],
   [/^The time limit must be between/, 'مدة الجلسة لازم تكون بين 5 دقائق و12 ساعة.'],
   [/^This category is already hidden/, 'هذه الفئة مخفية بالفعل.'],
   [/^The worker was not found/, 'الشخص غير موجود.'],

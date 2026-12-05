@@ -56,9 +56,14 @@ public sealed class ShippedSeedFileTests
         Assert.Contains(plan.NewProducts, p => p.Name == "قهوة تركي سادة" && p.Category == "مشروبات ساخنة");
         Assert.Contains(plan.NewProducts, p => p.Name == "اندومي" && p.Category == "سناكس");
         Assert.Contains(plan.NewProducts, p => p.Name == "طاجن نوتيلا" && p.Category == "حلويات");
-        // Recipes and ingredients ship as draft data: every line has a real quantity, and sugar is deliberately absent.
+        // Recipes and ingredients ship as draft data: every line has a real quantity.
         Assert.True(plan.NewRecipeLines.Count > 1000, $"expected the full menu recipes, got {plan.NewRecipeLines.Count}");
-        Assert.DoesNotContain(plan.NewRecipeLines, l => l.Ingredient.Contains("سكر") && !l.Ingredient.Contains("سيرب"));
+        // Sugar is a fixed 5 g a cup and for tea and coffee only (owner, 6 Dec 2026). This replaces the older rule that
+        // the seed carried no sugar at all: what is asserted now is the weight and the boundary, not the absence.
+        var sugared = plan.NewRecipeLines.Where(l => l.Ingredient == "سكر أبيض").ToList();
+        Assert.NotEmpty(sugared);
+        Assert.All(sugared, l => Assert.Equal(5m, l.Quantity));
+        Assert.All(sugared, l => Assert.True(IsTeaOrCoffee(l.Product), $"{l.Product} carries sugar but is neither tea nor coffee"));
         Assert.Contains(plan.NewProducts, p => !string.IsNullOrWhiteSpace(p.PrepSteps));
     }
 
@@ -94,9 +99,26 @@ public sealed class ShippedSeedFileTests
     public void The_seed_types_cannot_carry_a_stock_balance_or_a_cost()
     {
         foreach (var type in new[] { typeof(SeedProduct), typeof(SeedIngredient) })
-            Assert.DoesNotContain(type.GetProperties(), p =>
-                p.Name.Contains("Stock", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Cost", StringComparison.OrdinalIgnoreCase));
+        {
+            // TrackStock is a yes/no flag, not a balance: it says a product is counted, never how much of it is there.
+            var offenders = type.GetProperties()
+                .Where(p => !p.Name.Equals("TrackStock", StringComparison.Ordinal))
+                .Where(p => p.Name.Contains("Stock", StringComparison.OrdinalIgnoreCase)
+                         || p.Name.Contains("Cost", StringComparison.OrdinalIgnoreCase)
+                         || p.Name.Contains("Balance", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.Name)
+                .ToList();
+            Assert.True(offenders.Count == 0, $"{type.Name} can express a stock balance or a cost: {string.Join(", ", offenders)}");
+        }
     }
+
+    /// <summary>
+    /// The drinks the owner sugars (6 Dec 2026): tea, iced tea, coffee in its Turkish, French, Nescafé, espresso and
+    /// mocha forms. Herbal infusions, hot lemon, hibiscus and hot cider are not tea or coffee and carry no sugar.
+    /// </summary>
+    private static bool IsTeaOrCoffee(string product) =>
+        new[] { "شاي", "قهوة", "كوفي", "نسكافيه", "إسبريسو", "موكا" }.Any(m => product.Contains(m))
+        || (product.Contains("آيس") && product.EndsWith("تي", StringComparison.Ordinal));
 
     /// <summary>
     /// The three bottle categories (غازية، طاقة، عصائر جاهزة) are new: the seed has to create them itself, otherwise

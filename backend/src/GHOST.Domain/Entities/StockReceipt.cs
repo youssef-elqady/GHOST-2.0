@@ -121,6 +121,8 @@ public sealed class StockReceipt : BaseEntity
                 throw new BusinessRuleValidationException("Quantity must be greater than zero.");
             if (line.UnitCost < 0)
                 throw new BusinessRuleValidationException("Unit cost cannot be negative.");
+            if (paymentTerms == StockReceiptPaymentTerms.Opening && line.UnitCost <= 0)
+                throw new BusinessRuleValidationException("An opening balance needs a real cost per unit: that cost is what makes the stock value true.");
 
             receipt._items.Add(new StockReceiptItem(
                 receipt.Id, line.Product.Id, line.Quantity, line.UnitCost, line.ExpiryDate));
@@ -128,6 +130,7 @@ public sealed class StockReceipt : BaseEntity
 
         receipt.TotalCost = receipt._items.Sum(i => i.LineTotal);
 
+        // Cash leaves the drawer only for a cash purchase. An opening balance and a credit purchase move no money.
         if (receipt.TotalCost > 0 && paymentTerms == StockReceiptPaymentTerms.PaidInCash)
         {
             // Throws when the drawer cannot cover it or the shift is closed (BD-14).
@@ -149,7 +152,7 @@ public sealed class StockReceipt : BaseEntity
                 StockMovementType.Purchase,
                 line.Quantity,
                 staffId,
-                "Stock receipt",
+                paymentTerms == StockReceiptPaymentTerms.Opening ? "Opening balance" : "Stock receipt",
                 shiftId: shift.Id,
                 unitCost: line.UnitCost,
                 sourceType: nameof(StockReceipt),

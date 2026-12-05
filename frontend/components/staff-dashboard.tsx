@@ -250,7 +250,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
 
         {activeNav === 'devices' && <DevicesView token={token} sessionOf={(id) => activeSessions.find((x) => x.currentDeviceId === id)?.id ?? null} devices={devices} onBack={() => setActiveNav('overview')} onSelect={(device) => { setSelectedDevice(device); setPanelSessionId(activeSessions.find((x) => x.currentDeviceId === device.id)?.id ?? null) }} />}
         {activeNav === 'products' && <StaffPos cashierName={userName} initialSessionId={billSession} onSessionConsumed={() => setBillSession(null)} token={token} shiftId={shift?.id ?? null} isAdmin={isAdmin} />}
-        {activeNav === 'intake' && <div className="inner-page"><StaffIntake token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
+        {activeNav === 'intake' && <div className="inner-page"><StaffIntake token={token} shiftId={shift?.id ?? null} isAdmin={isAdmin} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'payments' && <div className="inner-page"><InvoicesPanel token={token} isAdmin={isAdmin} /></div>}
         {activeNav === 'debts' && <div className="inner-page"><StaffDebts token={token} shiftId={shift?.id ?? null} onOpenShift={() => setActiveNav('shift')} /></div>}
         {activeNav === 'drinks' && <div className="inner-page"><StaffDrinks token={token} /></div>}

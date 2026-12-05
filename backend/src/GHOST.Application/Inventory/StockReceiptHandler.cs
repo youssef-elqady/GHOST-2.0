@@ -26,7 +26,8 @@ public sealed record CreateReceiptCommand(
     string? InvoiceReference = null,
     string? Notes = null,
     string? IdempotencyKey = null,
-    bool OnCredit = false);
+    bool OnCredit = false,
+    bool IsOpening = false);
 
 public sealed record RejectReceiptCommand(
     Guid ReceiptId,
@@ -134,6 +135,10 @@ public sealed class StockReceiptHandler
         CreateReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
+        // An opening balance records goods that were already on the shelf: it is neither cash nor credit.
+        if (command.IsOpening && command.OnCredit)
+            return Result<ReceiptDto>.Failure("An opening balance is neither cash nor credit.");
+
         // One explicit transaction. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
         // A deadlock (1205) is retried by the caller around this WHOLE method.
         await _tx.BeginAsync(cancellationToken);
@@ -206,7 +211,9 @@ public sealed class StockReceiptHandler
 
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
                 command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),
-                command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
+                command.IsOpening ? GHOST.Domain.Enums.StockReceiptPaymentTerms.Opening
+                    : command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit
+                    : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
             await _receipts.AddAsync(receipt, cancellationToken);
 
             _audit.Record(

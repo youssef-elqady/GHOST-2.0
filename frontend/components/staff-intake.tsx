@@ -22,7 +22,7 @@ const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
  * Entries are never edited or deleted. A correction is a new linked entry with a mandatory reason and only removes stock.
  * A staff receipt never touches the drawer: the cost is recorded for the Admin to settle.
  */
-export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; shiftId: string | null; onOpenShift?: () => void }) {
+export function StaffIntake({ token, shiftId, onOpenShift, isAdmin = false }: { token: string; shiftId: string | null; onOpenShift?: () => void; isAdmin?: boolean }) {
   const [products, setProducts] = useState<ApiProduct[]>([])
   const [receipts, setReceipts] = useState<ApiReceipt[]>([])
   const [productId, setProductId] = useState('')
@@ -50,7 +50,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [supplier, setSupplier] = useState('')
   const [supplierNames, setSupplierNames] = useState<string[]>([])
   const [invoiceRef, setInvoiceRef] = useState('')
-  const [payMode, setPayMode] = useState<'credit' | 'cash'>('credit')
+  const [payMode, setPayMode] = useState<'credit' | 'cash' | 'opening'>('credit')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
@@ -137,12 +137,14 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       return
     }
     if (payMode === 'credit' && !supplier.trim()) { setError('اكتب اسم المورد للشراء الآجل (إجباري).'); return }
+    // An opening balance is the goods already on the shelf: no supplier, and its cost is what makes the stock value real.
+    if (payMode === 'opening' && !(c > 0)) { setError('الرصيد الافتتاحي محتاج تكلفة الوحدة: التكلفة دي هي اللي بتخلي قيمة المخزون صح.'); return }
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {
       const signature = JSON.stringify([shiftId, payMode, supplier.trim(), invoiceRef.trim(), notes.trim(), productId, tab, mode, rawMode, netIsTotal, q, c, packsInput, packCostInput, netQty, totalPaidInput, piecesInput, piecePriceInput])
       if (receiptKeyRef.current?.signature !== signature) receiptKeyRef.current = { signature, key: newIdempotencyKey() }
-      const r = await createStockReceipt(token, { onCredit: payMode === 'credit', shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c,
+      const r = await createStockReceipt(token, { onCredit: payMode === 'credit', isOpening: payMode === 'opening', shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c,
         ...(tab === 'ingredients' ? { totalCost: entry.total } : {}),
         ...(tab !== 'ingredients' && mode === 'pack' ? { packs: parseMoney(packsInput), packCost: parseMoney(packCostInput) } : {}),
         ...(tab !== 'ingredients' && mode === 'weighed' ? { totalCost: parseMoney(totalPaidInput) } : {}) }] })
@@ -316,8 +318,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
         </>}
         </>}
-        <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option></select></label>
-        <label>{payMode === 'credit' ? 'اسم المورد (إجباري)' : 'اسم المورد (اختياري)'}<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
+        <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash' | 'opening')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option>{isAdmin && <option value="opening">رصيد افتتاحي (بضاعة موجودة بالفعل)</option>}</select></label>
+        <label>{payMode === 'credit' ? 'اسم المورد (إجباري)' : payMode === 'opening' ? 'اسم المورد (مش مطلوب للرصيد الافتتاحي)' : 'اسم المورد (اختياري)'}<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
           <datalist id="intake-supplier-names">{supplierNames.map((name) => <option key={name} value={name} />)}</datalist>
           <small className="subheading">{supplierNames.length ? `${supplierNames.length} مورد محفوظ، اكتب حروفًا ليظهر الاسم، أو اكتب اسمًا جديدًا` : 'لا يوجد موردون محفوظون بعد؛ أول توريد باسم مورد يحفظه للقائمة'}</small>
         </label>
@@ -354,7 +356,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
           if (shown.length === 0) return <p className="subheading">{tab === 'ingredients' ? 'لا توجد توريدات خامات.' : 'لا توجد توريدات منتجات.'}</p>
           return shown.slice(0, 20).map((r) => (
           <div key={r.id} style={{ padding: '6px 0' }} data-testid={`receipt-${kindOf(r)}`}>
-            <span className="ui-badge ui-badge--neutral">{({ ingredients: 'خامات', ready: 'منتجات', mixed: 'مختلط' } as Record<string, string>)[kindOf(r)]}</span> <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+            <span className="ui-badge ui-badge--neutral">{({ ingredients: 'خامات', ready: 'منتجات', mixed: 'مختلط' } as Record<string, string>)[kindOf(r)]}</span> <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'Opening' ? <> · <b>رصيد افتتاحي</b></> : r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
           ))
         })()}

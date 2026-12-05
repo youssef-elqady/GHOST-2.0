@@ -30,7 +30,7 @@ public sealed class StockReceiptsController : ControllerBase
     public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate,
         decimal? Packs = null, decimal? PackCost = null, decimal? TotalCost = null);
 
-    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null);
+    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null, bool? IsOpening = null);
 
     public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome Outcome, Guid? CashReturnShiftId);
 
@@ -49,6 +49,12 @@ public sealed class StockReceiptsController : ControllerBase
 
         // A credit purchase is owed to a named supplier: no blank name, no placeholder.
         var onCredit = request.OnCredit ?? !_currentUser.IsAdmin;
+        // An opening balance is the owner's own count: only an Admin records one, and it is never a credit purchase.
+        var isOpening = request.IsOpening == true;
+        if (isOpening && !_currentUser.IsAdmin)
+            return Forbid();
+        if (isOpening && request.OnCredit == true)
+            return BadRequest(new { error = "An opening balance is neither cash nor credit." });
         if (onCredit && string.IsNullOrWhiteSpace(request.SupplierName))
             return BadRequest(new { error = "A credit purchase needs a supplier name." });
 
@@ -63,7 +69,8 @@ public sealed class StockReceiptsController : ControllerBase
                 // Payment mode is explicit. A client that sends nothing keeps the old behaviour: staff on credit (owed on the
                 // supplier's account, nothing leaves the drawer), admin paid in cash. Staff may choose cash from the drawer
                 // (decision 2 Dec); the item is always a chosen product, never a free-text expense.
-                onCredit);
+                onCredit,
+                isOpening);
 
         GHOST.Application.Common.Result.Result<ReceiptDto> result;
         try
