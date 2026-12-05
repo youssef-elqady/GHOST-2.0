@@ -1,10 +1,10 @@
-import Script from 'next/script'
 import type { Metadata, Viewport } from 'next'
 import { ThemeProvider } from '@/components/theme-provider'
 import { ConfirmProvider } from '@/components/confirm-dialog'
 import { ToastProvider } from '@/components/toast'
 import { OpeningSplash } from '@/components/opening-splash'
 import { SPLASH_BOOTSTRAP } from '@/lib/opening-splash'
+import { THEME_BOOTSTRAP } from '@/lib/theme-bootstrap'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -19,27 +19,13 @@ export const viewport: Viewport = {
   userScalable: true,
 }
 
-const themeBootstrap = `(function () {
-  try {
-    var saved = window.localStorage.getItem('ghost-theme');
-    var theme = saved === 'light' || saved === 'dark'
-      ? saved
-      : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  } catch (_) {
-    document.documentElement.classList.add('dark');
-  }
-})();`
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
       <head>
-        <Script id="ghost-theme-bootstrap" strategy="beforeInteractive">
-          {themeBootstrap}
-        </Script>
-        {/* A plain inline script, not next/script: that one is queued for the app's JS bundle and would run after a slow PC
-            has already painted the app. This one runs while the head is parsed, before the first paint. */}
+        {/* Both head scripts are plain inline scripts, not next/script: that is queued for the app's JS bundle and would run
+            after a slow PC has already painted. They run while the head is parsed, before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
         <script dangerouslySetInnerHTML={{ __html: SPLASH_BOOTSTRAP }} />
       </head>
       <body className="antialiased">
