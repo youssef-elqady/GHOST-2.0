@@ -1417,3 +1417,19 @@ html.dark .admin-login-credit,html.dark .admin-login-credit *{color:#efe4c8}
 /* Disabled controls stay readable: no fading into the background, a flat muted look instead */
 html.dark :is(button,.pos-tile,.pos-card,.session-item-btn):disabled{opacity:.78}
 html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 .admin-primary-button,.admin-v2 button[type=submit],.admin-login-submit,:where(.content-area) form button):disabled{opacity:1;background:#3a2f18!important;border-color:#5a4623;color:#d6c9aa!important}
+
+/* The cart column is 360px between 981 and 1279 and its own content was setting a wider floor, so the column clipped
+   itself at 1093 and 1024 (his laptop at 125% is 1093 wide). Nothing in the cart may set a floor wider than the column:
+   the line grid's name cell gives way, the fields shrink, and the two-up rows keep two-up but narrower. Above 1279 the
+   column is 400px and none of this applies, so 1366 and 1600 render exactly as before. */
+@media(min-width:981px) and (max-width:1279px){
+  .pos-side,.pos-side>*,.pos-cart,.pos-cart>*,.pos-cart-lines,.pos-pay,.pos-pay>*{min-width:0}
+  .pos-line{min-width:0;grid-template-columns:minmax(0,1fr) auto auto auto}
+  .pos-line-name{min-width:0;overflow-wrap:anywhere}
+  .pos-change{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pos-change>*{min-width:0}
+  .pos-change label,.pos-change input,.pos-change select,.pos-change p{min-width:0;max-width:100%}
+  .pos-session select,.pos-pay .primary-button{min-width:0;max-width:100%}
+  .pos-total{gap:8px}
+  .pos-total strong,.pos-total span{min-width:0}
+}

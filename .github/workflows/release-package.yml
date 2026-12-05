@@ -26,13 +26,81 @@ on:
         description: "Package version label (default: date + short SHA)"
         required: false
         type: string
+  # The browser end-to-end suite is the only thing that runs the real UI at real viewport sizes, so a package is
+  # rebuilt when it finishes green on the work branch. A red suite never reaches the build (the gate below fails).
+  workflow_run:
+    workflows: ["Browser end-to-end (throwaway DB)"]
+    types: [completed]
+    branches: [wip/v2-features]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  # A guard that does not gate the artifact is decoration (owner, 5 Dec 2026): nothing is packaged unless the browser
+  # suite is green on the same commit. Two ways in, both covered:
+  #   workflow_run  - the suite just finished; its conclusion is the answer.
+  #   push/dispatch - wait for the suite on this commit; fail if it fails, or if it never runs for a commit that
+  #                   touched what the suite covers.
+  gate:
+    name: Browser suite green on this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Require a green browser suite for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_run" ]; then
+            if [ "$RUN_CONCLUSION" != "success" ]; then
+              echo "::error::Browser end-to-end finished '$RUN_CONCLUSION' on $RUN_SHA - no package is built from it."
+              exit 1
+            fi
+            echo "Browser end-to-end is green on $RUN_SHA."
+            exit 0
+          fi
+
+          echo "Waiting for the browser suite on $SHA"
+          deadline=$((SECONDS + 3600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            json=$(gh run list --repo "$REPO" --workflow e2e-browser.yml --commit "$SHA" --limit 20 \
+              --json status,conclusion,url 2>/dev/null || echo '[]')
+            line=$(printf '%s' "$json" | jq -r '.[0] | "\(.status // "none") \(.conclusion // "none") \(.url // "")"' 2>/dev/null || echo 'none none ')
+            status=${line%% *}; rest=${line#* }; conclusion=${rest%% *}; url=${rest#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then echo "Browser end-to-end is green on $SHA ($url)."; exit 0; fi
+              echo "::error::Browser end-to-end finished '$conclusion' on $SHA - no package is built from it. $url"
+              exit 1
+            fi
+            if [ "$status" = "none" ]; then
+              # Nothing queued yet. A push that only touched the shell or the release scripts does not trigger the
+              # suite (its paths filter), so wait five minutes for it to appear, then check whether this commit was
+              # supposed to be tested at all.
+              if [ "$SECONDS" -gt 300 ]; then
+                files=$(gh api "repos/$REPO/commits/$SHA" --jq '.files[].filename' 2>/dev/null || echo '')
+                if printf '%s\n' "$files" | grep -qE '^(frontend|e2e|backend)/|\.github/workflows/e2e-browser\.yml'; then
+                  echo "::error::This commit changes code the browser suite covers, but no suite ran for it ($SHA)."
+                  exit 1
+                fi
+                echo "No browser suite applies to $SHA: nothing it covers changed."
+                exit 0
+              fi
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for the browser suite on $SHA."
+          exit 1
+
   desktop:
     name: Desktop app (Electron, Windows)
+    needs: gate
     runs-on: windows-latest
     defaults:
       run:
@@ -68,10 +136,13 @@ jobs:
 
   package:
     name: Release package
-    needs: desktop
+    needs: [gate, desktop]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # a workflow_run checkout lands on the default branch unless the tested commit is named
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-dotnet@v4
         with:
