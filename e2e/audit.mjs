@@ -172,7 +172,22 @@ for (const t of targets) {
         if (lb) { let n = lb; for (let i = 0; i < 7 && n; i++, n = n.parentElement) { const r = n.getBoundingClientRect(); const cs = getComputedStyle(n); anc.push({ tag: n.tagName.toLowerCase(), cls: typeof n.className === 'string' ? n.className : '', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], display: cs.display, cols: cs.gridTemplateColumns, pos: cs.position }) } }
         let sp = null
         if (lb) { const el = lb.querySelector('span'); if (el) { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); sp = { rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], position: cs.position, margin: cs.margin, transform: cs.transform, flex: cs.flex, width: cs.width, writingMode: cs.writingMode, inset: [cs.top, cs.right, cs.bottom, cs.left].join(' '), gridColumn: cs.gridColumn, order: cs.order, textIndent: cs.textIndent, whiteSpace: cs.whiteSpace, display: cs.display } } }
-        return { hits, sels, owners: owners.slice(0, 12), anc: anc.slice(0, 3), sp }
+        let fig = null
+        const fd = document.querySelector('.worker-figures > div')
+        if (fd) {
+          const cs = getComputedStyle(fd)
+          const matches = []
+          for (const sheet of document.styleSheets) {
+            let rules
+            try { rules = sheet.cssRules } catch { continue }
+            for (const r of rules) {
+              if (!r.selectorText) continue
+              try { if (fd.matches(r.selectorText) && /border|display|background/.test(r.style.cssText)) matches.push(r.selectorText + ' {' + r.style.cssText.slice(0, 120) + '}') } catch {}
+            }
+          }
+          fig = { display: cs.display, border: cs.border, bg: cs.backgroundColor, padding: cs.padding, cls: fd.className, rules: matches.slice(-6) }
+        }
+        return { hits, sels, owners: owners.slice(0, 12), anc: anc.slice(0, 3), sp, fig }
       })
       console.log('PROBE ' + JSON.stringify(dump))
     }
