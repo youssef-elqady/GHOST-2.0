@@ -196,6 +196,10 @@ public sealed class AttendanceHandler
         try
         {
             var existing = await _attendance.GetAttendanceAsync(worker.Id, day, cancellationToken);
+            // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card. The admin never records; he only sees
+            // the state and corrects an answer that is already there.
+            if (existing is null && actorIsAdmin)
+                return Result<AttendanceRowDto>.Failure("Only staff record attendance. The Admin can only change an answer already recorded.");
             if (shift is not null)
             {
                 // Owner (4 Dec 2026): one shift records one day per person. A shift open from the evening answers the

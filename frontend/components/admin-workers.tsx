@@ -17,7 +17,6 @@ import type { WorkerBalance } from '@/lib/api-v2'
 import { fullSalaryHandover } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { setWorkerDayRate } from '@/lib/api-worker-attendance'
-import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { getSalaries } from '@/lib/api-expenses'
@@ -132,7 +131,6 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     <PageHeader title="العاملون والمسحوبات" description="مرتب كل شخص في الشهر المختار، وما سحبه، والباقي له أو عليه." />
     <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
     <div className="workers-top">
-    <WorkerAttendanceCard token={token} digits={digits} />
     <AdminAttendanceDay token={token} digits={digits} timezone={timezone} />
     <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addEmployee() }}>
       <h3>إضافة شخص</h3>

@@ -41,15 +41,17 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   const rowOn = async (workerId: string, which: string) => (await dayCard(which)).rows.find((r) => r.workerId === workerId)
   const move = (workerId: string, data: Record<string, unknown>, headers = admin) =>
     request.post(`${API}/api/worker-attendance/${workerId}/move`, { headers, data })
+  // Owner (5 Dec 2026): the staff member records, the admin only corrects. So every first answer here comes from staff, and
+  // staff can only answer the open day; an earlier day gets its row by moving one.
   const answer = (workerId: string, which: string) =>
-    request.post(`${API}/api/worker-attendance/${workerId}`, { headers: admin, data: { status: 'Present', day: which } })
+    request.post(`${API}/api/worker-attendance/${workerId}`, { headers: staff, data: { status: 'Present', day: which } })
 
   const name = `نقل يومية ${stamp}`
   // The rate starts a day back so both days have a rate in force: the move must not be refused for a missing rate.
   const workerId = await makeWorker(name, yesterday)
   const reason = `الاسم اتسجل في اليوم الغلط ${stamp}`
 
-  // The admin records حاضر on the wrong day, which is the row that has to move.
+  // Staff record حاضر on the wrong day, which is the row that has to move.
   const answered = await answer(workerId, day)
   expect(answered.status(), `record حاضر on the wrong day: ${await answered.text()}`).toBeLessThan(300)
   expect((await rowOn(workerId, day))?.status, 'the wrong day holds the answer').toBe('Present')
@@ -112,7 +114,8 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   // the first one's row is still free for the screen to move below.
   const otherId = await makeWorker(`نقل يومية متعارض ${stamp}`, twoBack)
   expect((await answer(otherId, day)).status()).toBeLessThan(300)
-  expect((await answer(otherId, yesterday)).status()).toBeLessThan(300)
+  expect((await move(otherId, { fromDay: day, toDay: yesterday })).status()).toBeLessThan(300)
+  expect((await answer(otherId, day)).status(), 'staff record the open day again after the move').toBeLessThan(300)
   const taken = await move(otherId, { fromDay: yesterday, toDay: day })
   expect(taken.status(), 'a day that already holds an answer is refused').toBe(400)
   expect((await taken.json()).error).toContain('already has a day recorded')

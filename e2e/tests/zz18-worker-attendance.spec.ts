@@ -24,6 +24,10 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
   const day = (await (await request.get(`${API}/api/business-days/current`, { headers: staff })).json()).businessDate as string
   const rate = await request.put(`${API}/api/workers/${workerId}/day-rate`, { headers: admin, data: { dailyRate: 70, effectiveFrom: day } })
   expect(rate.status(), `set the day rate: ${await rate.text()}`).toBeLessThan(300)
+  // Owner (5 Dec 2026): the admin never records حاضر or مجاش. A first answer from an admin token is refused, and nothing is stored.
+  const adminFirst = await request.post(`${API}/api/worker-attendance/${workerId}`, { headers: admin, data: { status: 'Present' } })
+  expect(adminFirst.status(), 'the admin cannot record a first answer').toBe(400)
+  expect((await adminFirst.json()).error).toContain('Only staff record attendance')
 
   // The staff screen: the card is there for him, unanswered, and it names his rate. It appears at eight in the evening
   // (owner, 4 Dec 2026), so the CI test clock puts the venue at 20:30 for this check and the clock goes back after.
@@ -60,9 +64,9 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     expect(afterPresent.earned, 'the attended day is 70').toBe(70)
 
     // مجاش: recorded, adds nothing, and takes nothing away. The staff card no longer offers a change once the row is gone,
-    // so the admin makes the correction for that day - which is also the only way a wrong tap can be fixed now.
+    // so the admin corrects the answer staff recorded - which is the only way a wrong tap can be fixed (the admin never records a first answer).
     const corrected = await request.post(`${API}/api/worker-attendance/${workerId}`, { headers: admin, data: { status: 'Absent', day } })
-    expect(corrected.status(), `the admin records مجاش: ${await corrected.text()}`).toBeLessThan(300)
+    expect(corrected.status(), `the admin corrects to مجاش: ${await corrected.text()}`).toBeLessThan(300)
     await staffCtx.page.reload()
     await settle(staffCtx.page)
     await expect(staffCtx.page.locator(`[data-testid="attendance-row"][data-worker="${name}"]`), 'still not on the card after the correction').toHaveCount(0, { timeout: 15_000 })

@@ -254,10 +254,13 @@ public sealed class WorkerAttendanceTests
     [Fact]
     public async Task Only_the_admin_answers_for_another_day()
     {
-        var (handler, _, _, _, worker) = Build();
+        var (handler, attendance, _, _, worker) = Build();
         // the rate has been running since before yesterday, so an earlier day is a real correction and not a new person
         await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-2).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
-        var yesterday = Day1.AddDays(-1).ToString("yyyy-MM-dd");
+        var yesterdayDate = Day1.AddDays(-1);
+        var yesterday = yesterdayDate.ToString("yyyy-MM-dd");
+        // staff recorded yesterday's answer on the night it happened
+        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, yesterdayDate, WorkerAttendanceStatus.Absent, Cashier, null));
 
         var refused = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", yesterday), Cashier, false, GhostNow(Day1));
         Assert.False(refused.IsSuccess);
@@ -265,6 +268,26 @@ public sealed class WorkerAttendanceTests
 
         var allowed = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", yesterday), Admin, true, GhostNow(Day1));
         Assert.True(allowed.IsSuccess);
+        Assert.Equal(WorkerAttendanceStatus.Present, attendance.Rows.Single().Status);
+    }
+
+    // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card; the admin never records, he only corrects.
+    [Fact]
+    public async Task The_admin_cannot_record_a_first_answer_only_correct_one_staff_recorded()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+
+        var first = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Admin, true, GhostNow(Day1));
+        Assert.False(first.IsSuccess);
+        Assert.Contains("Only staff record attendance", first.Error);
+        Assert.Empty(attendance.Rows);
+        Assert.Equal(0m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+        var corrected = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", null), Admin, true, GhostNow(Day1));
+        Assert.True(corrected.IsSuccess);
+        Assert.Equal(WorkerAttendanceStatus.Absent, attendance.Rows.Single().Status);
     }
 
     [Fact]
@@ -331,7 +354,7 @@ public sealed class WorkerAttendanceTests
         store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
         store.DaysEntered = 10m; // a count the admin typed before the day rate existed
         Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
-        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Admin, true, GhostNow(today))).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(today))).IsSuccess);
 
         var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
         var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
@@ -361,7 +384,7 @@ public sealed class WorkerAttendanceTests
             // Each of those days had its own open day and its own shift; one shift records one day.
             var day = switchDay.AddDays(offset);
             days.Open = OpenDay(day);
-            Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Admin, true, GhostNow(day))).IsSuccess);
+            Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Cashier, false, GhostNow(day))).IsSuccess);
         }
 
         var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
@@ -528,7 +551,8 @@ public sealed class WorkerAttendanceTests
         var (handler, attendance, _, _, worker) = Build();
         Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-3).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
-        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", Day1.AddDays(-1).ToString("yyyy-MM-dd")), Admin, true, GhostNow(Day1))).IsSuccess);
+        // yesterday already holds the answer staff recorded that night (the admin never records a first answer)
+        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, Day1.AddDays(-1), WorkerAttendanceStatus.Present, Cashier, null));
 
         var moved = await handler.MoveAsync(worker.Id, Day1.ToString("yyyy-MM-dd"), Day1.AddDays(-1).ToString("yyyy-MM-dd"), "غلط", Admin, GhostNow(Day1));
 
