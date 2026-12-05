@@ -1,13 +1,25 @@
 import type { HTMLAttributes } from 'react'
 
 type CardProps = HTMLAttributes<HTMLDivElement> & {
+  /** Keep the historic padded default; `density` picks which of the two token paddings. */
   padded?: boolean
+  /** comfortable = 20px (--card-pad-lg), compact = 16px (--card-pad). */
+  density?: 'comfortable' | 'compact'
+  /** default = surface + border + shadow; quiet = no shadow; plain = no chrome at all. */
+  tone?: 'default' | 'quiet' | 'plain'
 }
 
-export function Card({ padded = true, className, ...props }: CardProps) {
+export function Card({ padded = true, density = 'comfortable', tone = 'default', className, ...props }: CardProps) {
   return (
     <div
-      className={['ui-card', padded ? 'ui-card--padded' : '', className].filter(Boolean).join(' ')}
+      className={[
+        'ui-card',
+        padded ? (density === 'compact' ? 'ui-card--compact' : 'ui-card--padded') : '',
+        tone === 'quiet' ? 'ui-card--quiet' : tone === 'plain' ? 'ui-card--plain' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       {...props}
     />
   )
