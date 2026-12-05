@@ -66,7 +66,10 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false, r
   const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null
   const remaining = limitSeconds !== null ? limitSeconds - seconds : null
   return (
-    <span className={`live-timer ${compact ? 'is-compact' : ''}`} dir="ltr">
+    /* Right-to-left, not left-to-right: the figure is "51 د 01 ث", and in an LTR box the bidi algorithm
+       puts each unit before its number ("د 51 ث 1"), which reads as one second and fifty-one minutes
+       (owner's screenshot, 5 Dec 2026). The المتبقي line below was always RTL, which is why it was right. */
+    <span className={`live-timer ${compact ? 'is-compact' : ''}`} dir="rtl">
       <b>{formatElapsed(seconds)}</b>
       <small>{formatMoney(cost)}{paused ? ' · متوقفة' : ''}</small>
       {remaining !== null && remaining > 600 && <small dir="rtl">المتبقي {formatElapsed(remaining)}</small>}

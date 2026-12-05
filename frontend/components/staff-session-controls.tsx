@@ -77,7 +77,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
     {!sessionId && <p role="alert">لم يتم العثور على جلسة نشطة لهذا الجهاز. حدّث الصفحة.</p>}
     {sessionId && ended && <div className="bill-panel">
       <h3>انتهت الجلسة</h3>
-      {detail ? (() => { const u = computeUsage(detail, endedAt ?? 0); const seg = detail.segments[detail.segments.length - 1]; return <dl className="bill-rows"><div><dt>مدة اللعب</dt><dd dir="ltr">{formatElapsed(u.seconds)}</dd></div>{seg && <div><dt>سعر الساعة</dt><dd>{formatMoney(seg.appliedHourlyRate)}</dd></div>}<div><dt>قيمة الوقت (تقديرية)</dt><dd>{formatMoney(u.cost)}</dd></div></dl> })() : <p>جاري تحميل التفاصيل…</p>}
+      {detail ? (() => { const u = computeUsage(detail, endedAt ?? 0); const seg = detail.segments[detail.segments.length - 1]; return <dl className="bill-rows"><div><dt>مدة اللعب</dt><dd>{formatElapsed(u.seconds)}</dd></div>{seg && <div><dt>سعر الساعة</dt><dd>{formatMoney(seg.appliedHourlyRate)}</dd></div>}<div><dt>قيمة الوقت (تقديرية)</dt><dd>{formatMoney(u.cost)}</dd></div></dl> })() : <p>جاري تحميل التفاصيل…</p>}
       <p className="ov-empty">الفاتورة النهائية تُحسب عند المحاسبة، ويمكنك إضافة مشروبات أو منتجات عليها.</p>
       <button className="primary-button" onClick={() => { onBill?.(sessionId); onDone() }}>المحاسبة وإضافة منتجات</button>
       <button className="link-button" onClick={onDone}>لاحقًا</button>
