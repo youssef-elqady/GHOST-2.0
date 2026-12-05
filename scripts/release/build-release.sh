@@ -6,6 +6,57 @@
 # SQL Server Express is NOT bundled (licence and size): put the Microsoft installer into prereq\.
 set -euo pipefail
 VERSION="${1:-$(date +%Y%m%d)-$(git rev-parse --short HEAD)}"
+
+# The screen (frontend) is the only part of this package that can be broken with every build step green: pnpm reaches most
+# packages through symlinks (node_modules/@swc/helpers -> .pnpm/@swc+helpers@0.5.23/...), `cp -r` keeps them and `zip`
+# drops them, so the shipped tree could resolve next, react and react-dom and nothing else. On the owner's PC the screen
+# died on 5 Dec 2026 with MODULE_NOT_FOUND for @swc/helpers, which is Next's very first require. The three guards below
+# are what make that impossible to ship again: a link-free install, no link left in the copy, and a real start of the
+# packaged server, checked once in the build folder and once from the finished zip.
+verify_frontend() {
+  local src="$1" label="$2" work log port=3123 pid ok=1
+  local links
+  links="$(find "$src" -type l | head -5)"
+  if [ -n "$links" ]; then
+    echo "FAIL: $label still contains symlinks, and a zip cannot keep them:"; echo "$links"; return 1
+  fi
+  work="$(mktemp -d)"; log="$(mktemp)"
+  cp -a "$src/." "$work/"
+  PORT=$port HOSTNAME=127.0.0.1 NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
+    bash -c "cd '$work' && exec node server.js" >"$log" 2>&1 &
+  pid=$!
+  for _ in $(seq 1 60); do
+    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then ok=0; break; fi
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  if [ "$ok" -ne 0 ]; then
+    echo "FAIL: $label does not start. Every screen on the counter PC would die the same way:"
+    tail -n 25 "$log"
+    rm -rf "$work"; rm -f "$log"; return 1
+  fi
+  echo "   $label starts on port $port ($(grep -m1 -o 'Ready in [0-9.]*m\?s' "$log" || echo 'answered'))"
+  rm -rf "$work"; rm -f "$log"
+}
+
+# A store layout that still links would slip past the guard above, so each linked top-level package is copied once as a real
+# folder, following the link the build itself resolved (so the version is the one Next chose, not a guess from the store).
+materialise_links() {
+  local dir="$1/node_modules" entry target tmp
+  [ -d "$dir" ] || return 0
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    target="$(readlink -f "$entry")"
+    [ -d "$target" ] || continue
+    tmp="$entry.__real"
+    rm -rf "$tmp"
+    cp -r "$target" "$tmp"
+    rm -f "$entry"
+    mv "$tmp" "$entry"
+  done <<< "$(find "$dir" -maxdepth 2 -type l)"
+}
 NODE_VERSION="${NODE_VERSION:-22.11.0}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/dist/GHOST-Release-$VERSION"
@@ -23,12 +74,15 @@ unset ConnectionStrings__DefaultConnection
 echo "4/8 Frontend (standalone)"
 cd "$ROOT/frontend"
 export NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_GHOST_API_BASE_URL="http://localhost:5153"
-pnpm install --frozen-lockfile
+# hoisted: a flat, link-free node_modules, which is the only layout a zip can carry to a Windows PC intact.
+pnpm install --frozen-lockfile --node-linker=hoisted
 pnpm build
 cp -r .next/standalone/. "$OUT/frontend/"
 mkdir -p "$OUT/frontend/.next"; cp -r .next/static "$OUT/frontend/.next/static"
 [ -d public ] && cp -r public "$OUT/frontend/public"
 rm -f tsconfig.tsbuildinfo next-env.d.ts
+materialise_links "$OUT/frontend"
+verify_frontend "$OUT/frontend" "frontend (build folder)"
 echo "5/8 Seed tool (loads the venue's starting data at install)"
 cd "$ROOT/backend"   # step 4 left us in frontend/
 dotnet publish src/GHOST.Seed/GHOST.Seed.csproj -c Release -r win-x64 --self-contained true -o "$OUT/seed" --nologo
@@ -53,4 +107,10 @@ cp "$ROOT/docs/deployment/INSTALL-GUIDE.md" "$ROOT/docs/deployment/CLEAN-MACHINE
 cp "$ROOT/deploy/installer/README-FIRST.txt" "$OUT/README-FIRST.txt"
 ( cd "$OUT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt )
 ( cd "$ROOT/dist" && zip -qr "GHOST-Release-$VERSION.zip" "GHOST-Release-$VERSION" )
+# Checked again from inside the finished archive: this is the copy the owner unpacks, and the step that broke it last time
+# was the zip itself, not the build.
+VERIFY_DIR="$(mktemp -d)"
+unzip -q "$ROOT/dist/GHOST-Release-$VERSION.zip" -d "$VERIFY_DIR"
+verify_frontend "$VERIFY_DIR/GHOST-Release-$VERSION/frontend" "frontend (inside the zip)"
+rm -rf "$VERIFY_DIR"
 echo "Done: $ROOT/dist/GHOST-Release-$VERSION.zip"
