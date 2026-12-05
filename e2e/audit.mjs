@@ -64,7 +64,14 @@ function body(url, method, roles = ['Admin']) {
   if (p.endsWith('/sales')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
   if (p.endsWith('/shifts')) return shiftsList
   if (p.endsWith('/workers/balances')) return workers
-  if (/\/workers\/[^/]+\/withdrawals$/.test(p)) return []
+  // AUDIT_WITHDRAWALS=1 puts rows in the card so the withdrawals table inside the top pair is measured too: with an
+  // empty list the table never renders and the width check would pass over the very thing that overflowed (e2e zzzq).
+  if (/\/workers\/[^/]+\/withdrawals$/.test(p))
+    return process.env.AUDIT_WITHDRAWALS === '1'
+      ? [{ id: 'wd1', amount: 150, takenAt: now, cashierName: 'مدير النظام', note: 'سحب تجريبي', reason: 'مصاريف شخصية' },
+         { id: 'wd2', amount: 200, takenAt: now, cashierName: 'مدير النظام', note: 'سحب تجريبي', reason: 'مصاريف شخصية' },
+         { id: 'wd3', amount: 75, takenAt: now, cashierName: 'مدير النظام', note: 'سحب تجريبي', reason: 'مصاريف شخصية' }]
+      : []
   if (p.endsWith('/worker-attendance/day')) return { day, shiftOpen: true, available: true, unanswered: 0, rows: [] }
   if (p.endsWith('/salaries')) return salaries
   if (p.endsWith('/expenses')) return method === 'POST' ? {} : expenses
