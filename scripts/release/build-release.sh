@@ -41,21 +41,51 @@ verify_frontend() {
   rm -rf "$work"; rm -f "$log"
 }
 
-# A store layout that still links would slip past the guard above, so each linked top-level package is copied once as a real
-# folder, following the link the build itself resolved (so the version is the one Next chose, not a guess from the store).
+# A store layout that still links would slip past the guard above, so every link in the copy is replaced by the real folder
+# it pointed at. Next writes its standalone node_modules in pnpm's store shape (node_modules/.pnpm/...), links included, and
+# those links sit deeper than the first two levels, so this runs until no link is left.
 materialise_links() {
-  local dir="$1/node_modules" entry target tmp
-  [ -d "$dir" ] || return 0
-  while IFS= read -r entry; do
-    [ -n "$entry" ] || continue
-    target="$(readlink -f "$entry")"
-    [ -d "$target" ] || continue
-    tmp="$entry.__real"
-    rm -rf "$tmp"
-    cp -r "$target" "$tmp"
-    rm -f "$entry"
-    mv "$tmp" "$entry"
-  done <<< "$(find "$dir" -maxdepth 2 -type l)"
+  local root="$1" pass=0 entry target tmp left list
+  list="$(mktemp)"
+  while [ "$pass" -lt 10 ]; do
+    find "$root" -type l > "$list"
+    left="$(wc -l < "$list")"
+    if [ "$left" -eq 0 ]; then rm -f "$list"; return 0; fi
+    while IFS= read -r entry; do
+      [ -n "$entry" ] || continue
+      target="$(readlink -f "$entry" 2>/dev/null || true)"
+      if [ -z "$target" ] || [ ! -e "$target" ]; then rm -f "$entry"; continue; fi
+      tmp="$entry.__real"
+      rm -rf "$tmp"
+      cp -r --dereference "$target" "$tmp"
+      rm -f "$entry"
+      mv "$tmp" "$entry"
+    done < "$list"
+    pass=$((pass+1))
+  done
+  rm -f "$list"
+  echo "FAIL: $root still has links after $pass passes:"; find "$root" -type l | head -5; return 1
+}
+
+# Replacing a link with a copy of its target is not enough for Next: in the store, next's dependencies are its siblings
+# (node_modules/.pnpm/next@.../node_modules/@swc/helpers), so once next itself is a real folder its requires walk up to
+# node_modules/@swc/helpers, which the standalone copy never had. That is the MODULE_NOT_FOUND the owner's screen died with
+# (@swc/helpers, then @next/env). Every dependency next declares is placed at the top of the packaged node_modules.
+complete_next_deps() {
+  local nm="$1/node_modules" dep src list
+  [ -f "$nm/next/package.json" ] || return 0
+  list="$(mktemp)"
+  node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const d=Object.keys({...p.dependencies,...p.peerDependencies});process.stdout.write(d.join("\n"))' "$nm/next/package.json" > "$list"
+  while IFS= read -r dep; do
+    [ -n "$dep" ] || continue
+    [ -e "$nm/$dep" ] && continue
+    src="$(find "$nm/.pnpm" -maxdepth 3 -type d -path "*/node_modules/$dep" 2>/dev/null | head -1)"
+    if [ -z "$src" ]; then echo "   (optional for next, not in the store: $dep)"; continue; fi
+    mkdir -p "$(dirname "$nm/$dep")"
+    cp -r --dereference "$src" "$nm/$dep"
+    echo "   placed $dep next to next"
+  done < "$list"
+  rm -f "$list"
 }
 NODE_VERSION="${NODE_VERSION:-22.11.0}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -82,6 +112,7 @@ mkdir -p "$OUT/frontend/.next"; cp -r .next/static "$OUT/frontend/.next/static"
 [ -d public ] && cp -r public "$OUT/frontend/public"
 rm -f tsconfig.tsbuildinfo next-env.d.ts
 materialise_links "$OUT/frontend"
+complete_next_deps "$OUT/frontend"
 verify_frontend "$OUT/frontend" "frontend (build folder)"
 echo "5/8 Seed tool (loads the venue's starting data at install)"
 cd "$ROOT/backend"   # step 4 left us in frontend/
