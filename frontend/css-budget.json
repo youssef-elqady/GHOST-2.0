@@ -1,0 +1,13 @@
+{
+  "classes": 506,
+  "distinctPx": 118,
+  "distinctGap": 25,
+  "distinctPadding": 137,
+  "distinctRadius": 19,
+  "distinctFontSize": 26,
+  "distinctBreakpoints": 12,
+  "smallTextUses": 169,
+  "important": 37,
+  "inlineStyles": 82,
+  "undefinedClasses": 24
+}

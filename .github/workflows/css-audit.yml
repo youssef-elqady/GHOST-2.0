@@ -1,0 +1,32 @@
+name: CSS audit
+
+# Reports the twelve CSS metrics on every push that touches the frontend.
+# Enforcement (--check against css-budget.json) switches on when the tree actually
+# reaches the owner's ceiling; until then the job reports the numbers and stays green,
+# so the release gate is not blocked by a target that is still being worked down.
+
+on:
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/css-audit.yml"
+  workflow_dispatch:
+
+jobs:
+  audit:
+    name: CSS metrics
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Report the twelve metrics
+        run: node scripts/css-audit.mjs
+      # Enforcement step - uncomment when every metric is at or below css-budget.json:
+      # - name: Enforce the budget
+      #   run: node scripts/css-audit.mjs --check
