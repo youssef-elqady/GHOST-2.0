@@ -244,7 +244,7 @@
 .admin-sidebar-bottom { padding-top:11px; border-top:1px solid var(--admin-line); }.admin-account { display:flex; align-items:center; gap:9px; padding:6px; }.admin-avatar { width:31px;height:31px; display:grid;place-items:center; border-radius:50%;background:var(--admin-green-soft);color:var(--admin-green);font-weight:700; }.admin-account>span:last-child { min-width:0;display:grid;gap:2px; }.admin-account strong,.admin-account small { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.admin-account strong { font-size:11px; }.admin-account small { color:var(--admin-muted);font-size:10px; }
 .admin-logout { width:100%; display:flex;align-items:center;gap:9px; padding:9px 8px;border:0;background:transparent;color:var(--admin-muted);font:inherit;font-size:11px;cursor:pointer; }.admin-logout:hover { color:#b44949; }.admin-logout svg { width:15px;height:15px; }
 .admin-main-column { min-width:0; width:calc(100% - 252px); margin-right:252px; }.admin-topbar { height:58px; display:flex;align-items:center;gap:15px;padding:0 27px;background:var(--admin-surface);border-bottom:1px solid var(--admin-line); }.admin-crumb { display:flex;align-items:center;gap:9px;color:var(--admin-muted);font-size:11px; }.admin-crumb svg { width:13px;height:13px; }.admin-crumb strong { color:var(--admin-text);font-weight:600; }.admin-top-actions { display:flex;align-items:center;gap:10px;margin-right:auto; }.admin-api-state { color:var(--admin-muted);font-size:10px; }.admin-icon-button { width:33px;height:33px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--admin-muted);cursor:pointer; }.admin-icon-button:hover { background:var(--admin-bg);color:var(--admin-text); }.admin-icon-button svg { width:16px;height:16px; }.admin-menu-open,.admin-mobile-close,.admin-scrim { display:none; }
-.admin-page-content { max-width:1440px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green-ink); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
+.admin-page-content { max-width:1280px;margin:0 auto;padding:27px 29px 34px; }.admin-page-content .ui-page-header { align-items:flex-start;margin-bottom:19px; }.admin-page-content .ui-page-header__eyebrow { margin-bottom:6px;color:var(--admin-green-ink); }.admin-page-content .ui-page-header__title { font-size:23px;letter-spacing:-.025em; }.admin-page-content .ui-page-header__description { margin-top:5px;font-size:12px; }.admin-page-content .ui-page-header__actions { display:flex;align-items:center;gap:8px; }
 .admin-timezone { display:flex;align-items:center;gap:7px;color:var(--admin-muted);font-size:11px; }.admin-timezone svg { width:15px;height:15px; }
 .admin-source { display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--admin-muted);font-size:10px; }.admin-source i { width:6px;height:6px;border-radius:50%;background:#b7c0bc; }.admin-source--live i { background:#2f986b; }.admin-source--demo i { background:#bf9146; }.admin-source--unavailable i { background:#9ba6a1; }.admin-source--local i { background:#708394; }
 .admin-stat-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin-bottom:14px; }.admin-stat-grid--three { grid-template-columns:repeat(3,minmax(0,1fr)); }.admin-stat-card { min-width:0;padding:14px 15px; }.admin-stat-top { display:flex;align-items:center;justify-content:space-between;gap:7px; }.admin-stat-icon { width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--admin-green-soft);color:var(--admin-green); }.admin-stat-icon svg { width:16px;height:16px; }.admin-stat-card>p { margin:13px 0 4px;color:var(--admin-muted);font-size:11px; }.admin-stat-card>strong { font-size:21px;font-weight:650;letter-spacing:-.025em; }
@@ -1462,3 +1462,40 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 .worker-add .worker-add-other { display: grid; gap: 10px; padding-top: 2px; }
 /* العاملون والمسحوبات: the mode and the worked-out formula under المستحق, so the number is never a mystery. */
 .worker-formula { display: block; margin-top: 3px; font-size: 11px; color: var(--admin-muted, var(--muted)); direction: ltr; text-align: start; unicode-bidi: isolate; }
+
+/* One form grid for the admin and staff screens (owner, 5 Dec 2026: "nothing lines up to anything else"). Labels sit
+   above their field, every field is the same height, fields fall into columns that line up across the row, and the
+   action ends the row. Screens opt in with .app-form instead of each panel inventing its own spacing. */
+.app-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; align-items: end; margin-top: 14px; }
+@media (max-width: 1100px) { .app-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .app-form { grid-template-columns: minmax(0, 1fr); } }
+.app-form > label { display: grid; gap: 6px; font-size: 12px; color: var(--admin-muted, var(--muted)); min-width: 0; }
+.app-form > label > input,
+.app-form > label > select,
+.app-form > label > textarea { height: 38px; min-height: 38px; width: 100%; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--admin-line, var(--line)); border-radius: 8px; background: var(--admin-surface, var(--card)); color: var(--admin-text, var(--foreground)); font: inherit; font-size: 14px; }
+.app-form > label > input:focus-visible,
+.app-form > label > select:focus-visible { outline: 2px solid var(--accent, #15803d); outline-offset: 1px; }
+.app-form > .app-form-actions { display: flex; gap: 10px; align-items: center; }
+.app-form > .app-form-actions button,
+.app-form > button { height: 38px; padding: 0 18px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; }
+.app-form > .app-form-wide, .app-form > .app-form-note { grid-column: 1 / -1; }
+.app-form > .app-form-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--admin-muted, var(--muted)); }
+.app-form > .app-form-error { margin: 0; font-size: 12px; color: var(--danger, #c0392b); }
+/* A checkbox that belongs to a sentence sits on that sentence's line. It is never its own panel. */
+.app-form > label.app-check { display: flex; }
+.app-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.55; color: var(--admin-text, var(--foreground)); }
+.app-check input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; margin: 1px 0 0; flex: 0 0 auto; accent-color: var(--accent, #15803d); }
+/* The open-shift card shows the numbers it knows instead of being an empty rectangle. */
+.shift-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 14px 0 0; }
+.shift-figures > div { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--admin-line, var(--line)); border-radius: 10px; background: var(--admin-surface-2, var(--background)); }
+.shift-figures dt { font-size: 11px; color: var(--admin-muted, var(--muted)); }
+.shift-figures dd { margin: 0; font-size: 17px; font-weight: 600; }
+/* The staff screens share the admin content column: capped and centred, so a form reads as a page and not a stretched bar. */
+.inner-page { max-width: 1280px; margin-inline: auto; }
+/* Fields fill their column. Some screens set an input width for a narrow filter; inside the form grid the column decides. */
+.app-form > label { width: 100%; }
+.app-form > label > input, .app-form > label > select, .app-form > label > textarea { width: 100% !important; max-width: none !important; }
+/* The checkbox and its sentence are one line: box first at the reading edge, sentence filling the rest. */
+.app-form > label.app-check { display: flex !important; flex-direction: row; align-items: center; gap: 10px; width: auto; }
+.app-form > label.app-check > span { flex: 1 1 auto; }
+.app-form > label.app-check > input[type="checkbox"] { order: 0; }

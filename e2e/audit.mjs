@@ -84,6 +84,7 @@ for (const t of targets) {
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 200)))
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)) })
     page.on('response', (r) => { if (r.status() >= 400) errors.push('http ' + r.status() + ' ' + new URL(r.url()).pathname) })
+    await page.addInitScript(() => { try { window.localStorage.setItem('ghost-theme', 'light'); window.localStorage.setItem('ghost-admin-theme', 'light') } catch {} })
     await page.route('**/health/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ready"}' }))
     const roles = t.name.startsWith('staff') ? ['Staff'] : ['Admin']
     await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body(r.request().url(), r.request().method(), roles)) }))

@@ -94,19 +94,27 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     {error && <div className="notice-bar" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
     {closed && !shift && <div className="notice-bar" aria-live="polite"><div className="notice-icon"><ClipboardCheck size={17} /></div><div><strong>تم إغلاق الشيفت</strong><p>{closedDebt ? 'تم تسجيل النقدية المعدودة، والعجز اتسجل كدين عليك عند الأدمن.' : closedShort ? 'تم تسجيل النقدية المعدودة وسبب الفرق. النقدية أقل من المطلوب وتم إبلاغ الأدمن.' : 'تم تسجيل النقدية المعدودة.'}</p></div></div>}
     {!loading && shift && <section className="panel" aria-label="الشيفت المفتوح">
-      <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>بدأ {time(shift.openedAt)}</p></div></div>
-      <p className="subheading">عُدّ النقدية في الدرج وأدخل المبلغ عند إغلاق الشيفت.</p>
+      <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>الدرج بيتحسب عند الإغلاق: عدّ النقدية وأدخل المبلغ تحت.</p></div></div>
+      <dl className="shift-figures" data-testid="shift-figures">
+        <div><dt>بدأ الشيفت</dt><dd>{time(shift.openedAt)}</dd></div>
+        <div><dt>النقدية الافتتاحية</dt><dd>{money(shift.openingCash)}</dd></div>
+        <div><dt>المتوقع في الدرج</dt><dd>{money(shift.expectedCash)}</dd></div>
+      </dl>
     </section>}
     {!loading && shift && <StaffDrawerWithdrawals token={token} shiftId={shift.id} />}
-    {!loading && <form className="panel shift-close-card" onSubmit={submit}>
-      <div className="panel-heading"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'الشيفت بيفتح برصيد الدرج المسجل، مفيش أرقام تتكتب هنا.'}</p></div></div>
+    {!loading && <form className="panel shift-close-card app-form" onSubmit={submit}>
+      <div className="panel-heading app-form-wide"><div><h2>{shift ? 'إغلاق الشيفت' : 'فتح شيفت'}</h2><p>{shift ? 'أدخل النقدية الفعلية في الدرج.' : 'الشيفت بيفتح برصيد الدرج المسجل، مفيش أرقام تتكتب هنا.'}</p></div></div>
       {!shift && <p className="subheading" data-testid="opening-drawer">{drawerHolds === null ? 'جاري تحميل رصيد الدرج…' : `الدرج فيه ${money(drawerHolds)} ج.م من آخر إغلاق، والشيفت هيفتح بيهم.`}</p>}
       {shift && <label>النقدية المعدودة (ج.م)<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>}
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
-      {shift && <label>سبب الفرق (مطلوب عند العجز فقط، ولو علّمت «عليا» مش محتاج تكتبه)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
-      {shift && deficitOnMe && <p className="subheading" data-testid="deficit-note">هيتسجل العجز دين على اللي فتح الشيفت باسمه، ومش محتاج تكتب سبب.</p>}
-      {shift && <label className="modal-note"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /> عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين</label>}
-      <button type="submit" disabled={busy || (shift ? !validAmount : drawerHolds === null)}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
+      {shift && <label>سبب الفرق (اختياري)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+      {shift && <label className="app-check app-form-wide" data-testid="deficit-label"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /><span>عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين.</span></label>}
+      {shift && <p className="app-form-note" data-testid="deficit-note">{deficitOnMe ? 'العجز هيتسجل دين على اللي فتح الشيفت باسمه، ومش محتاج تكتب سبب.' : 'لو النقدية أقل من المتوقع، اكتب سبب الفرق فوق.'}</p>}
+      <div className="app-form-actions app-form-wide">
+        <button type="submit" disabled={busy || (shift ? !validAmount : drawerHolds === null)}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
+        {!busy && shift && !validAmount && <p className="app-form-note" data-testid="close-disabled-reason">اكتب النقدية المعدودة الأول عشان تقدر تغلق.</p>}
+        {!busy && !shift && drawerHolds === null && <p className="app-form-note" data-testid="open-disabled-reason">مستني رصيد الدرج يتحمّل.</p>}
+      </div>
     </form>}
   </div>
 }

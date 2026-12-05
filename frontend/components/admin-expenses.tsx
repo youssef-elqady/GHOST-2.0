@@ -145,14 +145,14 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
 
       <div className="admin-table-card ui-card">
         <h3>إضافة مصروف</h3>
-        <div className="admin-form-grid">
+        <div className="app-form">
           <label>البند
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               {(d?.categories ?? ['مرتبات', 'إيجار', 'كهرباء ومياه', 'صيانة وتصليح', 'مستلزمات', 'سلف', 'أخرى']).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
           <label>المبلغ (ج.م)
-            <input className="field-narrow" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
+            <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" />
           </label>
           <label>التاريخ
             <DateField value={form.paidAt} timezone={timezone} digits={digits} onChange={(v) => setForm({ ...form, paidAt: v })} />
@@ -177,9 +177,11 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="اختياري" />
           </label>
         </div>
-        <button type="button" className="admin-primary-button" onClick={submitExpense} disabled={busy} style={{ marginTop: 10 }}>
-          <Plus size={14} aria-hidden="true" /> تسجيل المصروف
-        </button>
+        <div className="app-form-actions app-form-wide">
+          <button type="button" className="admin-primary-button" onClick={submitExpense} disabled={busy}>
+            <Plus size={14} aria-hidden="true" /> تسجيل المصروف
+          </button>
+        </div>
       </div>
 
       <h3>المصروفات في الفترة</h3>

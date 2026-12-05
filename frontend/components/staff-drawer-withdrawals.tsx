@@ -64,13 +64,16 @@ export function StaffDrawerWithdrawals({ token, shiftId }: { token: string; shif
 
   return <section className="panel" aria-label="سحب من الدرج" data-testid="drawer-withdrawals">
     <div className="panel-heading"><div><h2>سحب من الدرج</h2><p>سجّل أي مبلغ أخذته من الدرج أثناء الشيفت، سلفة لك أو مشتريات للمكان. يُحسب عند إغلاق الشيفت.</p></div></div>
-    <form onSubmit={submit}>
+    <form className="app-form" onSubmit={submit}>
       <label>النوع<select value={kind} onChange={(e) => { setKind(e.target.value as 'advance' | 'purchase' | 'labeled'); setError('') }} aria-label="نوع السحب"><option value="purchase">مشتريات للمكان</option><option value="advance">سلفة لي</option>{labels.length > 0 && <option value="labeled">سحب ببند</option>}</select></label>
       {needsLabel && <label>البند<select value={label} onChange={(e) => setLabel(e.target.value)} aria-label="بند السحب">{labels.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)}</select></label>}
       <label>المبلغ (ج.م)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" aria-label="مبلغ السحب" /></label>
-      {amount.trim() !== '' && !valid && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
+      {amount.trim() !== '' && !valid && <p role="alert" className="app-form-error app-form-wide">اكتب المبلغ بالأرقام.</p>}
       <label>{needsNote ? 'ما الذي تم شراؤه؟' : needsLabel ? 'ملاحظة (اختياري)' : 'ملاحظة (اختياري)'}<input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label="ملاحظة السحب" /></label>
-      <button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
+      <div className="app-form-actions app-form-wide">
+        <button type="submit" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
+        {!busy && !valid && <p className="app-form-note">اكتب مبلغ أكبر من صفر عشان التسجيل يتفعّل.</p>}
+      </div>
     </form>
     {error && <p role="alert" className="subheading">{error}<ErrorDetails text={errorDetails} /></p>}
     {entries.length > 0 && <ul aria-label="ما سجلته في هذا الشيفت">
