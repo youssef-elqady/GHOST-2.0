@@ -1581,3 +1581,16 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 .worker-edit { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; }
 .worker-edit-group { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
 .worker-edit-label { grid-column: 1 / -1; font-size: 10px; color: var(--admin-muted, var(--muted)); }
+
+/* Workers: the blocks follow each other. The band of nothing between the figures, the entries note and the
+   action groups was the body gap plus the list gap plus the note's own margin stacking up. */
+.worker-body { gap: 6px; }
+.worker-body .calm-detail-list { gap: 10px 12px; }
+.worker-body .subheading { margin: 0; }
+.worker-pay-note { margin: 0; }
+.workers-top { margin-bottom: 6px; }
+.worker-list-head { margin: 0 0 8px; }
+/* A caption belongs to the field under it, not to the button above it. */
+.worker-edit-group { row-gap: 6px; }
+.worker-edit-label { margin-bottom: 2px; }
+.worker-edit { margin-top: 2px; }
