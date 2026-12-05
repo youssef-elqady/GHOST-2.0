@@ -919,8 +919,12 @@ html.dark .notice-bar--error{background:#3a1d1d;border-color:#7a3a3a;color:#f3c9
 .intake-picker>label{font-size:12px;color:var(--muted)}
 .intake-picker>input{width:100%;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--background);color:var(--foreground);font:inherit}
 .intake-options{display:grid;gap:2px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:5px}
-.intake-options>button{display:flex;justify-content:space-between;gap:10px;align-items:center;border:0;background:transparent;color:inherit;font:inherit;text-align:start;padding:9px 10px;border-radius:7px;cursor:pointer}
-.intake-options>button:hover,.intake-options>button[aria-selected='true']{background:var(--gold-soft)}
+/* The rows sit inside their group div, not directly in the list, so these must be descendant selectors: the old
+   .intake-options>button rules never matched, and every row fell through to the staff shell's green form-button style
+   (42px pills in a row, 5 Dec 2026). */
+.intake-options [role='option']{display:flex;justify-content:space-between;gap:10px;align-items:center;height:auto;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:400;text-align:start;padding:9px 10px;border-radius:7px;cursor:pointer}
+.intake-options [role='option']:hover,.intake-options [role='option'][aria-selected='true'],.intake-options [role='option'].is-active{background:var(--gold-soft);color:inherit}
+.intake-options [role='option'].is-active{outline:2px solid var(--brand-green);outline-offset:-2px}
 .intake-options small{color:var(--muted);font-size:11px}
 
 /* The drink card behind the counter: most of the screen, no sideways scrolling, steps numbered */

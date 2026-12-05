@@ -11,6 +11,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatDayTime, VENUE_TZ } from '@/lib/dates'
+import { intakeFlat, intakeGroups, intakeMatches, nextIntakeOption } from '@/lib/intake-picker'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -154,17 +155,11 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     finally { setBusy(false) }
   }
 
-  const norm = (t: string) => t.replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase()
-  const needle = norm(productQuery)
-  // The list opens whole on focus. A field that shows nothing until you type reads as "there is no list, and خامات and
-  // منتجات are the same thing" (owner's screenshot, 5 Dec 2026). Typing narrows it; خامات first, then ready-made items.
-  const matches = needle === '' ? products : products.filter((p) => norm(p.name).includes(needle)).slice(0, 8)
-  // خامات first (what a delivery usually is), then ready-made items, so a long list reads in two short groups.
-  const groups: { label: string; rows: ApiProduct[] }[] = [
-    { label: 'خامات', rows: matches.filter((p) => p.isIngredient) },
-    { label: 'منتجات جاهزة', rows: matches.filter((p) => !p.isIngredient) },
-  ].filter((g) => g.rows.length > 0)
-  const flatOptions = groups.flatMap((g) => g.rows)
+  // The list opens whole on focus (owner's screenshot, 5 Dec 2026): an empty box that showed nothing read as "there is
+  // no list, and خامات and منتجات are the same thing". Typing narrows it. Matching lives in lib/intake-picker.ts, tested.
+  const matches = intakeMatches(products, productQuery)
+  const groups = intakeGroups(matches)
+  const flatOptions = intakeFlat(groups)
   const pickedProduct = products.find((p) => p.id === productId)
   // What this delivery will actually add to stock and what one unit of it costs, whatever way it was written down.
   const entry = (() => {
@@ -207,8 +202,8 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
             onFocus={() => { setProductOpen(true); setActiveOption(-1) }}
             onChange={(e) => { setProductQuery(e.target.value); setProductOpen(true); setProductId(''); setActiveOption(-1) }}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setProductOpen(true); setActiveOption((i) => Math.min(i + 1, flatOptions.length - 1)) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption((i) => Math.max(i - 1, 0)) }
+              if (e.key === 'ArrowDown') { e.preventDefault(); setProductOpen(true); setActiveOption((i) => nextIntakeOption(i, flatOptions.length, 'ArrowDown')) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveOption((i) => nextIntakeOption(i, flatOptions.length, 'ArrowUp')) }
               else if (e.key === 'Enter' && productOpen && activeOption >= 0 && flatOptions[activeOption]) {
                 e.preventDefault()
                 const p = flatOptions[activeOption]
