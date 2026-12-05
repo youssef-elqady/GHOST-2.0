@@ -129,6 +129,17 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   expect((await rowOn(thirdId, day))?.status, 'the shift\'s own day now holds the answer').toBe('Present')
   expect((await rowOn(thirdId, twoBack))?.status, 'and the moved day kept its own').toBe('Present')
 
+  // Owner (5 Dec 2026 23:15): the admin may add a day staff never answered, once it has passed; the open day stays staff's.
+  const fourthId = await makeWorker(`نقل يومية رابع ${stamp}`, twoBack)
+  const openDayTry = await request.post(`${API}/api/worker-attendance/${fourthId}`, { headers: admin, data: { status: 'Present', day } })
+  expect(openDayTry.status(), 'the admin cannot record the open day').toBe(400)
+  expect((await openDayTry.json()).error).toContain('Only staff record attendance')
+  expect((await rowOn(fourthId, day))?.status, 'and nothing was stored for the open day').toBe('NotAnswered')
+  const missedDay = await request.post(`${API}/api/worker-attendance/${fourthId}`, { headers: admin, data: { status: 'Present', day: yesterday } })
+  expect(missedDay.status(), `the admin adds a passed day nobody answered: ${await missedDay.text()}`).toBeLessThan(300)
+  expect((await rowOn(fourthId, yesterday))?.status, 'the missing day now holds the answer').toBe('Present')
+  expect((await rowOn(fourthId, yesterday))?.answeredByName, 'recorded by the admin, visibly').toBe('E2E Admin')
+
   // The admin's own move control on the screen, end to end: the same endpoint through the page.
   const adminCtx = await adminPage(browser)
   try {

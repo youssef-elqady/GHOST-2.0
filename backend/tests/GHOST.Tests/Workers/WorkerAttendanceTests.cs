@@ -271,9 +271,10 @@ public sealed class WorkerAttendanceTests
         Assert.Equal(WorkerAttendanceStatus.Present, attendance.Rows.Single().Status);
     }
 
-    // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card; the admin never records, he only corrects.
+    // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card; the admin does not record, he corrects.
+    // Exception (owner, 5 Dec 2026 23:15, "الأدمن يضيف يوم ناقص لو الستاف مردش"): a day that has passed with no answer at all.
     [Fact]
-    public async Task The_admin_cannot_record_a_first_answer_only_correct_one_staff_recorded()
+    public async Task The_admin_cannot_record_the_open_day_only_correct_what_staff_recorded()
     {
         var (handler, attendance, _, _, worker) = Build();
         await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
@@ -287,6 +288,33 @@ public sealed class WorkerAttendanceTests
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
         var corrected = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", null), Admin, true, GhostNow(Day1));
         Assert.True(corrected.IsSuccess);
+        Assert.Equal(WorkerAttendanceStatus.Absent, attendance.Rows.Single().Status);
+    }
+
+    [Fact]
+    public async Task The_admin_adds_a_passed_day_nobody_answered_and_staff_still_cannot()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-3).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+        var missed = Day1.AddDays(-1);
+        var missedText = missed.ToString("yyyy-MM-dd");
+
+        // staff cannot answer another day, so a missed day stays empty until the admin adds it
+        var staffTry = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", missedText), Cashier, false, GhostNow(Day1));
+        Assert.False(staffTry.IsSuccess);
+        Assert.Empty(attendance.Rows);
+
+        var added = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", missedText), Admin, true, GhostNow(Day1));
+        Assert.True(added.IsSuccess, added.Error);
+        var row = Assert.Single(attendance.Rows);
+        Assert.Equal(missed, row.Day);
+        Assert.Equal(Admin, row.RecordedById);
+        Assert.Equal(70m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+
+        // a day staff did answer is not the admin's to add again: it stays one row, the admin only changes it
+        var again = await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Absent", missedText), Admin, true, GhostNow(Day1));
+        Assert.True(again.IsSuccess);
+        Assert.Single(attendance.Rows);
         Assert.Equal(WorkerAttendanceStatus.Absent, attendance.Rows.Single().Status);
     }
 

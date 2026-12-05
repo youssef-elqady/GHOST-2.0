@@ -12,8 +12,8 @@ import { Status, useLoad } from '@/components/admin-common'
  * مجاش (owner, 4 Dec 2026), so a mis-tap had no screen to correct it from: both call sites asked for the day-less card and
  * an answered row never rendered, which left the change button unreachable. This one asks for a chosen date - the same
  * rows staff answer - and lists what was recorded, with the change action next to each answered person.
- * Owner (5 Dec 2026): the admin never records حاضر or مجاش. A person nobody answered yet shows "waiting for staff" and no
- * button; the admin only views and corrects what staff recorded.
+ * Owner (5 Dec 2026): staff record حاضر or مجاش; the admin views and corrects. A person nobody answered on the open day
+ * shows "waiting for staff" and no button. Exception (23:15 the same night): a passed day with no answer can be added here.
  */
 export function AdminAttendanceDay({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const [day, setDay] = useState(() => todayYmd(timezone))
@@ -68,7 +68,13 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
               <td>{row.answeredByName ?? '—'}</td>
               <td className="rec-actions">
                 {row.status === 'NotAnswered'
-                  ? <span className="subheading" data-testid="admin-attendance-await-staff">في انتظار الستاف</span>
+                  ? (day < todayYmd(timezone)
+                      // Owner (5 Dec 2026 23:15): a day that has passed with no answer is the admin's to add. The open day waits for staff.
+                      ? <>
+                          <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-add-present" onClick={() => void change(row.workerId, 'Present')}>حاضر</Button>
+                          <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-add-absent" onClick={() => void change(row.workerId, 'Absent')}>مجاش</Button>
+                        </>
+                      : <span className="subheading" data-testid="admin-attendance-await-staff">في انتظار الستاف</span>)
                   : <>
                       <Button size="sm" variant="secondary" disabled={busy === row.workerId} data-testid="admin-attendance-day-change" onClick={() => void change(row.workerId, row.status === 'Present' ? 'Absent' : 'Present')}>{row.status === 'Present' ? 'غيّر لمجاش' : 'غيّر لحاضر'}</Button>
                       {moveFor === row.workerId ? (

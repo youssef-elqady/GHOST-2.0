@@ -196,10 +196,13 @@ public sealed class AttendanceHandler
         try
         {
             var existing = await _attendance.GetAttendanceAsync(worker.Id, day, cancellationToken);
-            // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card. The admin never records; he only sees
-            // the state and corrects an answer that is already there.
-            if (existing is null && actorIsAdmin)
-                return Result<AttendanceRowDto>.Failure("Only staff record attendance. The Admin can only change an answer already recorded.");
+            // Owner (5 Dec 2026): the staff member records حاضر or مجاش from the card; the admin does not record, he sees the
+            // state and corrects an answer that is already there. One exception, his words at 23:15 the same night ("الأدمن
+            // يضيف يوم ناقص لو الستاف مردش"): when staff never answered for a day that has passed, the admin may add it. A
+            // day staff answered stays staff-recorded and the admin only corrects it. The open day itself is never the
+            // admin's to record: staff can still answer it.
+            if (existing is null && actorIsAdmin && day >= today)
+                return Result<AttendanceRowDto>.Failure("Only staff record attendance for the open day. The Admin can add a day that has passed with no answer, or change an answer already recorded.");
             if (shift is not null)
             {
                 // Owner (4 Dec 2026): one shift records one day per person. A shift open from the evening answers the
