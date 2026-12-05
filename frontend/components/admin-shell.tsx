@@ -62,11 +62,10 @@ function readAdminPreferences(): AdminPreferences {
   const defaults: AdminPreferences = { dark: false, digits: 'western', timezone: 'Africa/Cairo' }
   if (typeof window === 'undefined') return defaults
   try {
-    const theme = window.localStorage.getItem('ghost-admin-theme')
     const digits = window.localStorage.getItem('ghost-admin-digits')
     // The display timezone is fixed to Cairo; any value stored by an older version is ignored.
     return {
-      dark: theme === 'dark' || (theme === null && window.matchMedia('(prefers-color-scheme: dark)').matches),
+      dark: false, // the theme itself lives in ThemeProvider ('ghost-theme'); light unless the user chose dark
       digits: digits === 'arabic' || digits === 'western' ? digits : defaults.digits,
       timezone: defaults.timezone,
     }

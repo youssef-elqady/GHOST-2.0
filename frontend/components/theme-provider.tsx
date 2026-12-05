@@ -22,7 +22,7 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<GhostTheme>('dark')
+  const [theme, setThemeState] = useState<GhostTheme>('light')
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {

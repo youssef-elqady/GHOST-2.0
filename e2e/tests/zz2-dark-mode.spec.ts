@@ -34,12 +34,18 @@ test('dark mode: admin and staff screens', async ({ browser }) => {
   expect(problems).toEqual([])
 })
 
-test('theme toggle switches and remembers the choice', async ({ page }) => {
-  await page.addInitScript(() => { if (!window.localStorage.getItem('ghost-theme')) window.localStorage.setItem('ghost-theme', 'light') })
+// Owner, 5 Dec 2026: light is the default. A fresh browser (empty storage) paints light, dark is the opt-in toggle, and
+// the choice survives a reload in both directions.
+test('light is the default; the toggle switches to dark and back and remembers each choice', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('html')).not.toHaveClass(/dark/)
+  expect(await page.evaluate(() => window.localStorage.getItem('ghost-theme') === null || window.localStorage.getItem('ghost-theme') === 'light'), 'nothing chose dark').toBe(true)
+  await expect(page.locator('html'), 'fresh storage paints light').not.toHaveClass(/dark/)
   await page.getByRole('button', { name: 'تفعيل الوضع الداكن' }).first().click()
   await expect(page.locator('html')).toHaveClass(/dark/)
   await page.reload()
-  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.locator('html'), 'dark is remembered').toHaveClass(/dark/)
+  await page.getByRole('button', { name: 'تفعيل الوضع الفاتح' }).first().click()
+  await expect(page.locator('html')).not.toHaveClass(/dark/)
+  await page.reload()
+  await expect(page.locator('html'), 'light is remembered').not.toHaveClass(/dark/)
 })
