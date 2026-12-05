@@ -69,7 +69,17 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
   const reason = s.page.getByLabel(/سبب الفرق/)
   if (await reason.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    await reason.fill('فرق متوقع بعد الاسترداد في الاختبار')
+    // The field mounts on the refusal, which also re-renders the form, so a single fill can land on the node React is
+    // about to replace. Fill until the field actually holds the text, then prove it, then click.
+    const reasonText = 'فرق متوقع بعد الاسترداد في الاختبار'
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await reason.fill(reasonText)
+      if ((await reason.inputValue()) === reasonText) break
+      await s.page.waitForTimeout(300)
+    }
+    await expect(reason).toHaveValue(reasonText)
+    // The close button stays refused until the reason is in state, so the hint disappearing is the precondition.
+    await expect(s.page.getByTestId('reason-required')).toHaveCount(0)
     await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
   }
   await s.page.waitForTimeout(2000)
