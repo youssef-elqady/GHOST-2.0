@@ -24,7 +24,8 @@ test('shift survives logout and a new login', async ({ page, request }) => {
   await expect(page.getByText('E2E Staff').first()).toBeVisible()
   await page.getByText('شيفتي').first().click()
   const openBtn = page.getByRole('button', { name: 'فتح الشيفت' })
-  if (await openBtn.count()) { await page.locator('input[inputmode="decimal"]').fill('500'); await openBtn.click() }
+  // Opening takes no typing (owner, 19:13; blind close, 5 Dec 2026): there is no cash input to fill.
+  if (await openBtn.count()) { await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(0); await openBtn.click() }
   await expect(page.getByText('شيفت مفتوح').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/zz4-shift-before-logout.png', fullPage: true })
 

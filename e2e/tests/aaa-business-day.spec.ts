@@ -31,9 +31,13 @@ test('from a clean state: admin adds a device with rates, staff is told why, sta
   await expect(sp.getByRole('heading', { name: 'فتح شيفت' })).toBeVisible()
   await sp.screenshot({ path: 'test-results/bd-0c-staff-open-shift-screen.png' })
   // no admin action needed: opening the shift opens the day by itself.
-  // Opening takes no typing at all (owner, 19:13): the screen states what the drawer holds and one button opens the shift.
-  await expect(sp.getByTestId('opening-drawer')).toContainText('الدرج فيه')
+  // Opening takes no typing at all (owner, 19:13), and since the blind-close rule (owner, 5 Dec 2026) the line states the
+  // amount the shift opens with, never the expected drawer figure. Both halves are asserted: the new line is there, the
+  // old "الدرج فيه" line is gone, and there is no cash input at all.
+  await expect(sp.getByTestId('opening-drawer')).toContainText('افتح شيفتك بـ')
+  await expect(sp.getByTestId('opening-drawer')).not.toContainText('الدرج فيه')
   await expect(sp.getByLabel(/رصيد الافتتاح/)).toHaveCount(0)
+  await expect(sp.locator('input[inputmode="decimal"]')).toHaveCount(0)
   await sp.getByRole('button', { name: 'فتح الشيفت' }).click()
   await expect(sp.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible({ timeout: 15_000 })
   await sp.screenshot({ path: 'test-results/bd-0d-staff-shift-open.png' })

@@ -38,7 +38,8 @@ test('staff flow: login, open shift, every staff screen; admin sees the shift', 
   // an earlier spec may already have opened this staff member's shift: open it only when the open-shift form is shown
   const openBtn = page.getByRole('button', { name: 'فتح الشيفت' })
   if (await openBtn.count()) {
-    await page.locator('input[inputmode="decimal"]').fill('500')
+    // Opening takes no typing (owner, 19:13; blind close, 5 Dec 2026): there is no cash input to fill.
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(0)
     await openBtn.click()
   }
   await expect(page.getByText('شيفت مفتوح').first()).toBeVisible()

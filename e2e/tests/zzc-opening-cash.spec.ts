@@ -47,8 +47,11 @@ test('the shift screen refuses an opening that does not match what the drawer ho
   try {
     await page.getByText('شيفتي').first().click()
     await expect(page.getByRole('heading', { name: /الشيفت الحالي/ })).toBeVisible()
-    await expect(page.getByTestId('opening-drawer')).toContainText('الدرج فيه 500')
+    // Blind close (owner, 5 Dec 2026): the line states the amount the shift opens with, never the expected drawer figure.
+    await expect(page.getByTestId('opening-drawer')).toContainText('افتح شيفتك بـ 500')
+    await expect(page.getByTestId('opening-drawer')).not.toContainText('الدرج فيه')
     await expect(page.getByLabel(/رصيد الافتتاح/)).toHaveCount(0)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(0)
     await expect(page.getByTestId('opening-cash-mismatch')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'فتح الشيفت' })).toBeEnabled()
     await page.screenshot({ path: 'test-results/zzc-opening-drawer.png', fullPage: true })
