@@ -6,11 +6,18 @@ const role = params.get('role') === 'admin' ? 'admin' : 'staff'
 const roleNames = { staff: 'شاشة الموظف', admin: 'شاشة الإدارة' }
 
 document.getElementById('role-name').textContent = roleNames[role]
-document.getElementById('detail-target').textContent = params.get('target') || '—'
-document.getElementById('detail-api').textContent = params.get('api') || '—'
 
 const retryButton = document.getElementById('retry')
-const attemptLabel = document.getElementById('attempt')
+const hintLabel = document.getElementById('hint')
+const details = document.getElementById('details')
+const attemptsLabel = document.getElementById('detail-attempts')
+const lastLabel = document.getElementById('detail-last')
+
+// Addresses and attempt counts are for the admin. The cashier sees the plain message above and nothing else
+// (reviewer #2, 5 Dec 2026): a client reading "http://localhost:3000/admin" learns nothing and worries.
+document.getElementById('detail-target').textContent = params.get('target') || '—'
+document.getElementById('detail-api').textContent = params.get('api') || '—'
+if (role === 'admin') details.hidden = false
 
 // The window reloads this page on every failed attempt, so the counter lives in
 // sessionStorage to keep counting instead of restarting at 1.
@@ -40,9 +47,7 @@ function saveAttempts() {
 let attempts = loadAttempts()
 
 function paintAttempts() {
-  attemptLabel.textContent = attempts > 0
-    ? `محاولة رقم ${attempts} — بيعيد لوحده كل 5 ثواني`
-    : 'بيحاول تلقائيًا كل 5 ثواني'
+  attemptsLabel.textContent = String(attempts)
 }
 
 paintAttempts()
@@ -56,10 +61,15 @@ function checkSchema() {
   const line = document.querySelector('.waiting-card p')
   if (heading) heading.textContent = 'قاعدة البيانات محتاجة تحديث'
   if (line) line.innerHTML = 'النسخة الجديدة محتاجة تحديث لقاعدة البيانات، والشاشة مش هتفتح قبل كده.<br />افتح Check-GHOST.ps1 وابعت النتيجة للمسؤول، وما تعملش التحديث من غير موافقته المكتوبة.'
-  attemptLabel.textContent = 'بانتظار تحديث قاعدة البيانات'
+  hintLabel.textContent = 'بانتظار تحديث قاعدة البيانات'
 }
 
 checkSchema()
+
+function stamp() {
+  const now = new Date()
+  return [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':')
+}
 
 async function retry() {
   if (retrying) return
@@ -68,10 +78,11 @@ async function retry() {
   saveAttempts()
   retryButton.disabled = true
   paintAttempts()
+  lastLabel.textContent = stamp()
   try {
     await bridge.retry()
   } catch {
-    attemptLabel.textContent = 'تعذر إعادة المحاولة'
+    lastLabel.textContent = `${stamp()} — تعذر`
   } finally {
     retryButton.disabled = false
     retrying = false

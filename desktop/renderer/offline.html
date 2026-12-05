@@ -20,17 +20,22 @@
         لو استمرت أكتر من دقيقة، كلّم المسؤول.
       </p>
 
-      <div class="details" aria-label="حالة الخدمات">
+      <!-- The cashier sees plain Arabic only. Addresses, attempt counts and error codes live in this collapsed block, and
+           the shell reveals it for the admin screen alone (reviewer #2, 5 Dec 2026). -->
+      <details class="details" id="details" hidden>
+        <summary>تفاصيل</summary>
         <div><span>الشاشة</span><b id="detail-target">—</b></div>
         <div><span>خدمة GHOST</span><b id="detail-api">—</b></div>
-      </div>
+        <div><span>عدد المحاولات</span><b id="detail-attempts">0</b></div>
+        <div><span>آخر محاولة</span><b id="detail-last">—</b></div>
+      </details>
 
       <div class="actions">
         <button class="button button--primary" id="retry" type="button">إعادة المحاولة الآن</button>
         <button class="button button--ghost" id="close" type="button">إغلاق النافذة</button>
       </div>
 
-      <div class="attempt" id="attempt">بيحاول تلقائيًا كل 5 ثواني</div>
+      <div class="attempt" id="hint">الشاشة هتفتح لوحدها، مفيش داعي تعمل حاجة.</div>
     </div>
   </div>
 

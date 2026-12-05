@@ -5,9 +5,14 @@ const bridge = window.ghostDesktop
 const apiChip = document.getElementById('chip-api')
 const frontChip = document.getElementById('chip-front')
 const notice = document.getElementById('notice')
+const noticeTitle = document.getElementById('notice-title')
 const versionLabel = document.getElementById('version')
 const recheckButton = document.getElementById('recheck')
 const roleButtons = Array.from(document.querySelectorAll('.role'))
+const detailApiUrl = document.getElementById('detail-api-url')
+const detailFrontUrl = document.getElementById('detail-front-url')
+const detailApiState = document.getElementById('detail-api-state')
+const detailFrontState = document.getElementById('detail-front-state')
 
 const openRoles = new Set()
 
@@ -26,11 +31,44 @@ function describe(kind, service) {
   return 'مش شغالة'
 }
 
+function paintDetails(services) {
+  const config = services.config || {}
+  if (config.apiUrl) detailApiUrl.textContent = `${config.apiUrl}${config.healthPath || ''}`
+  if (config.frontendUrl) detailFrontUrl.textContent = config.frontendUrl
+  detailApiState.textContent = services.api.ok ? 'جاهزة' : String(services.api.detail || '—')
+  detailFrontState.textContent = services.frontend.ok ? 'جاهزة' : String(services.frontend.detail || '—')
+}
+
+// Two samples can be in flight at once (the 4-second watch and a manual recheck). The chips and the banner must describe
+// the same moment, so an answer that is older than what is already on screen is dropped instead of repainting half the
+// screen with it. That is how the client saw a green "خدمة GHOST جاهزة" beside a red banner (5 Dec 2026).
+let lastCheckedAt = 0
+
+function isStale(services) {
+  const at = Date.parse(services.checkedAt || '')
+  if (Number.isNaN(at)) return false
+  if (at < lastCheckedAt) return true
+  lastCheckedAt = at
+  return false
+}
+
+// The banner says which part is down, in the client's words. "خدمة GHOST مش جاهزة دلوقتي" over a green GHOST chip was a
+// lie about the service: the API was ready and only the screen had not opened yet (reviewer #2, 5 Dec 2026).
 function renderServices(services) {
-  if (!services) return
-  setChip(apiChip, services.api.ok ? 'ok' : 'down', describe('api', services.api))
-  setChip(frontChip, services.frontend.ok ? 'ok' : 'down', describe('frontend', services.frontend))
-  notice.hidden = Boolean(services.api.ok && services.frontend.ok)
+  if (!services || !services.api || !services.frontend) return
+  if (isStale(services)) return
+  const apiOk = Boolean(services.api.ok)
+  const frontOk = Boolean(services.frontend.ok)
+
+  setChip(apiChip, apiOk ? 'ok' : 'down', describe('api', services.api))
+  setChip(frontChip, frontOk ? 'ok' : 'down', describe('frontend', services.frontend))
+
+  notice.hidden = apiOk && frontOk
+  if (!apiOk && !frontOk) noticeTitle.textContent = 'خدمة GHOST وشاشة النظام مش شغالين دلوقتي'
+  else if (!apiOk) noticeTitle.textContent = 'خدمة GHOST مش جاهزة دلوقتي'
+  else noticeTitle.textContent = 'شاشة النظام لسه بتفتح'
+
+  paintDetails(services)
 }
 
 function paintOpenRoles() {
@@ -93,4 +131,6 @@ bridge.state().then((state) => {
 }).catch(() => {
   setChip(apiChip, 'down', 'تعذر الفحص')
   setChip(frontChip, 'down', 'تعذر الفحص')
+  notice.hidden = false
+  noticeTitle.textContent = 'خدمة GHOST وشاشة النظام مش شغالين دلوقتي'
 })

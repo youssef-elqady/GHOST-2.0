@@ -84,10 +84,20 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 15.5H3z" /><path d="M12 9.5v4M12 16.4v.2" /></svg>
         </span>
         <div>
-          <strong>خدمة GHOST مش جاهزة دلوقتي</strong>
+          <strong id="notice-title">خدمة GHOST مش جاهزة دلوقتي</strong>
           <p>لو الجهاز لسه بيقوم، استنى دقيقة وجرب تاني. لو فضلت واقفة، كلّم المسؤول. الشاشة بتفتح وتستنى لوحدها برضه.</p>
         </div>
       </div>
+
+      <!-- The admin's launcher keeps the addresses and the raw error codes, collapsed. Nobody sees them unless they open
+           this block, and the client's plain message above never names a port or a URL (reviewer #2, 5 Dec 2026). -->
+      <details class="details" id="details">
+        <summary>تفاصيل</summary>
+        <div><span>خدمة GHOST</span><b id="detail-api-url">—</b></div>
+        <div><span>شاشة النظام</span><b id="detail-front-url">—</b></div>
+        <div><span>حالة الخدمة</span><b id="detail-api-state">—</b></div>
+        <div><span>حالة الشاشة</span><b id="detail-front-state">—</b></div>
+      </details>
     </main>
 
     <footer>

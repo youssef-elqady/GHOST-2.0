@@ -421,6 +421,21 @@ footer {
   overflow-wrap: anywhere;
 }
 
+.details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  list-style: none;
+}
+
+.details summary::-webkit-details-marker { display: none; }
+
+.details summary::after { content: ' ▾'; }
+
+.details[open] summary { margin-bottom: 9px; }
+
+.details[open] summary::after { content: ' ▴'; }
+
 .details div { display: flex; justify-content: space-between; gap: 12px; }
 .details div + div { margin-top: 5px; }
 .details b { color: var(--fg); font-weight: 500; }
