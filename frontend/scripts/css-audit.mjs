@@ -42,8 +42,14 @@ function classTokens(src) {
       else if (src[j] === '}' && --depth === 0) break
     }
     const expr = src.slice(i + 11, j)
+    // A quoted string that is an operand of ===, !==, == or != is a VALUE BEING COMPARED, not a class being
+    // applied (className={value === 'all' ? 'is-active' : ''} applies 'is-active', not 'all'). Drop those
+    // operands before reading class names, on both sides of the operator.
+    const noCompare = expr
+      .replace(/(?:===|!==|==|!=)\s*(['"])(?:(?!\1).)*\1/g, (m) => m.replace(/(['"])[\s\S]*\1$/, "''"))
+      .replace(/(['"])(?:(?!\1).)*\1\s*(?:===|!==|==|!=)/g, (m) => m.replace(/^(['"])[\s\S]*\1/, "''"))
     for (const m of expr.matchAll(/`([^`]*)`/g)) add(m[1].replace(/\$\{[^}]*\}/g, ' '))
-    for (const m of expr.matchAll(/(?<![`\w])'([^']*)'|"([^"]*)"/g)) add(m[1] ?? m[2])
+    for (const m of noCompare.matchAll(/(?<![`\w])'([^']*)'|"([^"]*)"/g)) add(m[1] ?? m[2])
     i = j
   }
   return tokens
