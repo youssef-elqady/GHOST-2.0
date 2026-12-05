@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BellRing } from 'lucide-react'
 import { ALARM_STORAGE_KEY, acknowledge, alarmMessage, dueAlarms, loadPlans, prune, savePlans, type AlarmPlans, type SessionLike } from '@/lib/session-alarm'
+import { ALARM_RING_MS, scheduleAlarmRing, type AlarmRing } from '@/lib/session-alarm-tone'
 
 export const ALARM_PLANS_EVENT = 'ghost-alarm-plans-changed'
 
@@ -16,9 +17,10 @@ export function registerAlarm(sessionId: string, minutes: number, deviceName: st
   } catch { /* a failed reminder must never block starting the session */ }
 }
 
-/** Soft repeating tone made in code. Every failure is swallowed so the alarm can never break a session. */
+/** The end-of-time siren. Every failure is swallowed so the alarm can never break a session. */
 function useTone(active: boolean) {
   const ctx = useRef<AudioContext | null>(null)
+  const ring = useRef<AlarmRing | null>(null)
   useEffect(() => {
     const unlock = () => {
       try {
@@ -37,19 +39,19 @@ function useTone(active: boolean) {
     const beep = () => {
       try {
         const c = ctx.current
-        if (!c || c.state !== 'running') return
-        const osc = c.createOscillator(), gain = c.createGain()
-        osc.type = 'sine'; osc.frequency.value = 880
-        gain.gain.setValueAtTime(0.0001, c.currentTime)
-        gain.gain.exponentialRampToValueAtTime(0.25, c.currentTime + 0.05)
-        gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.6)
-        osc.connect(gain); gain.connect(c.destination)
-        osc.start(); osc.stop(c.currentTime + 0.65)
+        if (!c) return
+        // Chrome can park the context after a sleep or a long quiet spell; ask it back before every ring.
+        if (c.state !== 'running') { void c.resume().catch(() => undefined); return }
+        ring.current = scheduleAlarmRing(c, c.currentTime + 0.01)
       } catch { /* ignore */ }
     }
     beep()
-    const t = setInterval(beep, 1500)
-    return () => clearInterval(t)
+    const t = setInterval(beep, ALARM_RING_MS)
+    return () => {
+      clearInterval(t)
+      ring.current?.stop()
+      ring.current = null
+    }
   }, [active])
 }
 
