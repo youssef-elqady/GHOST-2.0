@@ -148,19 +148,20 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           ? 'المرتب الشهري مش متحدد، فالمستحق صفر لحد ما تحدده'
           : `${m(w.monthlySalary)} ÷ 30 × ${w.shifts} = ${m(w.earned)}`
       return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className="worker-head-earned"><small>المستحق</small><b className="admin-mono">{m(w.earned)}</b></span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
+      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures">
         <div><dt>طريقة الحساب</dt><dd data-testid="worker-pay-mode">{mode}</dd></div>
-        <div><dt>المرتب الشهري</dt><dd className="admin-mono">{daily ? 'مش مطبّق، بياخد يومية' : w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>
+        {!daily && <div><dt>المرتب الشهري</dt><dd className="admin-mono">{w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>}
         {!daily && w.shiftsFromCashier && <div><dt>ساعات فتح الكاشير</dt><dd className="admin-mono" data-testid="worker-hours">{w.hoursOpen}</dd></div>}
         {!daily && <div><dt>{w.shiftsFromCashier ? 'الشيفتات (تقريبًا)' : 'الشيفتات (أيام أدخلتها)'}</dt><dd className="admin-mono" data-testid="worker-shifts">{w.shifts}</dd></div>}
-        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{daily ? m(w.dayRate ?? 0) : 'مش مطبّق، بياخد شهري'}</dd></div>
+        {daily && <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(w.dayRate ?? 0)}</dd></div>}
         {daily && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
         <div><dt>المستحق</dt><dd><span className="admin-mono">{m(w.earned)}</span><small className="worker-formula" data-testid="worker-formula">{formula}</small></dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
         {salaryOf(w.linkedUserId) && (() => { const sal = salaryOf(w.linkedUserId)!; return <div data-testid="worker-salary-remaining"><dt>المتبقي من المرتب</dt><dd><span className="admin-mono">{m(sal.remaining)}</span><small className="worker-formula">المرتب {m(sal.monthlyAmount)} − المدفوع {m(sal.paid)} − السلف {m(sal.advances)} = {m(sal.remaining)}</small></dd></div> })()}
       </dl>
+      <p className="worker-pay-note" data-testid="worker-other-mode">{daily ? 'شغال باليومية، المرتب الشهري مش بيتحسب.' : 'شغال بالمرتب الشهري، اليومية مش بتتحسب.'}</p>
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
@@ -173,18 +174,28 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         </tr>)}</tbody>
       </table></div>)}
       <div className="worker-edit">
-        <input placeholder="اسم جديد" value={names[w.workerId] ?? ''} onChange={(e) => setNames((d) => ({ ...d, [w.workerId]: e.target.value }))} maxLength={100} aria-label={`اسم جديد لـ ${w.name}`} />
-        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>
-        <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
-        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
-        <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
-        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
+        <div className="worker-edit-group">
+          <span className="worker-edit-label">المرتب الشهري</span>
+          <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
+          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
+        </div>
+        <div className="worker-edit-group">
+          <span className="worker-edit-label">اليومية</span>
+          <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
+          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
+        </div>
         {!w.shiftsFromCashier && (w.dayRate == null
-          ? <>
+          ? <div className="worker-edit-group">
+              <span className="worker-edit-label">أيام العمل</span>
               <input inputMode="numeric" dir="ltr" placeholder="أيام العمل في الشهر" value={days[w.workerId] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`أيام عمل ${w.name}`} />
               <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
-            </>
-          : <p className="modal-note" data-testid="worker-day-rate-note">بياخد يومية، فالشهر بيتحسب بأيام حضوره مش بأيام بتكتبها.</p>)}
+            </div>
+          : null)}
+        <div className="worker-edit-group">
+          <span className="worker-edit-label">الاسم</span>
+          <input placeholder="اسم جديد" value={names[w.workerId] ?? ''} onChange={(e) => setNames((d) => ({ ...d, [w.workerId]: e.target.value }))} maxLength={100} aria-label={`اسم جديد لـ ${w.name}`} />
+          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>
+        </div>
         {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'إخفاء', danger: true, confirmLabel: 'إخفاء', message: `إخفاء ${w.name} من القائمة؟ سجلته وفلوسه محفوظة، ولو ضفت نفس الاسم تاني بيرجع بتاريخه.` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
       </div>
       </div>}
