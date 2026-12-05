@@ -169,6 +169,16 @@ jobs:
           name: ghost-desktop-unpacked
           path: desktop/dist/win-unpacked
 
+      - name: Installer logic (no Windows needed)
+        run: |
+          # The installer decides whether an upgrade may go ahead and whether the copy actually landed. Both are pure
+          # logic, and a package built over an installer that reports success over a tree it did not replace is worse
+          # than a package that is late (owner, 5 Dec 2026).
+          for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck; do
+            echo "== $t"
+            pwsh -NoProfile -File "scripts/release/tests/$t.ps1"
+          done
+
       - name: Build the package
         run: |
           VERSION="${{ inputs.version }}"
@@ -180,6 +190,8 @@ jobs:
         run: |
           ls -lh dist/*.zip
           unzip -l dist/GHOST-Release-*.zip | grep -E 'desktop/GHOST.exe|installer/Install-GHOST.cmd|frontend/server.js|api/GHOST.API.exe|migrations/ghost-migrate.exe' || true
+          # Which build this package is: the installer prints this and compares it against the tree it writes.
+          unzip -p dist/GHOST-Release-*.zip 'GHOST-Release-*/build-info.json'
 
       - uses: actions/upload-artifact@v4
         with:

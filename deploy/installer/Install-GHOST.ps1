@@ -109,6 +109,71 @@ function Remove-GhostTree([string]$Path) {
   }
 }
 
+# Which build this package is, and whether it is the build that landed. Two failures cost a night of trading and both
+# looked like success: a folder that survives the delete makes Copy-Item copy the new tree INSIDE the old one, and the
+# services then start the previous files; and the installer printed "Done" either way (reviewer, round 19).
+# Get-GhostBuildMarker reads the one file per program that changes with every build. installer\Install-GHOST.ps1 is in
+# the list on purpose: if the copy did not land, this very script is still the old one, which is the cheapest proof the
+# tree was replaced. Kept as functions so scripts\release\tests\Test-InstallerBuildMatch.ps1 can prove them without
+# Windows, without SQL Server and without installing anything.
+function Get-GhostBuildMarker([string]$Dir) {
+  # Forward slashes on purpose: Join-Path and Test-Path read them on Windows too, and the test file
+  # (scripts\release\tests\Test-InstallerBuildMatch.ps1) then runs unchanged on Linux, where a path with backslashes
+  # would be one long file name and would quietly prove nothing.
+  $markers = @('frontend/.next/BUILD_ID', 'api/GHOST.API.dll', 'desktop/GHOST.exe', 'installer/Install-GHOST.ps1')
+  $found = @()
+  foreach ($m in $markers) {
+    $p = Join-Path $Dir $m
+    if (Test-Path -LiteralPath $p) {
+      $found += [pscustomobject]@{ Path = $m; Hash = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLower() }
+    }
+  }
+  return $found
+}
+
+# Returns one entry per marker that is missing from the installed tree or differs from the package. An empty result is
+# the only thing that means "the copy replaced the tree". A package with no marker at all cannot be proven, so it is
+# reported as a failure instead of passing quietly.
+function Compare-GhostBuild([string]$PackageDir, [string]$InstallDir) {
+  $bad = @()
+  $marks = @(Get-GhostBuildMarker $PackageDir)
+  if ($marks.Count -eq 0) {
+    return @([pscustomobject]@{ Path = 'build-info'; Problem = 'the package has no file that identifies a build, so the copy cannot be proven' })
+  }
+  foreach ($m in $marks) {
+    $installed = Join-Path $InstallDir $m.Path
+    if (-not (Test-Path -LiteralPath $installed)) {
+      $bad += [pscustomobject]@{ Path = $m.Path; Problem = 'is not in the installed folder' }
+      continue
+    }
+    if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash.ToLower() -ne $m.Hash) {
+      $bad += [pscustomobject]@{ Path = $m.Path; Problem = 'is not the one in the package' }
+    }
+  }
+  return $bad
+}
+
+# The commit the package was built from. scripts/release/build-release.sh writes build-info.json; a package assembled by
+# hand has none, and then the folder name carries the same answer (GHOST-Release-<date>-<short sha>).
+function Get-GhostBuildInfo([string]$PackageDir) {
+  $file = Join-Path $PackageDir 'build-info.json'
+  if (Test-Path -LiteralPath $file) {
+    try {
+      $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+      # ConvertFrom-Json turns the ISO timestamp into a DateTime, and [string] on that prints it in the machine's own
+      # format, so the build time is put back into the shape the file used.
+      $builtAt = ''
+      if ($j.builtAt -is [datetime]) { $builtAt = $j.builtAt.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+      elseif ($j.builtAt) { $builtAt = [string]$j.builtAt }
+      if ($j.commit) { return [pscustomobject]@{ Commit = [string]$j.commit; BuiltAt = $builtAt; Version = [string]$j.version } }
+    } catch { }
+  }
+  $name = Split-Path -Leaf $PackageDir
+  $short = ''
+  if ($name -match '-([0-9a-fA-F]{7,40})$') { $short = $Matches[1] }
+  return [pscustomobject]@{ Commit = $short; BuiltAt = ''; Version = $name }
+}
+
 # Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
 # route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
 # every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
@@ -199,6 +264,10 @@ function Merge-ServiceEnvironment {
   }
   return [pscustomobject]@{ Entries = $entries; Carried = $carried }
 }
+
+  $build = Get-GhostBuildInfo $pkg
+  $buildLabel = if ($build.Commit) { $build.Commit } else { 'unknown' }
+  Write-Host ("This package is build {0} ({1}){2}." -f $buildLabel, $build.Version, $(if ($build.BuiltAt) { ", built $($build.BuiltAt)" } else { '' })) -ForegroundColor DarkGray
 
   Step '1/9 Checking this PC'
   if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'Run as administrator (right click the installer, Run as administrator).' }
@@ -370,6 +439,14 @@ function Merge-ServiceEnvironment {
       if (-not (Remove-GhostTree $dst)) { throw "the old '$d' folder could not be removed from $app, so the new one was not copied over it" }
       Copy-Item -LiteralPath (Join-Path $pkg $d) -Destination $dst -Recurse
     }
+    # The copy is checked against the package before anything is started. A tree that kept the old files answers "Done"
+    # in the old installer and then serves the previous build, so the check throws into the block below, which stops the
+    # run, names the files and prints the way back (reviewer, round 19).
+    $notLanded = @(Compare-GhostBuild -PackageDir $pkg -InstallDir $app)
+    if ($notLanded.Count -gt 0) {
+      throw ("the program files were not fully replaced, so GHOST would keep running the previous build: " + (($notLanded | ForEach-Object { "$($_.Path) $($_.Problem)" }) -join '; '))
+    }
+    Write-Host ("Program files replaced. Installed build: {0} ({1})." -f $buildLabel, $build.Version) -ForegroundColor Green
   } catch {
     Write-Host ''
     Write-Host 'STOPPED: the program files could not be copied. The services are stopped and the program folder is only' -ForegroundColor Red
@@ -649,8 +726,10 @@ function Merge-ServiceEnvironment {
   $outcome = Get-InstallOutcome -Ready $ready -LastReady $lastReady -IsUpgrade $isUpgrade
   if ($outcome.Finished) {
     Write-Host "Done. Use the GHOST icon on the Desktop ($how). Logs: $logDir. Backups: $DataBackupDir" -ForegroundColor Green
+    Write-Host ("Installed build: {0} ({1})." -f $buildLabel, $build.Version) -ForegroundColor Green
   } else {
     Write-Host "NOT FINISHED: GHOST is installed, but the tills will not open, because $($outcome.Reason)." -ForegroundColor Red
+    Write-Host ("Installed build: {0} ({1})." -f $buildLabel, $build.Version) -ForegroundColor Yellow
     if ($lastReady -and $lastReady.migrationsApplied -eq $false) {
       Write-Host 'Once the owner approves the database update, apply it and start everything again, one line at a time:' -ForegroundColor Yellow
       Write-Host "  & `"$app\installer\Apply-Migrations.ps1`" -MigratorPath `"$app\migrations\ghost-migrate.exe`" -Connection `"$connStr`"" -ForegroundColor Yellow

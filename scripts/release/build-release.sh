@@ -136,6 +136,20 @@ echo "8/8 Installer and docs"
 cp "$ROOT"/deploy/installer/* "$OUT/installer/"
 cp "$ROOT/docs/deployment/INSTALL-GUIDE.md" "$ROOT/docs/deployment/CLEAN-MACHINE-TEST-CHECKLIST.md" "$ROOT/docs/deployment/CLIENT-SETUP-AR.md" "$OUT/docs/"
 cp "$ROOT/deploy/installer/README-FIRST.txt" "$OUT/README-FIRST.txt"
+# Which build this package is. The installer prints it, compares the files that identify a build against the tree it
+# wrote, and refuses to report success over a tree it did not replace; without this file a hand-assembled package can
+# only be identified by its folder name (reviewer, round 19).
+BUILD_COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+BUILD_SHORT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+cat > "$OUT/build-info.json" <<JSON
+{
+  "commit": "$BUILD_COMMIT",
+  "short": "$BUILD_SHORT",
+  "version": "$VERSION",
+  "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+JSON
+echo "   build-info.json: $BUILD_SHORT ($VERSION)"
 ( cd "$OUT" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt )
 ( cd "$ROOT/dist" && zip -qr "GHOST-Release-$VERSION.zip" "GHOST-Release-$VERSION" )
 # Checked again from inside the finished archive: this is the copy the owner unpacks, and the step that broke it last time
