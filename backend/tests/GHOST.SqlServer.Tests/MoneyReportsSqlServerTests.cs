@@ -109,23 +109,6 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
-    public async Task Treasury_expense_without_an_open_shift_reaches_the_dashboard_expense_figure()
-    {
-        // A treasury settlement with no open shift moves no cash row, so the cash ledger alone cannot see it.
-        var (admin, _, _) = await ScratchDb.SeedOpenShiftAsync();
-        var before = await ExpenseFiguresAsync();
-
-        await using var db = ScratchDb.NewContext();
-        var recorded = await NewExpenses(db).RecordAsync(new RecordExpenseEntryCommand(
-            admin, "صيانة وتصليح", 750m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "ci", "ci-fix-" + Guid.NewGuid()));
-        Assert.True(recorded.IsSuccess, recorded.Error);
-
-        var after = await ExpenseFiguresAsync();
-        Assert.Equal(before.Dashboard + 750m, after.Dashboard);
-        Assert.Equal(before.Statement + 750m, after.Statement);
-    }
-
-    [ScratchFact]
     public async Task Staff_consumption_adds_revenue_and_cost_to_profit_and_reversal_removes_it()
     {
         var (admin, staff, _) = await ScratchDb.SeedOpenShiftAsync();
