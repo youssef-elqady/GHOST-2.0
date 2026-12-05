@@ -1630,3 +1630,30 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
 /* A quiet note under the button, not a filled panel: the action is the loud thing, the consequence is context. */
 .worker-pay-full .worker-pay-note { margin: 0; padding: 0; font-size: 12px; line-height: 1.6; color: var(--admin-muted, var(--muted)); background: transparent; border: 0; }
 .worker-figures dd .worker-hours { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--admin-muted, var(--muted)); }
+
+/* العاملون والمسحوبات, the top pair. Two cards that belong together: one grid, one gap, equal heights, the same top edge,
+   and the same internal column so the eye reads them as a pair instead of a wide box beside a narrow one. */
+.admin-page-content .workers-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+.admin-page-content .workers-top > * { height: 100%; margin: 0; }
+.admin-page-content .workers-top .worker-add,
+.admin-page-content .workers-top .attendance-card { max-width: none; padding: 16px 18px; }
+@media (max-width: 1180px) { .admin-page-content .workers-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* He said the page reads bigger than the window. The admin base drops one step and the padding scale tightens with it, so
+   the same content occupies less of a 1536x864 viewport (1920x1080 at 125% Windows scaling). */
+.admin-page-content { font-size: 13px; }
+.admin-page-content .ui-page-header__title { font-size: 20px; letter-spacing: -.2px; }
+.admin-page-content .ui-page-header__description,
+.admin-page-content .subheading { font-size: 12px; }
+.admin-page-content .panel { padding: 14px 16px; }
+.admin-page-content .panel-heading h2 { font-size: 15px; }
+.admin-page-content .worker-head-name strong { font-size: 15px; }
+.admin-page-content .worker-figures > div { padding: 8px 0; }
+.admin-page-content .worker-figures dt { font-size: 12.5px; }
+.admin-page-content .worker-figures dd { font-size: 14px; }
+.admin-page-content .worker-pay-note { font-size: 12px; }
