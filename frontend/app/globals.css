@@ -1452,3 +1452,13 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
   .pos-total{gap:8px}
   .pos-total strong,.pos-total span{min-width:0}
 }
+
+/* إضافة شخص (owner, 5 Dec 2026): the employee list is the primary path and the name fills itself, so it sits alone at the
+   top. Typing a name by hand is only for someone with no employee account, and it stays behind a quiet link until asked
+   for, so the exception never reads as the default. */
+.worker-add .worker-add-primary { display: grid; gap: 10px; }
+.worker-add .worker-add-switch { justify-self: start; border: 0; background: transparent; color: var(--admin-muted, var(--muted)); font: inherit; font-size: 12px; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.worker-add .worker-add-switch:hover { color: var(--admin-text, var(--foreground)); }
+.worker-add .worker-add-other { display: grid; gap: 10px; padding-top: 2px; }
+/* العاملون والمسحوبات: the mode and the worked-out formula under المستحق, so the number is never a mystery. */
+.worker-formula { display: block; margin-top: 3px; font-size: 11px; color: var(--admin-muted, var(--muted)); direction: ltr; text-align: start; unicode-bidi: isolate; }

@@ -35,6 +35,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [days, setDays] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
   const [newUser, setNewUser] = useState('')
+  const [otherOpen, setOtherOpen] = useState(false)
   const [staff, setStaff] = useState<ApiUser[]>([])
   const [open, setOpen] = useState('')
   const [entries, setEntries] = useState<WorkerEntry[] | null>(null)
@@ -47,10 +48,21 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const m = (v: number) => formatCurrency(v, digits)
   useEffect(() => { let live = true; listUsers(token, { role: 'Staff', isActive: true, pageSize: 100 }).then((r) => { if (live) setStaff(Array.isArray(r?.items) ? r.items : []) }).catch(() => { if (live) setStaff([]) }); return () => { live = false } }, [token])
   const nameTaken = (list.data ?? []).some((w) => foldName(w.name) === foldName(newName))
+  const nameTakenFor = (name: string) => (list.data ?? []).some((w) => foldName(w.name) === foldName(name))
+  const displayName = (u: ApiUser) => (u.fullName || u.userName || '').trim()
+  // Only people who are not on the list yet: an employee who already has a row here needs nothing added.
+  const addableStaff = staff.filter((u) => { const name = displayName(u); return name !== '' && !nameTakenFor(name) })
+  function addEmployee() {
+    const picked = staff.find((u) => u.id === newUser)
+    const name = picked ? displayName(picked) : ''
+    if (!picked || name === '') { setError('اختر الموظف من القائمة.'); return }
+    if (nameTakenFor(name)) { setError(`فيه شخص بالاسم ده في القائمة: ${name}`); return }
+    void run('add', `تمت إضافة ${name}`, async () => { await createWorker(token, { name, linkedUserId: picked.id }); setNewUser('') })
+  }
   function addPerson() {
     const name = newName.trim()
     if (!name || nameTaken) return
-    void run('add', `تمت إضافة ${name}`, async () => { await createWorker(token, { name, ...(newUser ? { linkedUserId: newUser } : {}) }); setNewName(''); setNewUser('') })
+    void run('add', `تمت إضافة ${name}`, async () => { await createWorker(token, { name }); setNewName('') })
   }
   async function toggle(id: string) {
     if (open === id) { setOpen(''); return }
@@ -90,29 +102,50 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
 
   return <div className="admin-page-content">
     <PageHeader title="العاملون والمسحوبات" description="المستحق = المرتب الشهري ÷ 30 × عدد الشيفتات (الشيفت = 12 ساعة فتح كاشير)، أو اليومية × أيام الحضور. الرصيد = المستحق − ما سحبه من الدرج في الشهر. هذه الصفحة للأدمن فقط." />
+    <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
     <WorkerAttendanceCard token={token} digits={digits} />
     <AdminAttendanceDay token={token} digits={digits} timezone={timezone} />
-    <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addPerson() }}>
+    <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addEmployee() }}>
       <h3>إضافة شخص</h3>
-      <p className="subheading">الأدمن وحده يضيف الأسماء. الموظف يختار منها فقط عند تسجيل السحب.</p>
-      <label>الاسم<input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} aria-label="اسم الشخص" /></label>
-      <label>حساب موظف (اختياري)<select value={newUser} onChange={(e) => setNewUser(e.target.value)} aria-label="حساب الموظف"><option value="">عامل بدون حساب</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
-      <Button type="submit" size="sm" disabled={busy === 'add' || !newName.trim() || nameTaken}>إضافة</Button>
-      {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
+      <p className="subheading">الموظف له حساب: اختاره من القائمة والاسم بيتكتب لوحده. الاسم المكتوب بإيدك لحاجة واحدة بس: حد بياخد من الدرج وملوش حساب موظف.</p>
+      <div className="worker-add-primary">
+        <label>الموظف<select value={newUser} onChange={(e) => setNewUser(e.target.value)} aria-label="الموظف"><option value="">اختر الموظف من القائمة</option>{addableStaff.map((u) => <option key={u.id} value={u.id}>{displayName(u)}</option>)}</select></label>
+        <Button type="submit" size="sm" disabled={busy === 'add' || !newUser}>إضافة الموظف</Button>
+        {staff.length > 0 && addableStaff.length === 0 && <p className="modal-note">كل الموظفين اللي لهم حساب موجودين في القائمة تحت بالفعل.</p>}
+      </div>
+      <button type="button" className="worker-add-switch" aria-expanded={otherOpen} onClick={() => setOtherOpen((v) => !v)}>
+        {otherOpen ? 'مش محتاجه؟ اختار من الموظفين بدل الاسم' : 'شخص مش من الموظفين؟ اكتب الاسم بنفسك'}
+      </button>
+      {otherOpen && <div className="worker-add-other">
+        <label>الاسم<input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} aria-label="اسم الشخص" /></label>
+        <Button type="button" size="sm" variant="secondary" disabled={busy === 'add' || !newName.trim() || nameTaken} onClick={addPerson}>إضافة بالاسم</Button>
+        {nameTaken && newName.trim() !== '' && <p className="modal-note">هذا الاسم موجود بالفعل.</p>}
+      </div>}
     </form>
     <div className="admin-table-tools no-print"><MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} /></div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
-    {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
+    {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => {
+      // One person is paid one way: monthly (salary ÷ 30 × shifts) or daily (day rate × days present). The mode says which,
+      // and the other way reads as not applicable instead of looking like data nobody entered.
+      const daily = !w.shiftsFromCashier && w.dayRate != null
+      const mode = daily ? 'يومية (اليومية × أيام الحضور)' : 'شهري (المرتب الشهري ÷ 30 × الشيفتات)'
+      const formula = daily
+        ? `${m(w.dayRate ?? 0)} × ${w.daysPresent ?? 0} = ${m(w.earned)}`
+        : w.monthlySalary == null
+          ? 'المرتب الشهري مش متحدد، فالمستحق صفر لحد ما تحدده'
+          : `${m(w.monthlySalary)} ÷ 30 × ${w.shifts} = ${m(w.earned)}`
+      return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
       <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}<span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance">{w.balance < 0 ? 'عليه ' : 'له '}<b className="admin-mono">{m(Math.abs(w.balance))}</b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className="calm-detail-list worker-figures">
-        <div><dt>المرتب الشهري</dt><dd className="admin-mono">{w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>
-        {w.shiftsFromCashier && <div><dt>ساعات فتح الكاشير</dt><dd className="admin-mono" data-testid="worker-hours">{w.hoursOpen}</dd></div>}
-        <div><dt>{w.shiftsFromCashier ? 'الشيفتات (تقريبًا)' : 'الشيفتات (أيام أدخلتها)'}</dt><dd className="admin-mono" data-testid="worker-shifts">{w.shifts}</dd></div>
-        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{w.dayRate == null ? 'غير محددة' : m(w.dayRate)}</dd></div>
-        {w.dayRate != null && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
-        <div><dt>المستحق</dt><dd className="admin-mono">{m(w.earned)}</dd></div>
+        <div><dt>طريقة الحساب</dt><dd data-testid="worker-pay-mode">{mode}</dd></div>
+        <div><dt>المرتب الشهري</dt><dd className="admin-mono">{daily ? 'مش مطبّق، بياخد يومية' : w.monthlySalary === null ? 'غير محدد' : m(w.monthlySalary)}</dd></div>
+        {!daily && w.shiftsFromCashier && <div><dt>ساعات فتح الكاشير</dt><dd className="admin-mono" data-testid="worker-hours">{w.hoursOpen}</dd></div>}
+        {!daily && <div><dt>{w.shiftsFromCashier ? 'الشيفتات (تقريبًا)' : 'الشيفتات (أيام أدخلتها)'}</dt><dd className="admin-mono" data-testid="worker-shifts">{w.shifts}</dd></div>}
+        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{daily ? m(w.dayRate ?? 0) : 'مش مطبّق، بياخد شهري'}</dd></div>
+        {daily && <div><dt>أيام الحضور</dt><dd className="admin-mono" data-testid="worker-days-present">{w.daysPresent}</dd></div>}
+        <div><dt>المستحق</dt><dd><span className="admin-mono">{m(w.earned)}</span><small className="worker-formula" data-testid="worker-formula">{formula}</small></dd></div>
         <div><dt>المسحوب</dt><dd className="admin-mono">{m(w.withdrawn)}</dd></div>
       </dl>
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
@@ -142,6 +175,6 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'إخفاء', danger: true, confirmLabel: 'إخفاء', message: `إخفاء ${w.name} من القائمة؟ سجلته وفلوسه محفوظة، ولو ضفت نفس الاسم تاني بيرجع بتاريخه.` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
       </div>
       </div>}
-    </div>))}
+    </div>}))}
   </div>
 }

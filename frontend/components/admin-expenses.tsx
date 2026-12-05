@@ -5,7 +5,7 @@ import { dayEndInstant, dayNoonInstant, dayStartInstant } from '@/lib/venue-day'
 import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
-import { DateField, MonthField } from '@/components/date-field'
+import { DateField } from '@/components/date-field'
 import { formatDay } from '@/lib/dates'
 import { useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
@@ -16,16 +16,13 @@ import {
   getExpenseCategories,
   getExpenses,
   getConsumptions,
-  getSalaries,
   recordConsumption,
   reverseConsumption,
   recordExpense,
   reverseExpense,
-  setSalary,
   type ExpensePage,
   type MoneySource,
   type ConsumptionPage,
-  type SalaryPage,
 } from '@/lib/api-expenses'
 import { listAllProducts, listUsers } from '@/lib/ghost-api'
 
@@ -35,7 +32,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const dayStart = dayStartInstant
 const dayEnd = dayEndInstant
-const currentMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}` }
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
   return <div className="admin-stat-card ui-card">
@@ -46,17 +42,17 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
 }
 
 /**
- * Expenses and salaries: every pound that leaves the shop under a named heading (salaries, rent, utilities, maintenance,
- * supplies or a heading the admin types), paid from the drawer or from outside it, plus each staff member's monthly salary.
+ * Expenses only: every pound that leaves the shop under a named heading (rent, utilities, maintenance, supplies or a
+ * heading the admin types), paid from the drawer, from the treasury or from outside it, plus what staff took from stock.
+ * Salaries live on العاملون والمسحوبات (owner, 5 Dec 2026: one subject per page, and that page already holds the salary,
+ * the attendance and the المستحق formula), so this page never shows a salary figure of its own.
  */
 export function AdminExpenses({ token, digits, timezone }: Props) {
   const [from, setFrom] = useState(() => localDay(new Date(new Date().getFullYear(), new Date().getMonth(), 1)))
   const [to, setTo] = useState(() => localDay(new Date()))
-  const [month, setMonth] = useState(() => currentMonth())
   const valid = !!from && !!to && to >= from
 
   const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: localDay(new Date()), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
-  const [salaryForm, setSalaryForm] = useState({ staffUserId: '', amount: '' })
   const [takeForm, setTakeForm] = useState({ staffUserId: '', productId: '', quantity: '1' })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string; details?: string } | null>(null)
@@ -64,11 +60,10 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
   const [reversing, setReversing] = useState<{ id: string; reason: string } | null>(null)
   const [reload, setReload] = useState(0)
 
-  const state = useLoad<{ page: ExpensePage; salaries: SalaryPage; categories: string[]; staff: { id: string; name: string }[]; taken: ConsumptionPage; products: { id: string; name: string }[] } | null>(async () => {
+  const state = useLoad<{ page: ExpensePage; categories: string[]; staff: { id: string; name: string }[]; taken: ConsumptionPage; products: { id: string; name: string }[] } | null>(async () => {
     if (!valid) return null
-    const [page, salaries, categories, users, taken, products] = await Promise.all([
+    const [page, categories, users, taken, products] = await Promise.all([
       getExpenses(token, dayStart(from), dayEnd(to)),
-      getSalaries(token, month),
       getExpenseCategories(token),
       listUsers(token, { role: 'Staff', pageSize: 100 }),
       getConsumptions(token, dayStart(from), dayEnd(to)),
@@ -76,13 +71,12 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
     ])
     return {
       page,
-      salaries,
       categories,
       staff: (users.items ?? []).map((u) => ({ id: u.id, name: u.fullName || u.userName })),
       taken,
       products: (products ?? []).map((p) => ({ id: p.id, name: p.name })),
     }
-  }, [token, from, to, month, reload])
+  }, [token, from, to, reload])
 
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
@@ -131,17 +125,9 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
     if (done) setTakeForm({ ...takeForm, quantity: '1' })
   }
 
-  async function submitSalary() {
-    const amount = Number(salaryForm.amount)
-    if (!salaryForm.staffUserId) { setMessage({ tone: 'bad', text: 'اختر الموظف.' }); return }
-    if (!Number.isFinite(amount) || amount < 0) { setMessage({ tone: 'bad', text: 'اكتب مبلغاً صحيحاً للمرتب.' }); return }
-    const done = await run(() => setSalary(token, salaryForm.staffUserId, amount, `${month}-01`), 'تم تعيين المرتب الشهري.')
-    if (done) setSalaryForm({ staffUserId: '', amount: '' })
-  }
-
   return (
     <div className="admin-page-content">
-      <PageHeader title="المصروفات والمرتبات" description="كل مبلغ يخرج من المكان تحت بند: مرتبات، إيجار، صيانة، مستلزمات أو بند تكتبه." />
+      <PageHeader title="المصروفات" description="كل مبلغ يخرج من المكان تحت بند: إيجار، كهرباء ومياه، صيانة، مستلزمات أو بند تكتبه. المرتبات في صفحة العاملون والمسحوبات." />
 
       {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}><div>{message.text}<ErrorDetails text={message.details} /></div></Alert>}
       {state.error && <Alert variant="warning">{state.error}</Alert>}
@@ -155,7 +141,6 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
         <Stat label="إجمالي المصروفات" value={m(d?.page.total ?? 0)} hint="الشهر المختار" />
         <Stat label="مدفوع من الخزينة" value={m(d?.page.drawerTotal ?? 0)} hint="يظهر في إغلاق الشيفت" />
         <Stat label="مدفوع من برة الخزينة" value={m(d?.page.outsideTotal ?? 0)} hint="من فلوس الشهر" />
-        <Stat label="متبقي المرتبات" value={m(d?.salaries.totalRemaining ?? 0)} hint="الشهر الحالي" tone={(d?.salaries.totalRemaining ?? 0) > 0 ? 'bad' : 'good'} />
       </div>
 
       <div className="admin-table-card ui-card">
@@ -231,37 +216,6 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
           <table className="admin-data-table" data-testid="expense-categories">
             <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">الإجمالي</th></tr></thead>
             <tbody>{d?.page.byCategory.map((c) => <tr key={c.category}><td>{c.category}</td><td className="admin-mono">{n(c.count)}</td><td className="admin-mono">{m(c.amount)}</td></tr>)}</tbody>
-          </table>
-        </div>
-      )}
-
-      <h3>المرتبات</h3>
-      <div className="admin-table-tools">
-        <MonthField label="الشهر" value={month} digits={digits} onChange={setMonth} />
-        <label className="admin-filter">تعيين مرتب
-          <select value={salaryForm.staffUserId} onChange={(e) => setSalaryForm({ ...salaryForm, staffUserId: e.target.value })}>
-            <option value="">اختر الموظف</option>
-            {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
-        <label className="admin-filter">المبلغ
-          <input inputMode="decimal" value={salaryForm.amount} onChange={(e) => setSalaryForm({ ...salaryForm, amount: e.target.value })} placeholder="0" style={{ width: 90 }} />
-        </label>
-        <button type="button" className="admin-secondary-button" onClick={submitSalary} disabled={busy}>حفظ المرتب</button>
-      </div>
-      {(d?.salaries.items.length ?? 0) === 0 ? <p>لا يوجد موظفون.</p> : (
-        <div className="admin-table-scroll">
-          <table className="admin-data-table" data-testid="salary-rows">
-            <thead><tr><th scope="col">الموظف</th><th scope="col">المرتب</th><th scope="col">المدفوع</th><th scope="col">السلف</th><th scope="col">المتبقي</th></tr></thead>
-            <tbody>
-              {d?.salaries.items.map((s) => <tr key={s.staffUserId}>
-                <td><strong>{s.name}</strong></td>
-                <td className="admin-mono">{m(s.monthlyAmount)}</td>
-                <td className="admin-mono">{m(s.paid)}</td>
-                <td className="admin-mono">{m(s.advances)}</td>
-                <td className="admin-mono" style={s.remaining > 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(s.remaining)}</td>
-              </tr>)}
-            </tbody>
           </table>
         </div>
       )}

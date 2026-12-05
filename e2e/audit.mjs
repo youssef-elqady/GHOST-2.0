@@ -1,0 +1,121 @@
+// Layout audit + screenshots for the admin/staff screens, with a stubbed API (no database).
+// node e2e/audit.mjs shots     -> one screenshot per screen at 1920x1080
+// node e2e/audit.mjs measure   -> overflow numbers at 1920, 1440, 1366, 1280
+import { chromium } from 'playwright'
+
+const base = process.env.E2E_WEB_URL ?? 'http://localhost:3000'
+const mode = process.argv[2] ?? 'shots'
+const month = new Date().toISOString().slice(0, 7)
+const day = new Date().toISOString().slice(0, 10)
+const now = new Date().toISOString()
+
+const auth = {
+  status: 'authenticated', tokenType: 'Bearer', accessToken: 'probe',
+  expiresAtUtc: new Date(Date.now() + 3600e3).toISOString(),
+  user: { id: 'u1', username: 'admin', fullName: 'مدير النظام', roles: ['Admin', 'Staff'], welcomeName: null },
+}
+const shift = {
+  id: 'sh1', businessDayId: 'bd1', staffUserId: 'u1', staffName: 'مدير النظام', status: 'Open',
+  openedAt: now, closedAt: null, openingCash: 1500, expectedCash: 3260.5, actualCash: null, cashDifference: null, closingReason: null,
+}
+const workers = [
+  { workerId: 'w-roi', name: 'روي', monthlySalary: 9000, hoursOpen: 11.34, shifts: 0.94, shiftsFromCashier: true, earned: 282, withdrawn: 0, balance: 282, isStaffAccount: true, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null },
+  { workerId: 'w-hassan', name: 'حسن', monthlySalary: null, hoursOpen: 0, shifts: 12, shiftsFromCashier: false, earned: 3000, withdrawn: 500, balance: 2500, isStaffAccount: false, dayRate: 250, daysPresent: 12, hasOpenShift: false, openShiftStartedAt: null },
+  { workerId: 'w-mohamed', name: 'محمد', monthlySalary: 7000, hoursOpen: 0, shifts: 0, shiftsFromCashier: false, earned: 0, withdrawn: 0, balance: 0, isStaffAccount: false, dayRate: null, daysPresent: 0, hasOpenShift: false, openShiftStartedAt: null },
+]
+const expenses = {
+  items: [
+    { id: 'e1', paidAt: `${day}T12:00:00+02:00`, category: 'إيجار', amount: 10000, source: 'Outside', staffUserId: null, staffName: null, note: 'إيجار الشهر', isReversal: false },
+    { id: 'e2', paidAt: `${day}T12:10:00+02:00`, category: 'كهرباء ومياه', amount: 1200, source: 'Drawer', staffUserId: null, staffName: null, note: null, isReversal: false },
+    { id: 'e3', paidAt: `${day}T12:20:00+02:00`, category: 'مرتبات', amount: 3000, source: 'Treasury', staffUserId: 'u-staff', staffName: 'روي', note: 'دفعة أولى', isReversal: false },
+  ],
+  byCategory: [{ category: 'إيجار', count: 1, amount: 10000 }, { category: 'كهرباء ومياه', count: 1, amount: 1200 }, { category: 'مرتبات', count: 1, amount: 3000 }],
+  total: 14200, drawerTotal: 1200, outsideTotal: 10000,
+}
+const shiftsList = { items: [shift], page: 1, pageSize: 50, totalCount: 1 }
+
+function body(url, method, roles = ['Admin']) {
+  const p = new URL(url).pathname
+  if (p.endsWith('/auth/refresh')) return { ...auth, user: { ...auth.user, roles } }
+  if (p.includes('/reports/dashboard')) return {}
+  if (p.includes('/reports/')) return []
+  if (p.endsWith('/alerts')) return []
+  if (p.includes('/sessions/outage-review')) return []
+  if (p.endsWith('/devices')) return []
+  if (p.endsWith('/shifts/current')) return shift
+  if (p.endsWith('/shifts/expected-opening')) return { amount: 1500 }
+  if (p.endsWith('/business-days/current')) return { id: 'bd1', businessDate: day, openedAt: now }
+  if (p.endsWith('/business-days/venue-today')) return { date: day }
+  if (p.endsWith('/sessions')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
+  if (p.endsWith('/sales')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
+  if (p.endsWith('/shifts')) return shiftsList
+  if (p.endsWith('/workers/balances')) return workers
+  if (/\/workers\/[^/]+\/withdrawals$/.test(p)) return []
+  if (p.endsWith('/worker-attendance/day')) return { day, shiftOpen: true, available: true, unanswered: 0, rows: [] }
+  if (p.endsWith('/expenses')) return method === 'POST' ? {} : expenses
+  if (p.endsWith('/expenses/categories')) return ['مرتبات', 'إيجار', 'كهرباء ومياه', 'صيانة وتصليح', 'مستلزمات', 'سلف', 'أخرى']
+  if (p.endsWith('/staff-consumptions')) return { items: [], total: 0, totalCost: 0 }
+  if (p.endsWith('/users')) return { items: [
+    { id: 'u-staff', fullName: 'روي', userName: 'roi', roles: ['Staff'], isActive: true },
+    { id: 'u-staff2', fullName: 'حسن', userName: 'hassan', roles: ['Staff'], isActive: true },
+  ], total: 2 }
+  if (p.endsWith('/products')) return [{ id: 'p1', name: 'كولا', salePrice: 15, avgCost: 10, stockQuantity: 20, category: 'مشروبات', unit: 'قطعة', status: 'Active', stockLevel: 'Ok', trackStock: true, staffPrice: null, barcode: null, sku: null }]
+  if (p.endsWith('/suppliers')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
+  return method === 'GET' ? [] : {}
+}
+
+const allTargets = [
+  { name: 'staff-shift', path: '/', nav: 'شيفتي' },
+  { name: 'staff-intake', path: '/', nav: 'توريد المخزون' },
+  { name: 'admin-expenses', path: '/admin/expenses', group: 'المالية' },
+  { name: 'admin-shifts', path: '/admin/shifts', group: 'المالية' },
+  { name: 'admin-workers', path: '/admin/workers', group: 'الأفراد' },
+]
+const only = process.env.AUDIT_ONLY
+const targets = only ? allTargets.filter((t) => only.split(',').includes(t.name)) : allTargets
+const widths = mode === 'shots' ? [[1920, 1080]] : [[1920, 1080], [1440, 813], [1366, 768], [1280, 720]]
+
+const browser = await chromium.launch()
+const out = []
+for (const t of targets) {
+  for (const [w, h] of widths) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } })
+    const errors = []
+    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 200)))
+    page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)) })
+    page.on('response', (r) => { if (r.status() >= 400) errors.push('http ' + r.status() + ' ' + new URL(r.url()).pathname) })
+    await page.route('**/health/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"status":"ready"}' }))
+    const roles = t.name.startsWith('staff') ? ['Staff'] : ['Admin']
+    await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body(r.request().url(), r.request().method(), roles)) }))
+    await page.goto(base + t.path, { waitUntil: 'load', timeout: 120000 })
+    await page.waitForSelector('.app-shell, .admin-page-content', { timeout: 60000 }).catch(() => {})
+    await page.waitForTimeout(1500)
+    if (t.nav) {
+      const item = page.locator('.nav-item', { hasText: t.nav }).first()
+      if (await item.count()) { await item.click().catch(() => {}); await page.waitForTimeout(1200) }
+    }
+    if (t.group) {
+      const g = page.locator('.admin-nav-group-head', { hasText: t.group }).first()
+      if (await g.count()) { await g.click().catch(() => {}); await page.waitForTimeout(500) }
+    }
+    const m = await page.evaluate(() => {
+      const vw = window.innerWidth
+      const bad = []
+      for (const el of document.querySelectorAll('body *')) {
+        const r = el.getBoundingClientRect()
+        if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) {
+          const cls = typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').slice(0, 2).join('.') : ''
+          bad.push(`${el.tagName.toLowerCase()}${cls} [${Math.round(r.left)}..${Math.round(r.right)}]`)
+          if (bad.length >= 5) break
+        }
+      }
+      return { vw, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth, bad }
+    })
+    const file = `/downloads/audit-${t.name}-${w}x${h}.png`
+    if (mode === 'shots' || (w === 1920 && h === 1080)) await page.screenshot({ path: file, fullPage: true })
+    out.push({ screen: t.name, width: w, overflowPx: m.scrollW - m.clientW, offenders: m.bad, errors, file })
+    await page.close()
+  }
+}
+console.log(JSON.stringify(out, null, 1))
+await browser.close()

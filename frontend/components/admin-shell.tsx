@@ -35,7 +35,7 @@ const items = [
   { key: 'attendance', label: 'الحضور وساعات العمل', icon: CalendarClock },
   { key: 'tasks', label: 'المهام', icon: ListChecks },
   { key: 'profit', label: 'الأرباح', icon: TrendingUp },
-  { key: 'expenses', label: 'المصروفات والمرتبات', icon: Receipt },
+  { key: 'expenses', label: 'المصروفات', icon: Receipt },
   { key: 'reports', label: 'التقارير', icon: FileText },
   { key: 'audit-logs', label: 'سجل التدقيق', icon: ShieldCheck },
   { key: 'users-roles', label: 'المستخدمون والصلاحيات', icon: Users },
@@ -54,7 +54,7 @@ const roleLabel = (roles?: string[] | null) => (roles && roles.length ? roles.ma
 
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
 const adminTabPages = items.map((i) => ({ href: i.key === 'overview' ? '/admin' : `/admin/${i.key}`, label: i.label }))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات والمرتبات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 

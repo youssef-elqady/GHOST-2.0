@@ -72,6 +72,59 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
         Assert.Equal(before, await OperatingExpensesAsync());
     }
 
+    private static async Task<(decimal Dashboard, decimal Statement)> ExpenseFiguresAsync()
+    {
+        await using var db = ScratchDb.NewContext();
+        var queries = new ReportQueries(db);
+        var dashboard = await queries.GetDashboardAsync(From, To);
+        var statement = (await queries.GetProfitAsync(From, To)).Statement;
+        return (dashboard.Expenses, statement.OperatingExpenses);
+    }
+
+    [ScratchFact]
+    public async Task Outside_expense_reaches_the_dashboard_expense_figure_and_the_profit_statement_once()
+    {
+        // Owner, 5 Dec 2026: a 10,000 EGP rent paid from outside the treasury was reported as zero expenses. An expense is
+        // a cost of the venue whoever paid it, so the dashboard card and the profit statement must both move by the full
+        // amount - once, not twice, and not zero.
+        var (admin, _, _) = await ScratchDb.SeedOpenShiftAsync();
+        var before = await ExpenseFiguresAsync();
+
+        await using var db = ScratchDb.NewContext();
+        var handler = NewExpenses(db);
+        var recorded = await handler.RecordAsync(new RecordExpenseEntryCommand(
+            admin, "إيجار", 10_000m, DateTimeOffset.UtcNow, MoneySource.Outside, null, "ci", "ci-rent-" + Guid.NewGuid()));
+        Assert.True(recorded.IsSuccess, recorded.Error);
+
+        var afterRecord = await ExpenseFiguresAsync();
+        Assert.Equal(before.Dashboard + 10_000m, afterRecord.Dashboard);
+        Assert.Equal(before.Statement + 10_000m, afterRecord.Statement);
+
+        var reversed = await handler.ReverseAsync(new ReverseExpenseEntryCommand(admin, recorded.Value!.ExpenseId, "ci"));
+        Assert.True(reversed.IsSuccess, reversed.Error);
+
+        var afterReverse = await ExpenseFiguresAsync();
+        Assert.Equal(before.Dashboard, afterReverse.Dashboard);
+        Assert.Equal(before.Statement, afterReverse.Statement);
+    }
+
+    [ScratchFact]
+    public async Task Treasury_expense_without_an_open_shift_reaches_the_dashboard_expense_figure()
+    {
+        // A treasury settlement with no open shift moves no cash row, so the cash ledger alone cannot see it.
+        var (admin, _, _) = await ScratchDb.SeedOpenShiftAsync();
+        var before = await ExpenseFiguresAsync();
+
+        await using var db = ScratchDb.NewContext();
+        var recorded = await NewExpenses(db).RecordAsync(new RecordExpenseEntryCommand(
+            admin, "صيانة وتصليح", 750m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "ci", "ci-fix-" + Guid.NewGuid()));
+        Assert.True(recorded.IsSuccess, recorded.Error);
+
+        var after = await ExpenseFiguresAsync();
+        Assert.Equal(before.Dashboard + 750m, after.Dashboard);
+        Assert.Equal(before.Statement + 750m, after.Statement);
+    }
+
     [ScratchFact]
     public async Task Staff_consumption_adds_revenue_and_cost_to_profit_and_reversal_removes_it()
     {
