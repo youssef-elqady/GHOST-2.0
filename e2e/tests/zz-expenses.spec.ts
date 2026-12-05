@@ -52,8 +52,10 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   // a new person on the workers page gets a monthly salary there, and the page confirms it with the toast
   const personName = `E2E Salary ${Date.now()}`
   await page.goto('/admin/workers')
+  // The add form leads with the employee picker; a person without an account sits behind the switch (5 Dec 2026).
+  await page.getByRole('button', { name: /شخص مش من الموظفين/ }).click()
   await page.getByLabel('اسم الشخص').fill(personName)
-  await page.getByRole('button', { name: 'إضافة', exact: true }).click()
+  await page.getByRole('button', { name: 'إضافة بالاسم' }).click()
   const personCard = page.getByTestId('worker-card').filter({ hasText: personName }).first()
   await expect(personCard).toBeVisible()
   await personCard.getByRole('button').first().click()
