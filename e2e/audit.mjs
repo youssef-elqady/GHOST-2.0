@@ -84,7 +84,9 @@ const only = process.env.AUDIT_ONLY
 const targets = only ? allTargets.filter((t) => only.split(',').includes(t.name)) : allTargets
 const widths = mode === 'shots' ? [[1920, 1080]] : [[1920, 1080], [1440, 813], [1366, 768], [1280, 720]]
 
-const browser = await chromium.launch()
+// A native date input draws its mask in the browser's own UI language, so the capture must run in the venue PC's
+// language: locale alone does not change the mask, --lang does.
+const browser = await chromium.launch({ args: ['--lang=ar-EG'] })
 const out = []
 for (const t of targets) {
   for (const [w, h] of widths) {
