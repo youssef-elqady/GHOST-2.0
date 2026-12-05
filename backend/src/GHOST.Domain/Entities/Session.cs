@@ -123,6 +123,38 @@ public sealed class Session : BaseEntity
         MarkAsUpdated();
     }
 
+    /// <summary>
+    /// The moment the chosen time limit runs out: the wall clock from the session start. Pauses are not deducted,
+    /// the rule the first version was built on (owner, 1 Dec 2026).
+    /// </summary>
+    public DateTimeOffset? TimeLimitEndsAt => TimeLimitMinutes is { } minutes ? StartedAt.AddMinutes(minutes) : null;
+
+    /// <summary>
+    /// The chosen time ran out and nobody extended it: the session closes at that exact moment and bills the time
+    /// actually used up to it. The amount is the same figure a staff member would get ending it by hand at that second.
+    /// </summary>
+    public void CloseAtTimeLimit(Guid endShiftId, DateTimeOffset now)
+    {
+        EnsureSessionIsActive();
+
+        if (endShiftId == Guid.Empty)
+            throw new BusinessRuleValidationException("EndShiftId cannot be empty when completing a session.");
+
+        if (TimeLimitEndsAt is not { } endsAt)
+            throw new BusinessRuleValidationException("This session has no time limit.");
+
+        if (now < endsAt)
+            throw new BusinessRuleValidationException("The session's time limit has not run out yet.");
+
+        var activeSegment = GetActiveSegment()
+            ?? throw new BusinessRuleValidationException("No active segment to end.");
+
+        activeSegment.EndAt(endsAt);
+        Status = SessionStatus.Completed;
+        EndShiftId = endShiftId;
+        MarkAsUpdated();
+    }
+
     /// <summary>The player stays with no fixed end: the limit is cleared and the session runs open-ended.</summary>
     public void MakeOpenEnded()
     {

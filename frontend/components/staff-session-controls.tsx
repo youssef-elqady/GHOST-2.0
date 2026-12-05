@@ -1,6 +1,7 @@
 'use client'
 
 import { StaffDialog } from '@/components/staff-dialog'
+import { SessionEndWarning } from '@/components/session-end-warning'
 import { MAX_EXTRA_MINUTES, MIN_EXTRA_MINUTES, validExtraMinutes } from '@/lib/session-extension'
 import { useEffect, useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
@@ -35,6 +36,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const [cancelReason, setCancelReason] = useState<SessionCancelReason>('ChangedMind')
   const [cancelDetails, setCancelDetails] = useState('')
   const [nowTick, setNowTick] = useState(() => Date.now())
+  const [warningAnswered, setWarningAnswered] = useState(false)
   useEffect(() => {
     const t = setInterval(() => setNowTick(Date.now()), 1000)
     return () => clearInterval(t)
@@ -44,6 +46,11 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const liveDetail = useSessionDetail(token, sessionId, tlRefresh)
   const limitSeconds = liveDetail?.timeLimitMinutes ? liveDetail.timeLimitMinutes * 60 : null
   const atLimit = !ended && limitSeconds !== null && (limitSeconds - computeUsage(liveDetail!, nowTick).seconds) <= 0
+  // The five-minute warning follows the wall-clock end (start + chosen minutes), which is the moment the server closes
+  // the session; the countdown above it keeps showing played time, which excludes pauses.
+  const limitEndsIn = !ended && liveDetail?.timeLimitMinutes
+    ? Math.ceil((new Date(liveDetail.startedAt).getTime() + liveDetail.timeLimitMinutes * 60_000 - nowTick) / 1000)
+    : null
   // The transfer starts from the session's current play type, so a transfer does not silently change it.
   const currentType = liveDetail?.segments[liveDetail.segments.length - 1]?.playType as PlayTypeName | undefined
   const playType: PlayTypeName = playTypeChoice ?? currentType ?? 'Single'
@@ -84,6 +91,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
     </div>}
     {sessionId && !ended && <>
       <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} refreshKey={tlRefresh} /></div>
+      {!ended && limitEndsIn !== null && limitEndsIn > 0 && limitEndsIn <= 300 && !warningAnswered &&
+        <SessionEndWarning token={token} sessionId={sessionId} deviceName={device.name} remainingSeconds={limitEndsIn} onDismiss={() => setWarningAnswered(true)} onChanged={() => setTlRefresh((k) => k + 1)} />}
       {atLimit && <div className="notice-bar" style={{ margin: 0 }} role="alert">
         <div><strong>خلص وقت الجلسة</strong>
           <p>الوقت الزيادة بيتحسب بالسعر العادي. اختار:</p>

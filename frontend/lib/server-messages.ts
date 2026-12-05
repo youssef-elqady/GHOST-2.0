@@ -257,6 +257,8 @@ const RULES: [RegExp, string][] = [
   [/^Choose either extra time or open-ended/, 'اختار إما وقت إضافي أو جلسة مفتوحة، مش الاتنين.'],
   [/^Only an active session can change its time limit/, 'لا يمكن تغيير وقت جلسة غير شغالة.'],
   [/^This session has no time limit to extend/, 'هذه الجلسة مفتوحة أصلًا، مفيش وقت يتزاد.'],
+  [/^This session has no time limit\./, 'الجلسة دي مش محددة بوقت، مفيش وقت ينتهي.'],
+  [/^The session's time limit has not run out yet/, 'وقت الجلسة لسه ما خلصش.'],
   [/^The extra time must be between/, 'الوقت الإضافي لازم يكون بين 5 دقائق و12 ساعة.'],
   [/^The total time limit cannot exceed/, 'إجمالي مدة الجلسة لا يمكن أن يتعدى 24 ساعة.'],
   [/^This session is already open-ended/, 'هذه الجلسة مفتوحة بالفعل.'],

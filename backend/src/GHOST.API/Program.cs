@@ -187,6 +187,10 @@ builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IOutageRep
 builder.Services.AddScoped<GHOST.Application.Abstractions.Auditing.ISystemAuditTrail, GHOST.Infrastructure.Persistence.SystemAuditTrail>();
 builder.Services.AddScoped<GHOST.Application.Sessions.PowerOutageHandler>();
 builder.Services.AddHostedService<GHOST.API.Outage.OutageRecoveryService>();
+builder.Services.Configure<GHOST.API.TimedSessions.TimedSessionOptions>(
+    builder.Configuration.GetSection(GHOST.API.TimedSessions.TimedSessionOptions.SectionName));
+builder.Services.AddScoped<GHOST.Application.Sessions.AutoCloseTimedSessionsHandler>();
+builder.Services.AddHostedService<GHOST.API.TimedSessions.TimedSessionCloseService>();
 builder.Services.AddSingleton<GHOST.API.Backup.ShiftCloseBackupTrigger>();
 
 var app = builder.Build();

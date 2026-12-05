@@ -66,4 +66,30 @@ public sealed class SessionRepository : ISessionRepository
     {
         await _dbContext.Sessions.AddAsync(session, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Session>> ListActiveTimedSessionsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Sessions
+            .Where(session => session.Status == SessionStatus.Active && session.TimeLimitMinutes != null)
+            .Include(session => session.Segments)
+                .ThenInclude(segment => segment.Pauses)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> GetOpenShiftIdAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Shifts.AsNoTracking()
+            .Where(shift => shift.Status == ShiftStatus.Open)
+            .Select(shift => (Guid?)shift.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task ReleaseDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var device = await _dbContext.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
+        // Only a device that is actually in use is freed; one in maintenance or already free stays as it is.
+        if (device is { IsActive: true } && device.Status is DeviceStatus.Running or DeviceStatus.Paused or DeviceStatus.Reserved)
+            device.MarkAsAvailable();
+    }
 }

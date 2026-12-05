@@ -18,6 +18,8 @@ import { StaffDrinks } from '@/components/staff-drinks'
 import { StaffWorkerWithdrawals } from '@/components/staff-worker-withdrawals'
 import type { Customer } from '@/lib/api-v2'
 import { SessionAlarmHost, registerAlarm } from '@/components/session-alarm-host'
+import { SessionEndWarning } from '@/components/session-end-warning'
+import { dismissWarning, dueWarnings, loadDismissals, saveDismissals, type WarningDismissals } from '@/lib/session-warning'
 import { parseAlarmMinutes } from '@/lib/session-alarm'
 import { getCurrentShift, getDevices, listSales, listSessions, startSession, type ApiDevice, type ApiSessionSummary, type ApiShift } from '@/lib/ghost-api'
 import { categoryLabel, itemDescriptionLabel } from '@/lib/labels'
@@ -96,6 +98,8 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
   const [activeSessions, setActiveSessions] = useState<ApiSessionSummary[]>([])
   const [alarmMin, setAlarmMin] = useState('')
   const [sessionsKnown, setSessionsKnown] = useState(false)
+  const [warnNow, setWarnNow] = useState(() => Date.now())
+  const [dismissals, setDismissals] = useState<WarningDismissals>(() => (typeof window === 'undefined' ? {} : loadDismissals(window.localStorage)))
   const [specialOn, setSpecialOn] = useState(false)
   const [specialCustomer, setSpecialCustomer] = useState<Customer | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -111,6 +115,13 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
       .catch(() => { if (!cancelled) setShiftError(true) })
     return () => { cancelled = true }
   }, [token, refreshKey])
+
+  // The five-minute warning ticks every second on the client, so it appears exactly five minutes before the end even
+  // though the session list itself refreshes rarely.
+  useEffect(() => {
+    const t = setInterval(() => setWarnNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
 
   // The screen keeps itself current while it is on screen: a session started on another device shows up without a manual reload.
   useEffect(() => {
@@ -181,6 +192,16 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
 
   const status = { available: { label: 'متاح', cls: 'available' }, playing: { label: 'قيد التشغيل', cls: 'playing' }, maintenance: { label: 'صيانة', cls: 'maintenance' } }
 
+  const deviceNameOf = (deviceId: string | null | undefined) => devices.find((d) => d.id === deviceId)?.name ?? 'غير معروف'
+  const warnings = dueWarnings(activeSessions, warnNow, dismissals)
+  function answerWarning(sessionId: string, endIso: string) {
+    setDismissals((previous) => {
+      const next = dismissWarning(previous, sessionId, endIso)
+      saveDismissals(window.localStorage, next)
+      return next
+    })
+  }
+
   return (
     <main className="app-shell" dir="rtl">
       <SessionAlarmHost sessions={activeSessions} sessionsKnown={sessionsKnown} />
@@ -213,6 +234,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
         {activeNav === 'overview' && <>
           <StaffTasks token={token} />
           <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>{greetingText({ fullName: userName, welcomeName })}</h1><p className="subheading">أنت على الشيفت الآن. هذه نظرة سريعة على ما يحتاج انتباهك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'غير مفتوحة'}</strong></div><ArrowLeftRight size={17} /></div></div>
+          {warnings.map((warning) => { const session = activeSessions.find((item) => item.id === warning.sessionId); return session ? <SessionEndWarning key={warning.sessionId} token={token} sessionId={warning.sessionId} deviceName={deviceNameOf(session.currentDeviceId)} remainingSeconds={warning.remainingSeconds} onDismiss={() => answerWarning(warning.sessionId, warning.endIso)} onChanged={refresh} /> : null })}
           <div className="section-header"><div><h2>الأجهزة والجلسات</h2><p>إدارة سريعة لحالة الأجهزة في مساحتك</p></div><div className="legend"><span><i className="dot green" /> متاح <b>{devices.filter((d) => d.status === 'available').length}</b></span><span><i className="dot amber" /> قيد التشغيل <b>{devices.filter((d) => d.status === 'playing').length}</b></span><span><i className="dot red" /> صيانة <b>{devices.filter((d) => d.status === 'maintenance').length}</b></span></div></div>
           {devicesLoading && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>جاري تحميل الأجهزة</strong><p>يرجى الانتظار.</p></div></div>}{devicesError && <div className="notice-bar"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر تحميل الأجهزة</strong><p>{devicesError}</p></div></div>}{!devicesLoading && !devicesError && devices.length === 0 && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>أضف الأجهزة من النظام ثم أعد تحميل الصفحة.</p></div></div>}<div className="device-groups">{Object.entries(grouped).map(([room, roomDevices]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{devicesCount(roomDevices.length)} · <b>{roomDevices.filter(d => d.status === 'available').length} متاحة الآن</b></span></div></div><div className="device-grid">{roomDevices.map((device) => <button className={`device-card ${device.status}`} key={device.id} onClick={() => device.status !== 'maintenance' && setSelectedDevice(device)} disabled={device.status === 'maintenance'}><div className="device-card-top"><span className={`status-label ${status[device.status].cls}`}><i />{deviceLabel(device)}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'playing' && <div className="session-info"><span><Clock3 size={14} /> قيد التشغيل</span></div>}{device.status === 'playing' && <span className="start-hint">فتح الجلسة الجارية <Zap size={14} /></span>}{device.status === 'available' && <span className="start-hint">عرض إعدادات الجلسة <Zap size={14} /></span>}{device.status === 'maintenance' && <span className="maintenance-note">غير متاح مؤقتاً</span>}</button>)}</div></section>)}</div>
           

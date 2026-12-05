@@ -53,18 +53,20 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false, r
   const [retry, setRetry] = useState(0)
   const { detail, failed } = useSessionDetailState(token, sessionId, refreshKey + retry)
   const [now, setNow] = useState(() => Date.now())
+  // Keeps ticking while paused too: the chosen time is a wall-clock limit and the server closes the session at it.
   useEffect(() => {
-    if (paused) return
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [paused])
+  }, [])
   // A failed detail used to show nothing at all, so the cashier saw a session with no clock (reviewer #2, 4 Dec 2026).
   if (!detail) return failed && sessionId
     ? <small dir="rtl" role="status" data-testid="live-timer-retry">تعذر قراءة وقت الجلسة الآن. <button type="button" className="link-button" onClick={() => setRetry((n) => n + 1)}>إعادة المحاولة</button></small>
     : null
   const { seconds, cost } = computeUsage(detail, now)
   const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null
-  const remaining = limitSeconds !== null ? limitSeconds - seconds : null
+  // The limit is measured from the session start on the wall clock (pauses are not deducted), which is also the moment
+  // the server now closes the session; showing played time here made the countdown run late after a pause.
+  const remaining = limitSeconds !== null ? Math.max(0, Math.ceil(limitSeconds - (now - Date.parse(detail.startedAt)) / 1000)) : null
   return (
     /* Right-to-left, not left-to-right: the figure is "51 د 01 ث", and in an LTR box the bidi algorithm
        puts each unit before its number ("د 51 ث 1"), which reads as one second and fifty-one minutes
@@ -75,7 +77,7 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false, r
       {remaining !== null && remaining > 600 && <small dir="rtl">المتبقي {formatElapsed(remaining)}</small>}
       {remaining !== null && remaining > 300 && remaining <= 600 && <small dir="rtl" style={{ color: '#b45309' }}>قرب يخلص: المتبقي {formatElapsed(remaining)}</small>}
       {remaining !== null && remaining > 0 && remaining <= 300 && <small dir="rtl" style={{ color: '#dc2626', fontWeight: 700 }}>باقي {formatElapsed(remaining)} — اسأل اللاعب: يزود وقت ولا يقفل؟</small>}
-      {remaining !== null && remaining <= 0 && <small dir="rtl" style={{ color: '#dc2626', fontWeight: 700 }}>خلص الوقت — الوقت الزيادة بيتحسب بالسعر العادي</small>}
+      {remaining !== null && remaining <= 0 && <small dir="rtl" style={{ color: '#dc2626', fontWeight: 700 }}>خلص الوقت — الجلسة بتتقفل لوحدها على الميعاد</small>}
     </span>
   )
 }
