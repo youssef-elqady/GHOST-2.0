@@ -107,9 +107,11 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       {!shift && <p className="subheading" data-testid="opening-drawer">{drawerHolds === null ? 'جاري تحميل رصيد الدرج…' : `الدرج فيه ${money(drawerHolds)} ج.م من آخر إغلاق، والشيفت هيفتح بيهم.`}</p>}
       {shift && <label>النقدية المعدودة (ج.م)<input inputMode="decimal" required value={cash} onChange={(e) => setCash(e.target.value)} dir="ltr" /></label>}
       {cash.trim() !== '' && !validAmount && <p role="alert" style={{ color: 'var(--danger, #c0392b)', fontSize: 12, margin: '4px 0 0' }}>اكتب المبلغ بالأرقام.</p>}
-      {shift && <label>سبب الفرق (اختياري)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
-      {shift && <label className="app-check app-form-wide" data-testid="deficit-label"><input type="checkbox" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" /><span>عليا: لو في عجز، سجّله دين عليّ يتخصم مني بعدين.</span></label>}
-      {shift && <p className="app-form-note" data-testid="deficit-note">{deficitOnMe ? 'العجز هيتسجل دين على اللي فتح الشيفت باسمه، ومش محتاج تكتب سبب.' : 'لو النقدية أقل من المتوقع، اكتب سبب الفرق فوق.'}</p>}
+      {shift && <div className="shift-deficit" data-testid="deficit-row">
+        <input type="checkbox" id="deficit-on-me" checked={deficitOnMe} onChange={(e) => setDeficitOnMe(e.target.checked)} data-testid="deficit-on-me" />
+        <label htmlFor="deficit-on-me">العجز عليّ: سجّله دين باسمي يتسدد بعدين بدل ما يتحمله المكان.</label>
+      </div>}
+      {shift && <label className="app-form-wide">سبب الفرق (اختياري)<input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /><small className="app-form-hint">لو النقدية أقل من المتوقع، اكتب السبب هنا.</small></label>}
       <div className="app-form-actions app-form-wide">
         <button type="submit" disabled={busy || (shift ? !validAmount : drawerHolds === null)}>{busy ? 'جارٍ الحفظ…' : shift ? 'إغلاق الشيفت' : 'فتح الشيفت'}</button>
         {!busy && shift && !validAmount && <p className="app-form-note" data-testid="close-disabled-reason">اكتب النقدية المعدودة الأول عشان تقدر تغلق.</p>}

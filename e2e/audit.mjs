@@ -152,10 +152,12 @@ for (const t of targets) {
           owners.push({ tag: el.tagName.toLowerCase(), cls: typeof el.className === 'string' ? el.className : '', text: t.slice(0, 20), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], parent: el.parentElement ? el.parentElement.tagName.toLowerCase() + '.' + (typeof el.parentElement.className === 'string' ? el.parentElement.className : '') : null })
         }
         const sels = [...document.querySelectorAll('select')].map((s) => { const r = s.getBoundingClientRect(); return { label: s.getAttribute('aria-label') || s.className, size: s.size, multiple: s.multiple, options: s.options.length, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] } })
-        const lb = document.querySelector('[data-testid=deficit-label]')
+        const lb = document.querySelector('[data-testid=deficit-row]')
         let anc = []
         if (lb) { let n = lb; for (let i = 0; i < 7 && n; i++, n = n.parentElement) { const r = n.getBoundingClientRect(); const cs = getComputedStyle(n); anc.push({ tag: n.tagName.toLowerCase(), cls: typeof n.className === 'string' ? n.className : '', rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], display: cs.display, cols: cs.gridTemplateColumns, pos: cs.position }) } }
-        return { hits, sels, owners: owners.slice(0, 12), anc }
+        let sp = null
+        if (lb) { const el = lb.querySelector('span'); if (el) { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); sp = { rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], position: cs.position, margin: cs.margin, transform: cs.transform, flex: cs.flex, width: cs.width, writingMode: cs.writingMode, inset: [cs.top, cs.right, cs.bottom, cs.left].join(' '), gridColumn: cs.gridColumn, order: cs.order, textIndent: cs.textIndent, whiteSpace: cs.whiteSpace, display: cs.display } } }
+        return { hits, sels, owners: owners.slice(0, 12), anc: anc.slice(0, 3), sp }
       })
       console.log('PROBE ' + JSON.stringify(dump))
     }
