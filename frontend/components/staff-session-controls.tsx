@@ -2,14 +2,13 @@
 
 import { StaffDialog } from '@/components/staff-dialog'
 import { SessionEndWarning } from '@/components/session-end-warning'
-import { MAX_EXTRA_MINUTES, MIN_EXTRA_MINUTES, validExtraMinutes } from '@/lib/session-extension'
 import { useEffect, useState } from 'react'
 import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
 import { cancelSecondsLeft as secondsLeftInWindow } from '@/lib/duration'
-import { cancelSession, changePlayType, completeSession, pauseSession, resumeSession, transferSession, updateTimeLimit, type PlayTypeName, type SessionCancelReason } from '@/lib/ghost-api'
+import { cancelSession, changePlayType, completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName, type SessionCancelReason } from '@/lib/ghost-api'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 
@@ -32,7 +31,6 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const [playTypeChoice, setPlayTypeChoice] = useState<PlayTypeName | null>(null)
   const [endedAt, setEndedAt] = useState<number | null>(null)
   const [tlRefresh, setTlRefresh] = useState(0)
-  const [extraMinutes, setExtraMinutes] = useState('30')
   const [cancelReason, setCancelReason] = useState<SessionCancelReason>('ChangedMind')
   const [cancelDetails, setCancelDetails] = useState('')
   const [nowTick, setNowTick] = useState(() => Date.now())
@@ -41,11 +39,19 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
     const t = setInterval(() => setNowTick(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
-  const ended = endedAt !== null
-  const detail = useSessionDetail(token, ended ? sessionId : null)
   const liveDetail = useSessionDetail(token, sessionId, tlRefresh)
+  // Owner's rule (5 Dec 2026): a timed session closes by itself exactly at its end time. When the server has closed it,
+  // the screen shows the closed state, the same one a manual end shows. It never offers more time after the limit.
+  const closedByServer = endedAt === null && liveDetail?.status === 'Completed'
+  const ended = endedAt !== null || closedByServer
+  const detail = useSessionDetail(token, ended ? sessionId : null)
   const limitSeconds = liveDetail?.timeLimitMinutes ? liveDetail.timeLimitMinutes * 60 : null
   const atLimit = !ended && limitSeconds !== null && (limitSeconds - computeUsage(liveDetail!, nowTick).seconds) <= 0
+  useEffect(() => {
+    if (!atLimit) return
+    const t = setInterval(() => setTlRefresh((k) => k + 1), 5000)
+    return () => clearInterval(t)
+  }, [atLimit])
   // The five-minute warning follows the wall-clock end (start + chosen minutes), which is the moment the server closes
   // the session; the countdown above it keeps showing played time, which excludes pauses.
   const limitEndsIn = !ended && liveDetail?.timeLimitMinutes
@@ -93,19 +99,10 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
       <div className="bill-live"><span>الوقت المنقضي</span><LiveTimer token={token} sessionId={sessionId} paused={paused} refreshKey={tlRefresh} /></div>
       {!ended && limitEndsIn !== null && limitEndsIn > 0 && limitEndsIn <= 300 && !warningAnswered &&
         <SessionEndWarning token={token} sessionId={sessionId} deviceName={device.name} remainingSeconds={limitEndsIn} onDismiss={() => setWarningAnswered(true)} onChanged={() => setTlRefresh((k) => k + 1)} />}
-      {atLimit && <div className="notice-bar" style={{ margin: 0 }} role="alert">
+      {atLimit && <div className="notice-bar" role="alert" data-testid="at-limit-closing">
         <div><strong>خلص وقت الجلسة</strong>
-          <p>الوقت الزيادة بيتحسب بالسعر العادي. اختار:</p>
-          <div className="mode-buttons">
-            <button disabled={busy || !shiftId} onClick={() => void endSession()}><strong>إنهاء الجلسة</strong></button>
-            <button disabled={busy} data-testid="make-open-ended" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { makeOpenEnded: true }); setTlRefresh((k) => k + 1) }, true)}><strong>خلّيها مفتوحة</strong></button>
-          </div>
-          <div className="form-grid">
-            <label>زود وقت (دقائق)
-              <input type="number" min={MIN_EXTRA_MINUTES} max={MAX_EXTRA_MINUTES} value={extraMinutes} onChange={(e) => setExtraMinutes(e.target.value)} aria-describedby="extra-minutes-rule" /></label>
-            <small id="extra-minutes-rule">من {MIN_EXTRA_MINUTES} إلى {MAX_EXTRA_MINUTES} دقيقة، رقم صحيح.</small>
-          </div>
-          <button className="primary-button" disabled={busy || validExtraMinutes(extraMinutes) === null} data-testid="extend-time" onClick={() => run(async () => { await updateTimeLimit(token, sessionId, { extraMinutes: validExtraMinutes(extraMinutes)! }); setTlRefresh((k) => k + 1) }, true)}>زود الوقت</button>
+          <p>الجلسة بتتقفل لوحدها على الميعاد، ومفيش تمديد بعد الوقت. تقدر تنهيها دلوقتي.</p>
+          <button className="primary-button" disabled={busy || !shiftId} onClick={() => void endSession()}>إنهاء الجلسة</button>
         </div>
       </div>}
       <SessionItemsPanel token={token} sessionId={sessionId} deviceName={device.name} />
