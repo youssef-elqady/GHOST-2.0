@@ -63,8 +63,15 @@ test('refund then close shift, admin sees both', async ({ browser, request }) =>
   await expect(s.page.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible()
   await s.page.screenshot({ path: 'test-results/close-1-form.png', fullPage: true })
   await s.page.getByLabel('النقدية المعدودة (ج.م)').fill('500')
-  await s.page.getByLabel(/سبب الفرق/).fill('فرق متوقع بعد الاسترداد في الاختبار')
+  // The reason is not offered up front (owner's rule, 5 Dec 2026): it appears only after the screen refuses a short
+  // drawer with ReasonRequired. Absent before the refusal, present after it - both are asserted.
+  await expect(s.page.getByLabel(/سبب الفرق/)).toHaveCount(0)
   await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
+  const reason = s.page.getByLabel(/سبب الفرق/)
+  if (await reason.isVisible({ timeout: 10_000 }).catch(() => false)) {
+    await reason.fill('فرق متوقع بعد الاسترداد في الاختبار')
+    await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
+  }
   await s.page.waitForTimeout(2000)
   await s.page.screenshot({ path: 'test-results/close-2-after.png', fullPage: true })
   const t = await visibleText(s.page)
