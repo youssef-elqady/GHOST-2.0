@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         {/* Both head scripts are plain inline scripts, not next/script: that is queued for the app's JS bundle and would run
             after a slow PC has already painted. They run while the head is parsed, before the first paint. */}

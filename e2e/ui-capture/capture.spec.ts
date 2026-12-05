@@ -8,6 +8,7 @@ const VIEWPORTS = [
   { name: '1920x1080', width: 1920, height: 1080 },
   { name: '1536x864', width: 1536, height: 864 },
   { name: '1440x813', width: 1440, height: 813 },
+  { name: '1366x768', width: 1366, height: 768 },
   { name: '1280x720', width: 1280, height: 720 },
 ]
 
@@ -20,7 +21,10 @@ test(`capture ${ROUTE} (${LABEL})`, async ({ browser }) => {
   if (!setup) throw new Error(`no deterministic seed registered for route ${ROUTE} in ui-capture/setups.ts`)
   mkdirSync(OUT, { recursive: true })
 
-  for (const vp of VIEWPORTS) {
+  // One viewport per job when CAPTURE_VIEWPORT is set: every job has its own fresh database, so the seed runs exactly once
+  // and every image comes from the same data (a seed run per viewport would pile rows up in one database).
+  const only = process.env.CAPTURE_VIEWPORT
+  for (const vp of VIEWPORTS.filter((v) => !only || v.name === only)) {
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 })
     const page = await context.newPage()
     const problems: string[] = []
