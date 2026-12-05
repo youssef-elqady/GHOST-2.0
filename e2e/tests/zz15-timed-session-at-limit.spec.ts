@@ -22,7 +22,7 @@ test('timed session: T-5 warning, at-limit choices, extend, open-ended, then bil
   }
   const shift = await cur.json()
 
-  const devices = await (await request.get(`${API}/api/devices`, { headers: S })).json() as { id: string; status: string; rates: { playType: string }[] }[]
+  const devices = await (await request.get(`${API}/api/devices`, { headers: S })).json() as { id: string; name: string; status: string; rates: { playType: string }[] }[]
   const device = devices.find((d) => d.status === 'Available' && d.rates.length > 0)
   expect(device, 'a free device with a rate is needed').toBeTruthy()
   const started = await request.post(`${API}/api/sessions`, { headers: S, data: { shiftId: shift.id, deviceId: device!.id, playType: device!.rates[0].playType, timeLimitMinutes: 5 } })
@@ -34,7 +34,9 @@ test('timed session: T-5 warning, at-limit choices, extend, open-ended, then bil
   try {
     await page.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
     await settle(page)
-    await page.locator('button.device-card', { hasText: 'قيد التشغيل' }).first().click({ timeout: 20_000 })
+    // This spec's own device, not the first running card: other specs run in parallel against the same database, so
+    // "the first running device" can be somebody else's session, and extending that one leaves this session at 5.
+    await page.locator('button.device-card', { hasText: device!.name }).first().click({ timeout: 20_000 })
     const dialog = page.getByRole('dialog')
 
     // T-5 warning: a 5-minute limit is inside the warning band from the start.
