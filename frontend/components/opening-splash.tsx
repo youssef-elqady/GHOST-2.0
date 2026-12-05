@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  SPLASH_AUDIO_CEILING_MS, SPLASH_AUDIO_SRC, SPLASH_AUDIO_VOLUME, SPLASH_BASMALA, SPLASH_BRAND, SPLASH_DUA_LEAD, SPLASH_DUA_REST, SPLASH_SEEN_KEY, SPLASH_SHOW_MS,
-  SPLASH_AYAH_END, SPLASH_VERSE_LINE1, SPLASH_VERSE_LINE2, SPLASH_VERSE_SOURCE, claimAudioFromStorage, shouldShowSplash,
+  SPLASH_AUDIO_CEILING_MS, SPLASH_AUDIO_SRC, SPLASH_AUDIO_VOLUME, SPLASH_BASMALA, SPLASH_BRAND, SPLASH_DUA_LEAD, SPLASH_DUA_REST, SPLASH_SHOW_MS,
+  SPLASH_AYAH_END, SPLASH_VERSE_LINE1, SPLASH_VERSE_LINE2, SPLASH_VERSE_SOURCE, claimAudioFromStorage, hasAudioOutput,
 } from '@/lib/opening-splash'
 
 type Shell = { claimOpeningAudio?: () => Promise<boolean> }
@@ -11,6 +11,10 @@ type Shell = { claimOpeningAudio?: () => Promise<boolean> }
 // Only one window recites. The desktop shell decides in its main process (its windows do not share storage);
 // a plain browser decides through localStorage. If neither can answer, this window plays.
 async function mayPlay(): Promise<boolean> {
+  try {
+    const devices = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices() : null
+    if (!hasAudioOutput(devices)) return false // no speakers: the short silent path, not a null-sink recitation
+  } catch { /* cannot list devices: try to play */ }
   try {
     const shell = (window as unknown as { ghostDesktop?: Shell }).ghostDesktop
     if (shell?.claimOpeningAudio) return await shell.claimOpeningAudio()
@@ -21,7 +25,9 @@ async function mayPlay(): Promise<boolean> {
 // Shown once when a GHOST window opens. It sits on top of the app, which keeps loading underneath, so it can never
 // delay or block it: it ends by itself after a fixed time, or on any click, tap or key. Any failure means "no splash".
 export function OpeningSplash() {
-  const [open, setOpen] = useState(false)
+  // The overlay is in the server HTML and a head script decides before first paint whether it shows (data-splash on <html>).
+  // So it starts "open" here to match that markup, and drops itself at once when this launch is not meant to show it.
+  const [open, setOpen] = useState(true)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const openRef = useRef(false)
   useEffect(() => { openRef.current = open }, [open])
@@ -29,37 +35,31 @@ export function OpeningSplash() {
   useEffect(() => {
     let hide: ReturnType<typeof setTimeout> | undefined
     const stop = () => setOpen(false)
-    const show = setTimeout(() => {
+    if (document.documentElement.getAttribute('data-splash') !== 'on') { const off = setTimeout(stop, 0); return () => clearTimeout(off) }
+    // Silent path first: this timer closes the screen unless sound really starts.
+    hide = setTimeout(stop, SPLASH_SHOW_MS)
+    openRef.current = true
+    void mayPlay().then((ok) => {
+      if (!ok || !openRef.current) return // another window has the sound, no speakers, or this screen already closed
       try {
-        const seen = window.sessionStorage.getItem(SPLASH_SEEN_KEY)
-        if (!shouldShowSplash(seen, navigator.webdriver === true)) return
-        window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1')
-        openRef.current = true
-        setOpen(true)
-        // Silent path first: this timer closes the screen unless sound really starts.
-        hide = setTimeout(stop, SPLASH_SHOW_MS)
-        void mayPlay().then((ok) => {
-          if (!ok || !openRef.current) return // another window has the sound, or this screen already closed
-          try {
-            const audio = new Audio(SPLASH_AUDIO_SRC)
-            audioRef.current = audio
-            audio.volume = SPLASH_AUDIO_VOLUME
-            audio.addEventListener('playing', () => {
-              clearTimeout(hide)
-              hide = setTimeout(stop, SPLASH_AUDIO_CEILING_MS)
-            })
-            audio.addEventListener('ended', stop)
-            audio.play().catch(() => { /* blocked or missing: the short timer closes the screen */ })
-          } catch { /* no audio support: same */ }
+        const audio = new Audio(SPLASH_AUDIO_SRC)
+        audioRef.current = audio
+        audio.volume = SPLASH_AUDIO_VOLUME
+        audio.addEventListener('playing', () => {
+          clearTimeout(hide)
+          hide = setTimeout(stop, SPLASH_AUDIO_CEILING_MS)
         })
-      } catch { /* storage unavailable: the app simply opens */ }
-    }, 0)
-    return () => { clearTimeout(show); clearTimeout(hide) }
+        audio.addEventListener('ended', stop)
+        audio.play().catch(() => { /* blocked or missing: the short timer closes the screen */ })
+      } catch { /* no audio support: same */ }
+    })
+    return () => { clearTimeout(hide) }
   }, [])
 
   // Whatever closes the screen (timer, end of clip, click, key) also silences it.
   useEffect(() => {
     if (open) return
+    document.documentElement.removeAttribute('data-splash')
     try { audioRef.current?.pause() } catch { /* ignore */ }
   }, [open])
 

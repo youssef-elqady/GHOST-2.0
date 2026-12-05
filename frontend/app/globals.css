@@ -1335,7 +1335,11 @@ a.ui-button { text-decoration: none; }
 }
 
 /* Opening splash: words sit straight on black and the local gold pattern. The pattern is brightest in the middle band and falls to near black at the edges. Static, no motion. */
-.opening-splash{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:center;background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.93) 16%,rgba(0,0,0,.72) 38%,rgba(0,0,0,.72) 62%,rgba(0,0,0,.93) 84%,#000 100%),radial-gradient(ellipse 55% 70% at 50% 52%,rgba(0,0,0,.45),transparent),#000 url('/brand/islamic-pattern.jpg') center/cover no-repeat;color:#fff;cursor:pointer;line-height:1.5;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+.opening-splash{display:none;position:fixed;inset:0;z-index:2147483000;justify-content:center;background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.93) 16%,rgba(0,0,0,.72) 38%,rgba(0,0,0,.72) 62%,rgba(0,0,0,.93) 84%,#000 100%),radial-gradient(ellipse 55% 70% at 50% 52%,rgba(0,0,0,.45),transparent),#000 url('/brand/islamic-pattern.jpg') center/cover no-repeat;color:#fff;cursor:pointer;line-height:1.5;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+html[data-splash='on'] .opening-splash{display:flex}
+/* Failsafe: if the page script never closes the splash, it lets go by itself and can never trap the app. */
+html[data-splash='on'] .opening-splash{animation:opening-splash-failsafe 0s linear 21s forwards}
+@keyframes opening-splash-failsafe{to{visibility:hidden;pointer-events:none}}
 .opening-splash__card{width:min(1040px,100%);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:clamp(18px,6.5vh,64px) 32px clamp(18px,5.5vh,56px)}
 .opening-splash p{margin:0}
 .opening-splash__verse-block,.opening-splash__dua-block{width:100%}

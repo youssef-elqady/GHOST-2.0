@@ -39,3 +39,20 @@ export function claimAudioFromStorage(storage: Pick<Storage, 'getItem' | 'setIte
   storage.setItem(SPLASH_AUDIO_CLAIM_KEY, String(now))
   return true
 }
+
+/**
+ * Runs in the page head before the first paint (like the theme script). It decides whether this launch shows the splash
+ * and, if so, marks <html data-splash="on">, which CSS turns into the visible overlay from the very first frame. The
+ * overlay markup is in the server HTML, so the cashier never sees the app first and the splash after it.
+ */
+export const SPLASH_BOOTSTRAP = `(function(){try{if(navigator.webdriver===true)return;if(window.sessionStorage.getItem('${SPLASH_SEEN_KEY}')!==null)return;window.sessionStorage.setItem('${SPLASH_SEEN_KEY}','1');document.documentElement.setAttribute('data-splash','on')}catch(_){}})();`
+
+/**
+ * A PC with no speakers has no audio output device, yet Chromium still reports "playing" into a null sink, which kept
+ * the screen up for the full recitation length. Sound is only attempted when an output device exists. A browser that
+ * cannot list devices is given the benefit of the doubt. A muted but present device cannot be detected from a page.
+ */
+export function hasAudioOutput(devices: { kind: string }[] | null | undefined): boolean {
+  if (!devices) return true
+  return devices.some((d) => d.kind === 'audiooutput')
+}

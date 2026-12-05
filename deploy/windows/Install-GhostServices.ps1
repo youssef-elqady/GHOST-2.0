@@ -58,7 +58,7 @@ $svc = 'GHOST API'
 if (Get-Service -Name $svc -ErrorAction SilentlyContinue) { Stop-Service $svc -Force; sc.exe delete $svc | Out-Null; Start-Sleep 2 }
 New-Service -Name $svc -BinaryPathName "`"$InstallDir\api\GHOST.API.exe`"" -DisplayName 'GHOST API' -StartupType Automatic -Description 'GHOST venue management API (localhost only)' | Out-Null
 sc.exe config $svc start= delayed-auto depend= $SqlServiceName | Out-Null
-sc.exe failure $svc reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
+sc.exe failure $svc reset= 3600 actions= restart/5000/restart/15000/restart/60000 | Out-Null
 sc.exe failureflag $svc 1 | Out-Null
 $env = @(
   "ASPNETCORE_ENVIRONMENT=Production", "ASPNETCORE_URLS=$ApiUrl",

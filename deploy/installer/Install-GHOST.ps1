@@ -490,7 +490,7 @@ function Merge-ServiceEnvironment {
   if (-not $jwtKey) { $bytes = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); $jwtKey = [Convert]::ToBase64String($bytes) }
   New-Service -Name $svc -BinaryPathName "`"$app\api\GHOST.API.exe`"" -DisplayName 'GHOST API' -StartupType Automatic -Description 'GHOST venue management API (this PC only)' | Out-Null
   & sc.exe config $svc start= delayed-auto depend= $sqlSvcName | Out-Null
-  & sc.exe failure $svc reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
+  & sc.exe failure $svc reset= 3600 actions= restart/5000/restart/15000/restart/60000 | Out-Null
   & sc.exe failureflag $svc 1 | Out-Null
   # The identity, connection string, URLs and log folder are always recalculated. The backup settings and any entry a
   # technician added by hand are kept from the previous install unless this run sets them: a re-install without

@@ -28,6 +28,10 @@ test('typing narrows by name, Arabic-safe', () => {
   assert.equal(normalizeIntakeSearch('مياه'), normalizeIntakeSearch('مياة'))
   assert.equal(normalizeIntakeSearch('أرز'), normalizeIntakeSearch('ارز'))
   assert.equal(normalizeIntakeSearch('سُكَّر'), normalizeIntakeSearch('سكر'))
+  assert.equal(normalizeIntakeSearch('مؤقت'), normalizeIntakeSearch('موقت'))
+  assert.equal(normalizeIntakeSearch('مائدة'), normalizeIntakeSearch('مايده'))
+  assert.deepEqual(intakeMatches([p('8', 'مؤسسة', true), p('9', 'شائع', true)], 'موسس').map((x) => x.id), ['8'])
+  assert.deepEqual(intakeMatches([p('9', 'شائع', true)], 'شايع').map((x) => x.id), ['9'])
   assert.deepEqual(intakeMatches([p('7', 'شاى', true)], 'شاي').map((x) => x.id), ['7'])
 })
 
