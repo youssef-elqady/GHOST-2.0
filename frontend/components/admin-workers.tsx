@@ -14,6 +14,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
+import { fullSalaryHandover } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { WorkerAttendanceCard } from '@/components/worker-attendance-card'
@@ -104,16 +105,19 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   // Paying the full month even though fewer days were worked: the difference stays against him and comes off next month,
   // which is the recorded rule. The dialog states that before anything is recorded.
   async function payFullSalary(w: WorkerBalance) {
-    const full = w.monthlySalary ?? 0
-    if (full <= 0) return
-    const gap = Math.round((w.earned - full) * 100) / 100
+    const sal = salaryOf(w.linkedUserId)
+    if (!sal) return
+    // The advances were already handed over, so what completes the full salary is what is left after them. This is the
+    // same function the note prints from, so the sentence and the recorded amount cannot disagree.
+    const { handover, after } = fullSalaryHandover({ monthlyAmount: sal.monthlyAmount, paid: sal.paid, advances: sal.advances })
+    if (handover <= 0) return
     if (!(await confirm({
       title: 'صرف المرتب الكامل',
       confirmLabel: 'صرف',
-      message: `تسجيل صرف ${m(full)} لـ ${w.name} من الخزينة. الفرق ${m(Math.abs(gap))} هيتسجل عليه ويتخصم من مرتب الشهر الجاي.`,
+      message: `يخرج من الخزينة ${m(handover)} لـ ${w.name}. يتسجل عليه بعد الصرف ${m(after)}.`,
     }))) return
-    await run(w.workerId + 'p', `تم صرف ${m(full)} لـ ${w.name}`, async () => {
-      await recordExpense(token, { category: 'مرتبات', amount: full, paidAt: new Date().toISOString(), source: 'Treasury', staffUserId: w.linkedUserId, note: `مرتب ${month}` })
+    await run(w.workerId + 'p', `تم صرف ${m(handover)} لـ ${w.name}`, async () => {
+      await recordExpense(token, { category: 'مرتبات', amount: handover, paidAt: new Date().toISOString(), source: 'Treasury', staffUserId: w.linkedUserId, note: `مرتب ${month}` })
     })
   }
 
@@ -177,11 +181,16 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>الفرق عن المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : m(Math.abs(gap))}</dd></div>
       </dl>
       <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b></p>
-      {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && <div className="worker-pay-full">
-        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>
-        {/* The other "remaining" lives here, where the money is handed over, so the card never shows two of them. */}
-        <p className="worker-pay-note" data-testid="pay-full-consequence">لو صرفت المرتب كامل ({m(fullSalary)}) والفرق ({m(Math.abs(gap))}) هيتسجل عليه ويتخصم من مرتب الشهر الجاي.{salaryOf(w.linkedUserId) ? ` المتبقي من المرتب بعد السلف ${m(salaryOf(w.linkedUserId)!.remaining)}.` : ''}</p>
-      </div>}
+      {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
+        // Two figures and nothing else: what leaves the treasury, and what the salary ledger records against him after it.
+        const pay = fullSalaryHandover({ monthlyAmount: salaryOf(w.linkedUserId)!.monthlyAmount, paid: salaryOf(w.linkedUserId)!.paid, advances: salaryOf(w.linkedUserId)!.advances })
+        if (pay.handover <= 0) return null
+        return <div className="worker-pay-full">
+          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>
+          <p className="worker-pay-note" data-testid="pay-full-consequence">يخرج من الخزينة <b className="admin-mono">{m(pay.handover)}</b>. يتسجل عليه بعد الصرف <b className="admin-mono">{m(pay.after)}</b>.</p>
+          <p className="worker-pay-note" data-testid="pay-full-basis">الفرق {m(Math.abs(gap))} فوق هو فرق أيام العمل عن المرتب الكامل، مش دين على العامل في دفتر المرتبات.</p>
+        </div>
+      })()}
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
