@@ -1599,7 +1599,7 @@ button.worker-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) 1
    half-filled grid leaves an empty outlined box at the bottom. */
 /* .admin-page-content dl > div draws every detail pair as a card, which is what left an empty outlined box under a
    half-filled grid. These figures read better as lines, so the card look is reset at the same specificity. */
-.admin-page-content .worker-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+/* One column now: the figure list reads as a sentence, so the old two-column rule is gone rather than overridden twice. */
 .admin-page-content .worker-figures > div { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 14px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--admin-line, var(--line)); border-radius: 0; background: transparent; }
 .admin-page-content .worker-figures > div dt { font-size: 12px; color: var(--admin-muted, var(--muted)); }
 .admin-page-content .worker-figures > div dd { margin: 0; text-align: end; }
