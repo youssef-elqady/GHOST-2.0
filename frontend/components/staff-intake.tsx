@@ -12,6 +12,7 @@ import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 import { INTAKE_TABS, intakeEffectiveTab, intakeMatches, intakeTabCounts, intakeTabRows, nextIntakeOption, otherIntakeTab, type IntakeTab } from '@/lib/intake-picker'
+import { rawPackageEntry, rawTotalWeightEntry, rawPieceEntry, receiptKind, receiptBelongsToTab } from '@/lib/intake-raw'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -39,6 +40,11 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const [packsInput, setPacksInput] = useState('')
   const [packCostInput, setPackCostInput] = useState('')
   const [netQty, setNetQty] = useState('')
+  // توريد خامات has its own shape: packages with a net weight and a package price, or pieces with a piece price.
+  const [rawMode, setRawMode] = useState<'package' | 'pieces'>('package')
+  const [netIsTotal, setNetIsTotal] = useState(false)
+  const [piecesInput, setPiecesInput] = useState('')
+  const [piecePriceInput, setPiecePriceInput] = useState('')
   const [totalPaidInput, setTotalPaidInput] = useState('')
   const costWarned = useRef<string | null>(null)
   const [supplier, setSupplier] = useState('')
@@ -100,7 +106,16 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     if (!shiftId) { setError('افتح شيفت أولًا لتسجيل التوريد.'); return }
     if (!productId) { setError('اختر المنتج.'); return }
     const picked = products.find((x) => x.id === productId)
-    if (mode === 'pack') {
+    if (tab === 'ingredients') {
+      if (rawMode === 'pieces') {
+        if (!(parseMoney(piecesInput) > 0)) { setError('اكتب عدد القطع المستلمة.'); return }
+        if (!(parseMoney(piecePriceInput) >= 0)) { setError('سعر القطعة غير صحيح.'); return }
+      } else {
+        if (!(parseMoney(packsInput) > 0)) { setError('اكتب عدد العبوات.'); return }
+        if (!(parseMoney(netQty) > 0)) { setError(netIsTotal ? 'اكتب الوزن الصافي الكلي.' : 'اكتب الوزن الصافي للعبوة الواحدة.'); return }
+        if (!(parseMoney(packCostInput) >= 0)) { setError('سعر العبوة غير صحيح.'); return }
+      }
+    } else if (mode === 'pack') {
       const n = parseMoney(packsInput); const pc = parseMoney(packCostInput)
       if (!picked?.packSize || picked.packSize <= 0) { setError('المنتج ده مالهوش حجم عبوة. حدّده من شاشة المنتجات الأول، أو سجّل التوريد بالكمية العادية.'); return }
       if (!(n > 0)) { setError('عدد العبوات يجب أن يكون أكبر من صفر.'); return }
@@ -125,16 +140,17 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
     if (!invoiceRef.trim() && !notes.trim()) { setError('اكتب رقم الفاتورة أو سبب/ملاحظة التوريد (إجباري).'); return }
     setBusy(true)
     try {
-      const signature = JSON.stringify([shiftId, payMode, supplier.trim(), invoiceRef.trim(), notes.trim(), productId, mode, q, c, packsInput, packCostInput, netQty, totalPaidInput])
+      const signature = JSON.stringify([shiftId, payMode, supplier.trim(), invoiceRef.trim(), notes.trim(), productId, tab, mode, rawMode, netIsTotal, q, c, packsInput, packCostInput, netQty, totalPaidInput, piecesInput, piecePriceInput])
       if (receiptKeyRef.current?.signature !== signature) receiptKeyRef.current = { signature, key: newIdempotencyKey() }
       const r = await createStockReceipt(token, { onCredit: payMode === 'credit', shiftId, supplierName: supplier.trim() || undefined, invoiceReference: invoiceRef.trim() || undefined, notes: notes.trim() || undefined, idempotencyKey: receiptKeyRef.current.key, items: [{ productId, quantity: q, unitCost: c,
-        ...(mode === 'pack' ? { packs: parseMoney(packsInput), packCost: parseMoney(packCostInput) } : {}),
-        ...(mode === 'weighed' ? { totalCost: parseMoney(totalPaidInput) } : {}) }] })
+        ...(tab === 'ingredients' ? { totalCost: entry.total } : {}),
+        ...(tab !== 'ingredients' && mode === 'pack' ? { packs: parseMoney(packsInput), packCost: parseMoney(packCostInput) } : {}),
+        ...(tab !== 'ingredients' && mode === 'weighed' ? { totalCost: parseMoney(totalPaidInput) } : {}) }] })
       receiptKeyRef.current = null
       const added = products.find((x) => x.id === productId)
       toast.success(`تم تسجيل التوريد: ${added?.name ?? 'المنتج'} × ${q}، الإجمالي ${money(r.totalCost)}. حالة الإيصال: ${({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? 'قيد المراجعة'}. يظهر في «آخر التوريدات» أدناه.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
-      setQuantity(''); setUnitCost(''); setPacksInput(''); setPackCostInput(''); setNetQty(''); setTotalPaidInput(''); setInvoiceRef(''); setNotes('')
+      setQuantity(''); setUnitCost(''); setPacksInput(''); setPackCostInput(''); setNetQty(''); setTotalPaidInput(''); setPiecesInput(''); setPiecePriceInput(''); setInvoiceRef(''); setNotes('')
       setKey((k) => k + 1)
     } catch (err) { const text = err instanceof Error ? err.message : 'تعذر تسجيل التوريد.'; setError(text); setSubmitError(text); setErrorDetails(rawErrorDetails(err)); submitRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
     finally { setBusy(false) }
@@ -165,6 +181,15 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
   const pickedProduct = products.find((p) => p.id === productId)
   // What this delivery will actually add to stock and what one unit of it costs, whatever way it was written down.
   const entry = (() => {
+    if (tab === 'ingredients') {
+      const packs = parseMoney(packsInput) || 0
+      const packPrice = parseMoney(packCostInput) || 0
+      const net = parseMoney(netQty) || 0
+      const raw = rawMode === 'pieces'
+        ? rawPieceEntry(parseMoney(piecesInput) || 0, parseMoney(piecePriceInput) || 0)
+        : netIsTotal ? rawTotalWeightEntry(packs, net, packPrice) : rawPackageEntry(packs, net, packPrice)
+      return { q: raw.quantity, cost: raw.unitCost, total: raw.total }
+    }
     if (mode === 'pack') {
       const n = parseMoney(packsInput); const pc = parseMoney(packCostInput); const size = pickedProduct?.packSize ?? 0
       const q = size > 0 ? Math.round(n * size * 1000) / 1000 : 0
@@ -183,7 +208,17 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       <div className="panel-heading"><div><h2>توريد المخزون</h2><p>سجّل البضاعة المستلمة. لا يمكن تعديل أو حذف أي توريد، والتصحيح يتم بحركة مرتبطة بسبب.</p></div></div>
       {!shiftId && <Alert variant="warning">لا يمكن تسجيل توريد قبل فتح الشيفت، لأن التوريد يُسجَّل على الشيفت المفتوح. {onOpenShift && <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك الآن ←</button>} يمكنك إضافة منتج جديد بدون شيفت.</Alert>}
       {error && <Alert variant="warning"><div>{error}<ErrorDetails text={errorDetails} /></div></Alert>}
-      <details className="intake-details">
+      {/* Two separate intakes on one page: ready products as they are received today, and raw materials by package and net weight.
+          Both go through the same receipt endpoint and the same ledger; only the way the delivery is written down differs. */}
+      <div className="intake-page-tabs" role="tablist" aria-label="نوع التوريد">
+        {INTAKE_TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-testid={`intake-page-tab-${t.id}`}
+            onClick={() => { setChosenTab(t.id); setProductId(''); setProductQuery(''); setProductOpen(false); setActiveOption(-1) }}>
+            {t.id === 'ingredients' ? 'توريد خامات' : 'توريد منتجات'}
+          </button>
+        ))}
+      </div>
+      {tab === 'ready' && <details className="intake-details">
         <summary><Plus size={16} /> منتج جديد غير موجود في القائمة؟</summary>
         <form className="intake-new" aria-label="منتج جديد" onSubmit={(e) => void addNewProduct(e)}>
           <label>اسم المنتج<input value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} /></label>
@@ -194,8 +229,9 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         </form>
         <p>سعر البيع وحد التنبيه يحددهما المدير بعد الإضافة.</p>
       </details>
+      {tab === 'ingredients' && <p className="subheading intake-wide" data-testid="raw-new-hint">الخامة الجديدة يضيفها المدير من شاشة المكونات، وبعدها تظهر هنا بالتوريد.</p>}
       <form onSubmit={submit} className="intake-form">
-        <h3 className="intake-title">تسجيل توريد</h3>
+        <h3 className="intake-title">{tab === 'ingredients' ? 'تسجيل توريد خامات' : 'تسجيل توريد منتجات'}</h3>
         <div className="intake-wide intake-picker">
           <label htmlFor="intake-product-search">الخامة أو المنتج</label>
           {/* Searchable by name (Arabic-safe): the list is long, a plain dropdown meant scrolling past 200 items. */}
@@ -239,6 +275,28 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
             </div>
           )}
         </div>
+        {tab === 'ingredients' ? <>
+          {/* الوزن الصافي، سعر العبوة، عدد العبوات أو القطع، والفلوس: the four things he named, in that order. */}
+          <div className="intake-wide intake-mode" role="group" aria-label="طريقة إدخال توريد الخامة">
+            <button type="button" aria-pressed={rawMode === 'package'} data-testid="raw-mode-package" onClick={() => setRawMode('package')}>بالعبوة والوزن</button>
+            <button type="button" aria-pressed={rawMode === 'pieces'} data-testid="raw-mode-pieces" onClick={() => setRawMode('pieces')}>بالقطعة</button>
+          </div>
+          {rawMode === 'package' && <>
+            <label>عدد العبوات<input inputMode="decimal" placeholder="مثال: 3" value={packsInput} onChange={(e) => setPacksInput(e.target.value)} aria-label="عدد العبوات" /></label>
+            <label>{netIsTotal ? `الوزن الصافي الكلي (${pickedProduct?.unit ?? 'وحدة'})` : `الوزن الصافي للعبوة (${pickedProduct?.unit ?? 'وحدة'})`}
+              <input inputMode="decimal" placeholder={netIsTotal ? 'مثال: 2700' : 'مثال: 900'} value={netQty} onChange={(e) => setNetQty(e.target.value)} aria-label="الوزن الصافي" /></label>
+            <label>سعر العبوة (ج.م)<input inputMode="decimal" placeholder="مثال: 240" value={packCostInput} onChange={(e) => setPackCostInput(e.target.value)} aria-label="سعر العبوة" /></label>
+            <button type="button" className="link-button intake-wide intake-net-toggle" data-testid="raw-net-toggle" onClick={() => setNetIsTotal((v) => !v)}>
+              {netIsTotal ? 'عندي وزن العبوة الواحدة بدلًا من الوزن الكلي' : 'عندي الوزن الكلي بدلًا من وزن العبوة الواحدة'}
+            </button>
+            <small className="subheading intake-wide">الوزن الصافي هو الصافي بعد التقشير أو التصفية، مش وزن العبوة وهي مليانة. النظام يقسم الفلوس على الصافي ويطلع تكلفة الجرام أو المليلتر.</small>
+          </>}
+          {rawMode === 'pieces' && <>
+            <label>عدد القطع<input inputMode="decimal" placeholder="مثال: 500" value={piecesInput} onChange={(e) => setPiecesInput(e.target.value)} aria-label="عدد القطع" /></label>
+            <label>سعر القطعة (ج.م)<input inputMode="decimal" placeholder="مثال: 0.9" value={piecePriceInput} onChange={(e) => setPiecePriceInput(e.target.value)} aria-label="سعر القطعة" /></label>
+            <small className="subheading intake-wide">للكوب والأغطية والشاليمو وأي خامة بتتعدّ بالقطعة.</small>
+          </>}
+        </> : <>
         <div className="intake-wide intake-mode" role="group" aria-label="طريقة إدخال التوريد">
           <button type="button" aria-pressed={mode === 'pack'} data-testid="intake-mode-pack" disabled={!pickedProduct?.packSize} title={pickedProduct?.packSize ? undefined : 'المنتج ده مالهوش حجم عبوة'} onClick={() => setMode('pack')}>بالعبوة{pickedProduct?.packName ? ` (${pickedProduct.packName})` : ''}</button>
           <button type="button" aria-pressed={mode === 'weighed'} data-testid="intake-mode-weighed" onClick={() => setMode('weighed')}>وزن صافٍ + إجمالي مدفوع</button>
@@ -256,6 +314,7 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
         {mode === 'unit' && <>
           <label>الكمية المستلمة<input inputMode="decimal" placeholder="مثال: 24" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="الكمية" /></label>
           <label>تكلفة الوحدة (ج.م)<input inputMode="decimal" placeholder="مثال: 15" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} aria-label="تكلفة الوحدة" /></label>
+        </>}
         </>}
         <label>طريقة الدفع<select value={payMode} onChange={(e) => setPayMode(e.target.value as 'credit' | 'cash')} aria-label="طريقة الدفع"><option value="credit">آجل (على حساب المورد)</option><option value="cash">نقدي (من الدرج)</option></select></label>
         <label>{payMode === 'credit' ? 'اسم المورد (إجباري)' : 'اسم المورد (اختياري)'}<input list="intake-supplier-names" placeholder={supplierNames.length ? 'اختر موردًا أو اكتب اسمًا جديدًا' : 'اسم المورد'} value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={150} aria-label="المورد" autoComplete="off" />
@@ -289,11 +348,16 @@ export function StaffIntake({ token, shiftId, onOpenShift }: { token: string; sh
       <div style={{ marginTop: 16 }}>
         <h3>آخر التوريدات</h3>
         {receipts.length > 20 && <p className="subheading">يظهر آخر 20 توريدا من أصل {receipts.length}.</p>}
-        {receipts.length === 0 ? <p className="subheading">لا توجد توريدات.</p> : receipts.slice(0, 20).map((r) => (
-          <div key={r.id} style={{ padding: '6px 0' }}>
-            <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
+        {(() => {
+          const kindOf = (r: ApiReceipt) => receiptKind(r.items.map((i) => i.productId), (id) => products.find((p) => p.id === id)?.isIngredient)
+          const shown = receipts.filter((r) => receiptBelongsToTab(kindOf(r), tab))
+          if (shown.length === 0) return <p className="subheading">{tab === 'ingredients' ? 'لا توجد توريدات خامات.' : 'لا توجد توريدات منتجات.'}</p>
+          return shown.slice(0, 20).map((r) => (
+          <div key={r.id} style={{ padding: '6px 0' }} data-testid={`receipt-${kindOf(r)}`}>
+            <span className="admin-status-badge">{({ ingredients: 'خامات', ready: 'منتجات', mixed: 'مختلط' } as Record<string, string>)[kindOf(r)]}</span> <strong>{money(r.totalCost)}</strong>{r.paymentTerms === 'OnCredit' && <> · <b>على الحساب (لم تُدفع)</b></>} · {({ Pending: 'بانتظار الموافقة', Approved: 'مسجل', Rejected: 'معكوس' } as Record<string, string>)[r.status] ?? r.status} · {when(r.createdAt)}{r.supplierName ? ` · ${r.supplierName}` : ''}{r.invoiceReference ? ` · فاتورة ${r.invoiceReference}` : ''}
           </div>
-        ))}
+          ))
+        })()}
       </div>
     </section>
   )

@@ -57,9 +57,13 @@ export function AdminIntakeReport({ token, timezone = 'Africa/Cairo' }: { token:
             </table></div>
             <h3 className="admin-subtitle">حسب المنتج</h3>
             <div className="admin-table-scroll"><table className="admin-data-table">
-              <thead><tr><th>المنتج</th><th>الموظف</th><th>عدد العمليات</th><th>الكمية</th><th>التكلفة</th></tr></thead>
-              <tbody>{rows.map((r) => <tr key={`${r.userId}-${r.productId}`}><td><strong>{r.productName}</strong></td><td>{r.userName ?? 'غير معروف'}</td><td className="admin-mono">{num(r.operations)}</td><td className="admin-mono">{num(r.quantity)}</td><td className="admin-mono">{money(r.cost)}</td></tr>)}</tbody>
-              <tfoot><tr><td colSpan={4}><strong>الإجمالي</strong></td><td className="admin-mono"><strong>{money(totalCost)}</strong></td></tr></tfoot>
+              <thead><tr><th>المنتج</th><th>النوع</th><th>الموظف</th><th>عدد العمليات</th><th>الكمية</th><th>التكلفة</th></tr></thead>
+              <tbody>{rows.map((r) => <tr key={`${r.userId}-${r.productId}`}><td><strong>{r.productName}</strong></td><td><span className="admin-status-badge">{r.isIngredient ? 'خامة' : 'منتج'}</span></td><td>{r.userName ?? 'غير معروف'}</td><td className="admin-mono">{num(r.operations)}</td><td className="admin-mono">{num(r.quantity)}</td><td className="admin-mono">{money(r.cost)}</td></tr>)}</tbody>
+              <tfoot>
+                <tr><td colSpan={5}><strong>إجمالي الخامات</strong></td><td className="admin-mono" data-testid="report-ingredients-total"><strong>{money(sumMoney(rows.filter((r) => r.isIngredient).map((r) => r.cost)))}</strong></td></tr>
+                <tr><td colSpan={5}><strong>إجمالي المنتجات</strong></td><td className="admin-mono" data-testid="report-products-total"><strong>{money(sumMoney(rows.filter((r) => !r.isIngredient).map((r) => r.cost)))}</strong></td></tr>
+                <tr><td colSpan={5}><strong>الإجمالي</strong></td><td className="admin-mono"><strong>{money(totalCost)}</strong></td></tr>
+              </tfoot>
             </table></div>
           </>
         )}

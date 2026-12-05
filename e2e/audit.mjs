@@ -74,7 +74,11 @@ function body(url, method, roles = ['Admin']) {
     { id: 'u-staff', fullName: 'روي', userName: 'roi', roles: ['Staff'], isActive: true },
     { id: 'u-staff2', fullName: 'حسن', userName: 'hassan', roles: ['Staff'], isActive: true },
   ], total: 2 }
-  if (p.endsWith('/products')) return [{ id: 'p1', name: 'كولا', salePrice: 15, avgCost: 10, stockQuantity: 20, category: 'مشروبات', unit: 'قطعة', status: 'Active', stockLevel: 'Ok', trackStock: true, staffPrice: null, barcode: null, sku: null }]
+  if (p.endsWith('/products')) return [
+    { id: 'p1', name: 'كولا', salePrice: 15, avgCost: 10, stockQuantity: 20, category: 'مشروبات', unit: 'قطعة', status: 'Active', stockLevel: 'Ok', trackStock: true, staffPrice: null, barcode: null, sku: null, isIngredient: false },
+    // A raw material as the venue buys it: grams in stock, and a package of 900 g.
+    { id: 'p-milk', name: 'لبن خام', salePrice: 0, avgCost: 0.2667, stockQuantity: 4500, category: 'خامات', unit: 'جرام', status: 'PendingPricing', stockLevel: 'Ok', trackStock: true, staffPrice: null, barcode: null, sku: null, isIngredient: true, packName: 'عبوة', packSize: 900 },
+  ]
   if (p.endsWith('/suppliers')) return { items: [], page: 1, pageSize: 50, totalCount: 0 }
   return method === 'GET' ? [] : {}
 }
@@ -84,6 +88,8 @@ const allTargets = [
   // The opening step: no shift is open, so the screen is the one line that carries the drawer's amount forward.
   { name: 'staff-open', path: '/', nav: 'شيفتي', noShift: true },
   { name: 'staff-intake', path: '/', nav: 'توريد المخزون' },
+  // The second intake: raw materials, written down by package, net weight and package price.
+  { name: 'staff-intake-raw', path: '/', nav: 'توريد المخزون', intakeTab: 'ingredients', pickRaw: true },
   { name: 'admin-expenses', path: '/admin/expenses', group: 'المالية' },
   { name: 'admin-shifts', path: '/admin/shifts', group: 'المالية' },
   { name: 'admin-workers', path: '/admin/workers', group: 'الأفراد' },
@@ -122,6 +128,24 @@ for (const t of targets) {
     if (t.nav) {
       const item = page.locator('.nav-item', { hasText: t.nav }).first()
       if (await item.count()) { await item.click().catch(() => {}); await page.waitForTimeout(1200) }
+    }
+    if (t.intakeTab) {
+      const pageTab = page.locator(`[data-testid=intake-page-tab-${t.intakeTab}]`).first()
+      if (await pageTab.count()) { await pageTab.click().catch(() => {}); await page.waitForTimeout(600) }
+    }
+    if (t.pickRaw) {
+      // Pick the raw material so the capture shows the unit the shape is measured in.
+      const search = page.locator('#intake-product-search').first()
+      await search.click().catch(() => {})
+      await page.waitForTimeout(500)
+      const option = page.locator('[data-testid=intake-option]', { hasText: 'لبن خام' }).first()
+      if (await option.count()) { await option.click().catch(() => {}); await page.waitForTimeout(600) }
+      // The owner's example delivery: 3 packages of 900 g at 240 the package, so the capture shows the resolved numbers.
+      for (const [label, value] of [['عدد العبوات', '3'], ['الوزن الصافي', '900'], ['سعر العبوة', '240']]) {
+        const field = page.locator(`input[aria-label="${label}"]`).first()
+        if (await field.count()) { await field.fill(value).catch(() => {}); await page.waitForTimeout(150) }
+      }
+      await page.waitForTimeout(500)
     }
     if (t.group) {
       const g = page.locator('.admin-nav-group-head', { hasText: t.group }).first()

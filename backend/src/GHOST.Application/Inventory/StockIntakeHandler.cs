@@ -11,7 +11,11 @@ namespace GHOST.Application.Inventory;
 
 public sealed record IntakeMovementInfo(Guid Id, Guid ProductId, StockMovementType Type, decimal QtyDelta, Guid UserId);
 
-public sealed record IntakeReportRow(Guid UserId, string? UserName, Guid ProductId, string ProductName, int Operations, decimal Quantity, decimal Cost);
+/// <summary>
+/// One product's intake for one employee in the period. <paramref name="IsIngredient"/> is what separates توريد خامات from
+/// توريد منتجات in the report, so the two intakes stay apart after they are recorded, not only while they are typed.
+/// </summary>
+public sealed record IntakeReportRow(Guid UserId, string? UserName, Guid ProductId, string ProductName, int Operations, decimal Quantity, decimal Cost, bool IsIngredient = false);
 
 /// <summary>Read and lookup side for stock intake, kept separate from IProductRepository.</summary>
 public interface IStockIntakeStore

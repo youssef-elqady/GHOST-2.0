@@ -31,7 +31,7 @@ public sealed class StockIntakeStore : IStockIntakeStore
         var rows = await _db.StockMovements.AsNoTracking()
             .Where(m => (m.Type == StockMovementType.Purchase || m.Type == StockMovementType.IntakeCorrection)
                         && m.CreatedAt >= rangeFrom && m.CreatedAt < rangeTo)
-            .Join(_db.Products.AsNoTracking(), m => m.ProductId, p => p.Id, (m, p) => new { m.UserId, m.ProductId, p.Name, m.Type, m.QtyDelta, m.UnitCost })
+            .Join(_db.Products.AsNoTracking(), m => m.ProductId, p => p.Id, (m, p) => new { m.UserId, m.ProductId, p.Name, p.IsIngredient, m.Type, m.QtyDelta, m.UnitCost })
             .ToListAsync(cancellationToken);
 
         var userIds = rows.Select(r => r.UserId).Distinct().ToList();
@@ -41,12 +41,13 @@ public sealed class StockIntakeStore : IStockIntakeStore
             .ToDictionaryAsync(u => u.Id, u => string.IsNullOrWhiteSpace(u.FullName) ? u.UserName : u.FullName, cancellationToken);
 
         return rows
-            .GroupBy(r => new { r.UserId, r.ProductId, r.Name })
+            .GroupBy(r => new { r.UserId, r.ProductId, r.Name, r.IsIngredient })
             .Select(g => new IntakeReportRow(
                 g.Key.UserId, names.GetValueOrDefault(g.Key.UserId), g.Key.ProductId, g.Key.Name,
                 g.Count(r => r.Type == StockMovementType.Purchase),
                 g.Sum(r => r.QtyDelta),
-                g.Sum(r => r.QtyDelta * r.UnitCost)))
+                g.Sum(r => r.QtyDelta * r.UnitCost),
+                g.Key.IsIngredient))
             .OrderBy(r => r.UserName ?? "").ThenBy(r => r.UserId).ThenBy(r => r.ProductName)
             .ToList();
     }
