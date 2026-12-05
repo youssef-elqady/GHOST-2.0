@@ -36,8 +36,11 @@ test('timed session: the warning offers +30 and open-ended before the limit; wit
   const statusOf = (id: string) => async () => (await detail(id)).status
   const finish = async (id: string) => expect((await request.post(`${API}/api/sessions/${id}/complete`, { headers: S, data: { endShiftId: shift.id } })).status()).toBeLessThan(300)
 
-  const { ctx, page } = await staffPage(browser)
+  let { ctx, page } = await staffPage(browser)
   const openDialog = async () => {
+    // The device list refreshes every 45s, so a session started now needs a fresh load to show as running.
+    await ctx.close()
+    ;({ ctx, page } = await staffPage(browser))
     await page.getByRole('button', { name: /الأجهزة والجلسات/ }).first().click()
     await settle(page)
     // This spec's own device, not the first running card: other specs share the database.
@@ -48,23 +51,23 @@ test('timed session: the warning offers +30 and open-ended before the limit; wit
     // 1) Inside the warning band (a 5-minute limit is in it from the start): «هيكمل» then +30 moves the end time.
     const one = await start()
     let dialog = await openDialog()
-    await expect(page.getByTestId(`session-warning-${one}`), 'the warning shows with two options').toBeVisible()
-    await expect(page.getByTestId(`warning-finish-${one}`)).toBeVisible()
-    await page.getByTestId(`warning-continue-${one}`).click()
+    await expect(dialog.getByTestId(`session-warning-${one}`), 'the warning shows with two options').toBeVisible()
+    await expect(dialog.getByTestId(`warning-finish-${one}`)).toBeVisible()
+    await dialog.getByTestId(`warning-continue-${one}`).click()
     await page.screenshot({ path: 'test-results/zz15-t5-warning.png', fullPage: true })
-    await page.getByTestId(`warning-plus-30-${one}`).click()
+    await dialog.getByTestId(`warning-plus-30-${one}`).click()
     await expect.poll(limitOf(one), { timeout: 15_000 }).toBe(35)
-    await expect(page.getByTestId(`session-warning-${one}`), 'the warning is gone once the end time moved').toHaveCount(0)
+    await expect(dialog.getByTestId(`session-warning-${one}`), 'the warning is gone once the end time moved').toHaveCount(0)
     await finish(one)
     await page.keyboard.press('Escape')
 
     // 2) Inside the band again, on a new session: «هيكمل» then open-ended clears the limit.
     const two = await start()
     dialog = await openDialog()
-    await page.getByTestId(`warning-continue-${two}`).click()
-    await page.getByTestId(`warning-open-${two}`).click()
+    await dialog.getByTestId(`warning-continue-${two}`).click()
+    await dialog.getByTestId(`warning-open-${two}`).click()
     await expect.poll(limitOf(two), { timeout: 15_000 }).toBe(null)
-    await expect(page.getByTestId(`session-warning-${two}`)).toHaveCount(0)
+    await expect(dialog.getByTestId(`session-warning-${two}`)).toHaveCount(0)
     await page.screenshot({ path: 'test-results/zz15-open-ended.png', fullPage: true })
     await finish(two)
     await page.keyboard.press('Escape')
@@ -72,7 +75,7 @@ test('timed session: the warning offers +30 and open-ended before the limit; wit
     // 3) No choice: «هيخلص ويقوم» changes nothing on the server, and the session closes by itself at the limit.
     const three = await start()
     dialog = await openDialog()
-    await page.getByTestId(`warning-finish-${three}`).click()
+    await dialog.getByTestId(`warning-finish-${three}`).click()
     expect((await detail(three)).timeLimitMinutes, '«هيخلص ويقوم» does not touch the limit').toBe(5)
     // Real wait to the 5-minute limit; the server sweep closes it within its 15 second period.
     await expect.poll(statusOf(three), { timeout: 420_000, intervals: [5_000] }).toBe('Completed')
@@ -80,7 +83,7 @@ test('timed session: the warning offers +30 and open-ended before the limit; wit
     await expect(dialog.getByText('انتهت الجلسة'), 'the dialog shows the closed state').toBeVisible({ timeout: 30_000 })
     await expect(dialog.getByTestId('extend-time')).toHaveCount(0)
     await expect(dialog.getByTestId('make-open-ended')).toHaveCount(0)
-    await expect(page.getByTestId(`session-warning-${three}`)).toHaveCount(0)
+    await expect(dialog.getByTestId(`session-warning-${three}`)).toHaveCount(0)
     await page.screenshot({ path: 'test-results/zz15-closed-at-limit.png', fullPage: true })
     // The closed session bills like any other.
     await page.getByRole('button', { name: 'لاحقًا' }).click()
