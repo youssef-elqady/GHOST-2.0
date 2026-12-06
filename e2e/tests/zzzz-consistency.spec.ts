@@ -573,8 +573,28 @@ test('one venue day: every number checked against every other @consistency @clos
     if (rowA) {
       mustAgree('C6-Ab', 'shift report vs cash summary (A)', 'report.expectedCash', n(rowA.expectedCash), 'summary.expectedCash', n(cashA.expectedCash), 'same shift, same ledger')
       mustAgree('C6-Ac', 'shift A difference', 'report.difference', n(rowA.difference), 'counted − expected', 0, 'closed exact')
-      mustAgree('C6-Ad', 'shift A drawer expenses vs the summary', 'report.expenses', n(rowA.expenses), 'summary totalOut', n(cashA.totalOut),
-        'the report calls it expenses, the ledger calls it money out')
+      // Money out is named by type now (owner's fix, 6 Dec 2026): the report's columns and the ledger's out-by-type are
+      // the same money under the same names, and together they add up to the total the drawer was counted against. The
+      // old check compared one column (expenses) against the whole total and could only ever disagree.
+      const outByType = new Map<string, number>((cashA.outByType ?? []).map((t: any) => [String(t.type), n(t.amount)]))
+      const namedOutColumns: [string, string][] = [
+        ['expenses', 'Expense'], ['withdrawals', 'Withdrawal'], ['stockPurchases', 'StockPurchase'], ['refunds', 'Refund'],
+        ['supplierPayments', 'SupplierPayment'], ['debtPayments', 'DebtPayment'], ['ownerCollections', 'OwnerCollection'],
+      ]
+      // An expense reversal is an adjustment in that the Expense column already nets off; any other adjustment is signed,
+      // so only a negative one is money out.
+      const adjustmentsOut = n((rowA as any).adjustments) < 0 ? -n((rowA as any).adjustments) : 0
+      const namedOut: [string, string, number][] = [
+        ...namedOutColumns.map(([column, type]) => [column, type, n((rowA as any)[column])] as [string, string, number]),
+        ['adjustments', 'Adjustment', adjustmentsOut],
+      ]
+      for (const [column, type, amount] of namedOut) {
+        mustAgree(`C6-Ad-${type}`, `shift A ${column} vs the ledger's ${type}`, `report.${column}`, amount, `ledger ${type} out`, outByType.get(type) ?? 0,
+          'one kind of money out, under the same name on both screens')
+      }
+      mustAgree('C6-Ad', 'shift A: the named money out adds up to the drawer', 'Σ named columns',
+        namedOut.reduce((t, [, , amount]) => t + amount, 0),
+        'summary totalOut', n(cashA.totalOut), 'every pound out of the drawer has a name, and the names add up to the total')
     }
     if (rowB) {
       mustAgree('C6-Bb', 'shift report vs cash summary (B)', 'report.expectedCash', n(rowB.expectedCash), 'summary.expectedCash', n(cashB.expectedCash), 'same shift, same ledger')
@@ -702,13 +722,11 @@ test('one venue day: every number checked against every other @consistency @clos
         if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += -m.qtyDelta * m.unitCost
       }
     }
-    // The one legitimate difference: a drink whose recipe is still a draft is sold with a cost on its invoice line, and
-    // nothing leaves stock for it (a draft never deducts). That cost is in the statement and has no movement to match.
-    const draftRecipe = await admin.okGet(`/api/products/${draftDrink.drinkId}/recipe`)
-    const draftLines = (Array.isArray(draftRecipe) ? draftRecipe : (draftRecipe.lines ?? [])) as any[]
-    const draftServingCost = draftLines.reduce((t: number, l: any) => t + n(l.quantity) * n(everyProduct.find((p) => p.id === String(l.ingredientId))?.avgCost), 0)
-    mustDifferBy('C15', 'cost of goods vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
-      draftServingCost, 'a draft-recipe drink carries its cost on the invoice and takes nothing out of stock (D4), so the statement is that one serving higher')
+    // No legitimate difference is left: a drink whose recipe is still a draft carries no cost on its invoice line (the
+    // sale reads approved recipes only) and takes nothing out of stock, so both sides are short the same serving and the
+    // two figures agree. That is what D4 means for a draft, and it is checked as agreement, not as a named gap.
+    mustAgree('C15', 'cost of goods vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
+      'a draft recipe is sold with no cost and deducts nothing, so the statement and the movements are short the same serving (D4)')
   })
 
   await probe('C16', 'the activity table and the statement cover the same period (D17)', async () => {
