@@ -96,6 +96,10 @@ public sealed class ExpenseQueries : IExpenseQueries
             query = query.Where(c => c.StaffUserId == id);
 
         var rows = await query.OrderByDescending(c => c.TakenAt).Take(1000).ToListAsync(cancellationToken);
+        // The list is capped for the screen; the totals are money and come from the whole period. Summing the capped
+        // page understated a busy month by every take past the thousandth, and the total is what the owner charges.
+        var total = await query.SumAsync(c => c.ReversalOfId == null ? c.Amount : -c.Amount, cancellationToken);
+        var totalCost = await query.SumAsync(c => c.ReversalOfId == null ? c.Cost : -c.Cost, cancellationToken);
         var staffIds = rows.Select(r => r.StaffUserId).Distinct().ToList();
         var productIds = rows.Select(r => r.ProductId).Distinct().ToList();
 
@@ -116,7 +120,7 @@ public sealed class ExpenseQueries : IExpenseQueries
             r.IsReversal,
             r.IsReversal ? -r.Cost : r.Cost)).ToList();
 
-        return new ConsumptionPage(items, items.Sum(i => i.Amount), items.Sum(i => i.Cost));
+        return new ConsumptionPage(items, total, totalCost);
     }
 
     public async Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
