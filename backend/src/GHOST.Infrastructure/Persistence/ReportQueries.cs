@@ -204,7 +204,7 @@ public sealed class ReportQueries : IReportQueries
         // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
         var spreadRows = await _db.ExpenseEntries.AsNoTracking()
             .Where(e => e.CoveredMonths > 1 && e.PaidAt < to && e.PaidAt >= from.AddMonths(-36))
-            .Select(e => new { e.Category, Amount = e.ReversalOfId == null ? e.Amount : -e.Amount, e.PaidAt, e.CoveredMonths })
+            .Select(e => new { e.Category, Amount = e.ReversalOfId == null ? e.Amount : -e.Amount, e.PaidAt, e.CoveredMonths, e.Source, e.CashTransactionId })
             .ToListAsync(cancellationToken);
         var spreadInputs = spreadRows
             .Select(e => new GHOST.Application.Reports.SpreadExpenseInput(
@@ -214,10 +214,21 @@ public sealed class ReportQueries : IReportQueries
                 e.CoveredMonths))
             .ToList();
         var fromDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(from, GHOST.Application.Common.VenueClock.Zone).DateTime);
-        var toDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(to, GHOST.Application.Common.VenueClock.Zone).DateTime);
+        var toDate = DateOnly.FromDateTime(// The report ends exclusively; the whole-month helper ends inclusively.
+        TimeZoneInfo.ConvertTime(to.AddTicks(-1), GHOST.Application.Common.VenueClock.Zone).DateTime);
         var allocated = GHOST.Application.Reports.ExpenseSpread.AllocatedForPeriod(spreadInputs, fromDate, toDate);
-        var countedInPeriod = decimal.Round(spreadInputs
-            .Where(e => e.FirstMonth >= fromDate && e.FirstMonth <= toDate)
+        // Add back only bills that contributed to this statement's expense figure. Drawer expenses use
+        // their ledger instant, while outside/unlinked treasury entries use the exact payment instant.
+        var periodExpenseCashIds = await _db.CashTransactions.AsNoTracking()
+            .Where(c => c.CreatedAt >= from && c.CreatedAt < to
+                        && (c.Type == CashTransactionType.Expense
+                            || (c.Type == CashTransactionType.Adjustment && c.Direction == CashDirection.In && c.SourceType == "ExpenseEntry")))
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken);
+        var countedInPeriod = decimal.Round(spreadRows
+            .Where(e => e.CashTransactionId is { } cashId
+                ? periodExpenseCashIds.Contains(cashId)
+                : (e.Source == MoneySource.Outside || e.Source == MoneySource.Treasury) && e.PaidAt >= from && e.PaidAt < to)
             .Sum(e => e.Amount), 2);
         var spread = new ProfitSpreadReport(
             GHOST.Application.Reports.ExpenseSpread.PerCategory(spreadInputs),

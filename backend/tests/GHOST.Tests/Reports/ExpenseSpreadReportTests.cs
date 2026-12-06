@@ -28,4 +28,38 @@ public sealed class ExpenseSpreadReportTests
         Assert.Equal(600m, report.Spread.SpreadBillsCountedInPeriod);
         Assert.Equal(-200m, report.Spread.AdjustedNetApprox);
     }
+    [Fact]
+    public async Task A_January_report_ending_at_February_midnight_allocates_only_January()
+    {
+        await using var db = NewDatabase();
+        db.ExpenseEntries.Add(Bill());
+        await db.SaveChangesAsync();
+        var report = await new ReportQueries(db).GetProfitAsync(
+            At(1, 1), At(2, 1));
+        Assert.Equal(200m, report.Spread!.AllocatedForPeriod);
+        Assert.Equal(-200m, report.Spread.AdjustedNetApprox);
+    }
+
+    [Fact]
+    public async Task A_bill_paid_before_the_exact_range_is_not_added_back_to_profit()
+    {
+        await using var db = NewDatabase();
+        db.ExpenseEntries.Add(Bill());
+        await db.SaveChangesAsync();
+        var report = await new ReportQueries(db).GetProfitAsync(
+            At(1, 15, 18), At(1, 16));
+        Assert.Equal(0m, report.Statement.OperatingExpenses);
+        Assert.Equal(0m, report.Spread!.SpreadBillsCountedInPeriod);
+        Assert.Equal(-200m, report.Spread.AdjustedNetApprox);
+    }
+
+    private static GHOSTDbContext NewDatabase() => new(
+        new DbContextOptionsBuilder<GHOSTDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+
+    private static DateTimeOffset At(int month, int day, int hour = 0)
+        => new(2026, month, day, hour, 0, 0, TimeSpan.FromHours(2));
+
+    private static ExpenseEntry Bill() => ExpenseEntry.Record("Electricity", 600m,
+        At(1, 15, 12), MoneySource.Outside, Guid.NewGuid(), coveredMonths: 3);
 }
