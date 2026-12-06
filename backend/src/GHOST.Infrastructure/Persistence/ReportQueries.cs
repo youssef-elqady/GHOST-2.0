@@ -214,8 +214,9 @@ public sealed class ReportQueries : IReportQueries
                 e.CoveredMonths))
             .ToList();
         var fromDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(from, GHOST.Application.Common.VenueClock.Zone).DateTime);
-        var toDate = DateOnly.FromDateTime(// The report ends exclusively; the whole-month helper ends inclusively.
-        TimeZoneInfo.ConvertTime(to.AddTicks(-1), GHOST.Application.Common.VenueClock.Zone).DateTime);
+        // The report ends exclusively and the whole-month helper ends inclusively, so read the last instant the report owns.
+        var toDate = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(to.AddTicks(-1), GHOST.Application.Common.VenueClock.Zone).DateTime);
         var allocated = GHOST.Application.Reports.ExpenseSpread.AllocatedForPeriod(spreadInputs, fromDate, toDate);
         // Add back only bills that contributed to this statement's expense figure. Drawer expenses use
         // their ledger instant, while outside/unlinked treasury entries use the exact payment instant.
