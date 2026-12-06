@@ -81,15 +81,17 @@ def clean_method(text):
 # 1. Fresh mixes: the fruit the drink's name promises but the BOM does not carry. Weight 100 g, inside the range the
 #    seed already uses for a fruit in a mixed drink (40-150 g); his scale sets the final number.
 NAME_FRUIT = {
-    'مانجو كيوي': [('مانجو', 100)],
-    'مانجو فراولة': [('مانجو', 100)],
-    'مانجو موز': [('مانجو', 100)],
-    'فراولة موز': [('فراولة', 100)],
-    'أفوكادو موز': [('أفوكادو (خامة)', 100)],
-    'أفوكادو مانجو': [('أفوكادو (خامة)', 100)],
-    'مانجو كيوي سموذي': [('مانجو', 100)],
-    'بيري ميكس سموذي': [('ميكس بيري', 100)],
+    'مانجو كيوي': ['مانجو'],
+    'مانجو فراولة': ['مانجو'],
+    'مانجو موز': ['مانجو'],
+    'فراولة موز': ['فراولة'],
+    'أفوكادو موز': ['أفوكادو (خامة)'],
+    'أفوكادو مانجو': ['أفوكادو (خامة)'],
+    'مانجو كيوي سموذي': ['مانجو'],
+    'بيري ميكس سموذي': ['ميكس بيري'],
 }
+FRUITS = {'مانجو', 'فراولة', 'كيوي (خامة)', 'موز (خامة)', 'أفوكادو (خامة)', 'ميكس بيري', 'بلو بيري', 'خوخ',
+          'أناناس', 'بطيخ (خامة)', 'جوافة', 'برتقال'}
 # 4. Milkshakes: the flavour follows the ice cream, so each shake gets its own flavour line (10 ml, the seed's own
 #    shake weight for a flavour syrup).
 SHAKE_FLAVOUR = {
@@ -103,6 +105,27 @@ SHAKE_FLAVOUR = {
     'مانجو ميلك شيك': [('سيرب مانجو', 10)],
     'GHOST تروبيكال ميلك شيك': [('أناناس', 80), ('سيرب أناناس', 10)],
 }
+# 2. Mojitos (owner, 6 Dec 2026 02:21): every one pours one whole can of سفن أب, and the flavour comes from the syrup.
+#    A mojito whose name promises a flavour the seed has no syrup for is listed, never invented.
+MOJITO_SYRUP = {
+    'جرين أبل موهيتو': 'سيرب تفاح أخضر',
+    'فراولة موهيتو': 'سيرب فراولة',
+    'بلو بيري موهيتو': 'بلو بيري شراب',
+    'كيوي موهيتو': 'كيوي شراب',
+    'باشن موهيتو': 'سيرب باشن',
+    'خوخ موهيتو': 'سيرب خوخ',
+    'بطيخ موهيتو': 'بطيخ شراب',
+    'أناناس موهيتو': 'أناناس شراب',
+    'ريد بيري موهيتو': 'سيرب توت أحمر',
+    'شيري موهيتو': 'شيري شراب',
+    'كوكونت موهيتو': 'سيرب جوز هند',
+    'بلو باشن موهيتو': 'سيرب بلو',
+    'بلو لاجون': 'سيرب بلو',
+    'راسبيري موهيتو': 'سيرب راسبيري',
+    'صن رايز': 'سيرب جرانادين',
+}
+MOJITO_NO_SYRUP = ['كلاسيك موهيتو', 'تروبيكال موهيتو', 'GHOST موهيتو']
+
 # 6. Yogurt: a 200 g tub; half a tub per cup (100 g). The tub as a purchase unit is a field the catalogue does not
 #    have yet (the planned purchase-unit -> stock-unit factor), so the material is stocked in grams today.
 YOGURT = {'زبادي خلاط': 100, 'زبادي فواكه': 100}
@@ -169,9 +192,16 @@ def main():
             sugared.append(p['name'])
 
     # 6a) the owner's answers of 02:13
-    for product, lines_ in list(NAME_FRUIT.items()) + list(SHAKE_FLAVOUR.items()):
+    for product, materials in NAME_FRUIT.items():
+        mine = [r for r in lines if fold(r['product']) == fold(product) and fold(r['ingredient']) in {fold(f) for f in FRUITS}]
+        weight = max((float(r['quantity']) for r in mine), default=None)
+        if weight is None:
+            raise SystemExit(f'no fruit line to copy the weight from: {product}')
+        for material in materials:
+            add(product, material, weight, 'name-fruit')
+    for product, lines_ in SHAKE_FLAVOUR.items():
         for material, qty in lines_:
-            add(product, material, qty, 'name-fruit' if product in NAME_FRUIT else 'shake-flavour')
+            add(product, material, qty, 'shake-flavour')
     for product, grams in YOGURT.items():
         add(product, 'زبادي', grams, 'yogurt')
 
@@ -188,6 +218,24 @@ def main():
     for gone in ('توابل اندومي', 'كيس اندومي / نودلز'):
         ing.pop(fold(gone), None)
 
+    # 6b1) Mojitos: one سفن أب can each, flavour from the syrup.
+    for p_ in seed['products']:
+        if p_['category'] != 'موهيتو':
+            continue
+        k_ = fold(p_['name'])
+        kept = [r for r in lines if not (fold(r['product']) == k_ and fold(r['ingredient']) == fold('صودا ووتر'))]
+        lines.clear(); lines.extend(kept)
+        have[k_].discard(fold('صودا ووتر'))
+        add(p_['name'], 'سفن أب', 1, 'mojito-can')
+        if p_['name'] in MOJITO_SYRUP:
+            add(p_['name'], MOJITO_SYRUP[p_['name']], 15, 'mojito-syrup')
+
+    # 6b2) Water is an operating cost, not tracked stock (owner, 6 Dec 2026 02:20): no water line in any BOM.
+    water = [r for r in lines if fold(r['ingredient']) == fold('مياه')]
+    for r in water:
+        have[fold(r['product'])].discard(fold('مياه'))
+    lines[:] = [r for r in lines if fold(r['ingredient']) != fold('مياه')]
+
     # 6c) Desserts and snacks are bought ready (owner, 6 Dec 2026 02:14): each sells by the piece, deducts one unit of
     # its own SKU through stock tracking, and carries no recipe line and no portion weight. اندومي stays prepared: he
     # gave it its own BOM (box, spoon, napkin) an hour earlier, and its pack is its own tracked unit.
@@ -201,6 +249,7 @@ def main():
 
     seed['recipes'] = lines
 
+    ICE_NOTE = '\n\nالثلج: الوزن بالجرام هو اللي بيتخصم؛ عدّ المكعبات للتقديم بعد معايرة وزن المكعب الواحد.'
     READY_TEXT = ('منتج جاهز يُباع بالقطعة: خصم وحدة واحدة من مخزون الصنف نفسه، من غير وصفة ومن غير أوزان حصة '
                   '(قرار صاحب المكان 6 ديسمبر 2026).')
     for name in ready:
@@ -223,6 +272,8 @@ def main():
             parts.append(f"- {r['ingredient']}: {r['quantity']:g} {u}".rstrip())
         serving = serving_by.get(k, '')
         text = (('المقادير لكل كوب:\n' + '\n'.join(parts) + '\n\n') if parts else '') + 'طريقة التحضير:\n' + method
+        if any(fold(r['ingredient']) == fold('ثلج') for r in lines if fold(r['product']) == k):
+            text += ICE_NOTE
         if serving:
             text += '\n\nالتقديم: ' + str(serving).replace(' حسب BOM', '')
         if len(text) > MAX_PREP:
