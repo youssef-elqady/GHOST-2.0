@@ -101,6 +101,7 @@ builder.Services.AddScoped<ISessionRepository, SessionRepository>();
 builder.Services.AddScoped<IUninvoicedSessionGuard, GHOST.Infrastructure.Persistence.Repositories.UninvoicedSessionGuard>();
 builder.Services.AddScoped<ISessionItemRepository, SessionItemRepository>();
 builder.Services.AddScoped<GHOST.Application.Sessions.SessionItemsHandler>();
+builder.Services.AddScoped<GHOST.Application.Sessions.CarriedDrinksHandler>();
 builder.Services.AddScoped<StartSessionHandler>();
 builder.Services.AddSingleton(
     builder.Configuration.GetSection(SessionPolicy.SectionName).Get<SessionPolicy>()

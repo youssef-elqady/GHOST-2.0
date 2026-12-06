@@ -69,6 +69,10 @@ public sealed class SaleQuoteTests
         public Task<SessionItem?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Rows.FirstOrDefault(i => i.Id == id));
         public Task<IReadOnlyList<SessionItem>> ListActiveAsync(Guid sessionId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => i.SessionId == sessionId && !i.IsRemoved).ToList());
+        public Task<IReadOnlyList<SessionItem>> ListUnchargedFromCancelledAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => !i.IsRemoved).ToList());
+        public Task<IReadOnlyList<SessionItem>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => ids.Contains(i.Id)).ToList());
     }
 
     private sealed class Audit : IAuditTrail

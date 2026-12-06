@@ -200,7 +200,7 @@ export type ApiBusinessDay = { id: string; businessDate: string; openedAt: strin
 export type ApiShift = { id: string; businessDayId: string; staffUserId: string; staffName: string | null; status: 'Open' | 'Closed' | string; openedAt: string; closedAt: string | null; openingCash: number; expectedCash: number; actualCash: number | null; cashDifference: number | null; closingReason: string | null }
 export type ApiSessionSummary = { id: string; startShiftId: string; endShiftId: string | null; status: 'Active' | 'Completed' | 'Cancelled' | string; startedAt: string; cancelledAt: string | null; isVoided: boolean; currentDeviceId: string | null; segmentCount: number; isInvoiced?: boolean; needsReview?: boolean; timeLimitMinutes?: number | null; billableSeconds?: number | null; endedAt?: string | null; invoiceId?: string | null; invoiceNumber?: string | null; invoiceTotal?: number | null }
 export type ApiPaged<T> = { items: T[]; page: number; pageSize: number; totalCount: number }
-export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string; customerId?: string; specialPrice?: boolean; allowDebt?: boolean }
+export type CheckoutInput = { shiftId: string; items?: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason?: string }; idempotencyKey: string; amountReceived?: number; customerName?: string; customerId?: string; specialPrice?: boolean; allowDebt?: boolean; carriedItemIds?: string[] }
 export type ApiProduct = { packName?: string | null; packSize?: number | null; prepSteps?: string | null; id: string; name: string; barcode: string | null; sku: string | null; category: string; unit: string; salePrice: number; avgCost: number; stockQuantity: number; minStock: number; warningStock: number; status: string; stockLevel: string; trackStock: boolean; staffPrice: number | null; createdById?: string | null; createdAt?: string | null; isIngredient?: boolean }
 export type ApiSale = { isSpecialPrice?: boolean; id: string; invoiceNumber: string; shiftId: string; createdById?: string; sessionId?: string | null; paidAt?: string | null; status: string; subtotal: number; discountAmount: number; total: number; paidTotal: number; debtAmount?: number; refundedAmount?: number; createdAt: string; items: { itemType: string; description: string; quantity: number; unitPrice: number; lineTotal: number }[] }
 export type ApiSaleQuoteLine = { productId: string; name: string; quantity: number; unitPrice: number; lineTotal: number; trackStock: boolean; stockAvailable: number; stockSufficient: boolean }
@@ -259,7 +259,7 @@ export function listSessionCancellations(token: string, query: { from?: string; 
 }
 /** idempotencyKey must be created once per checkout attempt and reused on retry so a double tap never double-charges. */
 /** A quote writes nothing: it is a POST only because of its body, so a timeout is a plain retry (reviewer #2, 4 Dec 2026). */
-export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token, undefined, true) }
+export function quoteSale(token: string, input: { shiftId: string; items: { productId: string; quantity: number }[]; sessionId?: string; discount?: { type: string; value: number; reason: string }; specialPrice?: boolean; carriedItemIds?: string[] }) { return request<ApiSaleQuote>('/api/sales/quote', { method: 'POST', body: JSON.stringify(input) }, token, undefined, true) }
 export function checkout(token: string, input: CheckoutInput) { return request<ApiSale>('/api/sales/checkout', { method: 'POST', body: JSON.stringify(input) }, token) }
 export type ApiInvoicePrint = { sale: ApiSale; isCopy: boolean; label: string; gaming?: ApiSaleGaming | null }
 /** Registers the print on the server (audited, first print is the original, later ones are copies). Staff can print only their own invoices. */
@@ -389,6 +389,13 @@ export type ApiSessionItem = { id: string; productId: string; productName: strin
 export function listSessionItems(token: string, sessionId: string) { return request<ApiSessionItem[]>(`/api/sessions/${enc(sessionId)}/items`, undefined, token) }
 export function addSessionItem(token: string, sessionId: string, productId: string, quantity: number) { return request<ApiSessionItem>(`/api/sessions/${enc(sessionId)}/items`, { method: 'POST', body: JSON.stringify({ productId, quantity }) }, token) }
 export function removeSessionItem(token: string, sessionId: string, itemId: string) { return request<unknown>(`/api/sessions/${enc(sessionId)}/items/${enc(itemId)}`, { method: 'DELETE' }, token) }
+
+/**
+ * The drinks a cancelled session kept (owner, 6 Dec 2026). A cancellation frees the device and keeps its record, and the
+ * drinks stay on the till - without a session - so they can still be charged and only then leave stock.
+ */
+export type ApiCarriedDrink = { itemId: string; sessionId: string; deviceId?: string | null; productId: string; productName: string; quantity: number; unitPrice: number; lineTotal: number; addedAt: string; sessionStartedAt: string; isSellable: boolean }
+export function listCarriedDrinks(token: string) { return request<ApiCarriedDrink[]>('/api/sessions/carried', undefined, token) }
 
 export type ApiProductImage = { productId: string; version: number }
 export function listProductImages(token: string) { return request<ApiProductImage[]>('/api/products/images', undefined, token) }

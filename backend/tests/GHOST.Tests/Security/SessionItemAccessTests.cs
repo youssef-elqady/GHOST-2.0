@@ -33,7 +33,7 @@ public sealed class SessionItemAccessTests
     }
 
     private static SessionsController Controller(ICurrentUser user, IShiftRepository shifts)
-        => new(null!, null!, null!, new ShiftAccess(user, null!, shifts), null!, user, null!, null!, null!);
+        => new(null!, null!, null!, new ShiftAccess(user, null!, shifts), null!, user, null!, null!, null!, null!);
 
     [Fact]
     public async Task Staff_WithoutAnOpenShift_CannotListAddOrRemoveSessionItems()

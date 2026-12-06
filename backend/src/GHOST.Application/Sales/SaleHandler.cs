@@ -29,7 +29,9 @@ public sealed record CheckoutCommand(
     string? CustomerName = null,
     Guid? CustomerId = null,
     bool SpecialPrice = false,
-    bool AllowDebt = false);
+    bool AllowDebt = false,
+    // The drinks a cancelled session kept (owner, 6 Dec 2026). This invoice charges them, so it also settles them.
+    IReadOnlyList<Guid>? CarriedItemIds = null);
 
 public sealed record SaleItemDto(
     string ItemType, string Description, decimal Quantity, decimal UnitPrice, decimal LineTotal);
@@ -155,6 +157,9 @@ public sealed class SaleHandler
         // Choosing to record the shortage as a debt changes what the request means; plain requests keep the old hash.
         if (command.AllowDebt)
             raw += "|debt:1";
+        // The carried drinks this invoice settles change what it means (they are marked charged by it); plain requests keep the old hash.
+        if (command.CarriedItemIds is { Count: > 0 } carriedIds)
+            raw += "|carried:" + string.Join(",", carriedIds.Select(id => id.ToString("N")).OrderBy(id => id, StringComparer.Ordinal));
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
@@ -384,6 +389,11 @@ public sealed class SaleHandler
         if (products.Count != ids.Count)
             return Result<SaleDto>.Failure("A product on the invoice was not found.");
 
+        var carried = await LoadCarriedItemsAsync(command, saleLines, cancellationToken);
+        if (!carried.IsSuccess)
+            return Result<SaleDto>.Failure(carried.Error ?? "The carried drinks on this invoice could not be read.");
+        var carriedItems = carried.Value ?? Array.Empty<GHOST.Domain.Entities.SessionItem>();
+
         Sale.GamingLine? gaming = null;
         if (command.SessionId is { } sessionId)
         {
@@ -444,6 +454,24 @@ public sealed class SaleHandler
             sale.SetRequestFingerprint(Fingerprint(command));
             await _sales.AddAsync(sale, cancellationToken);
             await ConsumeRecipesAsync(sale, neededStock, command, cancellationToken);
+
+            // The drinks a cancelled session kept leave the till in the same transaction that charged them: if this save
+            // rolls back they stay on the list, so a drink can never be marked charged by an invoice that was not written.
+            if (carriedItems.Count > 0)
+            {
+                foreach (var item in carriedItems)
+                    item.Remove(command.ActorUserId);
+                _audit.Record(
+                    command.ActorUserId,
+                    "Session.CarriedDrinksCharged",
+                    "Sale",
+                    sale.Id.ToString(),
+                    JsonSerializer.Serialize(new
+                    {
+                        sale.InvoiceNumber,
+                        items = carriedItems.Select(i => new { itemId = i.Id, i.SessionId, i.ProductId, i.Quantity })
+                    }));
+            }
 
             _audit.Record(
                 command.ActorUserId,
@@ -542,6 +570,65 @@ public sealed class SaleHandler
                 leaves.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ingredient) ? leaf.Value * ingredient.AvgCost : 0m),
                 4, MidpointRounding.AwayFromZero);
         return costs;
+    }
+
+    /// <summary>
+    /// The drinks a cancelled session kept (owner, 6 Dec 2026), checked against the invoice that is about to charge them.
+    /// Each row must still be an uncharged item of a cancelled session, and the invoice must carry at least its quantity of
+    /// that product - so an invoice can never mark a carried drink charged without charging it, and a carried drink can
+    /// never be charged twice (once settled, it is no longer listed).
+    /// </summary>
+    private async Task<Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>> LoadCarriedItemsAsync(
+        CheckoutCommand command,
+        IReadOnlyList<SaleLineInput> saleLines,
+        CancellationToken cancellationToken)
+    {
+        if (command.CarriedItemIds is not { Count: > 0 } ids)
+            return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Success(Array.Empty<GHOST.Domain.Entities.SessionItem>());
+
+        if (_sessionItems is null)
+            return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                "Carried drinks are not available in this setup.");
+
+        var distinct = ids.Distinct().ToList();
+        if (distinct.Count != ids.Count)
+            return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                "A carried drink appears twice on this invoice. Reload the till and try again.");
+
+        var items = await _sessionItems.GetManyAsync(distinct, cancellationToken);
+        if (items.Count != distinct.Count)
+            return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                "A carried drink on this invoice was not found. Reload the till and try again.");
+
+        var sessions = new Dictionary<Guid, GHOST.Domain.Entities.Session?>();
+        foreach (var item in items)
+        {
+            if (item.IsRemoved)
+                return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                    "A carried drink on this invoice was already charged by another invoice. Reload the till and try again.");
+
+            if (!sessions.TryGetValue(item.SessionId, out var session))
+            {
+                session = await _sessions.GetByIdAsync(item.SessionId, cancellationToken);
+                sessions[item.SessionId] = session;
+            }
+
+            if (session is null || session.Status != SessionStatus.Cancelled)
+                return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                    "A carried drink on this invoice does not belong to a cancelled session. Reload the till and try again.");
+        }
+
+        // The invoice has to carry what it settles: same product, at least the quantity the cancelled session kept.
+        var carriedPerProduct = items.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+        foreach (var (productId, quantity) in carriedPerProduct)
+        {
+            var onInvoice = saleLines.Where(l => l.ProductId == productId).Sum(l => l.Quantity);
+            if (onInvoice < quantity)
+                return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Failure(
+                    "The invoice does not carry every drink the cancelled session kept. Add them to the invoice, then charge.");
+        }
+
+        return Result<IReadOnlyList<GHOST.Domain.Entities.SessionItem>>.Success(items);
     }
 
     private async Task ConsumeRecipesAsync(Sale sale, IReadOnlyDictionary<Guid, decimal> neededStock, CheckoutCommand command, CancellationToken cancellationToken)

@@ -50,7 +50,9 @@ public sealed class SalesController : ControllerBase
         string? CustomerName = null,
         Guid? CustomerId = null,
         bool SpecialPrice = false,
-        bool AllowDebt = false);
+        bool AllowDebt = false,
+        // The drinks a cancelled session kept that this invoice charges (owner, 6 Dec 2026).
+        List<Guid>? CarriedItemIds = null);
 
     /// <summary>Whole-invoice refund. ReturnToStock is false unless the Admin explicitly confirms the goods came back and can be sold. CashShiftId is optional and only checked against the Admin's own open shift.</summary>
     public sealed record RefundRequest(string? Reason, bool ReturnToStock = false, Guid? CashShiftId = null);
@@ -60,7 +62,8 @@ public sealed class SalesController : ControllerBase
         List<CheckoutLine>? Items,
         Guid? SessionId,
         CheckoutDiscount? Discount,
-        bool SpecialPrice = false);
+        bool SpecialPrice = false,
+        List<Guid>? CarriedItemIds = null);
 
     /// <summary>
     /// F2: the price checkout would charge right now, computed on the server with the checkout's own
@@ -86,7 +89,8 @@ public sealed class SalesController : ControllerBase
                 request.Discount is null
                     ? null
                     : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
-                request.SpecialPrice),
+                request.SpecialPrice,
+                request.CarriedItemIds),
             cancellationToken);
 
         return result.IsSuccess
@@ -122,7 +126,8 @@ public sealed class SalesController : ControllerBase
             request.CustomerName,
             request.CustomerId,
             request.SpecialPrice,
-            request.AllowDebt);
+            request.AllowDebt,
+            request.CarriedItemIds);
 
         // The whole checkout runs again (new scope, new DbContext, new transaction, same key) only if SQL Server picks it as a deadlock victim.
         GHOST.Application.Common.Result.Result<SaleDto> result;

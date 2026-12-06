@@ -8,7 +8,10 @@ public sealed record QuoteCommand(
     IReadOnlyList<SaleLineInput> Lines,
     Guid? SessionId,
     DiscountRequest? Discount,
-    bool SpecialPrice = false);
+    bool SpecialPrice = false,
+    // Carried drinks are already lines of the quote; the ids are carried through so the preview and the checkout read the
+    // same request shape. The preview writes nothing, so it does not settle them.
+    IReadOnlyList<Guid>? CarriedItemIds = null);
 
 public sealed record QuoteLineDto(
     Guid ProductId,

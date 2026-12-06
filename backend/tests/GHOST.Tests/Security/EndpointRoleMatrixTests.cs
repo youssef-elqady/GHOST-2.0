@@ -49,6 +49,8 @@ public sealed class EndpointRoleMatrixTests
         ["SalesController.Checkout"] = S, ["SalesController.Quote"] = S, ["SalesController.List"] = S, ["SalesController.Get"] = S, ["SalesController.Print"] = S, ["SalesController.MovieAmount"] = A, ["SalesController.Refund"] = S, ["SalesController.DiscountPolicy"] = S,
         ["SessionsController.Start"] = S, ["SessionsController.Pause"] = S, ["SessionsController.Resume"] = S,
         ["SessionsController.ListItems"] = S, ["SessionsController.AddItem"] = S, ["SessionsController.RemoveItem"] = S,
+        // The drinks a cancelled session kept are read on the till by whoever is running the counter (owner, 6 Dec 2026).
+        ["SessionsController.ListCarriedDrinks"] = S,
         ["ProductImagesController.List"] = S, ["ProductImagesController.Get"] = S, ["ProductImagesController.Put"] = A, ["ProductImagesController.Delete"] = A,
         ["SessionsController.Transfer"] = S, ["SessionsController.ChangePlayType"] = S, ["SessionsController.UpdateTimeLimit"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
         ["SettingsController.List"] = A, ["SettingsController.Update"] = A,

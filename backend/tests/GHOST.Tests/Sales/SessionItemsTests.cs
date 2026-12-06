@@ -20,6 +20,10 @@ public sealed class SessionItemsTests
         public Task<SessionItem?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Rows.FirstOrDefault(i => i.Id == id));
         public Task<IReadOnlyList<SessionItem>> ListActiveAsync(Guid sessionId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => i.SessionId == sessionId && !i.IsRemoved).ToList());
+        public Task<IReadOnlyList<SessionItem>> ListUnchargedFromCancelledAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => !i.IsRemoved).ToList());
+        public Task<IReadOnlyList<SessionItem>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(Rows.Where(i => ids.Contains(i.Id)).ToList());
     }
 
     private sealed class Sessions : ISessionRepository
@@ -83,7 +87,7 @@ public sealed class SessionItemsTests
     private sealed class World
     {
         public Items Items = new(); public Sessions Sessions = new(); public SaleRepo Sales = new(); public Products Products = new(); public OneShift Shifts = new(); public Audit Audit = new();
-        public Product Cola; public Session Session; public SessionItemsHandler ItemsHandler; public SaleHandler Sale;
+        public Product Cola; public Product Chips; public Session Session; public SessionItemsHandler ItemsHandler; public SaleHandler Sale; public CarriedDrinksHandler Carried;
 
         public World()
         {
@@ -95,10 +99,18 @@ public sealed class SessionItemsTests
             Session = new Session(Shifts.Shift.Id, Guid.NewGuid(), PlayType.Single, 60m);
             Sessions.One = Session;
             ItemsHandler = new SessionItemsHandler(Sessions, Items, Products, Sales, new Uow(), Audit);
+            Chips = Product.CreateActive("Chips", null, null, "Snacks", "bag", 10m, Admin);
+            Chips.ApplyMovement(StockMovementType.Purchase, 5, Admin, "seed", unitCost: 6m);
+            Products.Map[Chips.Id] = Chips;
             Sale = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, null, null, Items);
+            Carried = new CarriedDrinksHandler(Items, Sessions, Products);
         }
 
         public CheckoutCommand Checkout(string key, params SaleLineInput[] extra) => new(Shifts.Shift.Id, Staff, false, extra, Session.Id, null, key);
+
+        /// <summary>A drinks-only sale: no session, the same shape the till uses for the drinks a cancelled session kept.</summary>
+        public CheckoutCommand DrinksOnly(string key, IReadOnlyList<Guid>? carried, params SaleLineInput[] lines)
+            => new(Shifts.Shift.Id, Staff, false, lines, null, null, key, CarriedItemIds: carried);
     }
 
     [Fact]
@@ -153,5 +165,79 @@ public sealed class SessionItemsTests
         Assert.True((await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 8, Staff)).IsSuccess);
         Assert.False((await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 3, Staff)).IsSuccess);
         Assert.False((await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 0, Staff)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task CancelledSession_KeepsItsDrinks_AndTheyAreChargedWithoutASession()
+    {
+        var w = new World();
+        var added = await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 2, Staff);
+        Assert.True(added.IsSuccess, added.Error);
+
+        w.Session.CancelSession(w.Shifts.Shift.Id, "customer left");
+        Assert.Equal(SessionStatus.Cancelled, w.Session.Status);
+
+        // The drinks are still there, unpriced and out of nobody's stock yet.
+        var carried = await w.Carried.ListAsync();
+        Assert.True(carried.IsSuccess, carried.Error);
+        var row = Assert.Single(carried.Value!);
+        Assert.Equal(w.Cola.Id, row.ProductId);
+        Assert.Equal(2m, row.Quantity);
+        Assert.Equal(40m, row.LineTotal);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+
+        // Charged on the drinks-only page: no session, the same two colas, and only now does stock move.
+        var sale = await w.Sale.CheckoutCashAsync(w.DrinksOnly("k-carried", new[] { row.ItemId }, new SaleLineInput(w.Cola.Id, 2)));
+        Assert.True(sale.IsSuccess, sale.Error);
+        Assert.Null(sale.Value!.SessionId);
+        Assert.Equal(40m, sale.Value.Total);
+        Assert.Equal(8m, w.Cola.StockQuantity);
+
+        // Once charged it is off the list, so it cannot be charged a second time.
+        var after = await w.Carried.ListAsync();
+        Assert.Empty(after.Value!);
+    }
+
+    [Fact]
+    public async Task CarriedDrink_IsRefusedWhenTheInvoiceDoesNotCarryIt()
+    {
+        var w = new World();
+        var added = await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 2, Staff);
+        w.Session.CancelSession(w.Shifts.Shift.Id, "customer left");
+
+        var sale = await w.Sale.CheckoutCashAsync(w.DrinksOnly("k-short", new[] { added.Value!.Id }, new SaleLineInput(w.Chips.Id, 1)));
+
+        Assert.False(sale.IsSuccess);
+        Assert.Contains("does not carry every drink", sale.Error);
+        Assert.Equal(10m, w.Cola.StockQuantity);
+        Assert.Single((await w.Carried.ListAsync()).Value!);
+    }
+
+    [Fact]
+    public async Task CarriedDrink_CannotBeChargedTwice()
+    {
+        var w = new World();
+        var added = await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 1, Staff);
+        w.Session.CancelSession(w.Shifts.Shift.Id, "customer left");
+
+        var first = await w.Sale.CheckoutCashAsync(w.DrinksOnly("k-1", new[] { added.Value!.Id }, new SaleLineInput(w.Cola.Id, 1)));
+        Assert.True(first.IsSuccess, first.Error);
+
+        var second = await w.Sale.CheckoutCashAsync(w.DrinksOnly("k-2", new[] { added.Value!.Id }, new SaleLineInput(w.Cola.Id, 1)));
+        Assert.False(second.IsSuccess);
+        Assert.Contains("already charged", second.Error);
+        Assert.Equal(9m, w.Cola.StockQuantity);
+    }
+
+    [Fact]
+    public async Task RunningSession_DrinksAreNotCarried_AndAnUnknownItemIsRefused()
+    {
+        var w = new World();
+        await w.ItemsHandler.AddAsync(w.Session.Id, w.Cola.Id, 1, Staff);
+        Assert.Empty((await w.Carried.ListAsync()).Value!);
+
+        var sale = await w.Sale.CheckoutCashAsync(w.DrinksOnly("k-x", new[] { Guid.NewGuid() }, new SaleLineInput(w.Cola.Id, 1)));
+        Assert.False(sale.IsSuccess);
+        Assert.Contains("was not found", sale.Error);
     }
 }

@@ -70,6 +70,10 @@ public sealed class ShortInvoiceNameTests
         public Task<SessionItem?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult<SessionItem?>(null);
         public Task<IReadOnlyList<SessionItem>> ListActiveAsync(Guid sessionId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<SessionItem>>(new List<SessionItem>());
+        public Task<IReadOnlyList<SessionItem>> ListUnchargedFromCancelledAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(new List<SessionItem>());
+        public Task<IReadOnlyList<SessionItem>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<SessionItem>>(new List<SessionItem>());
     }
 
     /// <summary>The customers list, as the cashier's picker reads it.</summary>

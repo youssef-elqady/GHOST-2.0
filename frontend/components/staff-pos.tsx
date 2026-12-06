@@ -19,7 +19,7 @@ import { PosCategoryTiles } from '@/components/pos-category-tiles'
 import { ProductCardSheet } from '@/components/product-card-sheet'
 import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, touchCheckoutKey } from '@/lib/checkout-key'
 import { confirmBlockedReason } from '@/lib/confirm-gate'
-import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary } from '@/lib/ghost-api'
+import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary, listCarriedDrinks, type ApiCarriedDrink } from '@/lib/ghost-api'
 import { formatClock, VENUE_TZ } from '@/lib/dates'
 
 
@@ -95,6 +95,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [discountCap, setDiscountCap] = useState<{ products: number; gaming: number } | null>(null)
   const [printing, setPrinting] = useState(false)
   const [sessionItems, setSessionItems] = useState<ApiSessionItem[]>([])
+  // The drinks a cancelled session kept (owner, 6 Dec 2026): listed here, charged here, and only then do they leave stock.
+  const [carried, setCarried] = useState<ApiCarriedDrink[]>([])
+  const [carriedError, setCarriedError] = useState(false)
   // A session list that failed to load used to be swallowed, and the dropdown quietly showed "بدون جلسة" only
   // (reviewer #2, 4 Dec 2026). Now it says so and offers a retry.
   const [sessionsError, setSessionsError] = useState(false)
@@ -123,6 +126,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       .then((page) => { if (!cancelled) { setDoneSessions(page.items.filter((x) => !x.isInvoiced && !x.isVoided)); setSessionsError(false) } })
       .catch(() => { if (!cancelled) setSessionsError(true) })
     getDevices(token).then((d) => { if (!cancelled) setDeviceNames(Object.fromEntries(d.map((x) => [x.id, x.name]))) }).catch(() => undefined)
+    listCarriedDrinks(token)
+      .then((rows) => { if (!cancelled) { setCarried(rows); setCarriedError(false) } })
+      .catch(() => { if (!cancelled) setCarriedError(true) })
     return () => { cancelled = true }
   }, [token, shiftId, receipt, sessionsRetry])
 
@@ -283,6 +289,32 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     })
   }
 
+  // A carried drink is settled by the invoice only when the invoice actually carries it: the cart holds at least its
+  // quantity of that product. Two rows of the same drink are allocated in order, so one cart line settles one row.
+  const carriedInCart = (() => {
+    const taken: Record<string, number> = {}
+    const picked: ApiCarriedDrink[] = []
+    for (const row of carried) {
+      const left = (cart[row.productId] ?? 0) - (taken[row.productId] ?? 0)
+      if (!row.isSellable || left < row.quantity) continue
+      taken[row.productId] = (taken[row.productId] ?? 0) + row.quantity
+      picked.push(row)
+    }
+    return picked
+  })()
+  const carriedWaiting = carried.filter((row) => row.isSellable && !carriedInCart.some((picked) => picked.itemId === row.itemId))
+
+  function addCarriedToCart() {
+    if (busy || carriedWaiting.length === 0) return
+    setReceipt(null); setError(''); setPriceNotice('')
+    setCart((current) => {
+      const copy = { ...current }
+      for (const row of carriedWaiting) copy[row.productId] = (copy[row.productId] ?? 0) + row.quantity
+      return copy
+    })
+    touchCheckout()
+  }
+
   async function pay() {
     if (busy || !shiftId || (lines.length === 0 && !sessionId) || !discountValid) return
     if (!quote) { setError('انتظر حتى يظهر الإجمالي المستحق من النظام. لا يمكن تأكيد البيع بمبلغ محسوب على الشاشة فقط.'); return }
@@ -313,7 +345,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       }
       // The key's five minutes run from the send, not from when the cart was built (reviewer #2, 4 Dec 2026, P3).
       touchCheckoutKey(typeof window !== 'undefined' ? window.sessionStorage : null, saleFingerprint)
-      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(canDiscount && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
+      const sale = await checkout(token, { shiftId, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), idempotencyKey: keyRef.current, ...(received.trim() !== '' && Number.isFinite(toNumber(received)) && toNumber(received) >= 0 ? { amountReceived: toNumber(received) } : {}), ...(customer ? { customerId: customer.id } : {}), ...(special ? { specialPrice: true } : {}), ...(shortPay && allowDebt ? { allowDebt: true } : {}), ...(sessionId ? { sessionId } : {}), ...(!sessionId && carriedInCart.length > 0 ? { carriedItemIds: carriedInCart.map((row) => row.itemId) } : {}), ...(canDiscount && discountType !== 'None' ? { discount: { type: discountType, value: discountNumber, reason: discountReason.trim() } } : {}) })
       setReceipt(sale)
       // Flag any difference between the preview and the server: full invoice total for a plain cash
       // sale; product portion (gaming time and discount excluded from both sides) otherwise.
@@ -417,6 +449,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
         <span className="pos-qty"><button aria-label="إنقاص" onClick={() => change(l.product.id, -1)}><Minus size={14} /></button><b>{l.quantity}</b><button aria-label="زيادة" disabled={l.product.trackStock && l.quantity >= l.product.stockQuantity} onClick={() => change(l.product.id, 1)}><Plus size={14} /></button></span>
         <span className="pos-line-total">{money(l.product.salePrice * l.quantity)}</span>
         <button aria-label="حذف" className="pos-del" onClick={() => change(l.product.id, -l.quantity)}><Trash2 size={14} /></button></div>)}
+      {!runningId && !sessionId && carried.length > 0 && <div className="pos-session-items" data-testid="pos-carried-drinks"><h3>مشروبات جلسات ملغية</h3>{carriedError && <p role="alert" className="admin-login-error">تعذر تحميل مشروبات الجلسات الملغية. أعد تحميل الصفحة قبل المحاسبة.</p>}{carried.map((row) => { const inCart = carriedInCart.some((picked) => picked.itemId === row.itemId); return <div key={row.itemId} className="pos-line" data-testid="carried-drink-row"><span className="pos-line-name">{row.productName}<small>{money(row.unitPrice)} × {row.quantity} · {(row.deviceId && deviceNames[row.deviceId]) || 'جلسة'} · {formatClock(row.sessionStartedAt, VENUE_TZ)}</small></span><span /><span className="pos-line-total">{row.isSellable ? money(row.lineTotal) : 'بانتظار التسعير'}</span><span>{inCart ? 'في الفاتورة' : ''}</span></div> })}<button type="button" className="secondary-button" disabled={busy || carriedWaiting.length === 0} onClick={addCarriedToCart} data-testid="add-carried-drinks">أضفها للفاتورة</button><p className="ov-empty">الجلسة اتلغت والمشروبات لسه عليها: تتحاسب هنا بدون جلسة، ووقتها بس تتخصم من المخزون.</p></div>}
       {!runningId && sessionItemsShown.length > 0 && <div className="pos-session-items"><h3>{`أضيف أثناء الجلسة${(() => { const d = doneSessions.find((x) => x.id === sessionId); const n = d?.currentDeviceId ? deviceNames[d.currentDeviceId] : ''; return n ? ` · ${n}` : '' })()}`}</h3>{Object.values(sessionItemsShown.reduce<Record<string, { key: string; productName: string; unitPrice: number; quantity: number; lineTotal: number }>>((acc, i) => { const key = `${i.productId}|${i.unitPrice}`; const g = acc[key] ?? (acc[key] = { key, productName: i.productName, unitPrice: i.unitPrice, quantity: 0, lineTotal: 0 }); g.quantity += i.quantity; g.lineTotal += i.lineTotal; return acc }, {})).map((g) => <div key={g.key} className="pos-line"><span className="pos-line-name">{g.productName}<small>{money(g.unitPrice)} × {g.quantity}</small></span><span /><span className="pos-line-total">{money(g.lineTotal)}</span><span /></div>)}<p className="ov-empty">تُضاف تلقائيًا إلى الفاتورة.</p></div>}
       </div>
       {runningId && <p className="pos-total" data-testid="running-session-live-total"><span>{liveQuote ? 'إجمالي الجلسة الآن (الوقت + المنتجات)' : 'إجمالي منتجات الجلسة'}</span><b>{money(liveQuote ? liveQuote.total : sessionItemsTotal)}</b></p>}

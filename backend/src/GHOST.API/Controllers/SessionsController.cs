@@ -22,6 +22,7 @@ public sealed class SessionsController : ControllerBase
     private readonly CancelSessionHandler _cancelSessionHandler;
     private readonly ICurrentUser _currentUser;
     private readonly SessionItemsHandler _itemsHandler;
+    private readonly CarriedDrinksHandler _carriedDrinksHandler;
 
     public SessionsController(
         StartSessionHandler startSessionHandler,
@@ -31,12 +32,14 @@ public sealed class SessionsController : ControllerBase
         CancelSessionHandler cancelSessionHandler,
         ICurrentUser currentUser,
         SessionItemsHandler itemsHandler,
+        CarriedDrinksHandler carriedDrinksHandler,
         ChangePlayTypeHandler changePlayTypeHandler,
         UpdateTimeLimitHandler updateTimeLimitHandler)
     {
         _changePlayTypeHandler = changePlayTypeHandler;
         _updateTimeLimitHandler = updateTimeLimitHandler;
         _itemsHandler = itemsHandler;
+        _carriedDrinksHandler = carriedDrinksHandler;
         _cancelSessionHandler = cancelSessionHandler;
         _currentUser = currentUser;
         _shiftAccess = shiftAccess;
@@ -91,6 +94,20 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
     }
 
     public sealed record AddSessionItemRequest(Guid ProductId, decimal Quantity);
+
+    /// <summary>
+    /// The drinks a cancelled session kept (owner, 6 Dec 2026). The till lists them on its drinks-only page, so they can
+    /// still be charged - and only then do they leave stock - instead of disappearing with the cancellation.
+    /// </summary>
+    [HttpGet("carried")]
+    public async Task<IActionResult> ListCarriedDrinks(CancellationToken cancellationToken)
+    {
+        if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
+            return Forbid();
+
+        var result = await _carriedDrinksHandler.ListAsync(cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
 
     [HttpGet("{sessionId:guid}/items")]
     public async Task<IActionResult> ListItems(Guid sessionId, CancellationToken cancellationToken)
