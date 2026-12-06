@@ -223,7 +223,8 @@ public sealed class ReportQueries : IReportQueries
             GHOST.Application.Reports.ExpenseSpread.PerCategory(spreadInputs),
             allocated,
             countedInPeriod,
-            decimal.Round(statement.NetProfit - countedInPeriod + allocated, 2));
+            // Undo the bill already expensed, then charge only this period's share.
+            decimal.Round(statement.NetProfit + countedInPeriod - allocated, 2));
 
         return new ProfitReport(
             from,
