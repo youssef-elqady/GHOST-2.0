@@ -369,7 +369,10 @@ test('one venue day: every number checked against every other @consistency @clos
   const sessionCancelled = await startSession(deviceB.id, shiftA.shiftId, [{ productId: cancelledProduct.id, quantity: 2 }])
   const beforeCancel = await movementsOf(admin, cancelledProduct.id)
   const beforeCancelStock = await stockOf(admin, cancelledProduct.id)
+  const cancelStockBefore = await stockOf(admin, cancelledProduct.id)
   const cancel = await staff.raw('POST', `/api/sessions/${sessionCancelled}/cancel`, { endShiftId: shiftA.shiftId, reason: 'ChangedMind', details: 'E2E cancel' })
+  const cancelStockAfter = await stockOf(admin, cancelledProduct.id)
+  const cancelRows = (await movementsOf(admin, cancelledProduct.id, 20)).filter((m) => m.createdAt >= beforeCancel[0]?.createdAt)
   agree('S7', `cancelled session answered ${cancel.status}`)
 
   // 6. Orders: every priced product at least once, split across the two shifts.
@@ -531,8 +534,10 @@ test('one venue day: every number checked against every other @consistency @clos
     const s = after.statement as any
     mustAgree('C5a', 'net revenue definition', 'gross + staff − refunds', n(s.grossRevenue) + n(s.staffRevenue) - n(s.refunds), 'statement.netRevenue', n(s.netRevenue),
       'ProfitMath: net = gross + staff − refunds')
-    mustAgree('C5b', 'gross profit definition', 'net − cost − staffCost', n(s.netRevenue) - n(s.productCost) - n(s.staffCost), 'statement.grossProfit', n(s.grossProfit),
-      'ProfitMath: gross profit = net revenue − cost of what was sold')
+    // ProfitMath sets the statement's productCost to productCost + staffCost (it is one cost of sales line), so adding
+    // staffCost again would count it twice. The check reads the combined field exactly as the arithmetic does.
+    mustAgree('C5b', 'gross profit definition', 'net − productCost (already includes staffCost)', n(s.netRevenue) - n(s.productCost), 'statement.grossProfit', n(s.grossProfit),
+      'ProfitMath: gross profit = net revenue − cost of what was sold, and productCost is the combined cost of sales')
     mustAgree('C5c', 'net profit definition', 'gross profit − expenses', n(s.grossProfit) - n(s.operatingExpenses), 'statement.netProfit', n(s.netProfit),
       'ProfitMath: net profit = gross profit − operating expenses')
     const categoryRows = Array.isArray(after.expensesByCategory) ? after.expensesByCategory : (after.expensesByCategory?.items ?? [])
@@ -630,14 +635,11 @@ test('one venue day: every number checked against every other @consistency @clos
   })
 
   await probe('C12', 'a cancelled session leaves no invoice and no stock movement', async () => {
-    const stockAfterCancel = await stockOf(admin, cancelledProduct.id)
-    if (Math.abs(beforeCancelStock - stockAfterCancel) <= 0.011) agree('C12a', 'a cancelled session left stock untouched')
-    else {
-      const after = await movementsOf(admin, cancelledProduct.id)
-      const fresh = after.filter((m) => !beforeCancel.some((b) => b.id === m.id))
-      differ('C12a', 'stock before vs after a cancelled session', 'stock before the cancel', beforeCancelStock, 'stock after', stockAfterCancel,
-        `a cancelled session bills nothing and takes nothing; the rows the cancel wrote: ${describeMovements(fresh, 4)}`)
-    }
+    // Read in the session block itself, immediately around the cancel: later sales of the same product would otherwise
+    // look like the cancel's doing.
+    if (Math.abs(cancelStockBefore - cancelStockAfter) <= 0.011) agree('C12a', 'a cancelled session left stock untouched')
+    else differ('C12a', 'stock before vs after a cancelled session', 'stock before the cancel', cancelStockBefore, 'stock after', cancelStockAfter,
+      `a cancelled session bills nothing and takes nothing; the rows around it: ${describeMovements(cancelRows, 4)}`)
     const sales = (await admin.okGet(`/api/sales?shiftId=${shiftA.shiftId}`)) as any[]
     const forCancelled = sales.filter((s) => s.sessionId === sessionCancelled)
     mustAgree('C12b', 'invoices for the cancelled session', 'invoices', forCancelled.length, 'expected', 0, 'a cancelled session has no invoice')
@@ -686,8 +688,12 @@ test('one venue day: every number checked against every other @consistency @clos
     for (const p of everyProduct) {
       const movements = await movementsOf(admin, p.id, 500)
       // A drink's cost leaves stock as recipe consumption, a ready product's as a sale: both are cost of goods sold.
-      for (const m of movements)
-        if ((m.type === 'Sale' || m.type === 'RecipeConsumption') && m.createdAt >= rangeFrom) fromMovements += Math.abs(m.qtyDelta) * m.unitCost
+      // A refund puts the goods back and takes its cost back out of cost of sales.
+      for (const m of movements) {
+        if (m.createdAt < rangeFrom) continue
+        if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += Math.abs(m.qtyDelta) * m.unitCost
+        if (m.type === 'SaleReturn') fromMovements -= Math.abs(m.qtyDelta) * m.unitCost
+      }
     }
     if (Math.abs(cogs - fromMovements) > 5) differ('C15', 'COGS vs movement cost', 'Δstatement.productCost', cogs, 'Σ sale movements qty × unit cost (12 products)', fromMovements,
       'the two must agree to the piaster; a gap is either an unpriced leaf or a frozen cost that does not match the ledger')
