@@ -48,6 +48,14 @@ public sealed class ExpectedOpeningTests
         => new(new Shifts(open), new Draws(latest), new Uow(), new Audit());
 
     [Fact]
+    public async Task Closed_at_100_and_admin_collects_50_the_next_shift_opens_at_50()
+    {
+        // The owner's example (Dec 6): the shift closed at 100, the admin collected 50, the next shift opens at 50.
+        var latest = new ClosedShiftCashSnapshot(Guid.NewGuid(), 100m, DateTimeOffset.UtcNow, AlreadyCollected: 50m);
+        Assert.Equal(50m, await Handler(latest).GetExpectedOpeningAsync());
+    }
+
+    [Fact]
     public async Task Opening_with_no_collection_is_the_last_closing()
     {
         var latest = new ClosedShiftCashSnapshot(Guid.NewGuid(), 500m, DateTimeOffset.UtcNow, AlreadyCollected: 0m);
