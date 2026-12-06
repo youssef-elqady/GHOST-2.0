@@ -123,6 +123,70 @@ public sealed class ExpenseQueries : IExpenseQueries
         return new ConsumptionPage(items, total, totalCost);
     }
 
+    /// <summary>
+    /// Everything each staff member took in the window, as two figures: the salary entries paid to them, and what else
+    /// they took (advances, goods at the staff price, drawer advances). One rule, read by the salaries page and by the
+    /// workers page through <see cref="TakenByStaffUserAsync"/>, so the same person and month cannot read two ways.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, (decimal Paid, decimal Advances)>> StaffMoneyAsync(
+        DateTimeOffset fromAt, DateTimeOffset toAt, CancellationToken cancellationToken)
+    {
+        var consumed = await _db.StaffConsumptions.AsNoTracking()
+            .Where(c => c.TakenAt >= fromAt && c.TakenAt < toAt)
+            .GroupBy(c => c.StaffUserId)
+            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.ReversalOfId == null ? c.Amount : -c.Amount) })
+            .ToListAsync(cancellationToken);
+
+        // S2: advances handed out of a shift drawer (cash Withdrawal, category Advance, beneficiary = the staff member).
+        // An expense entry paid from the drawer writes an Expense row, never a Withdrawal, so nothing is counted twice.
+        var drawerAdvances = await _db.CashTransactions.AsNoTracking()
+            .Where(c => c.Type == CashTransactionType.Withdrawal && c.Category == "Advance" && c.BeneficiaryUserId != null
+                        && c.CreatedAt >= fromAt && c.CreatedAt < toAt)
+            .GroupBy(c => c.BeneficiaryUserId!.Value)
+            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.Amount) })
+            .ToListAsync(cancellationToken);
+
+        var entries = await _db.ExpenseEntries.AsNoTracking()
+            .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
+            .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
+            .ToListAsync(cancellationToken);
+
+        var users = entries.Select(e => e.StaffUserId!.Value)
+            .Concat(consumed.Select(c => c.StaffUserId))
+            .Concat(drawerAdvances.Select(d => d.StaffUserId))
+            .Distinct();
+
+        return users.ToDictionary(user => user, user =>
+        {
+            var mine = entries.Where(e => e.StaffUserId == user).ToList();
+            var paid = mine.Where(e => e.Category == "مرتبات").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
+            var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount)
+                + (consumed.FirstOrDefault(c => c.StaffUserId == user)?.Amount ?? 0m)
+                + (drawerAdvances.FirstOrDefault(d => d.StaffUserId == user)?.Amount ?? 0m);
+            return (paid, advances);
+        });
+    }
+
+    /// <summary>Withdrawals the admin signed off on the person's worker card, by the staff account that card is linked to.</summary>
+    private async Task<IReadOnlyDictionary<Guid, decimal>> WithdrawalsOnTheWorkerCardAsync(
+        DateTimeOffset fromAt, DateTimeOffset toAt, CancellationToken cancellationToken)
+        => (await _db.Workers.AsNoTracking()
+                .Where(w => w.LinkedUserId != null)
+                .Join(
+                    _db.WorkerWithdrawals.AsNoTracking().Where(x => x.CreatedAt >= fromAt && x.CreatedAt < toAt),
+                    w => w.Id,
+                    x => x.WorkerId,
+                    (w, x) => new { UserId = w.LinkedUserId!.Value, x.Amount, x.ReversalOfId })
+                .GroupBy(x => x.UserId)
+                .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(x => x.ReversalOfId == null ? x.Amount : -x.Amount) })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(x => x.StaffUserId, x => x.Amount);
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(
+        DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+        => (await StaffMoneyAsync(from, to, cancellationToken))
+            .ToDictionary(x => x.Key, x => x.Value.Paid + x.Value.Advances);
+
     public async Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
     {
         var from = new DateOnly(month.Year, month.Month, 1);
@@ -147,35 +211,18 @@ public sealed class ExpenseQueries : IExpenseQueries
             .OrderByDescending(t => t.EffectiveFrom)
             .ToListAsync(cancellationToken);
 
-        var consumed = await _db.StaffConsumptions.AsNoTracking()
-            .Where(c => c.TakenAt >= fromAt && c.TakenAt < toAt)
-            .GroupBy(c => c.StaffUserId)
-            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.ReversalOfId == null ? c.Amount : -c.Amount) })
-            .ToListAsync(cancellationToken);
-
-        // S2: advances handed out of a shift drawer (cash Withdrawal, category Advance, beneficiary = the staff member).
-        // An expense entry paid from the drawer writes an Expense row, never a Withdrawal, so nothing is counted twice.
-        var drawerAdvances = await _db.CashTransactions.AsNoTracking()
-            .Where(c => c.Type == CashTransactionType.Withdrawal && c.Category == "Advance" && c.BeneficiaryUserId != null
-                        && c.CreatedAt >= fromAt && c.CreatedAt < toAt)
-            .GroupBy(c => c.BeneficiaryUserId!.Value)
-            .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.Amount) })
-            .ToListAsync(cancellationToken);
-
-        var entries = await _db.ExpenseEntries.AsNoTracking()
-            .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
-            .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
-            .ToListAsync(cancellationToken);
+        var money = await StaffMoneyAsync(fromAt, toAt, cancellationToken);
+        var onTheCard = await WithdrawalsOnTheWorkerCardAsync(fromAt, toAt, cancellationToken);
 
         var items = staff.Select(s =>
         {
             var term = terms.FirstOrDefault(t => t.StaffUserId == s.Id);
             var monthly = term?.MonthlyAmount ?? 0m;
-            var mine = entries.Where(e => e.StaffUserId == s.Id).ToList();
-            var paid = mine.Where(e => e.Category == "مرتبات").Sum(e => e.IsReversal ? -e.Amount : e.Amount);
-            var advances = mine.Where(e => e.Category == "سلف").Sum(e => e.IsReversal ? -e.Amount : e.Amount)
-                + (consumed.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m)
-                + (drawerAdvances.FirstOrDefault(c => c.StaffUserId == s.Id)?.Amount ?? 0m);
+            var took = money.TryGetValue(s.Id, out var found) ? found : (Paid: 0m, Advances: 0m);
+            var paid = took.Paid;
+            // What the person took: advances, goods at the staff price, drawer advances, and anything signed off on their
+            // worker card. The workers page reads the same rows, so the two screens cannot disagree about a month.
+            var advances = took.Advances + onTheCard.GetValueOrDefault(s.Id);
             return new SalaryRow(
                 s.Id,
                 s.FullName ?? s.UserName ?? string.Empty,

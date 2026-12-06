@@ -33,7 +33,7 @@ public sealed class WorkerAttendanceTests
         var open = new BusinessDay(Day1).OpenShift(account, 100m);
         shifts.Open.Add(open);
 
-        var balances = new WorkersHandler(store, shifts, new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, shifts, new Uow(), new Audit(), attendance, new NoExpenses());
         var row = (await balances.BalancesAsync("2026-12", GhostNow(Day1))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.True(row.HasOpenShift);
@@ -57,11 +57,11 @@ public sealed class WorkerAttendanceTests
 
         var openShifts = new FakeShiftRepository();
         openShifts.Open.Add(new BusinessDay(Day1).OpenShift(account, 100m));
-        var withOpen = (await new WorkersHandler(store, openShifts, new Uow(), new Audit(), attendance)
+        var withOpen = (await new WorkersHandler(store, openShifts, new Uow(), new Audit(), attendance, new NoExpenses())
             .BalancesAsync("2026-12", now)).Value!.Single(r => r.WorkerId == worker.Id);
 
         var closedShifts = new FakeShiftRepository(); // nothing open: the same minutes now come from a closed shift
-        var withClosed = (await new WorkersHandler(store, closedShifts, new Uow(), new Audit(), attendance)
+        var withClosed = (await new WorkersHandler(store, closedShifts, new Uow(), new Audit(), attendance, new NoExpenses())
             .BalancesAsync("2026-12", now)).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(withClosed.Earned, withOpen.Earned);
@@ -217,7 +217,7 @@ public sealed class WorkerAttendanceTests
         Assert.True(absent.IsSuccess);
         Assert.Equal("Absent", absent.Value!.Status);
 
-        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
         var row = (await balances.BalancesAsync("2026-12", GhostNow(absentDay))).Value!.Single(r => r.WorkerId == worker.Id);
         Assert.Equal(70m, row.Earned); // the absent day added nothing
         Assert.Equal(70m, row.Balance); // and took nothing away
@@ -384,7 +384,7 @@ public sealed class WorkerAttendanceTests
         Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
         Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(today))).IsSuccess);
 
-        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
         var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(3000m, row.SalaryMonthly);
@@ -415,7 +415,7 @@ public sealed class WorkerAttendanceTests
             Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Cashier, false, GhostNow(day))).IsSuccess);
         }
 
-        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance);
+        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
         var row = (await balances.BalancesAsync("2026-12", GhostNow(switchDay.AddDays(9)))).Value!.Single(r => r.WorkerId == worker.Id);
 
         Assert.Equal(1400m, row.SalaryEarned); // 3000 x 14 / 30, only the days before the rate started

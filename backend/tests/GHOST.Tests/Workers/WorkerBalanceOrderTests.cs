@@ -52,7 +52,7 @@ public sealed class WorkerBalanceOrderTests
     public async Task Withdrawal_made_before_the_wage_and_days_is_still_netted()
     {
         var store = new BalStore();
-        var h = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), new NoAttendanceStore());
+        var h = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), new NoAttendanceStore(), new NoExpenses());
         var worker = (await h.CreateAsync("محمود صبري", null, Admin)).Value!;
         // 1) the withdrawal comes first (2 EGP), 2) then the wage, 3) then the days.
         store.Withdrawals.Add(WorkerWithdrawal.Record(worker.Id, 2m, Guid.NewGuid(), Guid.NewGuid(), Admin, null, null));

@@ -41,6 +41,12 @@ public interface IExpenseQueries
 
     Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// What each staff member took in the window: salary entries, advances, goods at the staff price and drawer
+    /// advances. The workers page reads it so it reports the same month as the salaries page.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
     /// <summary>What staff took in a period, newest first, with the amount charged to each person.</summary>
     Task<ConsumptionPage> GetConsumptionsAsync(DateTimeOffset from, DateTimeOffset to, Guid? staffUserId, CancellationToken cancellationToken = default);
 }

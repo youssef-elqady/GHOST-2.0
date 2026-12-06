@@ -52,7 +52,9 @@ public interface IWorkerStore
 
 /// <summary>
 /// Workers who take cash from the drawer (cleaners). Staff record a withdrawal and it leaves the staff member's own open shift drawer.
-/// Only the admin sees wages, days and balances. Balance = earned - cash withdrawn in the month. Earned = monthly salary / 30 x shifts; a shift = 12 open cashier hours (staff accounts), or the admin-entered days for helpers without an account.
+/// Only the admin sees wages, days and balances. Balance = earned - everything the person took in the month: cash
+/// withdrawals on their card, salary and advance entries, goods taken at the staff price, and drawer advances. That is
+/// the same figure the salaries page subtracts, so the two screens cannot report a different month for one person. Earned = monthly salary / 30 x shifts; a shift = 12 open cashier hours (staff accounts), or the admin-entered days for helpers without an account.
 /// </summary>
 public sealed class WorkersHandler
 {
@@ -63,14 +65,17 @@ public sealed class WorkersHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
     private readonly IAttendanceStore _attendance;
+    private readonly GHOST.Application.Expenses.IExpenseQueries _expenses;
 
-    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, IAttendanceStore attendance)
+    public WorkersHandler(IWorkerStore workers, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, IAttendanceStore attendance,
+        GHOST.Application.Expenses.IExpenseQueries expenses)
     {
         _workers = workers;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
         _audit = audit;
         _attendance = attendance;
+        _expenses = expenses;
     }
 
     public async Task<Result<WorkerDto>> RenameAsync(Guid workerId, string? name, Guid actorUserId, CancellationToken cancellationToken = default)
@@ -277,6 +282,9 @@ public sealed class WorkersHandler
         var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(first.ToDateTime(TimeOnly.MinValue)));
         var to = new DateTimeOffset(next.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(next.ToDateTime(TimeOnly.MinValue)));
         var withdrawn = await _workers.WithdrawnByWorkerAsync(from, to, cancellationToken);
+        // The same money the salaries page counts for that person: salary entries, advances, staff takes and drawer
+        // advances. Without it the two screens answered -5,030 and 0 for the same person in the same month.
+        var staffTaken = await _expenses.TakenByStaffUserAsync(from, to, cancellationToken);
         var days = await _workers.DaysByWorkerAsync(first, cancellationToken);
         var minutes = await _workers.ShiftMinutesByUserAsync(from, to, now, cancellationToken);
         // Display only: which of these people has a shift open right now, and since when. Read once for the whole page.
@@ -323,7 +331,8 @@ public sealed class WorkersHandler
                     }
                 }
                 var earnedByDay = decimal.Round(salaryEarned + dayEarned, 2, MidpointRounding.AwayFromZero);
-                var takenByDay = withdrawn.GetValueOrDefault(w.Id);
+                var takenByDay = withdrawn.GetValueOrDefault(w.Id)
+                    + (w.LinkedUserId is { } dayUser ? staffTaken.GetValueOrDefault(dayUser) : 0m);
                 var dayAccount = w.LinkedUserId is { } linkedDayAccount ? openSince.GetValueOrDefault(linkedDayAccount) : null;
                 rows.Add(new WorkerBalanceDto(w.Id, w.Name, salaryMonthly, 0m, hisDays.Length, false, earnedByDay, takenByDay, earnedByDay - takenByDay,
                     w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly,
@@ -336,7 +345,8 @@ public sealed class WorkersHandler
             var mins = fromCashier ? minutes.GetValueOrDefault(w.LinkedUserId!.Value) : 0m;
             var shifts = fromCashier ? WorkerPay.Shifts(mins) : days.GetValueOrDefault(w.Id); // helpers: admin-entered days count as shifts
             var earned = WorkerPay.Earned(wage?.MonthlySalary ?? 0m, shifts);
-            var taken = withdrawn.GetValueOrDefault(w.Id);
+            var taken = withdrawn.GetValueOrDefault(w.Id)
+                + (w.LinkedUserId is { } linkedUser ? staffTaken.GetValueOrDefault(linkedUser) : 0m);
             var cashierOpenSince = w.LinkedUserId is { } linkedAccount ? openSince.GetValueOrDefault(linkedAccount) : null;
             rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
                 HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince, LinkedUserId: w.LinkedUserId));
