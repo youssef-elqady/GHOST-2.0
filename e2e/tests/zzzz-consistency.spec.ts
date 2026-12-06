@@ -323,11 +323,12 @@ test('one venue day: every number checked against every other @consistency @clos
   const rent = await expense('إيجار', 3000, 'Outside', 'إيجار')
   const power = await expense('كهرباء ومياه', 450.5, 'Outside', 'كهرباء')
   const wages = await expense('مرتبات', 5000, 'Outside', 'مرتبات', undefined, staffUserId)
-  const misc = await expense('أخرى', 75, 'Drawer', 'نثري')
-  const backdated = await expense('مستلزمات', 120, 'Drawer', 'مصروف بتاريخ سابق', iso(new Date(cairoDayStart(-3).getTime() + 12 * 3600_000)))
-  const outsideTotal = 3000 + 450.5 + 5000
-  const drawerExpenses = 75 + 120
-  agree('S5', `expenses: ${show(outsideTotal)} outside, ${show(drawerExpenses)} from the drawer; rows ${[rent, power, wages, misc, backdated].filter(Boolean).length}/5`)
+  const backdated = await expense('مستلزمات', 120, 'Outside', 'مصروف بتاريخ سابق', iso(new Date(cairoDayStart(-3).getTime() + 12 * 3600_000)))
+  const outsideTotal = 3000 + 450.5 + 5000 + 120
+  // A drawer expense needs cash in the drawer, and the drawer opened at zero because no shift has closed yet: the
+  // drawer-paid expense is recorded after the first sales put money in it (the API refuses it on an empty drawer).
+  const drawerExpenses = 75
+  agree('S5', `expenses: ${show(outsideTotal)} outside (one dated three days back), ${show(drawerExpenses)} from the drawer later; rows ${[rent, power, wages, backdated].filter(Boolean).length}/4`)
 
   // 5. Real device sessions: two devices with rates, one invoiced in shift A, one cancelled with products on it.
   // The CI database has no devices either, so this run creates the two it plays on, each with a rate, and activates them.
@@ -371,6 +372,9 @@ test('one venue day: every number checked against every other @consistency @clos
     amountReceived: 60, customerName: `عميل ${uniq}`, allowDebt: true,
   })
   mustAgree('S9', 'partly paid invoice', 'checkout.total', n(debtSale.total), 'the product price', 100)
+
+  // The drawer holds cash now, so the drawer-paid expense can be recorded.
+  const misc = await expense('أخرى', 75, 'Drawer', 'نثري')
 
   // Staff takes: one draft-recipe drink and two of the approved one, then the approved take is reversed (D4 + stock).
   await staff.okPost('/api/staff-consumptions', { productId: draftDrink.drinkId, quantity: 1, staffUserId, idempotencyKey: `${uniq}-take-draft` })
@@ -513,7 +517,7 @@ test('one venue day: every number checked against every other @consistency @clos
     const myInvoices = [...soldA.invoices, ...soldB.invoices, sessionSaleA, sessionSaleB, debtSale, testDrinksSale, refundSale].reduce((t, x) => t + n(x.total), 0)
     mustAgree('C5e', 'revenue delta vs the invoices this spec wrote', 'Δstatement.grossRevenue', n(s.grossRevenue) - n(b.grossRevenue), 'Σ my invoice totals', myInvoices,
       'each invoice is revenue once')
-    mustAgree('C5f', 'expense delta vs the rows this spec wrote', 'Δstatement.operatingExpenses', n(s.operatingExpenses) - n(b.operatingExpenses), 'my outside + drawer expenses in range', outsideTotal + 75,
+    mustAgree('C5f', 'expense delta vs the rows this spec wrote', 'Δstatement.operatingExpenses', n(s.operatingExpenses) - n(b.operatingExpenses), 'my outside + drawer expenses in range', outsideTotal - 120 + 75,
       'the backdated 120 is dated outside this range, so it is not in it (D7)')
     mustAgree('C5g', 'refund delta', 'Δstatement.refunds', n(s.refunds) - n(b.refunds), 'my refunds', n(refundSale.total), 'a refund is subtracted once')
   })
