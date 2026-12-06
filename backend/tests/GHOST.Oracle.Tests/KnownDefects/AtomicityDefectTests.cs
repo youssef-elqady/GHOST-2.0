@@ -52,16 +52,4 @@ public sealed class AtomicityDefectTests
         Assert.Equal(200m, shift.ExpectedCash);
     }
 
-    [Fact]
-    public void A_negative_debt_payment_is_accepted_and_increases_the_debt()
-    {
-        var shift = TestWorld.OpenShift(0m);
-        var cola = TestWorld.Sellable("كولا", 25m, stock: 10);
-        var sale = Sale.CheckoutCash(shift, TestWorld.Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2) },
-            null, null, null, amountReceived: 30m, debtCustomerName: "أحمد", allowDebt: true);
-
-        Assert.Equal(20m, sale.DebtRemaining);
-        Assert.Throws<BusinessRuleValidationException>(() => sale.ApplyDebtPayment(-5m));
-        Assert.Equal(20m, sale.DebtRemaining);
-    }
 }

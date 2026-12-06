@@ -230,4 +230,18 @@ public sealed class CheckoutTests
         Assert.Equal(10m, cola.StockQuantity);
         Assert.Equal(100m, shift.ExpectedCash);
     }
+
+    // Moved from KnownDefects (6 Dec 2026): fixed in the domain; every refusal now happens before anything moves.
+    [Fact]
+    public void A_negative_debt_payment_is_refused_and_the_debt_is_unchanged()
+    {
+        var shift = TestWorld.OpenShift(0m);
+        var cola = TestWorld.Sellable("كولا", 25m, stock: 10);
+        var sale = Sale.CheckoutCash(shift, TestWorld.Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2) },
+            null, null, null, amountReceived: 30m, debtCustomerName: "أحمد", allowDebt: true);
+
+        Assert.Equal(20m, sale.DebtRemaining);
+        Assert.Throws<BusinessRuleValidationException>(() => sale.ApplyDebtPayment(-5m));
+        Assert.Equal(20m, sale.DebtRemaining);
+    }
 }

@@ -185,6 +185,8 @@ public sealed class Sale : BaseEntity
 
     public void ApplyDebtPayment(decimal amount)
     {
+        if (amount <= 0)
+            throw new BusinessRuleValidationException("A debt payment must be greater than zero.");
         if (Status == SaleStatus.Refunded)
             throw new BusinessRuleValidationException("This invoice was refunded, so its debt is cancelled.");
         if (DebtAmount <= 0)
