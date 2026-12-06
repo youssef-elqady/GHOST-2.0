@@ -184,16 +184,62 @@ test('one venue day: every number checked against every other @consistency @clos
   const baseline = await admin.okGet(`/api/reports/profit?from=${rangeFrom}&to=${rangeTo}`)
   const baselineStatement = baseline.statement as any
 
-  // 1. Receive raw materials and ready products: real quantities, real unit costs, one delivery on credit.
+  // 1. Build the catalogue. The CI database is empty (the seed tool creates the two test users and nothing else), and
+  // the venue seed is the owner's real menu, so this spec creates its own representative one: ingredients, two soda
+  // cans that are sold AND poured, ready products, and drinks whose recipes name them. Everything here lives in the
+  // throwaway database for the length of this run.
+  const ing = async (name: string, unit: string, unitKind: 'Weight' | 'Volume' | 'Piece') =>
+    (await admin.okPost('/api/ingredients', { name: `${name} ${uniq}`, unit, unitKind })).id as string
+  const syrupPassion = await ing('سيرب باشن', 'جم', 'Weight')
+  const syrupBlue = await ing('سيرب بلو', 'جم', 'Weight')
+  const coffee = await ing('بن', 'جم', 'Weight')
+  const sugar = await ing('سكر', 'جم', 'Weight')
+  const tea = await ing('شاي', 'جم', 'Weight')
+  const water = await ing('مياه', 'مل', 'Volume')
+  const lemon = await ing('ليمون', 'جم', 'Weight')
+  const ice = await ing('ثلج', 'جم', 'Weight')
+
+  // A product cannot be created without a price (a price of zero is refused), so the price is set at creation, in the
+  // scratch database only: the owner's rule is that he sets prices, never an agent, and never in the seed.
+  const product = async (name: string, category: string, unit: string, trackStock: boolean, price: number) =>
+    (await admin.okPost('/api/products', { name: `${name} ${uniq}`, category, unit, salePrice: price, minStock: 0, trackStock })).id as string
+
+  // Two soda cans as product rows: one balance for the sale and for the drink that pours it (owner, 6 Dec 2026).
+  const canSeven = await product('سفن أب', 'مشروبات جاهزة', 'علبة', true, 15)
+  const canSoda = await product('صودا ووتر', 'مشروبات جاهزة', 'علبة', true, 15)
+  const readyProducts = [
+    await product('بيبسي', 'مشروبات جاهزة', 'قطعة', true, 20),
+    await product('كوكاكولا', 'مشروبات جاهزة', 'قطعة', true, 20),
+    await product('مياه معدنية', 'مشروبات جاهزة', 'قطعة', true, 10),
+    await product('شيبسي', 'سناكس', 'كيس', true, 15),
+    await product('شوكولاتة', 'سناكس', 'قطعة', true, 25),
+    await product('بسكويت', 'سناكس', 'قطعة', true, 10),
+  ]
+
+  const recipe = async (drinkId: string, lines: [string, number][], approve: boolean) => {
+    for (const [ingredientId, quantity] of lines) await admin.okPut(`/api/products/${drinkId}/recipe/${ingredientId}`, { quantity })
+    if (approve) await admin.okPost(`/api/products/${drinkId}/recipe/approve`)
+  }
+  // Two mojitos pour the same can balance: each sale must take exactly one can, once.
+  const mojitoPassion = await product('موهيتو باشن', 'مشروبات', 'كوب', false, 55)
+  await recipe(mojitoPassion, [[canSeven, 1], [syrupPassion, 15], [water, 200], [ice, 100]], true)
+  const mojitoBlue = await product('موهيتو بلو', 'مشروبات', 'كوب', false, 60)
+  await recipe(mojitoBlue, [[canSeven, 1], [syrupBlue, 20], [water, 200], [ice, 100]], true)
+  const hotCoffee = await product('قهوة', 'مشروبات', 'كوب', false, 35)
+  await recipe(hotCoffee, [[coffee, 7], [sugar, 5], [water, 200]], true)
+  const hotTea = await product('شاي', 'مشروبات', 'كوب', false, 30)
+  await recipe(hotTea, [[tea, 5], [sugar, 5], [water, 200], [lemon, 10]], true)
+
   const catalogue = await allProducts(admin)
   const materials = catalogue.filter((p) => p.isIngredient)
   const menu = catalogue.filter((p) => !p.isIngredient)
   const costOf = (p: Product) => (p.unit === 'قطعة' || p.unit === 'كيس' || p.unit === 'علبة' ? 2 : 0.05)
   const receiptLines = [
     ...materials.map((p) => ({ productId: p.id, quantity: 1000, unitCost: costOf(p) })),
-    // 60 of every stocked ready product: 27 drinks take their soda from a product row (سفن أب, صودا ووتر), so a
-    // handful of cans is not enough for a menu-wide sale and the checkout would refuse it (deduction agent, 6 Dec).
-    ...menu.filter((p) => p.trackStock).map((p) => ({ productId: p.id, quantity: 60, unitCost: 10 })),
+    // A can that two drinks pour needs enough on the shelf for the menu-wide sale below as well as its own sale.
+    { productId: canSeven, quantity: 200, unitCost: 8 },
+    { productId: canSoda, quantity: 200, unitCost: 8 },
+    ...readyProducts.map((productId) => ({ productId, quantity: 60, unitCost: 10 })),
   ]
   for (let i = 0; i < receiptLines.length; i += 60) {
     const posted = await staff.raw('POST', '/api/stock-receipts', {
@@ -202,10 +248,10 @@ test('one venue day: every number checked against every other @consistency @clos
     })
     if (posted.status >= 300) throw new Error(`cash receipt failed: ${posted.status} ${posted.text.slice(0, 240)}`)
   }
-  agree('S2', `${materials.length} materials and ${menu.filter((p) => p.trackStock).length} ready products received with unit costs`)
+  agree('S2', `${materials.length} materials, ${readyProducts.length} ready products and 2 soda cans received with unit costs`)
 
   const creditSupplier = `مورد آجل ${uniq}`
-  const creditLines = menu.filter((p) => p.trackStock).slice(0, 2).map((p) => ({ productId: p.id, quantity: 3, unitCost: 25 }))
+  const creditLines = readyProducts.slice(0, 2).map((productId) => ({ productId, quantity: 3, unitCost: 25 }))
   const creditTotal = 150
   const creditReceipt = await staff.okPost('/api/stock-receipts', {
     shiftId: shiftA.shiftId, supplierName: creditSupplier, invoiceReference: 'CREDIT-1', idempotencyKey: `${uniq}-credit`,
@@ -218,24 +264,19 @@ test('one venue day: every number checked against every other @consistency @clos
     items: [{ productId: creditLines[0].productId, quantity: 1, unitCost: 40 }], onCredit: true,
   })
 
-  // 2. Price the menu (his to set in real life; here only in the scratch database) so a sale can complete at all.
-  const priceOf = (index: number) => 25 + (index % 4) * 5
-  const priced: Product[] = []
-  const unpriced: string[] = []
-  for (let i = 0; i < menu.length; i += 1) {
-    const p = menu[i]
-    const set = await admin.raw('PUT', `/api/products/${p.id}/price`, { price: priceOf(i), reason: 'E2E scratch pricing' })
-    if (set.status < 300) priced.push({ ...p, salePrice: priceOf(i) })
-    else unpriced.push(`${p.name} (${set.status})`)
-  }
-  agree('S4', `${priced.length} products priced, ${unpriced.length} refused: ${unpriced.slice(0, 8).join(', ')}`)
+  // 2. Every product carries the price it was created with, and the list shows it back: the number a sale charges is
+  // the number the owner set, on the same row.
+  const priced = menu.filter((p) => p.salePrice > 0)
+  const unpriced = menu.filter((p) => p.salePrice <= 0).map((p) => p.name)
+  mustAgree('S4', 'products the list shows with a price', 'priced', priced.length, 'products created', menu.length,
+    `unpriced: ${unpriced.slice(0, 8).join(', ')}`)
 
   // Every recipe ships as a draft and a sale reads only approved recipes (deduction agent, 6 Dec: 175 products carry
   // one). Without this step nothing on a fresh database deducts at all, so the run approves every recipe it sells.
   let approvedRecipes = 0
   for (const p of priced) {
-    const recipe = await admin.get(`/api/products/${p.id}/recipe`)
-    const lines = Array.isArray(recipe.json) ? recipe.json : (recipe.json?.lines ?? [])
+    const got = await admin.get(`/api/products/${p.id}/recipe`)
+    const lines = Array.isArray(got.json) ? got.json : (got.json?.lines ?? [])
     if (!lines.length) continue
     const done = await admin.raw('POST', `/api/products/${p.id}/recipe/approve`)
     if (done.status < 300) approvedRecipes += 1
@@ -259,7 +300,7 @@ test('one venue day: every number checked against every other @consistency @clos
   const approvedDrink = await makeDrink(`معتمد ${uniq}`, 40, true)
 
   // A debt product so a partly paid invoice can exist (D3).
-  const debtProduct = await admin.okPost('/api/products', { name: `دين ${uniq}`, category: 'مشروبات جاهزة', unit: 'قطعة', salePrice: 100, minStock: 0, trackStock: true })
+  const debtProduct = { id: await product('دين', 'مشروبات جاهزة', 'قطعة', true, 100) }
   await staff.okPost('/api/stock-receipts', {
     shiftId: shiftA.shiftId, supplierName: `مورد نقدي ${uniq}`, invoiceReference: 'DEBT-1', idempotencyKey: `${uniq}-debt-stock`,
     items: [{ productId: debtProduct.id, quantity: 10, unitCost: 40 }],
