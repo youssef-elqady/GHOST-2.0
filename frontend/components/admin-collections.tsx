@@ -90,10 +90,10 @@ export function AdminCollections({ token, digits, timezone }: Props) {
         <div className="admin-stat-card ui-card" data-testid="collections-in-drawer"><p>اللي في الدرج فعلاً (المعدود)</p><strong className="admin-mono">{m(s.inDrawer)}</strong></div>
         <div className="admin-stat-card ui-card" data-testid="collections-shortage"><p>عجز مسجل دين على اللي فتح الشيفت</p><strong className="admin-mono">{m(s.shortage)}</strong></div>
         <div className="admin-stat-card ui-card" data-testid="collections-out"><p>الخارج من الدرج</p><strong className="admin-mono">{m(s.totalOut)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="collections-net"><p>الصافي النقدي (اللي في الدرج − الخارج)</p><strong className="admin-mono">{m(s.cashNet)}</strong></div>
+        <div className="admin-stat-card ui-card" data-testid="collections-net"><p>الصافي النقدي (الداخل − الخارج)</p><strong className="admin-mono">{m(s.net)}</strong></div>
       </div>
-      <p className="subheading" data-testid="collections-shortage-note">العجز مش نقدية: بيتسجل دين على اللي فتح الشيفت، وبيتحصل بعدين. الصافي النقدي بيتحسب على المعدود مش على المتوقع.{s.openCount > 0 ? ` في ${s.openCount} شيفت مفتوح الآن فيه ${m(s.openDrawers)} مش داخلة في المعدود.` : ''}</p>
-      {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ، محسوبة مع المعدود.</p>}
+      <p className="subheading" data-testid="collections-shortage-note">العجز مش نقدية: بيتسجل دين على اللي فتح الشيفت، وبيتحصل بعدين. اللي في الدرج هو آخر عدّ ناقص اللي اتحصل منه بعد القفل، مش مجموع العدّات.{s.openCount > 0 ? ` في ${s.openCount} شيفت مفتوح الآن فيه ${m(s.openDrawers)} مش داخلة في المعدود.` : ''}</p>
+      {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ.</p>}
       <CollectFromDrawer token={token} m={m} onDone={() => setReload((k) => k + 1)} />
       <div className="record-table-wrap"><table className="record-table" data-testid="collections-lines" aria-label="ملخص التحصيل">
         <thead><tr><th scope="col">البند</th><th scope="col">المبلغ</th></tr></thead>

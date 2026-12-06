@@ -540,6 +540,18 @@ public sealed class ReportQueries : IReportQueries
 
         var names = await StaffNamesAsync(shifts.Select(s => s.StaffUserId), cancellationToken);
 
+        // Cash the owner collected, or a settlement paid, out of a closed drawer afterwards: it is no longer in that
+        // drawer, so what it holds is the counted cash less this. A draw made while the shift was still open already
+        // lowered what it was expected to hold, so it does not come off the count a second time - the same rule
+        // TreasuryRepository.GetLatestClosedShiftCashAsync applies to the pool.
+        var shiftIds = shifts.Select(s => s.Id).ToList();
+        var drawnAfterClose = await _db.Set<TreasuryDrawPart>().AsNoTracking()
+            .Where(part => shiftIds.Contains(part.ShiftId) && !part.ShiftWasOpen)
+            .GroupBy(part => part.ShiftId)
+            .Select(group => new { ShiftId = group.Key, Amount = group.Sum(part => part.Amount) })
+            .ToListAsync(cancellationToken);
+        var drawnByShift = drawnAfterClose.ToDictionary(x => x.ShiftId, x => x.Amount);
+
         static decimal Sum(IEnumerable<CashTransaction> tx, CashTransactionType type)
             => tx.Where(t => t.Type == type).Sum(t => t.Amount);
 
@@ -579,7 +591,8 @@ public sealed class ReportQueries : IReportQueries
             Sum(s.CashTransactions, CashTransactionType.OwnerCollection),
             // Every other adjustment (a reversed supplier payment, a hand correction): the expense reversals already
             // sit in the Expense column above.
-            s.CashTransactions.Where(t => t.Type == CashTransactionType.Adjustment).Sum(t => t.SignedAmount) - ExpenseReversed(s))).ToList();
+            s.CashTransactions.Where(t => t.Type == CashTransactionType.Adjustment).Sum(t => t.SignedAmount) - ExpenseReversed(s),
+            drawnByShift.GetValueOrDefault(s.Id))).ToList();
     }
 
     public async Task<IReadOnlyList<EmployeeReportRow>> GetEmployeeReportAsync(

@@ -2,9 +2,13 @@ import { sumMoney } from './money-sum.ts'
 
 export type CollectionShift = {
   status: string
+  /** When the shift opened. The rows come oldest-first from the API; this makes the newest count findable without relying on it. */
+  openedAt?: string
   openingCash: number
   salesCash: number
   debtPayments?: number
+  /** Cash taken out of this shift's drawer after it closed (TreasuryDrawParts taken after the close). */
+  drawnAfterClose?: number
   expenses: number
   withdrawals: number
   stockPurchases: number
@@ -16,13 +20,14 @@ export type CollectionShift = {
 
 export type CollectionSummary = {
   collected: number
-  /** What the drawers really hold: the counted cash of closed shifts, not what should have been there. */
+  /**
+   * What the drawer really holds at the end of the period: the newest count, less the cash the owner took out of it
+   * after that shift closed. Not what should have been there, and not a sum of every count (see below).
+   */
   inDrawer: number
   /** Counted less than expected, taken as a debt on whoever opened the shift. Never counted as cash. */
   shortage: number
   surplus: number
-  /** Cash the period really left in the drawer: counted cash minus what went out. */
-  cashNet: number
   salesCash: number
   debtPayments: number
   outs: { key: 'withdrawals' | 'expenses' | 'supplierPayments' | 'stockPurchases' | 'refunds'; amount: number }[]
@@ -48,14 +53,21 @@ export function summarizeCollections(shifts: CollectionShift[]): CollectionSumma
   const open = shifts.filter((s) => s.status === 'Open')
   // A closed shift's drawer is what was counted, never what should have been there: the difference is either a debt
   // on the opener (shortage) or money in the drawer (surplus), and only the counted cash is real.
-  const closed = shifts.filter((s) => s.status !== 'Open' && s.actualCash !== null)
-  const inDrawer = sumMoney(closed.map((s) => s.actualCash ?? 0))
+  //
+  // The venue has one drawer and every shift opens with exactly what the previous one closed with, so each count already
+  // contains the cash carried in. Adding the counts together counts that cash once per shift (map D2: 500 then 800 is
+  // 800 in the drawer, not 1300). What the drawer holds is the newest count, less what left it after that shift closed -
+  // the same figure the treasury pool reports through CashInDrawerNowAsync.
+  const ordered = shifts.every((s) => s.openedAt) ? [...shifts].sort((a, b) => a.openedAt!.localeCompare(b.openedAt!)) : shifts
+  const closed = ordered.filter((s) => s.status !== 'Open' && s.actualCash !== null)
+  const newest = closed[closed.length - 1]
+  const inDrawer = newest ? Math.max(0, sumMoney([newest.actualCash ?? 0, -(newest.drawnAfterClose ?? 0)])) : 0
   const shortage = sumMoney(closed.map((s) => Math.max(0, s.expectedCash - (s.actualCash ?? 0))))
   const surplus = sumMoney(closed.map((s) => Math.max(0, (s.actualCash ?? 0) - s.expectedCash)))
   return {
     collected, salesCash, debtPayments, outs, totalOut,
     net: sumMoney([collected, -totalOut]),
-    inDrawer, shortage, surplus, cashNet: sumMoney([inDrawer, -totalOut]),
+    inDrawer, shortage, surplus,
     openDrawers: sumMoney(open.map((s) => s.expectedCash)), openCount: open.length,
   }
 }

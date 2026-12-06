@@ -64,14 +64,40 @@ test('what the drawer really holds is the counted cash, and a shortage is a debt
   assert.equal(r.inDrawer, 100)
   assert.equal(r.shortage, 9)
   assert.equal(r.surplus, 0)
-  assert.equal(r.cashNet, 100)
 })
 
 test('a surplus is money in the drawer, never a negative shortage', () => {
   const r = summarizeCollections([shift({ salesCash: 100, expectedCash: 100, actualCash: 105 }), shift({ salesCash: 50, expectedCash: 50, actualCash: 45 })])
-  assert.equal(r.inDrawer, 150)
   assert.equal(r.shortage, 5)
   assert.equal(r.surplus, 5)
+})
+
+test('carried cash is counted once: one drawer, not one count per shift', () => {
+  // Shift A opens with nothing and closes at 500. Shift B opens with exactly that 500 and closes at 800.
+  // The drawer holds 800, not 1300: B's count already contains the cash A left in it. This is the figure the
+  // treasury card shows for the same drawer (CashInDrawerNowAsync), so the two must not disagree.
+  const r = summarizeCollections([
+    shift({ openedAt: '2026-12-05T18:00:00Z', openingCash: 0, salesCash: 500, expectedCash: 500, actualCash: 500 }),
+    shift({ openedAt: '2026-12-06T18:00:00Z', openingCash: 500, salesCash: 300, expectedCash: 800, actualCash: 800 }),
+  ])
+  assert.equal(r.inDrawer, 800)
+})
+
+test('the newest count is the drawer even when the rows arrive in another order', () => {
+  const r = summarizeCollections([
+    shift({ openedAt: '2026-12-06T18:00:00Z', openingCash: 500, expectedCash: 800, actualCash: 800 }),
+    shift({ openedAt: '2026-12-05T18:00:00Z', openingCash: 0, expectedCash: 500, actualCash: 500 }),
+  ])
+  assert.equal(r.inDrawer, 800)
+})
+
+test('cash the owner takes out of a closed drawer is no longer in it', () => {
+  // 800 counted, then 250 taken out of that closed drawer: it holds 550, which is what the treasury pool reports.
+  const r = summarizeCollections([
+    shift({ openedAt: '2026-12-06T18:00:00Z', openingCash: 500, salesCash: 300, expectedCash: 800, actualCash: 800, drawnAfterClose: 250 }),
+  ])
+  assert.equal(r.inDrawer, 550)
+  assert.equal(r.shortage, 0)
 })
 
 test('an open shift is not counted as drawer cash that a collection can take', () => {

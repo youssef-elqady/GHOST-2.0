@@ -64,7 +64,8 @@ public sealed record ShiftReportRow(
     decimal SupplierPayments = 0m,
     decimal DebtPayments = 0m,
     decimal OwnerCollections = 0m,
-    decimal Adjustments = 0m);
+    decimal Adjustments = 0m,
+    decimal DrawnAfterClose = 0m);
 
 public sealed record EmployeeReportRow(
     Guid StaffUserId,
