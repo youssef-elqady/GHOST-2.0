@@ -118,7 +118,7 @@ async function read(page: Page): Promise<Reading> {
 
 const slug = (s: Screen) => s.id.replace(/[^a-z0-9-]+/gi, '-')
 
-async function capture(page: Page, screen: Screen, problems: string[]) {
+async function capture(page: Page, screen: Screen, problems: string[], answers: string[] = []) {
   const reading = await read(page)
   await page.screenshot({ path: artifact('screens', `${slug(screen)}.png`), fullPage: true })
   return {
@@ -131,6 +131,7 @@ async function capture(page: Page, screen: Screen, problems: string[]) {
     fieldCount: reading.fields.length,
     disabledCount: reading.buttons.filter((b) => b.disabled).length,
     problems: [...problems],
+    answers: [...answers],
   }
 }
 
@@ -138,15 +139,17 @@ test('admin: every screen is inventoried from the running app, with no script er
   test.setTimeout(900_000)
   const { ctx, page } = await openAdmin(browser)
   await page.setViewportSize({ width: 1366, height: 768 })
-  const problems = watch(page)
+  const answers: string[] = []
+  const problems = watch(page, answers)
   const records: unknown[] = []
   const broken: string[] = []
   try {
     for (const screen of ADMIN_SCREENS) {
       problems.length = 0
+      answers.length = 0
       await page.goto(screen.route)
       await pageReady(page)
-      const record = await capture(page, screen, problems)
+      const record = await capture(page, screen, problems, answers)
       records.push(record)
       const body = await page.locator('body').innerText()
       if (body.includes('تعذر تحميل')) broken.push(`${screen.id}: the app showed its could-not-load screen`)
@@ -164,18 +167,20 @@ test('staff: every section is inventoried from the running app, with no script e
   test.setTimeout(600_000)
   const { ctx, page } = await openStaff(browser)
   await page.setViewportSize({ width: 1366, height: 768 })
-  const problems = watch(page)
+  const answers: string[] = []
+  const problems = watch(page, answers)
   const records: unknown[] = []
   const broken: string[] = []
   try {
     for (const screen of STAFF_SCREENS) {
       problems.length = 0
+      answers.length = 0
       if (!(await goStaff(page, screen.name))) {
         broken.push(`${screen.id}: the sidebar has no "${screen.name}" button`)
         continue
       }
       await settle(page)
-      const record = await capture(page, screen, problems)
+      const record = await capture(page, screen, problems, answers)
       records.push(record)
       if (!record.heading) broken.push(`${screen.id}: no heading`)
       if (problems.length) broken.push(`${screen.id}: ${problems.join(' | ')}`)

@@ -191,22 +191,15 @@ test('shell: the sidebar, theme, menu and notification controls all do something
   }
 })
 
-test('staff shell: the notification bell does something, or it is recorded as decoration', async ({ browser }) => {
+test('staff shell: the dead notification bell stays gone (owner, 6 Dec 2026)', async ({ browser }) => {
   const { ctx, page } = await openStaff(browser)
   const findings: Finding[] = []
   try {
-    const bell = page.locator('button[aria-label="التنبيهات"]').first()
-    await expect(bell, 'the staff screen offers a notifications button').toBeVisible()
-    const result = await clickAndObserve(page, bell)
-    if (result.effect === 'none') {
-      findings.push({
-        kind: 'dead-control',
-        screen: 'staff:shell',
-        target: 'التنبيهات',
-        detail: 'pressing the staff notification bell produced no dialog, navigation, request or change on screen',
-      })
-    }
-    saveJson('controls-staff-bell.json', { effect: result.effect, findings })
+    // The staff bell had no handler: pressing it did nothing. The owner asked for it to be removed rather than wired,
+    // so a staff bell on the screen now is the defect, and its absence is the check.
+    const bells = await page.locator('button[aria-label="التنبيهات"]').count()
+    expect(bells, 'the staff shell has no notification bell: it was removed on 6 Dec 2026, the admin panel is the only one').toBe(0)
+    saveJson('controls-staff-bell.json', { staffBells: bells, findings })
     ratchet(findings)
   } finally {
     await ctx.close()

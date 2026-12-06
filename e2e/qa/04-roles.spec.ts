@@ -54,6 +54,10 @@ test('admin: every sidebar link opens a real screen, and the not-found screen ex
   test.setTimeout(600_000)
   const { ctx, page } = await openAdmin(browser)
   try {
+    // The sidebar's groups start collapsed, so their links are not in the DOM until the group is opened.
+    for (const head of await page.locator('.admin-nav-group-head').all()) {
+      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click()
+    }
     const hrefs = [...new Set(await page.locator('.admin-nav a[href^="/admin"]').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? '')))]
     expect(hrefs.length, 'the sidebar offers its links').toBeGreaterThanOrEqual(ADMIN_SCREENS.length - 1)
     const dead: string[] = []
@@ -81,9 +85,11 @@ test('admin: the role label under the account name is Arabic, never the raw role
   try {
     const account = page.locator('.admin-account')
     await expect(account, 'the sidebar shows the signed-in account').toBeVisible()
-    const text = (await account.innerText()).replace(/\s+/g, ' ')
-    expect(text, 'the account block names the role in Arabic').toMatch(/مدير|موظف|كاشير/)
-    expect(text, 'the account block does not print the raw role name').not.toMatch(/\b(Admin|Staff|Cashier)\b/)
+    // The role is its own element under the name. The name itself is free text ("E2E Admin" is a person's name, not a
+    // role), so only the role line is checked for the raw English role name.
+    const role = (await account.locator('small').innerText()).replace(/\s+/g, ' ')
+    expect(role, 'the account block names the role in Arabic').toMatch(/مدير|موظف|كاشير/)
+    expect(role, 'the role line does not print the raw role name').not.toMatch(/\b(Admin|Staff|Cashier)\b/)
   } finally {
     await ctx.close()
   }

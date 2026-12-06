@@ -49,11 +49,20 @@ export function ratchet(findings: Finding[]): void {
 }
 
 /** What makes a page run bad: a script error, a console error, or a 5xx from the app's own API. */
-export function watch(page: Page): string[] {
+export function watch(page: Page, answers: string[] = []): string[] {
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(`script: ${e.message}`))
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text().slice(0, 160)}`)
+    if (m.type() !== 'error') return
+    const text = m.text()
+    // A 404 from the API is an answer the app is built on: no open shift, no current business day, no row for that id.
+    // The gating browser suite expects the same 404s. The inventory records them as answers; a broken screen is a 5xx
+    // or a script error, and those still fail below.
+    if (/Failed to load resource.*status of 404/.test(text)) {
+      answers.push(`answer: ${text.slice(0, 160)}`)
+      return
+    }
+    problems.push(`console: ${text.slice(0, 160)}`)
   })
   page.on('response', (r) => {
     if (r.status() < 500) return

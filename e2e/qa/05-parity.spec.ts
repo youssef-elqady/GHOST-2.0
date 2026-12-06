@@ -16,7 +16,7 @@ test('a product created through the API appears on the products screen with its 
   const { admin } = await tokens(request)
   const stamp = Date.now().toString().slice(-6)
   const name = `منتج-تدقيق-${stamp}`
-  const price = 123.45
+  const price = 123 // whole EGP: every invoice total is a whole number of pounds (BD-13)
   const created = await request.post(`${API}/api/products`, {
     headers: admin,
     data: { name, category: 'مشروبات', unit: 'قطعة', salePrice: price, minStock: 0, trackStock: false },
@@ -53,7 +53,7 @@ test('a sale made through the API is one invoice on the sales screen with the sa
   const { admin, staff } = await tokens(request)
   const stamp = Date.now().toString().slice(-6)
   const name = `فاتورة-تدقيق-${stamp}`
-  const price = 77.5
+  const price = 78 // whole EGP (BD-13)
 
   const made = await request.post(`${API}/api/products`, {
     headers: admin,
