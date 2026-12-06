@@ -369,16 +369,28 @@ public sealed class ReportQueries : IReportQueries
         DateTimeOffset to,
         CancellationToken cancellationToken = default)
     {
-        // One grouped query. Refunded invoices are left out so the margin is what the shop actually kept.
+        // One grouped query. A refunded invoice stays in it: its cost was spent and cannot be given back, so leaving the
+        // line out hid that cost from every product line while the dashboard still carried it. The revenue it gave back
+        // is netted off here, exactly as the profit statement nets the refund, so the product reads what the shop kept.
         var rows = await _db.Sales.AsNoTracking()
-            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && s.Status == SaleStatus.Paid)
-            .SelectMany(s => s.Items, (s, i) => i)
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to
+                        && (s.Status == SaleStatus.Paid || s.Status == SaleStatus.Refunded))
+            .SelectMany(s => s.Items.Select(i => new { s.Status, i.ItemType, i.ProductId, i.Quantity, i.LineTotal, i.UnitCostSnapshot }),
+                (s, i) => i)
             .Where(i => i.ItemType == SaleItemType.Product && i.ProductId != null)
             .Join(
                 _db.Products.AsNoTracking(),
                 i => i.ProductId,
                 p => (Guid?)p.Id,
-                (i, p) => new { ProductId = p.Id, p.Name, p.Category, i.Quantity, i.LineTotal, Cost = i.Quantity * i.UnitCostSnapshot })
+                (i, p) => new
+                {
+                    ProductId = p.Id,
+                    p.Name,
+                    p.Category,
+                    i.Quantity,
+                    Revenue = i.Status == SaleStatus.Refunded ? 0m : i.LineTotal,
+                    Cost = i.Quantity * i.UnitCostSnapshot
+                })
             .GroupBy(x => new { x.ProductId, x.Name, x.Category })
             .Select(g => new
             {
@@ -386,7 +398,7 @@ public sealed class ReportQueries : IReportQueries
                 g.Key.Name,
                 g.Key.Category,
                 Units = g.Sum(x => x.Quantity),
-                Revenue = g.Sum(x => x.LineTotal),
+                Revenue = g.Sum(x => x.Revenue),
                 Cost = g.Sum(x => x.Cost)
             })
             .ToListAsync(cancellationToken);
