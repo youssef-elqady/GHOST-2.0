@@ -167,6 +167,22 @@ public sealed class SaleQuoteTests
     }
 
     [Fact]
+    public async Task Quote_never_prices_a_stale_special_price_above_the_shelf_price()
+    {
+        // The special price (15) was set while the drink cost 20; a later offer cut the shelf price to 12. The cashier
+        // ticks the special box and the quote must show the shelf price, not the stale special price.
+        var w = new World();
+        w.Cola.SetSpecialPrice(15m);
+        w.Cola.SetSalePrice(12m, Admin, "عرض");
+
+        var special = await w.Handler.QuoteAsync(w.Quote(lines: new SaleLineInput(w.Cola.Id, 3)) with { SpecialPrice = true });
+
+        Assert.True(special.IsSuccess, special.Error);
+        Assert.Equal(12m, special.Value!.Lines.Single().UnitPrice);
+        Assert.Equal(36m, special.Value.Total);
+    }
+
+    [Fact]
     public async Task Short_payment_through_the_handler_needs_the_debt_choice_and_the_choice_is_part_of_the_key_fingerprint()
     {
         var w = new World();

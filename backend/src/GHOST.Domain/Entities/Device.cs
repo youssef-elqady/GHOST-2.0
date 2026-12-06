@@ -93,6 +93,17 @@ public sealed class Device : BaseEntity
         return null;
     }
 
+    /// <summary>
+    /// The hourly rate a special session bills: the admin's special rate while it is below the normal rate for that play
+    /// type. A later cut of the normal rate must not leave a special session billing above the shelf rate, so the normal
+    /// rate wins in that case.
+    /// </summary>
+    public decimal GetSpecialOrNormalRate(PlayType playType)
+    {
+        var normal = GetRate(playType);
+        return GetSpecialRate(playType) is { } special && special < normal ? special : normal;
+    }
+
     /// <summary>True when this device has a rate for the play type (for a movie: the device supports movies).</summary>
     public bool HasRate(PlayType playType) => _rates.Any(rate => rate.PlayType == playType);
 

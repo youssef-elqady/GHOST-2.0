@@ -240,8 +240,11 @@ public sealed class SaleHandler
                 return Result<SaleQuoteDto>.Failure(
                     $"'{product.Name}' cannot be sold (waiting for an Admin price, or disabled).");
 
-            // Same line pricing as SaleItem.ForProduct, including the admin's special price when the cashier ticked it.
-            var unitPrice = command.SpecialPrice ? product.SpecialPrice ?? product.SalePrice : product.SalePrice;
+            // Same line pricing as SaleItem.ForProduct, including the admin's special price when the cashier ticked it,
+            // and never above the shelf price: a price cut can leave the special price higher (SaleItem.ForProduct).
+            var unitPrice = command.SpecialPrice && product.SpecialPrice is { } listed && listed < product.SalePrice
+                ? listed
+                : product.SalePrice;
             var lineTotal = decimal.Round(line.Quantity * unitPrice, 2, MidpointRounding.AwayFromZero);
             var sufficient = !product.TrackStock || product.StockQuantity >= line.Quantity;
             if (!sufficient)

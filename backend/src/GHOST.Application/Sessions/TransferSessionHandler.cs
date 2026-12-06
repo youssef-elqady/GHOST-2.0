@@ -80,7 +80,7 @@ public sealed class TransferSessionHandler
             // A movie session moved to a device that has no movie rate becomes a normal play session (single) automatically.
             var playType = command.PlayType == PlayType.Movie && !destination.HasRate(PlayType.Movie) ? PlayType.Single : command.PlayType;
             var appliedRate = session.UsesSpecialPrice
-                ? destination.GetSpecialRate(playType) ?? destination.GetRate(playType)
+                ? destination.GetSpecialOrNormalRate(playType)
                 : destination.GetRate(playType);
 
             // Apply all three domain changes in one unit of work. The database

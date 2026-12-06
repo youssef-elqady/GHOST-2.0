@@ -48,7 +48,7 @@ public sealed class ChangePlayTypeHandler
         try
         {
             var rate = session.UsesSpecialPrice
-                ? device.GetSpecialRate(command.PlayType) ?? device.GetRate(command.PlayType)
+                ? device.GetSpecialOrNormalRate(command.PlayType)
                 : device.GetRate(command.PlayType);
             session.ChangePlayType(command.PlayType, rate);
 

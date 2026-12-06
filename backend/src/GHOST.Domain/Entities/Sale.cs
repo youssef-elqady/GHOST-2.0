@@ -27,7 +27,12 @@ public sealed class SaleItem
     }
 
     internal static SaleItem ForProduct(Guid saleId, Product product, decimal quantity, decimal? specialUnitPrice = null, decimal? recipeUnitCost = null)
-        => new()
+    {
+        // The admin's special price is a discount on the shelf price, and the special-price screen refuses one above it.
+        // A later price cut can leave it above the shelf price, and then it must not be charged: the special customer
+        // would pay more than everyone else, and the sale would record a negative "special price given".
+        var unitPrice = specialUnitPrice is { } special && special < product.SalePrice ? special : product.SalePrice;
+        return new()
         {
             Id = Guid.NewGuid(),
             SaleId = saleId,
@@ -35,11 +40,12 @@ public sealed class SaleItem
             ProductId = product.Id,
             DescriptionSnapshot = product.Name,
             Quantity = quantity,
-            UnitPrice = specialUnitPrice ?? product.SalePrice,
-            NormalUnitPrice = specialUnitPrice is null ? null : product.SalePrice,
+            UnitPrice = unitPrice,
+            NormalUnitPrice = unitPrice < product.SalePrice ? product.SalePrice : null,
             UnitCostSnapshot = recipeUnitCost ?? product.AvgCost,
-            LineTotal = decimal.Round(quantity * (specialUnitPrice ?? product.SalePrice), 2, MidpointRounding.AwayFromZero)
+            LineTotal = decimal.Round(quantity * unitPrice, 2, MidpointRounding.AwayFromZero)
         };
+    }
 
     internal static SaleItem ForGaming(Guid saleId, Guid sessionId, string description, decimal amount)
         => new()

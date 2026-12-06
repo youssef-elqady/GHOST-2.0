@@ -91,8 +91,9 @@ public sealed class StartSessionHandler
                 // The special rate is decided here, once. The server reads it from the admin's list; the client never sends a price.
                 if (_customers is null || await _customers.GetAsync(beneficiary, cancellationToken) is null)
                     return Result<Guid>.Failure("The customer for the special rate was not found.");
-                appliedHourlyRate = device.GetSpecialRate(command.PlayType)
-                    ?? throw new BusinessRuleValidationException("This device has no special rate for this play type.");
+                if (device.GetSpecialRate(command.PlayType) is null)
+                    throw new BusinessRuleValidationException("This device has no special rate for this play type.");
+                appliedHourlyRate = device.GetSpecialOrNormalRate(command.PlayType);
             }
 
             // Domain validation controls whether this device may start.
