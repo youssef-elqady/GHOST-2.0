@@ -40,12 +40,15 @@ public sealed class StaffConsumptionHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
+    private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IWriteTransaction _tx;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
     public StaffConsumptionHandler(IProductRepository products, IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null,
-        IWriteTransaction? writeTransaction = null, GHOST.Application.Catalog.ICatalogStore? catalog = null)
+        IWriteTransaction? writeTransaction = null, GHOST.Application.Catalog.ICatalogStore? catalog = null,
+        IStocktakeOpenGuard? stocktakeGuard = null)
     {
+        _stocktake = stocktakeGuard;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _catalog = catalog;
         _products = products;
@@ -57,6 +60,8 @@ public sealed class StaffConsumptionHandler
 
     public async Task<Result<ConsumptionSnapshot>> RecordAsync(RecordConsumptionCommand command, CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ConsumptionSnapshot>.Failure(IStocktakeOpenGuard.Message);
         // Same lock order as a sale (Products by ascending Id, the drink and its ingredients in one pass), so a staff drink and a sale
         // cannot read the same ingredient stock at once and overwrite each other.
         await _tx.BeginAsync(cancellationToken);
@@ -184,6 +189,8 @@ public sealed class StaffConsumptionHandler
 
     public async Task<Result<ConsumptionSnapshot>> ReverseAsync(ReverseConsumptionCommand command, CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ConsumptionSnapshot>.Failure(IStocktakeOpenGuard.Message);
         var original = await _ledger.GetConsumptionAsync(command.ConsumptionId, cancellationToken);
         if (original is null)
             return Result<ConsumptionSnapshot>.Failure("Consumption not found.");

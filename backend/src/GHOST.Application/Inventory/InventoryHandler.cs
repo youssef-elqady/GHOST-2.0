@@ -93,12 +93,15 @@ public sealed class InventoryHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
 
+    private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IRejectionAudit? _rejections;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
     public InventoryHandler(IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null,
-        GHOST.Application.Catalog.ICatalogStore? catalog = null)
+        GHOST.Application.Catalog.ICatalogStore? catalog = null,
+        IStocktakeOpenGuard? stocktakeGuard = null)
     {
+        _stocktake = stocktakeGuard;
         _catalog = catalog;
         _rejections = rejections;
         _products = products;
@@ -379,6 +382,8 @@ public sealed class InventoryHandler
         bool actorIsAdmin,
         CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<StockMovementDto>.Failure(IStocktakeOpenGuard.Message);
         var result = await AdjustStockCoreAsync(command, actorIsAdmin, cancellationToken);
         if (!result.IsSuccess)
             await _rejections.RejectedAsync(command.ActorUserId, "Stock.AdjustRejected", "Product", command.ProductId, result.Error, cancellationToken);

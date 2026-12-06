@@ -72,6 +72,7 @@ public sealed class SaleHandler
     private readonly ISettingsRepository? _settings;
     private readonly ISessionItemRepository? _sessionItems;
     private readonly GHOST.Application.Customers.ICustomerStore? _customers;
+    private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IWriteTransaction _tx;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
@@ -87,8 +88,10 @@ public sealed class SaleHandler
         ISessionItemRepository? sessionItems = null,
         GHOST.Application.Customers.ICustomerStore? customers = null,
         IWriteTransaction? writeTransaction = null,
-        GHOST.Application.Catalog.ICatalogStore? catalog = null)
+        GHOST.Application.Catalog.ICatalogStore? catalog = null,
+        IStocktakeOpenGuard? stocktakeGuard = null)
     {
+        _stocktake = stocktakeGuard;
         _catalog = catalog;
         _customers = customers;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
@@ -292,6 +295,8 @@ public sealed class SaleHandler
         CheckoutCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
         var result = await CheckoutCoreAsync(command, cancellationToken);
         if (!result.IsSuccess)
             if (_rejections is not null) await _rejections.RejectedAsync(command.ActorUserId, "Sale.CheckoutRejected", "Shift", command.ShiftId, result.Error, cancellationToken);
@@ -679,6 +684,8 @@ public sealed class SaleHandler
         CancellationToken cancellationToken = default,
         bool actorIsAdmin = true)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
         var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, actorIsAdmin, cancellationToken);
         if (!result.IsSuccess)
             if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);

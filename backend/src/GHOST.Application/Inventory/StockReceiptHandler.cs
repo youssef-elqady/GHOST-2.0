@@ -61,6 +61,7 @@ public sealed class StockReceiptHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IWriteTransaction _tx;
     private readonly ICatalogStore? _catalog;
 
@@ -71,8 +72,10 @@ public sealed class StockReceiptHandler
         IUnitOfWork unitOfWork,
         IAuditTrail audit,
         IWriteTransaction? writeTransaction = null,
-        ICatalogStore? catalog = null)
+        ICatalogStore? catalog = null,
+        IStocktakeOpenGuard? stocktakeGuard = null)
     {
+        _stocktake = stocktakeGuard;
         _catalog = catalog;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _receipts = receipts;
@@ -135,6 +138,8 @@ public sealed class StockReceiptHandler
         CreateReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
         // An opening balance records goods that were already on the shelf: it is neither cash nor credit.
         if (command.IsOpening && command.OnCredit)
             return Result<ReceiptDto>.Failure("An opening balance is neither cash nor credit.");
@@ -252,6 +257,8 @@ public sealed class StockReceiptHandler
         Guid adminUserId,
         CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
         var receipt = await _receipts.GetAsync(receiptId, cancellationToken);
         if (receipt is null)
             return Result<ReceiptDto>.Failure("Receipt was not found.");
@@ -277,6 +284,8 @@ public sealed class StockReceiptHandler
         RejectReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
         var receipt = await _receipts.GetAsync(command.ReceiptId, cancellationToken);
         if (receipt is null)
             return Result<ReceiptDto>.Failure("Receipt was not found.");

@@ -43,10 +43,12 @@ public sealed class StockIntakeHandler
     private readonly IStockIntakeStore _store;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IRejectionAudit? _rejections;
 
-    public StockIntakeHandler(IProductRepository products, IStockIntakeStore store, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null)
+    public StockIntakeHandler(IProductRepository products, IStockIntakeStore store, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null, IStocktakeOpenGuard? stocktakeGuard = null)
     {
+        _stocktake = stocktakeGuard;
         _rejections = rejections;
         _products = products;
         _store = store;
@@ -56,6 +58,8 @@ public sealed class StockIntakeHandler
 
     public async Task<Result<StockMovementDto>> CorrectAsync(CorrectIntakeCommand command, CancellationToken cancellationToken = default)
     {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<StockMovementDto>.Failure(IStocktakeOpenGuard.Message);
         var result = await CorrectCoreAsync(command, cancellationToken);
         if (!result.IsSuccess)
             await _rejections.RejectedAsync(command.ActorUserId, "Stock.IntakeCorrectionRejected", "StockMovement", command.MovementId, result.Error, cancellationToken);
