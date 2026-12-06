@@ -699,12 +699,13 @@ test('one venue day: every number checked against every other @consistency @clos
         if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += -m.qtyDelta * m.unitCost
       }
     }
-    if (Math.abs(cogs - fromMovements) > 5) {
-      // Name the rows around the refunded product, because a refunded sale is the usual reason the two sides part company.
-      const refundRows = (await movementsOf(admin, refundProduct.id, 50)).filter((m) => m.createdAt >= rangeFrom)
-      differ('C15', 'COGS vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
-        `the two must agree to the piaster; gap ${show(cogs - fromMovements)}; the refunded product's rows: ${describeMovements(refundRows, 5)}`)
-    }
+    // The one legitimate difference: a drink whose recipe is still a draft is sold with a cost on its invoice line, and
+    // nothing leaves stock for it (a draft never deducts). That cost is in the statement and has no movement to match.
+    const draftRecipe = await admin.okGet(`/api/products/${draftDrink.drinkId}/recipe`)
+    const draftLines = (Array.isArray(draftRecipe) ? draftRecipe : (draftRecipe.lines ?? [])) as any[]
+    const draftServingCost = draftLines.reduce((t: number, l: any) => t + n(l.quantity) * n(everyProduct.find((p) => p.id === String(l.ingredientId))?.avgCost), 0)
+    mustDifferBy('C15', 'cost of goods vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
+      draftServingCost, 'a draft-recipe drink carries its cost on the invoice and takes nothing out of stock (D4), so the statement is that one serving higher')
     else agree('C15', `COGS ${show(cogs)} against movement cost ${show(fromMovements)}`)
   })
 
