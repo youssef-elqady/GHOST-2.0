@@ -128,5 +128,8 @@ jobs:
           path: |
             e2e/playwright-report
             e2e/test-results
+            # The suite runs twice and Playwright empties test-results at the start of each pass, so screenshots taken
+            # in the first pass are gone by upload time. Specs that keep evidence write it here instead.
+            e2e/screenshots
             api.log
             web.log

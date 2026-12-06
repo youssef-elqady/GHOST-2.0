@@ -64,7 +64,9 @@ test('a cancelled session keeps its drinks on the till, and charging them there 
     // A drink waiting to be charged is not a cart line: the cart is empty until it is added, and the row must not be
     // styled or counted as a line of the invoice (the cart-layout rule counts lines in the cart).
     await expect(page.getByTestId('pos-cart-lines').locator('.pos-line'), 'a waiting drink is not a cart line').toHaveCount(0)
-    await page.screenshot({ path: 'test-results/zzz-cancelled-session-drinks.png', fullPage: true })
+    // Outside test-results on purpose: the suite runs in two passes and Playwright empties test-results at the start of
+    // each one, so a screenshot from the first pass never reaches the uploaded artifact.
+    await page.screenshot({ path: 'screenshots/zzz-cancelled-session-drinks.png', fullPage: true })
 
     // Charge them without a session: they go into the cart, and the invoice is the till's own.
     await panel.getByTestId('add-carried-drinks').click()
