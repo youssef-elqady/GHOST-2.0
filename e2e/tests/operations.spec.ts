@@ -69,7 +69,10 @@ test('staff flow: login, open shift, every staff screen; admin sees the shift', 
     await ap.screenshot({ path: `test-results/shot-3${r.replace(/[^a-z]/g, '') || 'home'}.png`.replace('shot-3', 'shot-3-admin-'), fullPage: true })
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy on admin${r}: ${t.match(bad)?.[0]}`)
-    if (r === '/shifts') expect(t).toContain('E2E Staff')
+    // The admin shell checks the session before it renders a page, so a body read taken right after networkidle can land
+    // on the "checking" placeholder (6 Dec 2026: the shifts page was still loading and the row was not there yet, which
+    // failed this spec while nothing was wrong). Wait for the row instead of reading the page once.
+    if (r === '/shifts') await expect(ap.getByText('E2E Staff').first(), 'the staff member has a shift row on the admin shifts page').toBeVisible({ timeout: 20_000 })
   }
   expect(problems).toEqual([])
 })
