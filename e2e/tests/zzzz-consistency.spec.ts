@@ -833,3 +833,7 @@ test('one venue day: every number checked against every other @consistency @clos
   expect(pageProblems, `page errors: ${pageProblems.join(' | ')}`).toEqual([])
   expect(findings.map((f) => `${f.id} ${f.title}: ${f.a}=${show(f.av)} vs ${f.b}=${show(f.bv)}`), `CONSISTENCY REPORT\n${summary}`).toEqual([])
 })
+
+// 6 Dec 2026: this comment is the whole change in this commit, on purpose. The probe's push trigger watches this file
+// and e2e/tests/support/**, so a comment here is what makes it run on the current head after a money change (audit
+// rotation 5, the stale special price, d3e3be0). The code tree the probe tests is d3e3be0 plus this comment.
