@@ -20,8 +20,10 @@ public sealed class TreasuryRepository : ITreasuryRepository
             .FirstOrDefaultAsync(cancellationToken);
         if (shift is null) return null;
 
+        // Only what left the drawer after the shift closed: a draw made while it was still open already lowered its
+        // expected cash, so counting it here too would take it off the pool twice.
         var collected = await _db.Set<TreasuryDrawPart>().AsNoTracking()
-            .Where(p => p.ShiftId == shift.Id)
+            .Where(p => p.ShiftId == shift.Id && !p.ShiftWasOpen)
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
         return new ClosedShiftCashSnapshot(shift.Id, shift.ActualCash, shift.ClosedAt, collected);
     }

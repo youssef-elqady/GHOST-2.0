@@ -14,10 +14,12 @@ public interface IShiftRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The cash the last closed shift closed with: what is physically in the drawer now. Null when no shift has ever closed
-    /// (the first shift of the venue). The next shift must open with exactly this amount (owner's rule, 3 Dec 2026).
+    /// The cash physically in the drawer now: what the last closed shift counted, minus whatever the owner took out of that
+    /// drawer after it closed. Null when no shift has ever closed (the first shift of the venue). The next shift must open
+    /// with exactly this amount (owner's rule, 3 Dec 2026: a drawer that closed at 1,000 and then gave up 500 to the owner
+    /// opens at 500, so the person opening is not charged with money that is no longer there).
     /// </summary>
-    Task<decimal?> LastClosedActualCashAsync(CancellationToken cancellationToken = default)
+    Task<decimal?> CashInDrawerNowAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<decimal?>(null);
 
     /// <summary>

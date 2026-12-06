@@ -26,7 +26,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
   // Staff close blind: the reason field only exists once the server says the count is below the required amount.
   // Showing it earlier would tell the cashier he is short before he is allowed to know.
   const [needsReason, setNeedsReason] = useState(false)
-  // What the drawer holds now (the last closed shift's counted cash). The next shift opens with exactly this.
+  // What the drawer holds now (the last close minus anything the owner collected since). The next shift opens with exactly this.
   const [drawerHolds, setDrawerHolds] = useState<number | null>(null)
 
   const [reloadKey, setReloadKey] = useState(0)
@@ -47,7 +47,7 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
     getExpectedOpening(token).then((r) => {
       if (cancelled) return
       setDrawerHolds(r.amount)
-      // The drawer holds exactly what the last shift closed with, so that is the amount to open with: prefill it and let
+      // The drawer holds exactly that number, so it is the amount to open with: prefill it and let
       // the cashier confirm. They can still type another number, and the rule below stops them if it does not match.
       // A clean database has no previous closing, so the drawer holds zero and the field starts at 0 rather than empty:
       // the cashier confirms a number instead of facing a required field the server would refuse.

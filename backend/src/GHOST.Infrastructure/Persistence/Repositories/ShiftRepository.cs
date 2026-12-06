@@ -43,12 +43,22 @@ public sealed class ShiftRepository : IShiftRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<decimal?> LastClosedActualCashAsync(CancellationToken cancellationToken = default)
-        => _dbContext.Shifts.AsNoTracking()
+    public async Task<decimal?> CashInDrawerNowAsync(CancellationToken cancellationToken = default)
+    {
+        var shift = await _dbContext.Shifts.AsNoTracking()
             .Where(s => s.Status == ShiftStatus.Closed && s.ActualCash != null)
             .OrderByDescending(s => s.ClosedAt)
-            .Select(s => s.ActualCash)
+            .Select(s => new { s.Id, ActualCash = s.ActualCash!.Value })
             .FirstOrDefaultAsync(cancellationToken);
+        if (shift is null) return null;
+
+        // Cash the owner took out of that drawer after the shift closed is no longer in it. Cash drawn while the shift was
+        // still open already lowered what the shift was expected to hold, so it is not taken off the counted figure again.
+        var takenAfterClose = await _dbContext.Set<TreasuryDrawPart>().AsNoTracking()
+            .Where(part => part.ShiftId == shift.Id && !part.ShiftWasOpen)
+            .SumAsync(part => (decimal?)part.Amount, cancellationToken) ?? 0m;
+        return shift.ActualCash - takenAfterClose;
+    }
 
     public Task<Shift?> GetAsync(
         Guid shiftId,

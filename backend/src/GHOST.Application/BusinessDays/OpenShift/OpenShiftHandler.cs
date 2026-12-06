@@ -47,17 +47,18 @@ public sealed class OpenShiftHandler
         if (businessDay is null)
             return Result<Guid>.Failure("Business day was not found.");
 
-        // Owner's rule (3 Dec 2026, 16:46): the drawer holds what the previous shift closed with, so the next shift opens
-        // with exactly that. Less means the drawer does not have it; more means opening with money that is not there.
+        // Owner's rule (3 Dec 2026, 16:46 and 19:13): the drawer holds what the previous shift counted, less anything the
+        // owner collected from it afterwards, so the next shift opens with exactly that. Less means the drawer does not have
+        // it; more means opening with money that is not there. This is the same figure the shift screen prefills.
         if (_shifts is not null)
         {
             // No shift has ever closed: the owner's rule treats the drawer as 0, so the first shift opens at 0.
-            var previous = await _shifts.LastClosedActualCashAsync(cancellationToken) ?? 0m;
-            var expected = previous.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            if (command.OpeningCash < previous)
-                return Result<Guid>.Failure($"The drawer holds {expected} from the previous shift. Open with that amount.");
-            if (command.OpeningCash > previous)
-                return Result<Guid>.Failure($"The drawer holds less than that: it closed at {expected}. Recheck what is in the drawer.");
+            var inDrawer = await _shifts.CashInDrawerNowAsync(cancellationToken) ?? 0m;
+            var expected = inDrawer.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            if (command.OpeningCash < inDrawer)
+                return Result<Guid>.Failure($"The drawer holds {expected} now. Open with that amount.");
+            if (command.OpeningCash > inDrawer)
+                return Result<Guid>.Failure($"The drawer holds less than that: {expected} is in it now. Recheck what is in the drawer.");
         }
 
         try
