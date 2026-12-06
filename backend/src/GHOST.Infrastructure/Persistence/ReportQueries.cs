@@ -43,6 +43,11 @@ public sealed class ReportQueries : IReportQueries
             .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
             .SumAsync(r => (decimal?)r.Amount, cancellationToken) ?? 0m;
 
+        // A refund that put the goods back on the shelf gives the shop their cost back (owner, 6 Dec 2026). The figure is
+        // read from the stock movements the refund itself wrote, so it is exactly what came back: a made drink, which no
+        // purchase ever brought in, writes no movement and keeps its cost in ProductCost.
+        var returnedToStockCost = await ReturnedToStockCostAsync(from, to, cancellationToken);
+
         var cash = _db.CashTransactions.AsNoTracking().Where(c => c.CreatedAt >= from && c.CreatedAt < to);
         // P1: a reversed drawer expense comes back as an Adjustment-In row linked to the expense; it cancels the expense here.
         var expensesGross = await cash.Where(c => c.Type == CashTransactionType.Expense)
@@ -114,8 +119,22 @@ public sealed class ReportQueries : IReportQueries
             topProducts.Select(x => new TopProductRow(
                 x.ProductId!.Value, x.DescriptionSnapshot, x.Quantity, x.Revenue, x.Revenue - x.Cost)).ToList(),
             lowStock.Select(p => new LowStockRow(
-                p.Id, p.Name, p.StockQuantity, p.MinStock, p.StockLevel.ToString())).ToList());
+                p.Id, p.Name, p.StockQuantity, p.MinStock, p.StockLevel.ToString())).ToList(),
+            returnedToStockCost);
     }
+
+    /// <summary>
+    /// What the refunds of the period put back on the shelf, at the cost the sale carried. Only a refund with "return to
+    /// stock" writes a SaleReturn movement, and only for goods that were really in stock, so this is the cost the shop got
+    /// back and nothing else.
+    /// </summary>
+    private async Task<decimal> ReturnedToStockCostAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+        => await _db.StockMovements.AsNoTracking()
+            .Where(m => m.Type == StockMovementType.SaleReturn && m.CreatedAt >= from && m.CreatedAt < to)
+            .SumAsync(m => (decimal?)(m.QtyDelta * m.UnitCost), cancellationToken) ?? 0m;
 
     public async Task<ProfitReport> GetProfitAsync(
         DateTimeOffset from,
@@ -199,7 +218,8 @@ public sealed class ReportQueries : IReportQueries
             dashboard.Withdrawals,
             dashboard.StockPurchases,
             staff.Sum(x => x.Amount),
-            staff.Sum(x => x.Cost)));
+            staff.Sum(x => x.Cost),
+            dashboard.ReturnedToStockCost));
 
         // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
         var spreadRows = await _db.ExpenseEntries.AsNoTracking()
@@ -417,6 +437,20 @@ public sealed class ReportQueries : IReportQueries
             .GroupBy(c => c.ProductId)
             .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.Quantity), Revenue = g.Sum(x => x.Amount), Cost = g.Sum(x => x.Cost) })
             .ToListAsync(cancellationToken);
+        // A refund that put the goods back on the shelf takes their cost off the product line too, otherwise the page
+        // shows a loss on a sale the shop undid while the profit statement shows none. Only sales of this period are
+        // adjusted: a refund of an older sale never put its cost in these lines, so it cannot take it off here.
+        var returned = await _db.StockMovements.AsNoTracking()
+            .Where(m => m.Type == StockMovementType.SaleReturn && m.CreatedAt >= from && m.CreatedAt < to
+                        && m.SourceId != null)
+            .Join(_db.Sales.AsNoTracking().Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to),
+                m => m.SourceId,
+                s => (Guid?)s.Id,
+                (m, s) => new { m.ProductId, Cost = m.QtyDelta * m.UnitCost })
+            .GroupBy(x => x.ProductId)
+            .Select(g => new { ProductId = g.Key, Cost = g.Sum(x => x.Cost) })
+            .ToListAsync(cancellationToken);
+
         var staffIds = staff.Select(x => x.ProductId).ToList();
         var staffProducts = await _db.Products.AsNoTracking()
             .Where(p => staffIds.Contains(p.Id))
@@ -442,7 +476,8 @@ public sealed class ReportQueries : IReportQueries
             {
                 var units = g.Sum(x => x.Units) + g.Sum(x => x.StaffUnits);
                 var revenue = g.Sum(x => x.Revenue) + staff.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Revenue);
-                var cost = g.Sum(x => x.Cost) + staff.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Cost);
+                var cost = g.Sum(x => x.Cost) + staff.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Cost)
+                           - returned.Where(x => x.ProductId == g.Key.ProductId).Sum(x => x.Cost);
                 return new MarginRow(g.Key.ProductId, g.Key.Name, g.Key.Category, units, revenue, cost, revenue - cost,
                     ProfitMath.MarginPercent(revenue, revenue - cost), g.Sum(x => x.StaffUnits));
             });

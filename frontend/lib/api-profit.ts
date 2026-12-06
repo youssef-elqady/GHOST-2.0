@@ -10,6 +10,8 @@ export type ProfitStatement = {
   productRevenue: number
   discounts: number
   productCost: number
+  /** Cost of goods a refund put back on the shelf in the period. Already taken out of grossProfit: do not subtract again. */
+  returnedToStockCost: number
   grossProfit: number
   operatingExpenses: number
   netProfit: number

@@ -12,7 +12,9 @@ public sealed record ProfitInputs(
     decimal Withdrawals,
     decimal StockPurchases,
     decimal StaffRevenue = 0m,
-    decimal StaffCost = 0m);
+    decimal StaffCost = 0m,
+    /// <summary>Cost of goods that came back on the shelf with a refund in the period: it leaves the cost of goods.</summary>
+    decimal ReturnedToStockCost = 0m);
 
 public sealed record ProfitStatement(
     decimal GrossRevenue,
@@ -33,7 +35,12 @@ public sealed record ProfitStatement(
     /// <summary>Revenue from invoices alone (play time + products). Staff consumption is its own line, never folded in here.</summary>
     decimal InvoicesRevenue = 0m,
     /// <summary>False when products were sold but no cost was ever recorded for them: a margin is then unknown, not 100%.</summary>
-    bool ProductCostKnown = true);
+    bool ProductCostKnown = true,
+    /// <summary>
+    /// Cost of the goods a refund put back on the shelf in the period. It is already taken out of the profit below, so a
+    /// reader must not subtract it twice; the goods that never came back (a made drink) keep their cost in ProductCost.
+    /// </summary>
+    decimal ReturnedToStockCost = 0m);
 
 /// <summary>
 /// The profit statement as plain arithmetic, so the rule is testable without a database:
@@ -47,7 +54,10 @@ public static class ProfitMath
     {
         // What staff take is a real sale at their price: it adds revenue and costs the shop what the goods cost.
         var netRevenue = inputs.GrossRevenue + inputs.StaffRevenue - inputs.Refunds;
-        var grossProfit = netRevenue - (inputs.ProductCost + inputs.StaffCost);
+        // Goods a refund put back on the shelf are not a cost any more (owner, 6 Dec 2026: "تكلفتها ترجع طبعا"): the sale
+        // gave its money back and the goods returned, so an undone sale costs the shop nothing. A drink already made and
+        // consumed never comes back to stock, so its cost stays here.
+        var grossProfit = netRevenue - (inputs.ProductCost + inputs.StaffCost - inputs.ReturnedToStockCost);
         var netProfit = grossProfit - inputs.Expenses;
         var margin = netRevenue == 0 ? 0m : decimal.Round(netProfit / netRevenue * 100m, 2, MidpointRounding.AwayFromZero);
 
@@ -68,7 +78,8 @@ public static class ProfitMath
             inputs.StaffRevenue,
             inputs.StaffCost,
             inputs.GrossRevenue,
-            inputs.ProductCost + inputs.StaffCost > 0 || inputs.ProductRevenue + inputs.StaffRevenue == 0);
+            inputs.ProductCost + inputs.StaffCost > 0 || inputs.ProductRevenue + inputs.StaffRevenue == 0,
+            inputs.ReturnedToStockCost);
     }
 
     /// <summary>Profit per sold unit and its margin, for one product. Zero revenue means no margin to report.</summary>

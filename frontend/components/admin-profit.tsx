@@ -85,7 +85,8 @@ export function AdminProfit({ token, digits, timezone }: Props) {
       ['إيراد الفواتير', toMoney2(s.invoicesRevenue)], ['منه وقت اللعب', toMoney2(s.gamingRevenue)], ['منه منتجات', toMoney2(s.productRevenue)],
       ['مسحوبات الستاف (سعر الستاف)', toMoney2(s.staffRevenue)], ['تكلفة مسحوبات الستاف', toMoney2(-s.staffCost)],
       ['مرتجعات', toMoney2(-s.refunds)], ['صافي الإيراد', toMoney2(s.netRevenue)], ['التكلفة مسجلة؟', s.productCostKnown ? 'نعم' : 'لا'],
-      ['تكلفة المنتجات المباعة', toMoney2(-s.productCost)], ['مجمل الربح', toMoney2(s.grossProfit)],
+      ['تكلفة المنتجات المباعة', toMoney2(-s.productCost)], ['تكلفة بضاعة رجعت للمخزن', toMoney2(-s.returnedToStockCost)],
+      ['مجمل الربح', toMoney2(s.grossProfit)],
       ['مصروفات التشغيل', toMoney2(-s.operatingExpenses)], ['صافي الربح', toMoney2(s.netProfit)], ['هامش صافي الربح %', s.netMarginPercent],
       ['الخصومات', toMoney2(s.discounts)],
       ['مسحوبات المالك (خارج قائمة الدخل)', toMoney2(s.withdrawals)], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', toMoney2(s.stockPurchases)],
@@ -162,7 +163,8 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             <tr><td>مرتجعات</td><td className="admin-mono">{m(-s.refunds)}</td><td>مرتجعات مسجلة في الفترة</td></tr>
             <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>إيراد الفواتير{ s.staffRevenue > 0 ? ' + الستاف' : '' } − المرتجعات</td></tr>
             <tr><td>تكلفة المنتجات المباعة</td><td className="admin-mono">{s.productCostKnown ? m(-s.productCost) : 'مش مسجلة'}</td><td>{s.productCostKnown ? 'تكلفة الوحدة المحفوظة على بند البيع' : 'مفيش توريد مسجل بتكلفة، فالتكلفة صفر مش حقيقية'}</td></tr>
-            <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة</td></tr>
+            {s.returnedToStockCost > 0 && <tr><td>تكلفة بضاعة رجعت للمخزن</td><td className="admin-mono" data-testid="profit-returned-cost">{m(-s.returnedToStockCost)}</td><td>مرتجعات رجّعت البضاعة للمخزن: تكلفتها خرجت من التكلفة</td></tr>}
+            <tr><td><strong>مجمل الربح</strong></td><td className="admin-mono"><strong>{m(s.grossProfit)}</strong></td><td>صافي الإيراد − التكلفة{ s.returnedToStockCost > 0 ? ' + تكلفة البضاعة اللي رجعت' : '' }</td></tr>
             <tr><td>مصروفات تشغيل</td><td className="admin-mono">{m(-s.operatingExpenses)}</td><td>مصروفات مسجلة على الشيفتات</td></tr>
             <tr><td><strong>صافي الربح</strong></td><td className="admin-mono"><strong data-testid="profit-net">{m(s.netProfit)}</strong></td><td>مجمل الربح − المصروفات</td></tr>
             <tr><td>هامش صافي الربح</td><td className="admin-mono">{percentText(s.netMarginPercent)}</td><td>صافي الربح ÷ صافي الإيراد</td></tr>

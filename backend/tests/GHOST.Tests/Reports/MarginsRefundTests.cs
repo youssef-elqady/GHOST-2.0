@@ -6,12 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace GHOST.Tests.Reports;
 
 /// <summary>
-/// A refunded invoice is revenue the shop gave back but cost it already spent: the profit statement subtracts the
-/// refund and keeps the cost of the goods. The margins page left refunded invoices out entirely, so the cost of those
-/// units appeared on no product line at all and the page could not be reconciled with the dashboard's product cost.
+/// A refunded invoice stays on the margins page: leaving it out hid the cost of goods that never came back. When the
+/// goods do come back to stock the cost leaves with them (RefundCostTests), so this file pins the other direction - a
+/// refund that does not return the goods keeps the cost.
 ///
-/// Hand numbers: one cola sold at 100 with a cost of 40, then refunded. Kept revenue 0, cost 40, so the product line
-/// reads -40, the same figure the profit statement reports.
+/// Hand numbers: one cola sold at 100 with a cost of 40, refunded without return to stock. Kept revenue 0, cost 40, so
+/// the product line reads -40, the same figure the profit statement reports.
 /// </summary>
 public sealed class MarginsRefundTests
 {
@@ -34,7 +34,7 @@ public sealed class MarginsRefundTests
     }
 
     [Fact]
-    public async Task A_refunded_invoice_keeps_its_cost_on_the_product_line()
+    public async Task A_refunded_invoice_keeps_its_cost_when_the_goods_do_not_come_back()
     {
         var (db, shift, cola) = World();
         await using var _ = db;
@@ -44,7 +44,7 @@ public sealed class MarginsRefundTests
         db.Sales.Add(sale);
         await db.SaveChangesAsync();
 
-        sale.RefundAll(Admin, "خطأ في الفاتورة", returnToStock: true, shift,
+        sale.RefundAll(Admin, "خطأ في الفاتورة", returnToStock: false, shift,
             new Dictionary<Guid, Product> { [cola.Id] = cola }, new HashSet<Guid>());
         await db.SaveChangesAsync();
 

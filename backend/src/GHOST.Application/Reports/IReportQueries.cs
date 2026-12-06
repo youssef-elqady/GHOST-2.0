@@ -37,7 +37,9 @@ public sealed record DashboardSummary(
     int PendingReceipts,
     int PendingPricingProducts,
     IReadOnlyList<TopProductRow> TopProducts,
-    IReadOnlyList<LowStockRow> LowStock);
+    IReadOnlyList<LowStockRow> LowStock,
+    /// <summary>Cost of goods a refund returned to stock in the period: not a cost of goods sold any more.</summary>
+    decimal ReturnedToStockCost = 0m);
 
 public sealed record DailyRow(DateOnly Date, int Invoices, decimal Revenue, decimal GamingRevenue, decimal ProductRevenue);
 
