@@ -72,14 +72,17 @@ public sealed class StaffConsumptionHandler
 
     private async Task<Result<ConsumptionSnapshot>> RecordLockedAsync(RecordConsumptionCommand command, CancellationToken cancellationToken)
     {
-        var recipes = _catalog is null ? Array.Empty<RecipeLine>() : (IReadOnlyList<RecipeLine>)await _catalog.GetRecipesAsync(new[] { command.ProductId }, cancellationToken);
+        // Owner, 6 Dec 2026: a recipe deducts nothing until the venue approves it, so a staff take reads the same
+        // approved view a sale does (SaleHandler.cs:371). Reading every recipe here was the one path that broke the rule:
+        // a draft deducted its ingredients when staff took the drink, and cost the shop nothing when a customer bought it.
+        var recipes = _catalog is null ? Array.Empty<RecipeLine>() : (IReadOnlyList<RecipeLine>)await _catalog.GetApprovedRecipesAsync(new[] { command.ProductId }, cancellationToken);
         // A mixed cup names other drinks, so what really leaves the shelf is only known after walking every level down
         // to ingredients - the same expansion a sale does (SaleHandler.cs:377). Reading the direct lines alone skipped
         // everything a sub-drink is made of, which made a staff take cost less than the sale of the same drink.
         Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<RecipeLine>>> loadRecipes =
             _catalog is null
                 ? (_, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(Array.Empty<RecipeLine>())
-                : (productIds, ct) => _catalog.GetRecipesAsync(productIds, ct);
+                : (productIds, ct) => _catalog.GetApprovedRecipesAsync(productIds, ct);
         // Two expansions, each mirroring the sale exactly: the sale consumes the expansion of the quantity sold
         // (SaleHandler.cs:377) and prices the line from the expansion of one serving (SaleHandler.cs:522). One expansion
         // for both would round the leaf twice and drift the stock by a thousandth per unit taken; expanding once and

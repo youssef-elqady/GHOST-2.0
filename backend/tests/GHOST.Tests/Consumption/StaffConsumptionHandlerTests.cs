@@ -123,8 +123,11 @@ public sealed class StaffConsumptionHandlerTests
         public List<RecipeLine> Lines = new();
         public Task<IReadOnlyList<RecipeLine>> GetRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => productIds.Contains(l.ProductId) && l.IsActive).ToList());
+        /// <summary>Products whose recipe is still a draft: the approved view leaves them out (owner, 6 Dec 2026).</summary>
+        public HashSet<Guid> Drafts = new();
         public Task<IReadOnlyList<RecipeLine>> GetApprovedRecipesAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct = default)
-            => throw new NotSupportedException(); // staff consumption reads the recipe itself, not the sale's approved view
+            => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines
+                .Where(l => productIds.Contains(l.ProductId) && l.IsActive && !Drafts.Contains(l.ProductId)).ToList());
         public Task<IReadOnlyList<RecipeLine>> GetRecipeAsync(Guid productId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<RecipeLine>>(Lines.Where(l => l.ProductId == productId && l.IsActive).ToList());
         public Task<IReadOnlyList<RecipeLine>> GetRecipeIncludingInactiveAsync(Guid productId, CancellationToken ct = default)
@@ -372,5 +375,29 @@ public sealed class StaffConsumptionHandlerTests
         Assert.Equal(0m, db.Products.Single(p => p.Id == drink.Id).StockQuantity);
         Assert.DoesNotContain(db.Products.Single(p => p.Id == drink.Id).Movements,
             m => m.Type == StockMovementType.StaffConsumptionReversal);
+    }
+
+    /// <summary>
+    /// Owner, 6 Dec 2026: a draft recipe deducts nothing until the venue approves it. The sale reads only approved
+    /// recipes (SaleHandler.cs:371, pinned by SaleHandlerIdempotencyTests.A_draft_recipe_deducts_nothing_until_it_is_approved);
+    /// the staff take read every recipe, so a draft deducted its ingredients on the staff path alone.
+    /// </summary>
+    [Fact]
+    public async Task ADraftRecipeDeductsNothingWhenStaffTakeTheDrink()
+    {
+        var (db, handler, recipes, beans, cup, drink) = BuildRecipeWorld(1000m);
+        await using var _ = db;
+        recipes.Drafts.Add(drink.Id); // lines exist, nothing approved yet
+        drink.MarkRecipeDraft();
+
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+
+        Assert.True(taken.IsSuccess, taken.Error);
+        Assert.Equal(1000m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+        Assert.Equal(100m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
+        Assert.DoesNotContain(db.Products.Single(p => p.Id == beans.Id).Movements,
+            m => m.Type == StockMovementType.RecipeConsumption);
+        // A draft costs the product's own average cost, exactly as a sale of the same drink does: zero here.
+        Assert.Equal(0m, db.StaffConsumptions.Single().Cost);
     }
 }
