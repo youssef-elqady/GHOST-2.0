@@ -79,7 +79,7 @@ test('every one of the 208 products: a real order deducts exactly its recipe, li
   const cur = await call(A, 'get', '/api/shifts/current')
   if (cur.status === 200 && cur.body?.id) shiftId = cur.body.id
   if (!shiftId) {
-    const opened = await call(A, 'post', `/api/business-days/${day.body.businessDayId}/shifts`, { staffUserId: me.id, openingCash: 5000 })
+    const opened = await call(A, 'post', `/api/business-days/${day.body.businessDayId}/shifts`, { staffUserId: me.id, openingCash: 0 })
     if (opened.status >= 300) throw new Error(`open shift failed: ${opened.status} ${JSON.stringify(opened.body)}`)
     const again = await call(A, 'get', '/api/shifts/current')
     shiftId = again.body?.id ?? null
