@@ -179,4 +179,18 @@ public sealed class InventoryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Ean13.FromSequence(0));
         Assert.Throws<ArgumentException>(() => Ean13.CheckDigit("123"));
     }
+
+    // Moved from KnownDefects (6 Dec 2026): fixed in the domain; every refusal now happens before anything moves.
+    [Fact]
+    public void Receiving_an_untracked_product_leaves_the_drawer_untouched()
+    {
+        var shift = TestWorld.OpenShift(200m);
+        var service = TestWorld.Untracked("خدمة", 50m);
+
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            StockReceipt.Receive(shift, TestWorld.Staff, "supplier", new[] { new StockReceipt.Line(service, 2m, 10m, null) }));
+
+        // Nothing can be received for a product that does not track stock, yet 20 EGP left the drawer.
+        Assert.Equal(200m, shift.ExpectedCash);
+    }
 }

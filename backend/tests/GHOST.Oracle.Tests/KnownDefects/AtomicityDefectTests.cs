@@ -39,17 +39,5 @@ public sealed class AtomicityDefectTests
         Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
     }
 
-    [Fact]
-    public void Receiving_an_untracked_product_takes_the_cash_out_before_refusing()
-    {
-        var shift = TestWorld.OpenShift(200m);
-        var service = TestWorld.Untracked("خدمة", 50m);
-
-        Assert.Throws<BusinessRuleValidationException>(() =>
-            StockReceipt.Receive(shift, TestWorld.Staff, "supplier", new[] { new StockReceipt.Line(service, 2m, 10m, null) }));
-
-        // Nothing can be received for a product that does not track stock, yet 20 EGP left the drawer.
-        Assert.Equal(200m, shift.ExpectedCash);
-    }
 
 }

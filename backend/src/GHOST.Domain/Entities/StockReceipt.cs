@@ -130,6 +130,13 @@ public sealed class StockReceipt : BaseEntity
 
         receipt.TotalCost = receipt._items.Sum(i => i.LineTotal);
 
+        // Every refusal first: each product must accept the purchase and the drawer must cover a cash purchase, BEFORE cash leaves
+        // or stock moves (owner, 6 Dec 2026). Otherwise a refusal on the second step leaves the first step done.
+        foreach (var line in lines)
+            line.Product.EnsureCanApplyMovement(StockMovementType.Purchase, line.Quantity, line.UnitCost);
+        if (receipt.TotalCost > 0 && paymentTerms == StockReceiptPaymentTerms.PaidInCash)
+            shift.EnsureCashCanBeRecorded(CashTransactionType.StockPurchase, CashDirection.Out, receipt.TotalCost, staffId, "Stock receipt", "StockPurchase");
+
         // Cash leaves the drawer only for a cash purchase. An opening balance and a credit purchase move no money.
         if (receipt.TotalCost > 0 && paymentTerms == StockReceiptPaymentTerms.PaidInCash)
         {
