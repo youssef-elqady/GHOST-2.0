@@ -105,26 +105,32 @@ SHAKE_FLAVOUR = {
     'مانجو ميلك شيك': [('سيرب مانجو', 10)],
     'GHOST تروبيكال ميلك شيك': [('أناناس', 80), ('سيرب أناناس', 10)],
 }
-# 2. Mojitos (owner, 6 Dec 2026 02:21): every one pours one whole can of سفن أب, and the flavour comes from the syrup.
-#    A mojito whose name promises a flavour the seed has no syrup for is listed, never invented.
+# 2. Mojitos (owner, 6 Dec 2026 02:21 and 03:10): every one pours one whole can of سفن أب, and the flavour
+#    comes from the syrup. The two mojitos the seed had no obvious syrup for were his call on 6 Dec 2026 03:10:
+#    تروبيكال موهيتو = سيرب باشن 15 مل, GHOST موهيتو = سيرب بلو 20 مل (the house signature, a heavier pour).
+#    كلاسيك موهيتو stays lemon and mint with no syrup, by the same decision.
 MOJITO_SYRUP = {
-    'جرين أبل موهيتو': 'سيرب تفاح أخضر',
-    'فراولة موهيتو': 'سيرب فراولة',
-    'بلو بيري موهيتو': 'بلو بيري شراب',
-    'كيوي موهيتو': 'كيوي شراب',
-    'باشن موهيتو': 'سيرب باشن',
-    'خوخ موهيتو': 'سيرب خوخ',
-    'بطيخ موهيتو': 'بطيخ شراب',
-    'أناناس موهيتو': 'أناناس شراب',
-    'ريد بيري موهيتو': 'سيرب توت أحمر',
-    'شيري موهيتو': 'شيري شراب',
-    'كوكونت موهيتو': 'سيرب جوز هند',
-    'بلو باشن موهيتو': 'سيرب بلو',
-    'بلو لاجون': 'سيرب بلو',
-    'راسبيري موهيتو': 'سيرب راسبيري',
-    'صن رايز': 'سيرب جرانادين',
+    'جرين أبل موهيتو': ('سيرب تفاح أخضر', 15),
+    'فراولة موهيتو': ('سيرب فراولة', 15),
+    'بلو بيري موهيتو': ('بلو بيري شراب', 15),
+    'كيوي موهيتو': ('كيوي شراب', 15),
+    'باشن موهيتو': ('سيرب باشن', 15),
+    'خوخ موهيتو': ('سيرب خوخ', 15),
+    'بطيخ موهيتو': ('بطيخ شراب', 15),
+    'أناناس موهيتو': ('أناناس شراب', 15),
+    'ريد بيري موهيتو': ('سيرب توت أحمر', 15),
+    'شيري موهيتو': ('شيري شراب', 15),
+    'كوكونت موهيتو': ('سيرب جوز هند', 15),
+    'بلو باشن موهيتو': ('سيرب بلو', 15),
+    'بلو لاجون': ('سيرب بلو', 15),
+    'راسبيري موهيتو': ('سيرب راسبيري', 15),
+    'صن رايز': ('سيرب جرانادين', 15),
+    'تروبيكال موهيتو': ('سيرب باشن', 15),
+    'GHOST موهيتو': ('سيرب بلو', 20),
 }
-MOJITO_NO_SYRUP = ['كلاسيك موهيتو', 'تروبيكال موهيتو', 'GHOST موهيتو']
+
+# The one mojito that is deliberately flavourless: lemon and mint only (owner, 6 Dec 2026 03:10).
+MOJITO_NO_SYRUP = ['كلاسيك موهيتو']
 
 # 6. Yogurt: a 200 g tub; half a tub per cup (100 g). The tub as a purchase unit is a field the catalogue does not
 #    have yet (the planned purchase-unit -> stock-unit factor), so the material is stocked in grams today.
@@ -228,7 +234,8 @@ def main():
         have[k_].discard(fold('صودا ووتر'))
         add(p_['name'], 'سفن أب', 1, 'mojito-can')
         if p_['name'] in MOJITO_SYRUP:
-            add(p_['name'], MOJITO_SYRUP[p_['name']], 15, 'mojito-syrup')
+            syrup, ml = MOJITO_SYRUP[p_['name']]
+            add(p_['name'], syrup, ml, 'mojito-syrup')
 
     # 6b2) Water is an operating cost, not tracked stock (owner, 6 Dec 2026 02:20): no water line in any BOM.
     water = [r for r in lines if fold(r['ingredient']) == fold('مياه')]

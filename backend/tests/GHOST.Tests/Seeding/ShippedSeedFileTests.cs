@@ -258,6 +258,53 @@ public sealed class ShippedSeedFileTests
         Assert.False(Has("اندومي", "توابل اندومي"), "the spice sachet is inside the pack: nothing extra is deducted");
     }
 
+    /// <summary>
+    /// Owner, 6 Dec 2026 02:21 and 03:10: every mojito pours one whole can of سفن أب, so the gas is the same in all of
+    /// them and the flavour comes from the syrup. The two he named: تروبيكال موهيتو takes سيرب باشن 15 مل and
+    /// GHOST موهيتو takes سيرب بلو 20 مل. كلاسيك موهيتو stays lemon and mint with no syrup.
+    /// </summary>
+    [Fact]
+    public void Every_mojito_pours_one_can_and_its_flavour_comes_from_the_syrup()
+    {
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(SeedPath()));
+        var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(),
+            CategoryNames.Select(NameNormalizer.Fold).ToHashSet(), Array.Empty<(string, string)>());
+        Assert.Empty(plan.Errors);
+
+        var mojitos = plan.NewProducts.Where(p => p.Category == "موهيتو").ToList();
+        Assert.Equal(18, mojitos.Count);
+
+        var byProduct = plan.NewRecipeLines.GroupBy(l => NameNormalizer.Fold(l.Product))
+            .ToDictionary(g => g.Key, g => g.ToList());
+        List<SeedRecipeLine> LinesOf(string name) =>
+            byProduct.TryGetValue(NameNormalizer.Fold(name), out var list) ? list : [];
+        bool IsSyrup(string ingredient) =>
+            ingredient.Contains("سيرب", StringComparison.Ordinal) || ingredient.Contains("شراب", StringComparison.Ordinal);
+
+        foreach (var mojito in mojitos)
+        {
+            var lines = LinesOf(mojito.Name);
+            var cans = lines.Where(l => NameNormalizer.Fold(l.Ingredient) == NameNormalizer.Fold("سفن أب")).ToList();
+            Assert.True(cans.Count == 1, $"{mojito.Name}: one line of سفن أب, found {cans.Count}");
+            Assert.Equal(1m, cans[0].Quantity);
+            // صودا ووتر is a sellable product on its own; it is not what makes a mojito fizzy (owner, 6 Dec 2026 02:21).
+            Assert.DoesNotContain(lines, l => NameNormalizer.Fold(l.Ingredient) == NameNormalizer.Fold("صودا ووتر"));
+
+            if (mojito.Name == "كلاسيك موهيتو")
+            {
+                Assert.DoesNotContain(lines, l => IsSyrup(l.Ingredient));
+                continue;
+            }
+            Assert.Contains(lines, l => IsSyrup(l.Ingredient));
+        }
+
+        // The two pours he chose himself, by name and by quantity.
+        var tropical = LinesOf("تروبيكال موهيتو");
+        Assert.Contains(tropical, l => NameNormalizer.Fold(l.Ingredient) == NameNormalizer.Fold("سيرب باشن") && l.Quantity == 15m);
+        var ghost = LinesOf("GHOST موهيتو");
+        Assert.Contains(ghost, l => NameNormalizer.Fold(l.Ingredient) == NameNormalizer.Fold("سيرب بلو") && l.Quantity == 20m);
+    }
+
     [Fact]
     public void A_product_without_a_price_cannot_be_sold_until_the_admin_prices_it()
     {
