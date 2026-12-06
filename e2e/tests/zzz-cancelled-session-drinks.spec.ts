@@ -61,6 +61,9 @@ test('a cancelled session keeps its drinks on the till, and charging them there 
     await expect(panel, 'the drinks-only page lists them').toBeVisible({ timeout: 15_000 })
     await expect(panel.getByTestId('carried-drink-row')).toHaveCount(1)
     await expect(panel.getByText(name), 'the same drink, by name').toBeVisible()
+    // A drink waiting to be charged is not a cart line: the cart is empty until it is added, and the row must not be
+    // styled or counted as a line of the invoice (the cart-layout rule counts lines in the cart).
+    await expect(page.getByTestId('pos-cart-lines').locator('.pos-line'), 'a waiting drink is not a cart line').toHaveCount(0)
     await page.screenshot({ path: 'test-results/zzz-cancelled-session-drinks.png', fullPage: true })
 
     // Charge them without a session: they go into the cart, and the invoice is the till's own.

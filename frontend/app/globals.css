@@ -1113,13 +1113,13 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pos-side {position:sticky;top:12px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 24px);overflow:auto}
 .pos-cart {position:static}
 .pos-pay .primary-button {width:100%}
-.pos-line {display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--brand-line)}
-.pos-line-name {display:grid;font-size:14px}
-.pos-line-name small {color:var(--muted);font-size:12px}
+.pos-line, .pos-carried-line {display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--brand-line)}
+.pos-line-name, .pos-carried-name {display:grid;font-size:14px}
+.pos-line-name small, .pos-carried-name small {color:var(--muted);font-size:12px}
 .pos-qty {display:inline-flex;align-items:center;gap:6px}
 .pos-qty button, .pos-del {border:1px solid var(--brand-line);background:transparent;border-radius:8px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;color:inherit}
 .pos-qty b {min-width:20px;text-align:center}
-.pos-line-total {font-weight:700;white-space:nowrap}
+.pos-line-total, .pos-carried-total {font-weight:700;white-space:nowrap}
 .pos-session {display:grid;gap:4px;margin:12px 0;font-size:13px;color:var(--muted)}
 .pos-session select {width:100%;max-width:100%}
 .pos-total {display:flex;justify-content:space-between;font-size:18px;margin:12px 0}
