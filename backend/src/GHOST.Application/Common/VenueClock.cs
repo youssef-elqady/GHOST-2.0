@@ -49,12 +49,17 @@ public static class VenueClock
     /// The UTC instant at which the venue's calendar day began for a given moment. Used wherever a report or the
     /// dashboard defaults to "today", so the default is the shop's own day on the Cairo clock and never a rolling 24 hours.
     /// </summary>
-    public static DateTimeOffset DayStart(DateTimeOffset utcNow)
+    public static DateTimeOffset DayStart(DateTimeOffset utcNow) => DayStart(Today(utcNow));
+
+    /// <summary>
+    /// The UTC instant at which a given venue calendar day began. Any window that is a calendar month or a day on the
+    /// shop's clock has to start here, not at a UTC midnight, or the first hours of the month land in the month before.
+    /// </summary>
+    public static DateTimeOffset DayStart(DateOnly day)
     {
-        var local = LocalTime(utcNow);
         // The offset at midnight, not the offset at this moment (owner's review, 4 Dec 2026). On the two Cairo DST days
         // they differ by an hour, and using the current offset put the day's start an hour before the day really began.
-        var midnight = new DateTime(local.Year, local.Month, local.Day, 0, 0, 0, DateTimeKind.Unspecified);
+        var midnight = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Unspecified);
         if (Zone.IsInvalidTime(midnight))
         {
             // The clocks jumped forward at midnight, so the day begins where the jump lands (01:00 local on that day).

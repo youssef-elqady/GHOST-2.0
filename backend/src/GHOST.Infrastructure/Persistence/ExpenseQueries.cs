@@ -123,8 +123,10 @@ public sealed class ExpenseQueries : IExpenseQueries
     {
         var from = new DateOnly(month.Year, month.Month, 1);
         var to = from.AddMonths(1);
-        var fromAt = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var toAt = new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        // The month is the venue's month: a UTC month put everything taken between midnight and the UTC offset on the
+        // first into the month before it (00:30 in Cairo is still the previous day in UTC).
+        var fromAt = GHOST.Application.Common.VenueClock.DayStart(from);
+        var toAt = GHOST.Application.Common.VenueClock.DayStart(to);
 
         // Staff are the users in the Staff role; an inactive account still keeps its salary history.
         var staff = await (
