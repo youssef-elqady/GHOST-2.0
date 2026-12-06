@@ -12,6 +12,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  *
  * Scratch database only: this file sets prices, costs and approvals because a fresh seed ships none of them (owner's
  * rule: prices are his to set). Nothing here touches deploy/seed or the venue's real data.
+ *
+ * Re-run after the money fixes landed (6 Dec 2026): the checks that were red before are the ones to watch, and a
+ * pair that still disagrees is a finding, not a flake.
  */
 const pw = process.env.E2E_PASSWORD ?? ''
 const API = 'http://localhost:5153'
