@@ -125,6 +125,10 @@ async function openShift(admin: Api, staff: Api, staffUserId: string) {
 }
 
 type Movement = { id: string; type: string; qtyDelta: number; unitCost: number; balanceAfter: number; reason: string; createdAt: string }
+/** The movement rows themselves, so a finding can name the row that wrote it: type, quantity and reason. */
+const describeMovements = (rows: Movement[], take = 3): string =>
+  rows.slice(0, take).map((m) => `${m.type} ${show(m.qtyDelta)} (${m.reason})`).join('; ') || 'no movement'
+
 /** The stock a product holds right now, read from the products list: the only number a stock question should use. */
 async function stockOf(admin: Api, productId: string): Promise<number> {
   const rows = (await admin.okGet('/api/products?includeIngredients=true')) as any[]
@@ -505,8 +509,13 @@ test('one venue day: every number checked against every other @consistency @clos
     // A draft recipe: the owner's rule is that a draft never deducts, on either path.
     mustAgree('C4-draft-sale', 'draft recipe: the sale must take nothing', 'stock before − after the sale', draftStockBeforeSale - draftStockAfterSale, 'zero', 0,
       'a draft recipe never deducts until the owner approves it (owner, 6 Dec 2026)')
-    mustAgree('C4-draft-take', 'draft recipe: the take must take nothing', 'stock before − after the take', draftStockAfterSale - draftStockAfterTake, 'zero', 0,
-      'a draft recipe never deducts until the owner approves it (owner, 6 Dec 2026)')
+    const draftTook = draftStockAfterSale - draftStockAfterTake
+    if (Math.abs(draftTook) <= 0.011) agree('C4-draft-take', 'draft recipe: the take took nothing')
+    else {
+      const rows = (await movementsOf(admin, draftDrink.ingredientId, 50)).filter((m) => m.qtyDelta < 0).slice(0, 2)
+      differ('C4-draft-take', 'draft recipe: the take must take nothing', 'stock before − after the take', draftTook, 'zero', 0,
+        `a draft recipe never deducts until the owner approves it (owner, 6 Dec 2026); the rows that took it: ${describeMovements(rows)}`)
+    }
     void draftPer
   })
 
@@ -575,8 +584,9 @@ test('one venue day: every number checked against every other @consistency @clos
       'the suppliers list folds the trailing space, so balances must too (D9)')
     else agree('C7a', `one balance row for ${creditSupplier}`)
     mustAgree('C7b', 'credit purchases vs the balance', 'Σ balance', total, 'credit receipts (150 + 40)', 190, 'balance = purchased − paid')
-    const suppliers = (await admin.okGet('/api/suppliers')) as any[]
-    const listRows = suppliers.filter((s) => String(s.name ?? '').trim() === creditSupplier.trim())
+    const suppliersPage = await admin.okGet('/api/suppliers')
+    const suppliers = (Array.isArray(suppliersPage) ? suppliersPage : (suppliersPage.items ?? suppliersPage.suppliers ?? [])) as any[]
+    const listRows = suppliers.filter((s) => String(s.name ?? s.supplierName ?? '').trim() === creditSupplier.trim())
     mustAgree('C7c', 'supplier list rows vs balance rows', 'suppliers list rows', listRows.length, 'balance rows', mine.length, 'both group the same names (D9)')
   })
 
@@ -621,8 +631,13 @@ test('one venue day: every number checked against every other @consistency @clos
 
   await probe('C12', 'a cancelled session leaves no invoice and no stock movement', async () => {
     const stockAfterCancel = await stockOf(admin, cancelledProduct.id)
-    mustAgree('C12a', 'stock before vs after a cancelled session', 'stock before the cancel', beforeCancelStock, 'stock after', stockAfterCancel,
-      'a cancelled session bills nothing and takes nothing')
+    if (Math.abs(beforeCancelStock - stockAfterCancel) <= 0.011) agree('C12a', 'a cancelled session left stock untouched')
+    else {
+      const after = await movementsOf(admin, cancelledProduct.id)
+      const fresh = after.filter((m) => !beforeCancel.some((b) => b.id === m.id))
+      differ('C12a', 'stock before vs after a cancelled session', 'stock before the cancel', beforeCancelStock, 'stock after', stockAfterCancel,
+        `a cancelled session bills nothing and takes nothing; the rows the cancel wrote: ${describeMovements(fresh, 4)}`)
+    }
     const sales = (await admin.okGet(`/api/sales?shiftId=${shiftA.shiftId}`)) as any[]
     const forCancelled = sales.filter((s) => s.sessionId === sessionCancelled)
     mustAgree('C12b', 'invoices for the cancelled session', 'invoices', forCancelled.length, 'expected', 0, 'a cancelled session has no invoice')
@@ -665,7 +680,10 @@ test('one venue day: every number checked against every other @consistency @clos
     const profit = await admin.okGet(`/api/reports/profit?from=${rangeFrom}&to=${rangeTo}`)
     const cogs = n(profit.statement?.productCost) - n(baselineStatement.productCost)
     let fromMovements = 0
-    for (const p of priced.slice(0, 12)) {
+    // Every product, not only the sold menu: a drink's cost leaves stock as its ingredients move, and those ingredients
+    // are products too.
+    const everyProduct = await allProducts(admin)
+    for (const p of everyProduct) {
       const movements = await movementsOf(admin, p.id, 500)
       // A drink's cost leaves stock as recipe consumption, a ready product's as a sale: both are cost of goods sold.
       for (const m of movements)
