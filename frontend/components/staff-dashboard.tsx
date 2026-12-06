@@ -33,7 +33,6 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { formatClock, formatDay, formatDayTime, VENUE_TZ } from '@/lib/dates'
 import {
   ArrowLeftRight,
-  Bell,
   ChevronLeft,
   ClipboardCheck,
   Clock3,
@@ -231,7 +230,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
       </aside>
 
       <section className="content-area">
-        <header className="topbar"><button className="icon-button menu-button" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu size={21} /></button><div className="breadcrumbs"><span>مساحة الموظفين</span><ChevronLeft size={14} /><strong>{navItems.find(n => n.id === activeNav)?.label}</strong></div><div className="top-actions"><div className="sync-state"><span /> {devicesLoading ? 'جاري الاتصال' : devicesError ? 'تعذر الاتصال' : 'متصل'}</div><button className="icon-button notification" aria-label="التنبيهات"><Bell size={19} /></button><ThemeToggle /></div></header>
+        <header className="topbar"><button className="icon-button menu-button" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu size={21} /></button><div className="breadcrumbs"><span>مساحة الموظفين</span><ChevronLeft size={14} /><strong>{navItems.find(n => n.id === activeNav)?.label}</strong></div><div className="top-actions"><div className="sync-state"><span /> {devicesLoading ? 'جاري الاتصال' : devicesError ? 'تعذر الاتصال' : 'متصل'}</div><ThemeToggle /></div></header>
 
         {shiftError && <div className="notice-bar" role="alert"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر التحقق من الشيفت المفتوح</strong><p>قد لا تظهر حالة الشيفت بشكل صحيح. تأكد من الاتصال ثم أعد المحاولة.</p><button type="button" className="link-button" onClick={refresh}>إعادة المحاولة</button></div></div>}
 
