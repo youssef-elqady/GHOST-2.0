@@ -1,0 +1,133 @@
+name: QA UI expansion (throwaway SQL Server)
+
+# The deep QA expansion: a live inventory of every screen and control, a control audit that presses each one and records
+# what happened, the empty/error/loading/long-text/validation states, the role checks, and screen-to-database parity.
+#
+# NON-GATING, like the all-products deduction workflow: it is its own workflow with its own concurrency group, it never
+# touches the gating browser suite (e2e-browser.yml) or its specs, and a red run here does not block a push. It is an
+# audit that reports; the findings live in qa-artifacts/ and in docs/qa/UI-INVENTORY.md.
+#
+# Everything exists only inside this run: the database is GHOST_E2E_<run id> on the runner's loopback, the password is
+# random, and no repository secret is used. Nothing here touches the owner's server, GHOST2 or any real database.
+on:
+  workflow_dispatch:
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - "e2e/qa/**"
+      - "e2e/playwright.qa.config.ts"
+      - ".github/workflows/qa-ui-expansion.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start a temporary SQL Server container (loopback only)
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          E2E_PW="Zz9#$(openssl rand -hex 12)Qq"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$E2E_PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+          for i in $(seq 1 60); do
+            docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
+            sleep 2
+          done
+          DB="GHOST_E2E_${GITHUB_RUN_ID}"
+          echo "E2E_DB=$DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
+
+      - name: Build and migrate
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          dotnet build backend/GHOST.slnx --configuration Release
+          CS="Server=127.0.0.1,1433;Database=$E2E_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          echo "GHOST_CS=$CS" >> "$GITHUB_ENV"
+          # The API's design-time factory reads the connection string from configuration, so --connection alone is not
+          # enough (the all-products workflow hit exactly this on its first run).
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
+
+      - name: Seed the CI-only test users (Admin + Staff)
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+
+      - name: Seed the venue's starting data (208 products, 149 ingredients, 1233 recipe lines)
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/src/GHOST.Seed --configuration Release --no-build -- \
+            deploy/seed/venue-seed.json --apply --confirm-database "$E2E_DB" 2>&1 | sed "s/$SQL_PW/***/g" | tail -10
+
+      - name: Start the API
+        run: |
+          set -euo pipefail
+          # Lifetime must stay inside the API's validated range (1..30): 120 made the API refuse to start.
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153 GHOST_TEST_CLOCK=1
+          nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5153/api/auth/refresh -X POST && break; sleep 1; done
+          tail -5 api.log | sed "s/$SQL_PW/***/g"
+
+      - name: Build and start the frontend (production build, real API base)
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          pnpm install --no-frozen-lockfile
+          NEXT_PUBLIC_GHOST_API_BASE_URL=http://localhost:5153 pnpm build
+          nohup pnpm exec next start -p 3000 > ../web.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:3000/ && break; sleep 1; done
+
+      - name: Inventory, control audit, states, roles and parity
+        working-directory: e2e
+        env:
+          QA_OUT: qa-artifacts
+        run: |
+          set -euo pipefail
+          npm install
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.qa.config.ts
+
+      - name: Upload the inventory, the findings and the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ui-expansion
+          path: |
+            e2e/qa-artifacts
+            e2e/qa-report
+            api.log
+            web.log

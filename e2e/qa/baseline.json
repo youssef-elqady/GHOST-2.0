@@ -1,0 +1,5 @@
+{
+  "_readme": "Findings this suite already knows about. A run fails only on a finding that is NOT listed here, so a new dead control is red the day it appears while a known one does not keep the audit red. Re-record with QA_UPDATE_BASELINE=1, then read the diff: every entry that disappears is a defect someone fixed.",
+  "_recorded": null,
+  "findings": []
+}

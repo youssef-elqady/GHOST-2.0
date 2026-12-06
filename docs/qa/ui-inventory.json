@@ -1,0 +1,2290 @@
+{
+ "generated": {
+  "date": "2026-12-06",
+  "repo": "youssef-elqady/GHOST-2.0",
+  "branch": "wip/v2-features",
+  "head": "989b822",
+  "tool": "e2e/qa/ inventory (live) + static extraction of frontend/app and frontend/components"
+ },
+ "summary": {
+  "routes": 34,
+  "screens": 35,
+  "adminScreens": 25,
+  "staffScreens": 10,
+  "buttons": 299,
+  "inputs": 192,
+  "links": 47,
+  "distinctTestIds": 224,
+  "existingSpecFiles": 56,
+  "existingTests": 75,
+  "existingTestNote": "75 test declarations in 56 spec files; a few are parameterised by viewport, so a CI run counts more."
+ },
+ "screens": [
+  {
+   "id": "staff:overview",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "الرئيسية",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-dashboard.tsx",
+    "components/admin-business-day.tsx",
+    "components/worker-attendance-card.tsx"
+   ],
+   "controls": {
+    "buttons": 21,
+    "inputs": 2,
+    "links": 0,
+    "dialogs": 3,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "attendance-absent",
+     "attendance-card",
+     "attendance-error",
+     "attendance-present",
+     "attendance-rate",
+     "attendance-row",
+     "business-day",
+     "mode-movie",
+     "start-blocked"
+    ],
+    "count": 9,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zz18-worker-attendance.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:devices",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "الأجهزة والجلسات",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-dashboard.tsx",
+    "components/staff-session-controls.tsx",
+    "components/session-end-warning.tsx",
+    "components/session-alarm-host.tsx"
+   ],
+   "controls": {
+    "buttons": 35,
+    "inputs": 6,
+    "links": 0,
+    "dialogs": 4,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "at-limit-closing",
+     "cancel-details",
+     "cancel-reason",
+     "cancel-session-box",
+     "cancel-session-free",
+     "cancel-window-over",
+     "mode-movie",
+     "open-full-products",
+     "start-blocked"
+    ],
+    "count": 9,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/aaa-business-day.spec.ts",
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zz15-timed-session-at-limit.spec.ts",
+    "e2e/tests/zz9x-staff-device-states.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzy-presentation-sweep.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:products",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "الطلبات والمنتجات",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-pos.tsx",
+    "components/product-card-sheet.tsx",
+    "components/pos-category-tiles.tsx",
+    "components/customer-picker.tsx"
+   ],
+   "controls": {
+    "buttons": 24,
+    "inputs": 8,
+    "links": 0,
+    "dialogs": 1,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [
+     "add-carried-drinks",
+     "carried-drink-row",
+     "missing-line",
+     "pos-allow-debt",
+     "pos-card-info",
+     "pos-carried-drinks",
+     "pos-cart-fab",
+     "pos-cart-lines",
+     "pos-change",
+     "pos-change-result",
+     "pos-confirm-blocked",
+     "pos-hints",
+     "pos-pay",
+     "pos-pick-category",
+     "pos-server-total",
+     "pos-sessions-error",
+     "pos-tiles",
+     "prep-ingredients",
+     "prep-serving",
+     "prep-steps",
+     "product-card-cups",
+     "product-card-extras",
+     "product-card-ingredients",
+     "product-card-prep",
+     "receipt-change",
+     "receipt-debt",
+     "receipt-total-mismatch",
+     "running-item-row",
+     "running-session-gaming",
+     "running-session-live-total",
+     "running-session-note",
+     "session-items-error"
+    ],
+    "count": 32,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zz15-timed-session-at-limit.spec.ts",
+    "e2e/tests/zz18-worker-attendance.spec.ts",
+    "e2e/tests/zz9y-pos-quote-total.spec.ts",
+    "e2e/tests/zz9z-pos-running-session.spec.ts",
+    "e2e/tests/zza-pos-load-error.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzy-presentation-sweep.spec.ts",
+    "e2e/tests/zzz-cancelled-session-drinks.spec.ts",
+    "e2e/tests/zzzp-pos-card.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzr-pos-extras.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzt-pos-cart-layout.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:intake",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "توريد المخزون",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-intake.tsx"
+   ],
+   "controls": {
+    "buttons": 13,
+    "inputs": 22,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "intake-blocked",
+     "intake-corrected",
+     "intake-mode-pack",
+     "intake-mode-unit",
+     "intake-mode-weighed",
+     "intake-option",
+     "intake-picked",
+     "intake-total",
+     "raw-mode-package",
+     "raw-mode-pieces",
+     "raw-net-toggle",
+     "raw-new-hint"
+    ],
+    "count": 12,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/stock-intake.spec.ts",
+    "e2e/tests/suppliers.spec.ts",
+    "e2e/tests/zz9-staff-money-flows.spec.ts",
+    "e2e/tests/zzzv-ingredients-cycle.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:payments",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "الفواتير والمدفوعات",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/invoices-panel.tsx",
+    "components/receipt-test-sheet.tsx"
+   ],
+   "controls": {
+    "buttons": 4,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 1,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [
+     "invoice-debt-line",
+     "receipt-test-sheet",
+     "refund-not-allowed"
+    ],
+    "count": 3,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzy-presentation-sweep.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:debts",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "الديون",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-debts.tsx",
+    "components/staff-dialog.tsx"
+   ],
+   "controls": {
+    "buttons": 3,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 2,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "staff-debt-row"
+    ],
+    "count": 1,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zz13-debt.spec.ts",
+    "e2e/tests/zz14-debt-people.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:worker-withdrawals",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "مسحوبات العاملين",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-worker-withdrawals.tsx",
+    "components/staff-drawer-withdrawals.tsx"
+   ],
+   "controls": {
+    "buttons": 3,
+    "inputs": 7,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [
+     "drawer-withdrawals"
+    ],
+    "count": 1,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [],
+   "uncovered": true
+  },
+  {
+   "id": "staff:drinks",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "مشروباتي",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-drinks.tsx"
+   ],
+   "controls": {
+    "buttons": 1,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [
+     "drinks-day-row",
+     "drinks-day-table",
+     "drinks-day-total"
+    ],
+    "count": 3,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzy-desktop-sweep.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:shift",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "شيفتي",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-shift.tsx"
+   ],
+   "controls": {
+    "buttons": 2,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "close-disabled-reason",
+     "deficit-on-me",
+     "deficit-row",
+     "open-disabled-reason",
+     "opening-drawer",
+     "reason-required",
+     "shift-figures"
+    ],
+    "count": 7,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/zz4-shift-and-sessions.spec.ts",
+    "e2e/tests/zz6-staff-expected-cash.spec.ts",
+    "e2e/tests/zz9-staff-money-flows.spec.ts",
+    "e2e/tests/zzc-opening-cash.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzz-refund-close-shift.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "staff:history",
+   "area": "staff",
+   "route": "/",
+   "nameAr": "سجل نشاطي",
+   "requiredRoles": [
+    "Staff",
+    "Admin"
+   ],
+   "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+   "detailRoutes": [],
+   "components": [
+    "components/staff-dashboard.tsx"
+   ],
+   "controls": {
+    "buttons": 18,
+    "inputs": 2,
+    "links": 0,
+    "dialogs": 3,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "mode-movie",
+     "start-blocked"
+    ],
+    "count": 2,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:overview",
+   "area": "admin",
+   "route": "/admin",
+   "nameAr": "نظرة عامة",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-business-day.tsx",
+    "components/admin-outage-review.tsx",
+    "components/admin-overview-live.tsx",
+    "components/admin-intake-report.tsx"
+   ],
+   "controls": {
+    "buttons": 8,
+    "inputs": 4,
+    "links": 8,
+    "dialogs": 0,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [
+     "business-day",
+     "chart-total",
+     "go-cash-diffs",
+     "go-low-stock",
+     "go-pricing",
+     "intake-report",
+     "outage-notice",
+     "outage-review",
+     "ov-more",
+     "report-ingredients-total",
+     "report-products-total",
+     "treasury-all",
+     "treasury-amount",
+     "treasury-collect",
+     "treasury-msg",
+     "treasury-reason",
+     "treasury-submit"
+    ],
+    "count": 17,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [],
+   "uncovered": true
+  },
+  {
+   "id": "admin:devices",
+   "area": "admin",
+   "route": "/admin/devices",
+   "nameAr": "الأجهزة",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/devices/:deviceId"
+   ],
+   "components": [
+    "components/admin-device-manager.tsx"
+   ],
+   "controls": {
+    "buttons": 8,
+    "inputs": 10,
+    "links": 1,
+    "dialogs": 1,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [],
+    "count": 0,
+    "reliesOnLabelsOnly": true
+   },
+   "coveredBy": [
+    "e2e/tests/aaa-business-day.spec.ts",
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:shifts",
+   "area": "admin",
+   "route": "/admin/shifts",
+   "nameAr": "الشيفتات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/shifts/:recordId"
+   ],
+   "components": [
+    "components/admin-shifts.tsx"
+   ],
+   "controls": {
+    "buttons": 3,
+    "inputs": 1,
+    "links": 5,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "cash-difference",
+     "cash-match",
+     "cash-out-by-type",
+     "shift-duration",
+     "staff-hours",
+     "staff-hours-total"
+    ],
+    "count": 6,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/aaa-business-day.spec.ts",
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz20-layout-widths.spec.ts",
+    "e2e/tests/zz7-shift-hours-dark-table.spec.ts",
+    "e2e/tests/zzz-refund-close-shift.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:cash-reconciliation",
+   "area": "admin",
+   "route": "/admin/cash-reconciliation",
+   "nameAr": "مطابقة الخزينة",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-shifts.tsx"
+   ],
+   "controls": {
+    "buttons": 3,
+    "inputs": 1,
+    "links": 5,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "cash-difference",
+     "cash-match",
+     "cash-out-by-type",
+     "shift-duration",
+     "staff-hours",
+     "staff-hours-total"
+    ],
+    "count": 6,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:sessions",
+   "area": "admin",
+   "route": "/admin/sessions",
+   "nameAr": "الجلسات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/sessions/:recordId"
+   ],
+   "components": [
+    "components/admin-sessions.tsx",
+    "components/admin-outage-review.tsx"
+   ],
+   "controls": {
+    "buttons": 5,
+    "inputs": 3,
+    "links": 4,
+    "dialogs": 1,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "outage-notice",
+     "outage-review"
+    ],
+    "count": 2,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:sales",
+   "area": "admin",
+   "route": "/admin/sales",
+   "nameAr": "المبيعات والفواتير",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/sales/:recordId"
+   ],
+   "components": [
+    "components/admin-sales.tsx"
+   ],
+   "controls": {
+    "buttons": 5,
+    "inputs": 3,
+    "links": 5,
+    "dialogs": 1,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [
+     "sale-debt",
+     "sale-movie-amount"
+    ],
+    "count": 2,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zz3-a11y-print-perf.spec.ts",
+    "e2e/tests/zzz-refund-close-shift.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:debts",
+   "area": "admin",
+   "route": "/admin/debts",
+   "nameAr": "الديون",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/debts/:recordId"
+   ],
+   "components": [
+    "components/admin-debt-detail.tsx",
+    "components/admin-debts.tsx"
+   ],
+   "controls": {
+    "buttons": 4,
+    "inputs": 6,
+    "links": 6,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "debt-detail",
+     "debt-row",
+     "debt-total",
+     "payment-applied",
+     "people-debt-total",
+     "person-debt-row",
+     "person-paid",
+     "person-remaining",
+     "person-row-remaining",
+     "person-row-total",
+     "person-source-row",
+     "person-sources",
+     "person-total"
+    ],
+    "count": 13,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zz13-debt.spec.ts",
+    "e2e/tests/zz14-debt-people.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:catalog",
+   "area": "admin",
+   "route": "/admin/catalog",
+   "nameAr": "الأقسام والخامات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-catalog.tsx"
+   ],
+   "controls": {
+    "buttons": 21,
+    "inputs": 19,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "drink-costs",
+     "new-drink",
+     "new-drink-category",
+     "new-drink-copy",
+     "new-drink-copy-from",
+     "new-drink-ingredient",
+     "new-drink-msg",
+     "new-drink-name",
+     "new-drink-price",
+     "new-drink-save",
+     "product-prep-steps",
+     "recipe-approve",
+     "recipe-approved",
+     "recipe-cost",
+     "recipe-draft"
+    ],
+    "count": 15,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzv-ingredients-cycle.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:ingredients",
+   "area": "admin",
+   "route": "/admin/ingredients",
+   "nameAr": "الخامات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-ingredients.tsx"
+   ],
+   "controls": {
+    "buttons": 5,
+    "inputs": 7,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [
+     "ingredient-usage",
+     "ingredients-table"
+    ],
+    "count": 2,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzv-ingredients-cycle.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:special-prices",
+   "area": "admin",
+   "route": "/admin/special-prices",
+   "nameAr": "الأسعار الخاصة",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-special-prices.tsx"
+   ],
+   "controls": {
+    "buttons": 4,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 0
+   },
+   "selectors": {
+    "dataTestIds": [
+     "special-count",
+     "special-diff",
+     "special-product-row",
+     "special-rate-row",
+     "special-row"
+    ],
+    "count": 5,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:workers",
+   "area": "admin",
+   "route": "/admin/workers",
+   "nameAr": "العاملون والمسحوبات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-workers.tsx"
+   ],
+   "controls": {
+    "buttons": 10,
+    "inputs": 6,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [
+     "pay-full-basis",
+     "pay-full-consequence",
+     "salary-remaining-total",
+     "worker-attendance-source",
+     "worker-balance",
+     "worker-card",
+     "worker-day-rate",
+     "worker-days",
+     "worker-earned",
+     "worker-figures",
+     "worker-full-salary",
+     "worker-gap",
+     "worker-open-shift",
+     "worker-open-shift-note",
+     "worker-withdrawn-note"
+    ],
+    "count": 15,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zz-expenses.spec.ts",
+    "e2e/tests/zz16-money-shape.spec.ts",
+    "e2e/tests/zz18-worker-attendance.spec.ts",
+    "e2e/tests/zz19-attendance-move.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:products",
+   "area": "admin",
+   "route": "/admin/products",
+   "nameAr": "المنتجات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-products.tsx"
+   ],
+   "controls": {
+    "buttons": 20,
+    "inputs": 17,
+    "links": 0,
+    "dialogs": 2,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "low-stock-badge",
+     "name-counter",
+     "product-cost",
+     "product-created-at",
+     "product-created-by",
+     "product-margin",
+     "product-price",
+     "product-profit",
+     "product-recipe",
+     "product-recipe-cost",
+     "product-staff-price"
+    ],
+    "count": 11,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/stock-intake.spec.ts",
+    "e2e/tests/zz-expenses.spec.ts",
+    "e2e/tests/zz-profit.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzv-ingredients-cycle.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:inventory",
+   "area": "admin",
+   "route": "/admin/inventory",
+   "nameAr": "المخزون",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-products.tsx"
+   ],
+   "controls": {
+    "buttons": 20,
+    "inputs": 17,
+    "links": 0,
+    "dialogs": 2,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "low-stock-badge",
+     "name-counter",
+     "product-cost",
+     "product-created-at",
+     "product-created-by",
+     "product-margin",
+     "product-price",
+     "product-profit",
+     "product-recipe",
+     "product-recipe-cost",
+     "product-staff-price"
+    ],
+    "count": 11,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:suppliers",
+   "area": "admin",
+   "route": "/admin/suppliers",
+   "nameAr": "الموردون",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/suppliers/:recordId"
+   ],
+   "components": [
+    "components/admin-suppliers.tsx"
+   ],
+   "controls": {
+    "buttons": 11,
+    "inputs": 5,
+    "links": 2,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "receipt-selection-cost",
+     "receipt-selection-total",
+     "supplier-outstanding-all-time",
+     "supplier-product-row",
+     "supplier-receipt-row",
+     "supplier-row",
+     "supplier-selection-cost",
+     "supplier-selection-total"
+    ],
+    "count": 8,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz7-shift-hours-dark-table.spec.ts",
+    "e2e/tests/zz9-staff-money-flows.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:collections",
+   "area": "admin",
+   "route": "/admin/collections",
+   "nameAr": "التحصيل",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-collections.tsx"
+   ],
+   "controls": {
+    "buttons": 6,
+    "inputs": 2,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [
+     "collections-collect",
+     "collections-collect-all",
+     "collections-collect-amount",
+     "collections-collect-msg",
+     "collections-collect-reason",
+     "collections-collect-submit",
+     "collections-collected",
+     "collections-in-drawer",
+     "collections-lines",
+     "collections-net",
+     "collections-out",
+     "collections-periods",
+     "collections-shortage",
+     "collections-shortage-note",
+     "collections-surplus"
+    ],
+    "count": 15,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzd-collections-card.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:profit",
+   "area": "admin",
+   "route": "/admin/profit",
+   "nameAr": "الأرباح",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-profit.tsx"
+   ],
+   "controls": {
+    "buttons": 6,
+    "inputs": 0,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 7
+   },
+   "selectors": {
+    "dataTestIds": [
+     "category-margins",
+     "expense-categories",
+     "expense-spread",
+     "no-cost-note",
+     "product-margins",
+     "profit-by-activity",
+     "profit-cost-unknown",
+     "profit-debt",
+     "profit-discounts",
+     "profit-gaming",
+     "profit-invoices",
+     "profit-net",
+     "profit-products",
+     "profit-returned-cost",
+     "profit-staff",
+     "profit-staff-consumption",
+     "profit-staff-table",
+     "profit-statement",
+     "thin-margins"
+    ],
+    "count": 19,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz-profit.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzv-ingredients-cycle.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzz-consistency.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:expenses",
+   "area": "admin",
+   "route": "/admin/expenses",
+   "nameAr": "المصروفات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-expenses.tsx"
+   ],
+   "controls": {
+    "buttons": 5,
+    "inputs": 10,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "consumption-product",
+     "consumption-qty",
+     "consumption-rows",
+     "consumption-staff",
+     "expense-categories",
+     "expense-rows",
+     "expense-totals"
+    ],
+    "count": 7,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz-expenses.spec.ts",
+    "e2e/tests/zz20-layout-widths.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:reports",
+   "area": "admin",
+   "route": "/admin/reports",
+   "nameAr": "التقارير",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-reports.tsx"
+   ],
+   "controls": {
+    "buttons": 2,
+    "inputs": 0,
+    "links": 2,
+    "dialogs": 0,
+    "tables": 6
+   },
+   "selectors": {
+    "dataTestIds": [
+     "report-cancellations"
+    ],
+    "count": 1,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz20-layout-widths.spec.ts",
+    "e2e/tests/zzz-refund-close-shift.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:employees",
+   "area": "admin",
+   "route": "/admin/employees",
+   "nameAr": "الموظفون",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [
+    "/admin/employees/:recordId"
+   ],
+   "components": [
+    "components/admin-reports.tsx"
+   ],
+   "controls": {
+    "buttons": 2,
+    "inputs": 0,
+    "links": 2,
+    "dialogs": 0,
+    "tables": 6
+   },
+   "selectors": {
+    "dataTestIds": [
+     "report-cancellations"
+    ],
+    "count": 1,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:analytics",
+   "area": "admin",
+   "route": "/admin/analytics",
+   "nameAr": "التحليلات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-reports.tsx"
+   ],
+   "controls": {
+    "buttons": 2,
+    "inputs": 0,
+    "links": 2,
+    "dialogs": 0,
+    "tables": 6
+   },
+   "selectors": {
+    "dataTestIds": [
+     "report-cancellations"
+    ],
+    "count": 1,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:attendance",
+   "area": "admin",
+   "route": "/admin/attendance",
+   "nameAr": "الحضور وساعات العمل",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-attendance.tsx"
+   ],
+   "controls": {
+    "buttons": 10,
+    "inputs": 2,
+    "links": 5,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "attendance-days",
+     "attendance-hours",
+     "attendance-page",
+     "attendance-shift-duration",
+     "attendance-shift-row",
+     "attendance-shifts",
+     "attendance-staff",
+     "attendance-staff-row",
+     "attendance-stats",
+     "attendance-timeline"
+    ],
+    "count": 10,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:tasks",
+   "area": "admin",
+   "route": "/admin/tasks",
+   "nameAr": "المهام",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-tasks.tsx"
+   ],
+   "controls": {
+    "buttons": 2,
+    "inputs": 4,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [
+     "task-create",
+     "task-rows",
+     "task-staff",
+     "task-status",
+     "task-title"
+    ],
+    "count": 5,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zz10-staff-tasks.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:audit-logs",
+   "area": "admin",
+   "route": "/admin/audit-logs",
+   "nameAr": "سجل التدقيق",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-audit.tsx"
+   ],
+   "controls": {
+    "buttons": 3,
+    "inputs": 3,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [],
+    "count": 0,
+    "reliesOnLabelsOnly": true
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:users-roles",
+   "area": "admin",
+   "route": "/admin/users-roles",
+   "nameAr": "المستخدمون والصلاحيات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-users.tsx"
+   ],
+   "controls": {
+    "buttons": 6,
+    "inputs": 5,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 1
+   },
+   "selectors": {
+    "dataTestIds": [],
+    "count": 0,
+    "reliesOnLabelsOnly": true
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/users.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:settings",
+   "area": "admin",
+   "route": "/admin/settings",
+   "nameAr": "الإعدادات",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-settings.tsx"
+   ],
+   "controls": {
+    "buttons": 4,
+    "inputs": 5,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 2
+   },
+   "selectors": {
+    "dataTestIds": [],
+    "count": 0,
+    "reliesOnLabelsOnly": true
+   },
+   "coveredBy": [
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
+  }
+ ],
+ "findings": [
+  {
+   "id": "QA-01",
+   "kind": "dead-control",
+   "severity": "low",
+   "screen": "staff:/ (every staff section)",
+   "target": "button[aria-label=\"التنبيهات\"] in the top bar",
+   "evidence": "components/staff-dashboard.tsx:234 - <button className=\"icon-button notification\" aria-label=\"التنبيهات\"><Bell size={19} /></button> with no onClick; the admin shell has a real bell (components/admin-bell.tsx) with its own panel",
+   "detail": "The staff notification bell is decoration. Pressing it produces no dialog, no navigation, no request and no change on screen.",
+   "repro": [
+    "log in as e2e_staff",
+    "click the bell in the top bar",
+    "nothing happens"
+   ],
+   "owner": "product decision: wire it to the same alerts the admin bell shows, or remove it"
+  },
+  {
+   "id": "QA-02",
+   "kind": "selector-gap",
+   "severity": "info",
+   "screen": "admin:devices, admin:audit-logs, admin:users-roles, admin:settings",
+   "target": "no data-testid anywhere in the screen component",
+   "evidence": "static scan of components/admin-device-manager.tsx, admin-audit.tsx, admin-users.tsx, admin-settings.tsx: zero data-testid attributes",
+   "detail": "Automation on these four screens can only address controls by Arabic label or ARIA role. A copy change breaks those tests; a data-testid would not.",
+   "repro": [
+    "grep -c data-testid on the four components returns 0"
+   ],
+   "owner": "cheap to add while the screen is next touched; not urgent"
+  },
+  {
+   "id": "QA-03",
+   "kind": "coverage-gap",
+   "severity": "info",
+   "screen": "admin:overview, staff:worker-withdrawals",
+   "target": "no existing spec names the screen directly",
+   "evidence": "the 56 spec files in e2e/tests mention no /admin overview route and no مسحوبات العاملين section by name",
+   "detail": "The overview is exercised indirectly (every spec that logs in lands on /admin, and saleb-overview checks its chart against the reports). Worker withdrawals are exercised inside zz14-v2 and zz9, through the API, not through the screen.",
+   "repro": [
+    "grep the spec titles and routes for the two screens"
+   ],
+   "owner": "covered by the new inventory and control audit, which walk both"
+  }
+ ],
+ "existingSpecs": [
+  {
+   "file": "e2e/tests/aaa-business-day.spec.ts",
+   "tests": [
+    "from a clean state: admin adds a device with rates, staff is told why, staff opens the shift with no admin action, the day opens by itself"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/devices",
+    "/admin/login",
+    "/admin/shifts"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/attendance.spec.ts",
+   "tests": [
+    "attendance: the admin sees who logged in, who opened the shift and what was billed, filtered by day and staff"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/backdrop.spec.ts",
+   "tests": [
+    "login backdrop: present, never blocks input, stops with reduced motion"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/operations.spec.ts",
+   "tests": [
+    "staff flow: login, open shift, every staff screen; admin sees the shift"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/routes.spec.ts",
+   "tests": [
+    "admin: every admin page opens on real data",
+    "staff: login opens the operations screen"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/analytics",
+    "/admin/audit-logs",
+    "/admin/cash-reconciliation",
+    "/admin/devices",
+    "/admin/employees",
+    "/admin/expenses",
+    "/admin/inventory",
+    "/admin/login",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/sessions",
+    "/admin/settings",
+    "/admin/shifts",
+    "/admin/suppliers",
+    "/admin/users-roles"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/routing.spec.ts",
+   "tests": [
+    "admin on the staff entry lands on /admin",
+    "staff opening /admin is silently sent to the staff screens"
+   ],
+   "adminRoutes": [
+    "/admin"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/sale.spec.ts",
+   "tests": [
+    "product, recorded receipt, cash sale, session, admin views"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/inventory",
+    "/admin/login",
+    "/admin/products",
+    "/admin/sales"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/saleb-overview.spec.ts",
+   "tests": [
+    "admin overview: chart totals reconcile with the reports"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/stock-intake.spec.ts",
+   "tests": [
+    "new product from stock intake, pending admin pricing"
+   ],
+   "adminRoutes": [
+    "/admin/login",
+    "/admin/products"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/suppliers.spec.ts",
+   "tests": [
+    "suppliers: grouped from receipts, per-supplier report, selection total"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/users.spec.ts",
+   "tests": [
+    "admin creates a staff user; staff must change the initial password, then reaches the operations screen",
+    "admin resets the staff password, then deactivates the account; login stops working"
+   ],
+   "adminRoutes": [
+    "/admin/login",
+    "/admin/users-roles"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz-expenses.spec.ts",
+   "tests": [
+    "admin records an expense, sets a fixed salary, and logs what a staff member took"
+   ],
+   "adminRoutes": [
+    "/admin/expenses",
+    "/admin/login",
+    "/admin/products",
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz-movie.spec.ts",
+   "tests": [
+    "movie: switch play to movie, each part at its own rate, admin-only movie amount"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz-profit.spec.ts",
+   "tests": [
+    "profit: cost and margin per item, income statement and category margins"
+   ],
+   "adminRoutes": [
+    "/admin/login",
+    "/admin/products",
+    "/admin/profit"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz1-copy-sweep.spec.ts",
+   "tests": [
+    "admin screens show Arabic copy only",
+    "staff screens show Arabic copy only",
+    "page language and direction are Arabic and RTL"
+   ],
+   "adminRoutes": [
+    "/admin"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz10-staff-tasks.spec.ts",
+   "tests": [
+    "admin creates a task, staff sees and completes it, admin sees it done"
+   ],
+   "adminRoutes": [
+    "/admin/tasks"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz11-staff-money-access.spec.ts",
+   "tests": [
+    "staff get 403 on every money and report endpoint, anonymous get 401, admin gets through"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz12-reversals.spec.ts",
+   "tests": [
+    "reversing a staff consumption restores stock and reversing a drawer payment restores cash, once"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz13-debt.spec.ts",
+   "tests": [
+    "partial payment becomes a debt; the admin settles it later; staff never see the ledger"
+   ],
+   "adminRoutes": [
+    "/admin/debts",
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz14-debt-people.spec.ts",
+   "tests": [
+    "two sources on one person are one total; paying the person clears the oldest source first, once"
+   ],
+   "adminRoutes": [
+    "/admin/debts",
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz14-v2-staff-debts-special-withdrawals.spec.ts",
+   "tests": [
+    "v2: customers, staff debts, special price, worker withdrawal"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz15-timed-session-at-limit.spec.ts",
+   "tests": [
+    "timed session: the warning offers +30 and open-ended before the limit; with no choice it closes by itself at the limit"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz16-money-shape.spec.ts",
+   "tests": [
+    "a whole amount drops the two zeros and a fraction keeps two decimals on the admin and the staff screen"
+   ],
+   "adminRoutes": [
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz17-two-windows-stale-balance.spec.ts",
+   "tests": [
+    "a payment from a window that was left open is refused, and the other window can pay"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz18-duration-visual-order.spec.ts",
+   "tests": [
+    "the elapsed timer reads minutes then seconds, not units before numbers",
+    "the left-to-right box is what broke it, and stays broken: this is why the wrapper is rtl"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz18-worker-attendance.spec.ts",
+   "tests": [
+    "a day rate: حاضر counts the day at 70, مجاش is recorded and takes nothing"
+   ],
+   "adminRoutes": [
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz19-attendance-move.spec.ts",
+   "tests": [
+    "the move guard on the real stack: a wrong day moves to the right one, the money never counts twice",
+    "the staff screen has no move control: the correction is the admin\\"
+   ],
+   "adminRoutes": [
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz2-dark-mode.spec.ts",
+   "tests": [
+    "dark mode: admin and staff screens",
+    "light is the default; the toggle switches to dark and back and remembers each choice"
+   ],
+   "adminRoutes": [
+    "/admin"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz20-attendance-card-at-20.spec.ts",
+   "tests": [
+    "the card is not up at 19:59, is up at 20:00, and is still waiting at 23:00"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz20-layout-widths.spec.ts",
+   "tests": [
+    "admin screens never overflow horizontally at the venue widths"
+   ],
+   "adminRoutes": [
+    "/admin/expenses",
+    "/admin/reports",
+    "/admin/shifts"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz3-a11y-print-perf.spec.ts",
+   "tests": [
+    "a11y: no critical violations on admin screens",
+    "print: reports and sales fit the page and export to PDF",
+    "perf: page loads and API calls stay fast",
+    "trace: requests on /admin/sales",
+    "trace: API calls on /admin overview"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/sales"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz4-shift-and-sessions.spec.ts",
+   "tests": [
+    "shift survives logout and a new login",
+    "admin and staff in the same browser do not interfere"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz5-old-cookie-and-loops.spec.ts",
+   "tests": [
+    "old-style admin cookie (no portal): opening / lands on /admin and stays there",
+    "mismatched cookies (admin in the staff cookie, staff in the admin cookie) never loop"
+   ],
+   "adminRoutes": [
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz6-staff-expected-cash.spec.ts",
+   "tests": [
+    "staff are blind to drawer cash; the admin sees it and it follows an expense"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz7-shift-hours-dark-table.spec.ts",
+   "tests": [
+    "shifts list shows hours per shift and per employee",
+    "dark mode: table header is not a light band"
+   ],
+   "adminRoutes": [
+    "/admin/shifts",
+    "/admin/suppliers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz8-admin-login-stale-staff-cookie.spec.ts",
+   "tests": [
+    "admin signing in on \"/\" with a stale staff token in the admin cookie slot lands on /admin and stays"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz9-staff-money-flows.spec.ts",
+   "tests": [
+    "@closes-shift staff drawer withdrawals, blind close refusal, stock receipt on credit"
+   ],
+   "adminRoutes": [
+    "/admin/suppliers"
+   ],
+   "closesShift": true,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz9x-staff-device-states.spec.ts",
+   "tests": [
+    "staff device card shows a paused session as paused"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz9y-pos-quote-total.spec.ts",
+   "tests": [
+    "POS shows the server quote for an ended session and the invoice charges the same total"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz9z-pos-running-session.spec.ts",
+   "tests": [
+    "POS adds products to a running session, then bills it after it ends"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zza-pos-load-error.spec.ts",
+   "tests": [
+    "staff POS shows a visible Arabic message when products fail to load"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzc-opening-cash.spec.ts",
+   "tests": [
+    "@closes-shift the shift screen refuses an opening that does not match what the drawer holds"
+   ],
+   "adminRoutes": [],
+   "closesShift": true,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzy-desktop-sweep.spec.ts",
+   "tests": [],
+   "adminRoutes": [
+    "/admin",
+    "/admin/login"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzy-presentation-sweep.spec.ts",
+   "tests": [
+    "seeded presentation: overview, analytics, sales, reports and staff screens"
+   ],
+   "adminRoutes": [
+    "/admin"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzz-cancelled-session-drinks.spec.ts",
+   "tests": [
+    "a cancelled session keeps its drinks on the till, and charging them there moves stock once"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzz-refund-close-shift.spec.ts",
+   "tests": [
+    "@closes-shift refund then close shift, admin sees both"
+   ],
+   "adminRoutes": [
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/shifts"
+   ],
+   "closesShift": true,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzd-collections-card.spec.ts",
+   "tests": [
+    "@closes-shift the collections drawer card shows the one drawer, not the sum of every count in the range"
+   ],
+   "adminRoutes": [
+    "/admin/collections"
+   ],
+   "closesShift": true,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzze-stale-special-price.spec.ts",
+   "tests": [
+    "@closes-shift a special price left above a cut shelf price charges the shelf price, never more"
+   ],
+   "adminRoutes": [],
+   "closesShift": true,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzp-pos-card.spec.ts",
+   "tests": [
+    "the drink card uses the screen, does not scroll sideways and numbers the steps",
+    "the drink card in the dark theme does not scroll sideways and its preparation text is readable"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+   "tests": [
+    "every admin page fits the screen at 1366 and 1280, with no sideways scrolling",
+    "the staff screens fit the screen at 1366 and 1280, with no sideways scrolling"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/analytics",
+    "/admin/attendance",
+    "/admin/audit-logs",
+    "/admin/cash-reconciliation",
+    "/admin/catalog",
+    "/admin/collections",
+    "/admin/debts",
+    "/admin/devices",
+    "/admin/employees",
+    "/admin/expenses",
+    "/admin/inventory",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/sessions",
+    "/admin/settings",
+    "/admin/shifts",
+    "/admin/special-prices",
+    "/admin/suppliers",
+    "/admin/tasks",
+    "/admin/users-roles",
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzr-pos-extras.spec.ts",
+   "tests": [
+    "an add-on picked on the drink card becomes its own line on the same invoice"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzs-admin-walk.spec.ts",
+   "tests": [
+    "every admin screen opens with a heading, no script error and no failing request of its own",
+    "every staff screen opens with a heading, no script error and no failing request of its own"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/analytics",
+    "/admin/attendance",
+    "/admin/audit-logs",
+    "/admin/cash-reconciliation",
+    "/admin/catalog",
+    "/admin/collections",
+    "/admin/debts",
+    "/admin/devices",
+    "/admin/employees",
+    "/admin/expenses",
+    "/admin/inventory",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/sessions",
+    "/admin/settings",
+    "/admin/shifts",
+    "/admin/special-prices",
+    "/admin/suppliers",
+    "/admin/tasks",
+    "/admin/users-roles",
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzt-pos-cart-layout.spec.ts",
+   "tests": [],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzv-ingredients-cycle.spec.ts",
+   "tests": [
+    "the ingredients cycle: delivery, stock, recipe, sale deduction, reports"
+   ],
+   "adminRoutes": [
+    "/admin/catalog",
+    "/admin/ingredients",
+    "/admin/products",
+    "/admin/profit"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+   "tests": [
+    "no admin screen hides content behind a scrollbar at 1366x768",
+    "dialogs and drawers fit the screen at 1366x768"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/attendance",
+    "/admin/audit-logs",
+    "/admin/cash-reconciliation",
+    "/admin/catalog",
+    "/admin/collections",
+    "/admin/debts",
+    "/admin/devices",
+    "/admin/employees",
+    "/admin/expenses",
+    "/admin/ingredients",
+    "/admin/inventory",
+    "/admin/login",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/sessions",
+    "/admin/settings",
+    "/admin/shifts",
+    "/admin/special-prices",
+    "/admin/suppliers",
+    "/admin/tasks",
+    "/admin/users-roles",
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzz-consistency.spec.ts",
+   "tests": [
+    "one venue day: every number checked against every other @consistency @closes-shift"
+   ],
+   "adminRoutes": [
+    "/admin/collections",
+    "/admin/ingredients",
+    "/admin/login",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/sales",
+    "/admin/shifts"
+   ],
+   "closesShift": true,
+   "consistency": true
+  }
+ ]
+}
