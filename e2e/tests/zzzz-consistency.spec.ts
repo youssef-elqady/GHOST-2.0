@@ -695,8 +695,12 @@ test('one venue day: every number checked against every other @consistency @clos
         if (m.type === 'SaleReturn') fromMovements -= Math.abs(m.qtyDelta) * m.unitCost
       }
     }
-    if (Math.abs(cogs - fromMovements) > 5) differ('C15', 'COGS vs movement cost', 'Δstatement.productCost', cogs, 'Σ sale movements qty × unit cost (12 products)', fromMovements,
-      'the two must agree to the piaster; a gap is either an unpriced leaf or a frozen cost that does not match the ledger')
+    if (Math.abs(cogs - fromMovements) > 5) {
+      // Name the rows around the refunded product, because a refunded sale is the usual reason the two sides part company.
+      const refundRows = (await movementsOf(admin, refundProduct.id, 50)).filter((m) => m.createdAt >= rangeFrom)
+      differ('C15', 'COGS vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
+        `the two must agree to the piaster; gap ${show(cogs - fromMovements)}; the refunded product's rows: ${describeMovements(refundRows, 5)}`)
+    }
     else agree('C15', `COGS ${show(cogs)} against movement cost ${show(fromMovements)}`)
   })
 
