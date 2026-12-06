@@ -22,7 +22,13 @@ public sealed record VenueSeed(
     /// Categories the venue starts with even when no product in this file uses them yet (ميكسات: the admin fills it
     /// himself with mixes he builds from the catalog, the owner's plan of 3 Dec 2026 23:26).
     /// </summary>
-    List<string>? Categories = null);
+    List<string>? Categories = null,
+    /// <summary>
+    /// True when the recipes in this file are the venue's weighed, approved ones (owner, 6 Dec 2026 01:50: the final
+    /// operating guide's quantities and prep method are approved as loaded, so deduction starts from them). False or
+    /// absent keeps the older behaviour: a recipe with lines loads as a draft and deducts nothing until approved.
+    /// </summary>
+    bool? RecipesApproved = null);
 
 /// <summary>One product whose stored preparation text differs from the file. Only the text changes.</summary>
 public sealed record PrepStepRefresh(string Name, string Text);

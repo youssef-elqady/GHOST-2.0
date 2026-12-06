@@ -100,7 +100,7 @@ if (prepRefresh.Count > 0)
 
 if (plan.NewCategories is { Count: > 0 })
     Console.WriteLine($"Would add categories: {string.Join("، ", plan.NewCategories)}");
-Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines, {plan.NewStaff?.Count ?? 0} staff accounts, {plan.WelcomeNameFills?.Count ?? 0} empty welcome names to fill.");
+Console.WriteLine($"Would add: {plan.NewDevices.Count} devices, {plan.NewIngredients.Count} ingredients, {plan.NewProducts.Count} products ({plan.NewProducts.Count(p => p.Price is null)} without a price: they wait for the admin to price them), {plan.NewRecipeLines.Count} recipe lines ({(seed.RecipesApproved == true ? "approved as loaded: they deduct from the first sale" : "as drafts: they deduct nothing until approved")}), {plan.NewStaff?.Count ?? 0} staff accounts, {plan.WelcomeNameFills?.Count ?? 0} empty welcome names to fill.");
 foreach (var s in plan.Skipped) Console.WriteLine($"  skip: {s}");
 if (plan.Errors.Count > 0)
 {
@@ -189,10 +189,15 @@ try
     foreach (var (k, v) in created) all[k] = v;
     foreach (var r in plan.NewRecipeLines)
         db.RecipeLines.Add(RecipeLine.Create(all[NameNormalizer.Fold(r.Product)].Id, all[NameNormalizer.Fold(r.Ingredient)].Id, r.Quantity));
-    // Owner, 6 Dec 2026: recipes load as drafts and deduct nothing until each one is weighed, tasted and approved in the
-    // venue. Every product that just received lines is a draft now.
+    // Owner, 6 Dec 2026 01:50: the recipes in the shipped file are the final operating guide's weighed quantities and
+    // prep method, approved as loaded, so deduction starts from these numbers. A file that does not say so keeps the
+    // earlier behaviour (6 Dec 2026 00:12): a recipe with lines loads as a draft and deducts nothing until approved.
     foreach (var name in plan.NewRecipeLines.Select(r => r.Product).DistinctBy(NameNormalizer.Fold))
-        all[NameNormalizer.Fold(name)].MarkRecipeDraft();
+    {
+        var product = all[NameNormalizer.Fold(name)];
+        product.MarkRecipeDraft();
+        if (seed.RecipesApproved == true) product.ApproveRecipe(admin);
+    }
 
     // Staff accounts: created with a random password nobody sees (it is not printed, logged or stored anywhere else). They cannot be
     // used until the admin sets a real password from the users screen, which also forces a change at first login.

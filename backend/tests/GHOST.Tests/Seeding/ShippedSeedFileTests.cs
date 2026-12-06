@@ -58,12 +58,19 @@ public sealed class ShippedSeedFileTests
         Assert.Contains(plan.NewProducts, p => p.Name == "طاجن نوتيلا" && p.Category == "حلويات");
         // Recipes and ingredients ship as draft data: every line has a real quantity.
         Assert.True(plan.NewRecipeLines.Count > 1000, $"expected the full menu recipes, got {plan.NewRecipeLines.Count}");
-        // Sugar is a fixed 5 g a cup and for tea and coffee only (owner, 6 Dec 2026). This replaces the older rule that
-        // the seed carried no sugar at all: what is asserted now is the weight and the boundary, not the absence.
+        // Sugar is a fixed 5 g a cup, on anything hot and on the iced tea and iced coffee (owner, 6 Dec 2026 01:50,
+        // replacing his earlier tea-and-coffee boundary): no sweetness option, and nothing forced on sodas or syrups.
         var sugared = plan.NewRecipeLines.Where(l => l.Ingredient == "سكر أبيض").ToList();
         Assert.NotEmpty(sugared);
         Assert.All(sugared, l => Assert.Equal(5m, l.Quantity));
-        Assert.All(sugared, l => Assert.True(IsTeaOrCoffee(l.Product), $"{l.Product} carries sugar but is neither tea nor coffee"));
+        Assert.All(sugared, l => Assert.True(IsHot(l.Product, plan.NewProducts) || IsIcedTeaOrCoffee(l.Product),
+            $"{l.Product} carries sugar but is neither a hot drink nor an iced tea or iced coffee"));
+        // Every hot drink carries it: 54 of them, the stopped espresso included.
+        var hot = plan.NewProducts.Where(p => p.Category == "مشروبات ساخنة").Select(p => NameNormalizer.Fold(p.Name)).ToList();
+        Assert.NotEmpty(hot);
+        Assert.All(hot, h => Assert.Contains(sugared, l => NameNormalizer.Fold(l.Product) == h));
+        // The file's recipes are the guide's weighed ones and load approved, so deduction starts from them.
+        Assert.True(seed.RecipesApproved == true, "the shipped recipes load approved (owner, 6 Dec 2026 01:50)");
         Assert.Contains(plan.NewProducts, p => !string.IsNullOrWhiteSpace(p.PrepSteps));
     }
 
@@ -113,12 +120,15 @@ public sealed class ShippedSeedFileTests
     }
 
     /// <summary>
-    /// The drinks the owner sugars (6 Dec 2026): tea, iced tea, coffee in its Turkish, French, Nescafé, espresso and
-    /// mocha forms. Herbal infusions, hot lemon, hibiscus and hot cider are not tea or coffee and carry no sugar.
+    /// The owner's sugar rule of 6 Dec 2026 01:50: 5 g on anything hot, plus the iced tea and the iced coffee he kept.
+    /// Nothing on sodas, syrups or the cold fruit drinks.
     /// </summary>
-    private static bool IsTeaOrCoffee(string product) =>
-        new[] { "شاي", "قهوة", "كوفي", "نسكافيه", "إسبريسو", "موكا" }.Any(m => product.Contains(m))
-        || (product.Contains("آيس") && product.EndsWith("تي", StringComparison.Ordinal));
+    private static bool IsHot(string product, IReadOnlyList<SeedProduct> products)
+        => products.Any(p => NameNormalizer.Fold(p.Name) == NameNormalizer.Fold(product) && p.Category == "مشروبات ساخنة");
+
+    private static bool IsIcedTeaOrCoffee(string product) =>
+        product.Contains("آيس") &&
+        (new[] { "كوفي", "نسكافيه", "موكا" }.Any(m => product.Contains(m)) || product.EndsWith("تي", StringComparison.Ordinal));
 
     /// <summary>
     /// The three bottle categories (غازية، طاقة، عصائر جاهزة) are new: the seed has to create them itself, otherwise
@@ -166,6 +176,75 @@ public sealed class ShippedSeedFileTests
         Assert.All(fizzyLines, l => Assert.Equal(1m, l.Quantity));
         // The can a recipe pours is a sold product, never a separate ingredient row.
         Assert.All(fizzyLines, l => Assert.DoesNotContain(NameNormalizer.Fold(l.Ingredient), ingredientNames));
+    }
+
+    /// <summary>
+    /// Owner, 6 Dec 2026 01:50: no drink exists without a recipe, quantities and weight. A drink made on site carries
+    /// its BOM; a packaged one (can or bottle) deducts one unit of its own SKU and must never carry a recipe line,
+    /// because that would deduct the same unit twice.
+    /// </summary>
+    [Fact]
+    public void Every_drink_carries_a_bom_or_is_a_packaged_product_that_deducts_itself_once()
+    {
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(SeedPath()));
+        var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(),
+            CategoryNames.Select(NameNormalizer.Fold).ToHashSet(), Array.Empty<(string, string)>());
+        Assert.Empty(plan.Errors);
+        var withLines = plan.NewRecipeLines.Select(l => NameNormalizer.Fold(l.Product)).ToHashSet();
+
+        foreach (var p in plan.NewProducts)
+        {
+            var key = NameNormalizer.Fold(p.Name);
+            if (p.Unit is "كانز" or "زجاجة")
+            {
+                Assert.True(p.TrackStock == true, $"{p.Name}: a packaged drink deducts its own unit, so it must be stock-tracked");
+                Assert.DoesNotContain(key, withLines);
+                continue;
+            }
+            Assert.True(withLines.Contains(key), $"{p.Name}: a drink with no recipe deducts nothing");
+        }
+    }
+
+    /// <summary>
+    /// Every item a drink consumes is in its BOM (owner, 6 Dec 2026 01:50: from packaging to serving). A hot drink
+    /// served in the venue's own cup still takes a napkin; one served in a paper cup takes the cup, its lid and a
+    /// spoon; a cold drink takes the cold cup, its lid and a straw; اندومي takes the noodle pack itself.
+    /// </summary>
+    [Fact]
+    public void Every_drink_carries_the_serving_items_it_consumes()
+    {
+        var seed = VenueSeedPlanner.Parse(File.ReadAllText(SeedPath()));
+        var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(),
+            CategoryNames.Select(NameNormalizer.Fold).ToHashSet(), Array.Empty<(string, string)>());
+        Assert.Empty(plan.Errors);
+        var lines = plan.NewRecipeLines.GroupBy(l => NameNormalizer.Fold(l.Product))
+            .ToDictionary(g => g.Key, g => g.Select(l => NameNormalizer.Fold(l.Ingredient)).ToHashSet());
+        bool Has(string product, string material) => lines.TryGetValue(NameNormalizer.Fold(product), out var set) && set.Contains(NameNormalizer.Fold(material));
+
+        var coldCategories = new[] { "فريش", "سموزي", "موهيتو", "ميلك شيك", "مشروبات باردة" };
+        foreach (var p in plan.NewProducts.Where(p => p.Unit is not ("كانز" or "زجاجة")))
+        {
+            Assert.True(Has(p.Name, "منديل"), $"{p.Name}: every drink is served with a napkin");
+            // Espresso single/double stay stopped until the venue has a machine (owner, 6 Dec 2026): they are not
+            // served at all, so they carry no serving item.
+            var stopped = p.Name.StartsWith("إسبريسو", StringComparison.Ordinal);
+            if (p.Category == "مشروبات ساخنة" && !stopped && !p.Name.StartsWith("قهوة", StringComparison.Ordinal))
+            {
+                Assert.True(Has(p.Name, "كوب كرتون وسط"), $"{p.Name}: a hot drink in a paper cup carries the cup");
+                Assert.True(Has(p.Name, "غطاء كوب"), $"{p.Name}: a hot drink in a paper cup carries its lid");
+                // The guide's serving line puts a spoon with tea, Nescafé, coffee mix, sahlab and hot cider; hot
+                // chocolate and the "hot <flavour>" family are served with the lid and the napkin only.
+                if (new[] { "شاي", "نسكافيه", "كوفي", "سحلب", "سيدر" }.Any(m => p.Name.Contains(m, StringComparison.Ordinal)))
+                    Assert.True(Has(p.Name, "معلقة"), $"{p.Name}: a hot drink stirred at the counter carries a spoon");
+            }
+            if (coldCategories.Contains(p.Category))
+            {
+                Assert.True(Has(p.Name, "كوب بلاستيك بارد"), $"{p.Name}: a cold drink carries the cold cup");
+                Assert.True(Has(p.Name, "غطاء كوب"), $"{p.Name}: a cold drink carries its lid");
+                Assert.True(Has(p.Name, "شاليمو"), $"{p.Name}: a cold drink carries a straw");
+            }
+        }
+        Assert.True(Has("اندومي", "كيس اندومي / نودلز"), "اندومي deducts the noodle pack itself, not only its box");
     }
 
     [Fact]
