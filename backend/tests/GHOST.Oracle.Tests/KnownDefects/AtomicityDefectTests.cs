@@ -21,22 +21,6 @@ namespace GHOST.Oracle.Tests.KnownDefects;
 public sealed class AtomicityDefectTests
 {
 
-    [Fact]
-    public void Refund_when_the_drawer_cannot_cover_it_leaves_stock_restored()
-    {
-        var shift = TestWorld.OpenShift(0m);
-        var cola = TestWorld.Sellable("كولا", 20m, stock: 10);
-        var sale = TestWorld.Checkout(shift, (cola, 5m));
-        shift.RecordCash(CashTransactionType.Expense, CashDirection.Out, 95m, TestWorld.Staff, "rent");
-
-        Assert.Throws<BusinessRuleValidationException>(() =>
-            sale.RefundAll(TestWorld.Admin, "customer changed his mind", returnToStock: true, shift,
-                new Dictionary<Guid, Product> { [cola.Id] = cola }));
-
-        // The refund was refused (drawer holds 5, refund is 100) but the five cans are back: a retry restores them twice.
-        Assert.Equal(5m, cola.StockQuantity);
-        Assert.Equal(SaleStatus.Paid, sale.Status);
-    }
 
     [Fact]
     public void Rejecting_a_cash_receipt_without_an_open_shift_reverses_the_stock_anyway()

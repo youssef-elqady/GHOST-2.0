@@ -424,6 +424,21 @@ public sealed record DiscountInput(
         if (trimmed.Length > MaxReasonLength)
             throw new BusinessRuleValidationException($"Reason cannot exceed {MaxReasonLength} characters.");
 
+        // Every refusal condition first (owner, 6 Dec 2026): the goods go back and the cash goes out together or not at all.
+        // The drawer must be able to cover the refund before any stock moves, or a retry would restore the goods twice.
+        if (PaidTotal > 0)
+            cashShift.EnsureCashCanBeRecorded(CashTransactionType.Refund, CashDirection.Out, PaidTotal, adminId, $"Refund of {InvoiceNumber}: {trimmed}", "Refund");
+        if (returnToStock)
+        {
+            foreach (var item in _items.Where(i => i.ItemType == SaleItemType.Product))
+            {
+                if (!products.TryGetValue(item.ProductId!.Value, out var checkedProduct))
+                    throw new BusinessRuleValidationException("A product on the invoice was not found.");
+                if (checkedProduct.TrackStock && !(madeProductIds is not null && madeProductIds.Contains(checkedProduct.Id)))
+                    checkedProduct.EnsureCanApplyMovement(StockMovementType.SaleReturn, item.Quantity, item.UnitCostSnapshot);
+            }
+        }
+
         if (returnToStock)
         {
             foreach (var item in _items.Where(i => i.ItemType == SaleItemType.Product))
