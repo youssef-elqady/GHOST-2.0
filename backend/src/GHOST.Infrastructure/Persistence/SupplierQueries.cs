@@ -130,7 +130,12 @@ public sealed class SupplierQueries : ISupplierQueries
             .Select(g => new { Name = g.Key, Purchased = g.Sum(r => r.TotalCost), Count = g.Count() })
             .ToListAsync(cancellationToken);
 
+        // Only a payment that settles a credit purchase is a repayment; one attached to a cash receipt settled money
+        // that already left the drawer at intake, so counting it here would show a debt smaller than the shop owes.
         var payments = await _db.SupplierPayments.AsNoTracking()
+            .Where(p => p.ReceiptId == null
+                        || _db.StockReceipts.Any(r => r.Id == p.ReceiptId
+                                                     && r.PaymentTerms == StockReceiptPaymentTerms.OnCredit))
             .GroupBy(p => p.SupplierName)
             .Select(g => new
             {

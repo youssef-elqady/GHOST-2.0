@@ -36,8 +36,14 @@ public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
                         && r.PaymentTerms == StockReceiptPaymentTerms.OnCredit)
             .SumAsync(r => (decimal?)r.TotalCost, cancellationToken) ?? 0m;
 
+        // A repayment is money paid against a credit purchase. A payment attached to a receipt that was paid in cash (or
+        // an opening balance) settled goods whose money already left the drawer when they arrived, so it is not a
+        // repayment: counting it here took it off a debt that was never recorded and drove the balance below zero.
         var paid = await _dbContext.SupplierPayments.AsNoTracking()
-            .Where(p => p.SupplierName == name)
+            .Where(p => p.SupplierName == name
+                        && (p.ReceiptId == null
+                            || _dbContext.StockReceipts.Any(r => r.Id == p.ReceiptId
+                                                                && r.PaymentTerms == StockReceiptPaymentTerms.OnCredit)))
             .SumAsync(p => (decimal?)(p.ReversalOfId == null ? p.Amount : -p.Amount), cancellationToken) ?? 0m;
 
         return decimal.Round(credit - paid, 2, MidpointRounding.AwayFromZero);
