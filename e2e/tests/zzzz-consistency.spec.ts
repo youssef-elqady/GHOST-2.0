@@ -1,5 +1,12 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
+/** Reads a rendered money figure: Latin or Arabic-Indic digits, thousands separators and a currency suffix. */
+function parseCardMoney(text: string): number {
+  const latin = text.replace(/[\u0660-\u0669]/g, (d) => String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d))).replace(/\u066b/g, '.').replace(/\u066c/g, ',')
+  const found = latin.match(/-?\d[\d,]*(?:\.\d+)?/)
+  return found ? Number(found[0].replace(/,/g, '')) : Number.NaN
+}
+
 /**
  * One venue day, end to end, in one throwaway database: receive materials and ready products with real unit costs,
  * record the venue's expenses, run real device sessions and sell every product on the menu, close two shifts (one
@@ -798,6 +805,15 @@ test('one venue day: every number checked against every other @consistency @clos
     await snap('3-consumption', '/admin/ingredients')
     await snap('4-profit', '/admin/profit')
     await snap('5-shift-close', '/admin/shifts')
+    // The drawer card itself, not the API behind it: this is the figure that used to sum every count in the range.
+    await snap('6-collections', '/admin/collections', async () => {
+      await expect(page.getByTestId('collections-in-drawer')).toBeVisible({ timeout: 15_000 })
+    })
+    const poolNow = await admin.okGet('/api/treasury/pool')
+    const cardText = await page.getByTestId('collections-in-drawer').locator('strong').innerText()
+    mustAgree('C13c', 'the collections card vs the treasury pool', 'card اللي في الدرج فعلاً', parseCardMoney(cardText), 'pool',
+      n(poolNow.poolTotal ?? poolNow.expectedCash ?? poolNow.amount),
+      'one drawer, one figure: the card shows the newest count less what was taken out after the close (D2)')
     await ctx.close()
   })
 
