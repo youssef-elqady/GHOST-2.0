@@ -4,6 +4,9 @@
 # Contents: api (self-contained, no .NET install needed), bootstrap tool, migration bundle, frontend (standalone) + node.exe,
 # desktop app (the Electron window, from desktop/dist/win-unpacked), installer scripts, docs.
 # SQL Server Express is NOT bundled (licence and size): put the Microsoft installer into prereq\.
+#
+# Provenance (6 Dec 2026): the code in this package is the tree the browser suite verified on abb1989, unchanged; this
+# revision of the script carries no build logic change and exists so the package is rebuilt from that verified tree.
 set -euo pipefail
 VERSION="${1:-$(date +%Y%m%d)-$(git rev-parse --short HEAD)}"
 
