@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { API, pw } from './support/helpers'
+import { API, pageReady, pw } from './support/helpers'
 
 // The owner's rule (3 Dec 23:46): a full screen with tabs, ordinary page scrolling allowed, but never sideways scrolling
 // and never content hidden inside a panel that scrolls inside itself. No side panels or drawers: a detail view is a page.
@@ -27,7 +27,9 @@ test('no admin screen hides content behind a scrollbar at 1366x768', async ({ pa
   const findings: string[] = []
   for (const route of adminRoutes) {
     await page.goto(route)
-    await page.waitForLoadState('networkidle')
+    // Measured after the shell finishes checking the session: on the placeholder there is nothing to scroll, so every
+    // page would pass without being measured.
+    await pageReady(page)
     // Sideways scrolling is never allowed anywhere.
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     if (sideways > 2) findings.push(`${route}: ${sideways}px sideways`)
@@ -60,7 +62,7 @@ test('dialogs and drawers fit the screen at 1366x768', async ({ page, request })
 
   // Debts: the panel he photographed is a full page now, so nothing opens sideways on this screen at all.
   await page.goto('/admin/debts')
-  await page.waitForLoadState('networkidle')
+  await pageReady(page)
   const detail = page.getByRole('link', { name: 'تفاصيل وسداد' }).first()
   if (await detail.count() > 0) {
     await detail.click()
@@ -73,7 +75,7 @@ test('dialogs and drawers fit the screen at 1366x768', async ({ page, request })
 
   // The device dialog: the start-a-session card.
   await page.goto('/admin/devices')
-  await page.waitForLoadState('networkidle')
+  await pageReady(page)
   const modal = page.locator('.session-modal').first()
   if (await modal.count() > 0) {
     const box = await modal.boundingBox()

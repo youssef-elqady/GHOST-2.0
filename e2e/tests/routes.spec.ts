@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pageReady } from './support/helpers'
 
 // Browser end-to-end check against the real API and a throwaway SQL Server (CI only).
 // A route passes only if it opens, shows no demo or unavailable marker, raises no page error and no failed API call.
@@ -30,7 +31,9 @@ test('admin: every admin page opens on real data', async ({ page }) => {
   const problems = watch(page)
   for (const route of adminRoutes) {
     await page.goto(route)
-    await page.waitForLoadState('networkidle')
+    // Reading the body or counting badges before the shell finishes checking the session reads the placeholder, and a
+    // placeholder holds none of the things this test looks for, so the check would pass without looking at the page.
+    await pageReady(page)
     const body = await page.locator('body').innerText()
     expect.soft(body, `${route} shows demo/unavailable text`).not.toMatch(/توضيحي|Demo|غير متاح|\bAPI\b|endpoint|الذاكرة/)
     expect.soft(await page.locator('.admin-source--demo, .admin-source--unavailable').count(), `${route} demo badge`).toBe(0)
@@ -41,10 +44,10 @@ test('admin: every admin page opens on real data', async ({ page }) => {
 
 test('staff: login opens the operations screen', async ({ page }) => {
   await login(page, 'e2e_staff', '/')
-  await page.waitForLoadState('networkidle')
+  await pageReady(page)
   const problems = watch(page)
   await page.reload()
-  await page.waitForLoadState('networkidle')
+  await pageReady(page)
   await expect(page.getByRole('button', { name: /تسجيل الدخول/ })).toHaveCount(0)
   await page.screenshot({ path: 'test-results/staff-home.png', fullPage: true })
   expect(problems).toEqual([])

@@ -1,4 +1,4 @@
-import { type Page, type BrowserContext, type Browser } from '@playwright/test'
+import { expect, type Page, type BrowserContext, type Browser } from '@playwright/test'
 
 export const pw = process.env.E2E_PASSWORD ?? ''
 export const API = 'http://localhost:5153'
@@ -59,6 +59,18 @@ export function latinWords(text: string): string[] {
 export async function settle(page: Page) {
   await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined)
   await page.waitForTimeout(300)
+}
+
+/**
+ * Both shells check the session before they render a page (admin-shell.tsx and staff-gate.tsx show a plain
+ * "جارٍ التحقق…" screen while they do, class admin-boot). A spec that reads a page, measures it or screenshots it right
+ * after a bare networkidle can land on that placeholder instead of the page: on 6 Dec 2026 operations.spec.ts read
+ * /admin/shifts while it was still checking and failed looking for a row that was about to appear. Wait for the shell
+ * to finish first, then let the page fetch its data. A page that never showed the placeholder costs nothing.
+ */
+export async function pageReady(page: Page) {
+  await expect(page.locator('.admin-boot'), 'the shell finished checking the session').toHaveCount(0, { timeout: 15_000 })
+  await settle(page)
 }
 
 /**

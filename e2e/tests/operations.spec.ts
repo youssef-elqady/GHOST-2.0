@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pageReady } from './support/helpers'
 
 // Role separation, plain copy and the shift flow, with screenshots. Real API, throwaway DB (CI only).
 const pw = process.env.E2E_PASSWORD ?? ''
@@ -65,7 +66,7 @@ test('staff flow: login, open shift, every staff screen; admin sees the shift', 
   await ap.waitForURL(/\/admin$/)
   for (const r of ['', '/shifts', '/devices', '/users-roles', '/products', '/inventory', '/sales', '/sessions', '/cash-reconciliation', '/reports', '/settings', '/audit-logs', '/employees', '/analytics']) {
     await ap.goto('/admin' + r)
-    await ap.waitForLoadState('networkidle')
+    await pageReady(ap)
     await ap.screenshot({ path: `test-results/shot-3${r.replace(/[^a-z]/g, '') || 'home'}.png`.replace('shot-3', 'shot-3-admin-'), fullPage: true })
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy on admin${r}: ${t.match(bad)?.[0]}`)
