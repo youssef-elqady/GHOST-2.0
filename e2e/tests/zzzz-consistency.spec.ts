@@ -706,7 +706,6 @@ test('one venue day: every number checked against every other @consistency @clos
     const draftServingCost = draftLines.reduce((t: number, l: any) => t + n(l.quantity) * n(everyProduct.find((p) => p.id === String(l.ingredientId))?.avgCost), 0)
     mustDifferBy('C15', 'cost of goods vs movement cost', 'Δstatement.productCost', cogs, 'Σ movements qty × unit cost (every product)', fromMovements,
       draftServingCost, 'a draft-recipe drink carries its cost on the invoice and takes nothing out of stock (D4), so the statement is that one serving higher')
-    else agree('C15', `COGS ${show(cogs)} against movement cost ${show(fromMovements)}`)
   })
 
   await probe('C16', 'the activity table and the statement cover the same period (D17)', async () => {
