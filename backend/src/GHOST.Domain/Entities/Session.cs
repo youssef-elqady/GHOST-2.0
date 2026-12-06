@@ -89,9 +89,10 @@ public sealed class Session : BaseEntity
         return _segments.FirstOrDefault(s => s.IsActive);
     }
 
-    public void TransferToDevice(Guid newDeviceId, PlayType playType, decimal appliedHourlyRate)
+    public void TransferToDevice(Guid newDeviceId, PlayType playType, decimal appliedHourlyRate, DateTimeOffset? now = null)
     {
         EnsureSessionIsActive();
+        EnsurePaidTimeNotExceeded(now);
 
         var activeSegment = GetActiveSegment();
         if (activeSegment is null)
@@ -167,9 +168,10 @@ public sealed class Session : BaseEntity
     }
 
     /// <summary>Play to movie or back on the same device: the running segment ends and a new one starts at the new rate, so each part is billed at its own rate.</summary>
-    public void ChangePlayType(PlayType playType, decimal appliedHourlyRate)
+    public void ChangePlayType(PlayType playType, decimal appliedHourlyRate, DateTimeOffset? now = null)
     {
         EnsureSessionIsActive();
+        EnsurePaidTimeNotExceeded(now);
 
         var activeSegment = GetActiveSegment();
         if (activeSegment is null)
@@ -391,6 +393,20 @@ public sealed class Session : BaseEntity
         ReviewedById = adminUserId;
         ReviewedAt = now;
         MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// The chosen time has already run out: the sweep is closing the session at that exact moment, so nothing may
+    /// start a fresh segment. Without this a move to another device (or a play-type change) in the seconds between the
+    /// limit and the sweep started a segment after the end time, and every sweep afterwards refused to close the
+    /// session at all: the device stayed busy and the bill kept growing until someone ended it by hand. More time is
+    /// given with <see cref="ExtendTimeLimit"/> before the limit arrives, never by playing past it.
+    /// </summary>
+    private void EnsurePaidTimeNotExceeded(DateTimeOffset? now)
+    {
+        if (TimeLimitEndsAt is { } endsAt && (now ?? GhostClock.UtcNow) >= endsAt)
+            throw new BusinessRuleValidationException(
+                "This session's time limit has run out. Extend the time, or end the session and start a new one.");
     }
 
     private void EnsureSessionIsActive()

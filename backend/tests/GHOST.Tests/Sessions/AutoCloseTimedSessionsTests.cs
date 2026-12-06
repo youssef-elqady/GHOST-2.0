@@ -158,6 +158,67 @@ public sealed class AutoCloseTimedSessionsTests
         Assert.Equal(0, unitOfWork.SaveCalls);
     }
 
+    [Fact]
+    public void A_move_to_another_device_is_refused_once_the_chosen_time_has_run_out()
+    {
+        var session = NewSession(60);
+        var endsAt = session.TimeLimitEndsAt!.Value;
+
+        // The sweep had not run yet (an API restart, a slow save): the paid time was already over.
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            session.TransferToDevice(Guid.NewGuid(), PlayType.Single, 60m, endsAt.AddMinutes(1)));
+
+        Assert.Single(session.Segments);
+        Assert.Equal(SessionStatus.Active, session.Status);
+    }
+
+    [Fact]
+    public void A_play_type_change_is_refused_once_the_chosen_time_has_run_out()
+    {
+        var session = NewSession(60);
+        var endsAt = session.TimeLimitEndsAt!.Value;
+
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            session.ChangePlayType(PlayType.Movie, 80m, endsAt.AddMinutes(1)));
+
+        Assert.Single(session.Segments);
+        Assert.Equal(PlayType.Single, session.Segments.Single().PlayType);
+    }
+
+    [Fact]
+    public void A_move_before_the_chosen_time_runs_out_still_works()
+    {
+        var session = NewSession(60);
+        var endsAt = session.TimeLimitEndsAt!.Value;
+
+        session.TransferToDevice(Guid.NewGuid(), PlayType.Single, 60m, endsAt.AddMinutes(-1));
+
+        Assert.Equal(2, session.Segments.Count);
+        Assert.Equal(1, session.Segments.Count(segment => segment.IsActive));
+    }
+
+    [Fact]
+    public async Task The_sweep_still_closes_a_session_at_its_limit_after_a_refused_move()
+    {
+        var session = NewSession(60);
+        var endsAt = session.TimeLimitEndsAt!.Value;
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            session.TransferToDevice(Guid.NewGuid(), PlayType.Single, 60m, endsAt.AddMinutes(1)));
+
+        var device = DeviceInUse();
+        var repository = new FakeSessionRepository(session, device, openShiftId: Guid.NewGuid());
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new AutoCloseTimedSessionsHandler(repository, unitOfWork, new FakeSystemAudit());
+
+        var result = await handler.HandleAsync(endsAt.AddMinutes(1));
+
+        Assert.Equal(1, result.Closed);
+        Assert.Equal(SessionStatus.Completed, session.Status);
+        Assert.Equal(DeviceStatus.Available, device.Status);
+        // The hour the customer paid for, and nothing after it however long the sweep was late.
+        Assert.Equal(60m, session.GetTotalAmount(endsAt.AddHours(3)));
+    }
+
     private static Device DeviceInUse()
     {
         var device = new Device("PS5-1", "Room 1");
