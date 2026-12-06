@@ -72,6 +72,24 @@ public sealed class Shift : BaseEntity
     /// the signed amount. Expected cash is never set directly. Re-sending the same
     /// idempotency key returns the original entry without a second movement.
     /// </summary>
+    /// <summary>
+    /// Dry run of <see cref="RecordCash"/>: throws the same refusal RecordCash would throw, changes nothing. Callers use it BEFORE
+    /// they move stock, so a refusal never leaves half an operation behind.
+    /// </summary>
+    public void EnsureCashCanBeRecorded(
+        CashTransactionType type, CashDirection direction, decimal amount, Guid createdById, string? reason = null, string? category = null)
+    {
+        if (Status != ShiftStatus.Open)
+            throw new BusinessRuleValidationException("Cannot record cash on a closed shift.");
+
+        if (type == CashTransactionType.OpeningBalance)
+            throw new BusinessRuleValidationException("The opening balance is recorded when the shift opens.");
+
+        var entry = CashTransaction.Create(Id, type, direction, amount, createdById, reason, category, null, null, null, null, GhostClock.UtcNow);
+        if (ExpectedCash + entry.SignedAmount < 0)
+            throw new BusinessRuleValidationException("The drawer does not hold enough cash for this movement.");
+    }
+
     public CashTransaction RecordCash(
         CashTransactionType type,
         CashDirection direction,

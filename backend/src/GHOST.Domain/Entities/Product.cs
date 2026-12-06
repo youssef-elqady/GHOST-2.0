@@ -344,19 +344,10 @@ public sealed class Product : BaseEntity
     }
 
     /// <summary>
-    /// The only way stock changes. Purchases at a known cost update the weighted average cost.
-    /// Stock never goes below zero (constraint 9) and cost-less outflows use the current
-    /// average cost. A reason is mandatory.
+    /// Dry run of <see cref="ApplyMovement"/>: throws the refusal ApplyMovement would throw and changes nothing. Used by callers that
+    /// move several products or cash too, so every refusal happens before the first change.
     /// </summary>
-    public StockMovement ApplyMovement(
-        StockMovementType type,
-        decimal quantity,
-        Guid userId,
-        string? reason,
-        Guid? shiftId = null,
-        decimal? unitCost = null,
-        string? sourceType = null,
-        Guid? sourceId = null)
+    public void EnsureCanApplyMovement(StockMovementType type, decimal quantity, decimal? unitCost = null)
     {
         if (!TrackStock)
             throw new BusinessRuleValidationException("This product does not track stock.");
@@ -371,13 +362,35 @@ public sealed class Product : BaseEntity
                     ? "This product is waiting for an Admin to set its price and cannot be sold yet."
                     : "A disabled product cannot be sold.");
 
-        var direction = IsInbound(type) ? 1 : -1;
-        var delta = direction * quantity;
-        var newQuantity = StockQuantity + delta;
-
+        var newQuantity = StockQuantity + (IsInbound(type) ? quantity : -quantity);
         if (newQuantity < 0)
             throw new BusinessRuleValidationException(
                 $"Insufficient stock. Available: {StockQuantity:N3}; requested: {quantity:N3}.");
+
+        if (type == StockMovementType.Purchase && (unitCost is null || unitCost < 0))
+            throw new BusinessRuleValidationException("A purchase needs a unit cost of zero or more.");
+    }
+
+    /// <summary>
+    /// The only way stock changes. Purchases at a known cost update the weighted average cost.
+    /// Stock never goes below zero (constraint 9) and cost-less outflows use the current
+    /// average cost. A reason is mandatory.
+    /// </summary>
+    public StockMovement ApplyMovement(
+        StockMovementType type,
+        decimal quantity,
+        Guid userId,
+        string? reason,
+        Guid? shiftId = null,
+        decimal? unitCost = null,
+        string? sourceType = null,
+        Guid? sourceId = null)
+    {
+        EnsureCanApplyMovement(type, quantity, unitCost);
+
+        var direction = IsInbound(type) ? 1 : -1;
+        var delta = direction * quantity;
+        var newQuantity = StockQuantity + delta;
 
         decimal cost;
         if (type == StockMovementType.Purchase)
