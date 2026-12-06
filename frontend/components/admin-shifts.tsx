@@ -115,6 +115,7 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         <div><dt>نقدية الفتح</dt><dd className="admin-mono">{formatCurrency(shift.openingCash, digits)}</dd></div>
         <div><dt>إجمالي الداخل</dt><dd className="admin-mono">{formatCurrency(cash.totalIn, digits)}</dd></div>
         <div><dt>إجمالي الخارج</dt><dd className="admin-mono">{formatCurrency(cash.totalOut, digits)}</dd></div>
+        {cash.outByType?.length > 0 && <div><dt>الخارج بالتفصيل</dt><dd data-testid="cash-out-by-type">{cash.outByType.map((t) => `${cashTypeLabel(t.type)} ${formatCurrency(t.amount, digits)}`).join(' · ')}</dd></div>}
         <div><dt>المتوقع</dt><dd className="admin-mono">{formatCurrency(cash.expectedCash, digits)}</dd></div>
         <div><dt>المعدود</dt><dd className="admin-mono">{shift.actualCash === null ? '—' : formatCurrency(shift.actualCash, digits)}</dd></div>
         <div><dt>الفرق</dt><dd className="admin-mono">{shift.cashDifference === null ? '—' : formatCurrency(shift.cashDifference, digits)}</dd></div>

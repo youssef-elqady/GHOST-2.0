@@ -68,7 +68,18 @@ public sealed record ShiftCashSummary(
     decimal TotalIn,
     decimal TotalOut,
     decimal ExpectedCash,
-    IReadOnlyCollection<CashLedgerEntry> Entries);
+    IReadOnlyCollection<CashLedgerEntry> Entries)
+{
+    /// <summary>
+    /// The money out split by what it was (expense, withdrawal, stock purchase, refund, supplier payment, owner
+    /// collection, adjustment). Without it a total out of 135 next to an expense report of 75 is a figure with no name
+    /// for the other 60, and the owner cannot tell a purchase from a mistake.
+    /// </summary>
+    public IReadOnlyCollection<CashTypeTotal> OutByType { get; init; } = Array.Empty<CashTypeTotal>();
+}
+
+/// <summary>One kind of cash movement and what it came to on this shift.</summary>
+public sealed record CashTypeTotal(string Type, decimal Amount);
 
 /// <summary>
 /// Cash movements on a shift's ledger (SRS FR-14, FR-15, BD-08, BD-14). Authorization and
@@ -247,7 +258,16 @@ public sealed class ShiftCashHandler
             totalIn,
             shift.CashTransactions.Where(item => item.Direction == CashDirection.Out).Sum(item => item.Amount),
             shift.ExpectedCash,
-            entries));
+            entries)
+        {
+            OutByType = shift.CashTransactions
+                .Where(item => item.Direction == CashDirection.Out)
+                .GroupBy(item => item.Type)
+                .Select(group => new CashTypeTotal(group.Key.ToString(), group.Sum(item => item.Amount)))
+                .OrderByDescending(total => total.Amount)
+                .ThenBy(total => total.Type, StringComparer.Ordinal)
+                .ToArray()
+        });
     }
 
     /// <summary>Advances, purchases and other withdrawals recorded on the shift, oldest first. Carries no balance.</summary>

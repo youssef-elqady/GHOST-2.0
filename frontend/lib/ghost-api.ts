@@ -313,7 +313,7 @@ export async function listSalesPage(token: string, query: { status?: string; sea
 export function refundSale(token: string, saleId: string, input: { reason: string; returnToStock: boolean }) { return request<ApiSale>(`/api/sales/${enc(saleId)}/refund`, { method: 'POST', body: JSON.stringify(input) }, token) }
 
 export type ApiCashEntry = { id: string; type: string; direction: string; amount: number; category: string | null; reason: string | null; createdById: string; createdAt: string }
-export type ApiCashSummary = { shiftId: string; status: string; openingCash: number; totalIn: number; totalOut: number; expectedCash: number; entries: ApiCashEntry[] }
+export type ApiCashSummary = { shiftId: string; status: string; openingCash: number; totalIn: number; totalOut: number; expectedCash: number; outByType: { type: string; amount: number }[]; entries: ApiCashEntry[] }
 export function listShifts(token: string, query: { status?: string; staffUserId?: string; from?: string; to?: string; page?: number; pageSize?: number } = {}) {
   const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
   return request<ApiPaged<ApiShift>>(`/api/shifts${qs ? `?${qs}` : ''}`, undefined, token)
