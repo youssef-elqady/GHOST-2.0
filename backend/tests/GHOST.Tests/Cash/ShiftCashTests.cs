@@ -144,9 +144,10 @@ public sealed class ShiftCashTests
 
         var summary = (await handler.GetSummaryAsync(shift.Id)).Value!;
 
-        Assert.Equal(500m, summary.TotalIn);
+        // The opening balance is its own field, so the summary reconciles as opening + in - out.
+        Assert.Equal(0m, summary.TotalIn);
         Assert.Equal(140m, summary.TotalOut);
-        Assert.Equal(summary.TotalIn - summary.TotalOut, summary.ExpectedCash);
+        Assert.Equal(summary.OpeningCash + summary.TotalIn - summary.TotalOut, summary.ExpectedCash);
         Assert.Equal(360m, summary.ExpectedCash);
         Assert.Equal(beneficiary,
             shift.CashTransactions.Single(item => item.Type == CashTransactionType.Withdrawal).BeneficiaryUserId);

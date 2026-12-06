@@ -233,11 +233,18 @@ public sealed class ShiftCashHandler
                 item.CreatedAt))
             .ToArray();
 
+        // The opening balance is its own field on the summary and it is also a ledger row. Counting it in the money in as
+        // well made opening + in - out come out one opening balance above the expected cash, on a screen that shows all
+        // four figures next to each other. It stays on the ledger below; only the totals leave it out.
+        var totalIn = shift.CashTransactions
+            .Where(item => item.Direction == CashDirection.In && item.Type != CashTransactionType.OpeningBalance)
+            .Sum(item => item.Amount);
+
         return Result<ShiftCashSummary>.Success(new ShiftCashSummary(
             shift.Id,
             shift.Status.ToString(),
             shift.OpeningCash,
-            shift.CashTransactions.Where(item => item.Direction == CashDirection.In).Sum(item => item.Amount),
+            totalIn,
             shift.CashTransactions.Where(item => item.Direction == CashDirection.Out).Sum(item => item.Amount),
             shift.ExpectedCash,
             entries));
