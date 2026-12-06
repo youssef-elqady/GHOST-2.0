@@ -59,6 +59,11 @@ SUGAR_REWRITES = [
     (r'أضف الفاكهة الموزونة والسيرب أو السكر حسب الوصفة\.', 'أضف الفاكهة الموزونة والسيرب حسب الوصفة.'),
 ]
 
+def apply_indomie_rule(text):
+    text = re.sub(r'1\)[^\n]*كيس التوابل[^\n]*\n', '1) افتح الغطاء جزئيًا. التوابل جوه العبوة، مفيش كيس توابل منفصل يتخصم.\n', text)
+    text = re.sub(r'2\)[^\n]*(?:داخل العلبة|منفصلة)[^\n]*\n', '2) التوابل جوه العلبة: ضيفها حسب تعليمات العبوة قبل صب المياه.\n', text)
+    return text
+
 def apply_sugar_rule(text):
     for pat, rep in SUGAR_REWRITES:
         text = re.sub(pat, rep, text)
@@ -69,7 +74,38 @@ def clean_method(text):
     if not text:
         return ''
     steps = [s.strip() for s in text.split('\n') if s.strip()]
-    return apply_sugar_rule('\n'.join(steps))
+    return apply_indomie_rule(apply_sugar_rule('\n'.join(steps)))
+
+
+# --- owner's answers, 6 Dec 2026 02:13 -----------------------------------------------------------------------
+# 1. Fresh mixes: the fruit the drink's name promises but the BOM does not carry. Weight 100 g, inside the range the
+#    seed already uses for a fruit in a mixed drink (40-150 g); his scale sets the final number.
+NAME_FRUIT = {
+    'مانجو كيوي': [('مانجو', 100)],
+    'مانجو فراولة': [('مانجو', 100)],
+    'مانجو موز': [('مانجو', 100)],
+    'فراولة موز': [('فراولة', 100)],
+    'أفوكادو موز': [('أفوكادو (خامة)', 100)],
+    'أفوكادو مانجو': [('أفوكادو (خامة)', 100)],
+    'مانجو كيوي سموذي': [('مانجو', 100)],
+    'بيري ميكس سموذي': [('ميكس بيري', 100)],
+}
+# 4. Milkshakes: the flavour follows the ice cream, so each shake gets its own flavour line (10 ml, the seed's own
+#    shake weight for a flavour syrup).
+SHAKE_FLAVOUR = {
+    'بلو بيري ميلك شيك': [('سيرب بلو', 10)],
+    'كيوي ميلك شيك': [('سيرب كيوي', 10)],
+    'خوخ ميلك شيك': [('سيرب خوخ', 10)],
+    'أناناس ميلك شيك': [('سيرب أناناس', 10)],
+    'باشن ميلك شيك': [('سيرب باشن', 10)],
+    'كوكونت ميلك شيك': [('سيرب جوز هند', 10)],
+    'ريد بيري ميلك شيك': [('سيرب راسبيري', 10)],
+    'مانجو ميلك شيك': [('سيرب مانجو', 10)],
+    'GHOST تروبيكال ميلك شيك': [('أناناس', 80), ('سيرب أناناس', 10)],
+}
+# 6. Yogurt: a 200 g tub; half a tub per cup (100 g). The tub as a purchase unit is a field the catalogue does not
+#    have yet (the planned purchase-unit -> stock-unit factor), so the material is stocked in grams today.
+YOGURT = {'زبادي خلاط': 100, 'زبادي فواكه': 100}
 
 def main():
     g = load_guide(); seed = json.load(open(SEED, encoding='utf-8'), object_pairs_hook=OrderedDict)
@@ -132,10 +168,50 @@ def main():
         if add(p['name'], SUGAR, SUGAR_G, 'sugar'):
             sugared.append(p['name'])
 
+    # 6a) the owner's answers of 02:13
+    for product, lines_ in list(NAME_FRUIT.items()) + list(SHAKE_FLAVOUR.items()):
+        for material, qty in lines_:
+            add(product, material, qty, 'name-fruit' if product in NAME_FRUIT else 'shake-flavour')
+    for product, grams in YOGURT.items():
+        add(product, 'زبادي', grams, 'yogurt')
+
+    # 6b) اندومي: the spices come inside the pack, so there is no separate spice material and nothing extra to deduct.
+    # The pack itself is the product's own tracked unit (one unit per sale, never twice), so the BOM keeps only what
+    # the counter hands over with it: the box, the spoon and the napkin.
+    def drop(product, material):
+        kept = [r for r in lines if not (fold(r['product']) == fold(product) and fold(r['ingredient']) == fold(material))]
+        lines.clear(); lines.extend(kept)
+        have[fold(product)].discard(fold(material))
+    drop('اندومي', 'توابل اندومي')
+    drop('اندومي', 'كيس اندومي / نودلز')
+    seed['ingredients'] = [i for i in seed['ingredients'] if fold(i['name']) not in (fold('توابل اندومي'), fold('كيس اندومي / نودلز'))]
+    for gone in ('توابل اندومي', 'كيس اندومي / نودلز'):
+        ing.pop(fold(gone), None)
+
+    # 6c) Desserts and snacks are bought ready (owner, 6 Dec 2026 02:14): each sells by the piece, deducts one unit of
+    # its own SKU through stock tracking, and carries no recipe line and no portion weight. اندومي stays prepared: he
+    # gave it its own BOM (box, spoon, napkin) an hour earlier, and its pack is its own tracked unit.
+    ready = [p['name'] for p in seed['products']
+             if p['category'] in ('حلويات', 'سناكس') and fold(p['name']) != fold('اندومي')]
+    for name in ready:
+        kept = [r for r in lines if fold(r['product']) != fold(name)]
+        lines.clear(); lines.extend(kept)
+        have.pop(fold(name), None)
+        next(p for p in seed['products'] if p['name'] == name)['trackStock'] = True
+
+    seed['recipes'] = lines
+
+    READY_TEXT = ('منتج جاهز يُباع بالقطعة: خصم وحدة واحدة من مخزون الصنف نفسه، من غير وصفة ومن غير أوزان حصة '
+                  '(قرار صاحب المكان 6 ديسمبر 2026).')
+    for name in ready:
+        next(p for p in seed['products'] if p['name'] == name)['prepSteps'] = READY_TEXT
+
     # 5) prep text: the guide's method and quantities
     prep_changed = 0
     for p in seed['products']:
         k = fold(p['name'])
+        if p['name'] in ready:
+            continue
         method = clean_method(method_by.get(k))
         if not method:
             continue

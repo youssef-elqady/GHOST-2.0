@@ -126,6 +126,14 @@ public sealed class ShippedSeedFileTests
     private static bool IsHot(string product, IReadOnlyList<SeedProduct> products)
         => products.Any(p => NameNormalizer.Fold(p.Name) == NameNormalizer.Fold(product) && p.Category == "مشروبات ساخنة");
 
+    /// <summary>
+    /// Desserts and snacks are bought ready (owner, 6 Dec 2026 02:14): cake and the like, sold by the piece, deducted
+    /// through their own stock unit, with no recipe and no portion weight. اندومي is the one snack prepared at the
+    /// counter, and it keeps its serving BOM (owner, 6 Dec 2026 01:50 and 02:13).
+    /// </summary>
+    private static bool IsReadyProduct(SeedProduct p)
+        => p.Category is "حلويات" or "سناكس" && p.Name != "اندومي";
+
     private static bool IsIcedTeaOrCoffee(string product) =>
         product.Contains("آيس") &&
         (new[] { "كوفي", "نسكافيه", "موكا" }.Any(m => product.Contains(m)) || product.EndsWith("تي", StringComparison.Ordinal));
@@ -195,9 +203,9 @@ public sealed class ShippedSeedFileTests
         foreach (var p in plan.NewProducts)
         {
             var key = NameNormalizer.Fold(p.Name);
-            if (p.Unit is "كانز" or "زجاجة")
+            if (p.Unit is "كانز" or "زجاجة" || IsReadyProduct(p))
             {
-                Assert.True(p.TrackStock == true, $"{p.Name}: a packaged drink deducts its own unit, so it must be stock-tracked");
+                Assert.True(p.TrackStock == true, $"{p.Name}: a ready product deducts its own unit, so it must be stock-tracked");
                 Assert.DoesNotContain(key, withLines);
                 continue;
             }
@@ -222,7 +230,7 @@ public sealed class ShippedSeedFileTests
         bool Has(string product, string material) => lines.TryGetValue(NameNormalizer.Fold(product), out var set) && set.Contains(NameNormalizer.Fold(material));
 
         var coldCategories = new[] { "فريش", "سموزي", "موهيتو", "ميلك شيك", "مشروبات باردة" };
-        foreach (var p in plan.NewProducts.Where(p => p.Unit is not ("كانز" or "زجاجة")))
+        foreach (var p in plan.NewProducts.Where(p => p.Unit is not ("كانز" or "زجاجة") && !IsReadyProduct(p)))
         {
             Assert.True(Has(p.Name, "منديل"), $"{p.Name}: every drink is served with a napkin");
             // Espresso single/double stay stopped until the venue has a machine (owner, 6 Dec 2026): they are not
@@ -244,7 +252,10 @@ public sealed class ShippedSeedFileTests
                 Assert.True(Has(p.Name, "شاليمو"), $"{p.Name}: a cold drink carries a straw");
             }
         }
-        Assert.True(Has("اندومي", "كيس اندومي / نودلز"), "اندومي deducts the noodle pack itself, not only its box");
+        // اندومي: the pack is its own tracked unit, deducted once through stock; the BOM carries only what the counter
+        // hands over with it, and no separate spice sachet (owner, 6 Dec 2026 02:13: the spices are inside the pack).
+        Assert.True(Has("اندومي", "علبة بلاستيك اندومي") && Has("اندومي", "معلقة") && Has("اندومي", "منديل"));
+        Assert.False(Has("اندومي", "توابل اندومي"), "the spice sachet is inside the pack: nothing extra is deducted");
     }
 
     [Fact]
