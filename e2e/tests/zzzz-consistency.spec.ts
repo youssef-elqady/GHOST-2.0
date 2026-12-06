@@ -693,6 +693,9 @@ test('one venue day: every number checked against every other @consistency @clos
       // adds nothing here.
       for (const m of movements) {
         if (m.createdAt < rangeFrom) continue
+        // What staff take is its own line on the statement (staffCost), never part of cost of goods sold, so its rows are
+        // not part of this sum either.
+        if (/staff consumption/i.test(m.reason)) continue
         if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += -m.qtyDelta * m.unitCost
       }
     }
