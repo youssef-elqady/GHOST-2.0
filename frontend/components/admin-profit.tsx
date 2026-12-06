@@ -83,7 +83,9 @@ export function AdminProfit({ token, digits, timezone }: Props) {
     // so the sheet the owner opens cannot read 60.599999999999994 or drop the .00 from a round number.
     const body: (string | number | null)[][] = [
       ['إيراد الفواتير', toMoney2(s.invoicesRevenue)], ['منه وقت اللعب', toMoney2(s.gamingRevenue)], ['منه منتجات', toMoney2(s.productRevenue)],
-      ['مسحوبات الستاف (سعر الستاف)', toMoney2(s.staffRevenue)], ['تكلفة مسحوبات الستاف', toMoney2(-s.staffCost)],
+      // The cost of what staff took is already inside "تكلفة المنتجات المباعة" below, so it gets no line of its own here:
+      // a sheet that summed the column would count it twice.
+      ['مسحوبات الستاف (سعر الستاف)', toMoney2(s.staffRevenue)],
       ['مرتجعات', toMoney2(-s.refunds)], ['صافي الإيراد', toMoney2(s.netRevenue)], ['التكلفة مسجلة؟', s.productCostKnown ? 'نعم' : 'لا'],
       ['تكلفة المنتجات المباعة', toMoney2(-s.productCost)], ['مجمل الربح', toMoney2(s.grossProfit)],
       ['مصروفات التشغيل', toMoney2(-s.operatingExpenses)], ['صافي الربح', toMoney2(s.netProfit)], ['هامش صافي الربح %', s.netMarginPercent],
@@ -157,7 +159,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             <tr><td>إيراد الفواتير</td><td className="admin-mono" data-testid="profit-invoices">{m(s.invoicesRevenue)}</td><td>فواتير مدفوعة في الفترة، بعد الخصم</td></tr>
             <tr><td>وقت اللعب</td><td className="admin-mono" data-testid="profit-gaming">{m(s.gamingRevenue)}</td><td>جلسات ألعاب اتفوترت في الفترة، قبل الخصم</td></tr>
             <tr><td>منتجات</td><td className="admin-mono" data-testid="profit-products">{m(s.productRevenue)}</td><td>منتجات على الفواتير، قبل الخصم</td></tr>
-            {s.staffRevenue > 0 && <tr><td>مسحوبات الستاف (سعر الستاف)</td><td className="admin-mono" data-testid="profit-staff">{m(s.staffRevenue)}</td><td>اللي الموظفين خدوه، بتكلفة {m(s.staffCost)}</td></tr>}
+            {s.staffRevenue > 0 && <tr><td>مسحوبات الستاف (سعر الستاف)</td><td className="admin-mono" data-testid="profit-staff">{m(s.staffRevenue)}</td><td>اللي الموظفين خدوه، بتكلفة {m(s.staffCostIncludedInProductCost)} (داخل تكلفة المنتجات المباعة)</td></tr>}
             {s.discounts > 0 && <tr><td>خصومات</td><td className="admin-mono" data-testid="profit-discounts">{m(-s.discounts)}</td><td>خصومات على فواتير الفترة، الفرق بين إيراد الفواتير وسطوره</td></tr>}
             <tr><td>مرتجعات</td><td className="admin-mono">{m(-s.refunds)}</td><td>مرتجعات مسجلة في الفترة</td></tr>
             <tr><td><strong>صافي الإيراد</strong></td><td className="admin-mono"><strong>{m(s.netRevenue)}</strong></td><td>إيراد الفواتير{ s.staffRevenue > 0 ? ' + الستاف' : '' } − المرتجعات</td></tr>
