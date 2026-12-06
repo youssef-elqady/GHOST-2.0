@@ -10,6 +10,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  * pair never hides the rest: the spec fails once, at the end, with the whole list of disagreements and the two places
  * each one comes from.
  *
+ * Run on 6 Dec 2026 against the tree that carries the recipe depth cap (0003), to prove the cap did not move a cost or
+ * a movement: a recipe that used to be refused at the boundary now expands, and expansion is what feeds cost of goods.
+ *
  * Scratch database only: this file sets prices, costs and approvals because a fresh seed ships none of them (owner's
  * rule: prices are his to set). Nothing here touches deploy/seed or the venue's real data.
  *
