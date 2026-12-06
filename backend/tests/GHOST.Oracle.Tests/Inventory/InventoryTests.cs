@@ -193,4 +193,22 @@ public sealed class InventoryTests
         // Nothing can be received for a product that does not track stock, yet 20 EGP left the drawer.
         Assert.Equal(200m, shift.ExpectedCash);
     }
+
+    // Moved from KnownDefects (6 Dec 2026): fixed in the domain; every refusal now happens before anything moves.
+    [Fact]
+    public void Rejecting_a_cash_receipt_without_an_open_shift_leaves_stock_and_receipt_untouched()
+    {
+        var shift = TestWorld.OpenShift(200m);
+        var cola = TestWorld.Sellable("كولا", 20m, stock: 0);
+        var receipt = StockReceipt.Receive(shift, TestWorld.Staff, "supplier", new[] { new StockReceipt.Line(cola, 10m, 8m, null) });
+
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            receipt.Reject(TestWorld.Admin, "wrong supplier", ReceiptRejectionOutcome.ReverseCash,
+                new Dictionary<Guid, Product> { [cola.Id] = cola }, cashReturnShift: null));
+
+        // Refused for the missing shift, yet the goods already left stock while the receipt stays Approved:
+        // a retry with a shift reverses them a second time.
+        Assert.Equal(10m, cola.StockQuantity);
+        Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
+    }
 }

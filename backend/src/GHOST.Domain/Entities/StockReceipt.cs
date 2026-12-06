@@ -197,6 +197,22 @@ public sealed class StockReceipt : BaseEntity
         if (!Enum.IsDefined(outcome))
             throw new BusinessRuleValidationException("Rejection outcome is invalid.");
 
+        // Every refusal first (owner, 6 Dec 2026): no stock moves unless every product can be reversed and the cash can return.
+        var reverseCash = outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0 && PaymentTerms == StockReceiptPaymentTerms.PaidInCash;
+        if (reverseCash)
+        {
+            if (cashReturnShift is null)
+                throw new BusinessRuleValidationException(
+                    "Reversing the cash needs an open shift to receive it.");
+            cashReturnShift.EnsureCashCanBeRecorded(CashTransactionType.StockPurchaseReversal, CashDirection.In, TotalCost, adminId, $"Receipt rejected: {reason.Trim()}", "StockPurchaseReversal");
+        }
+        foreach (var item in _items)
+        {
+            if (!products.TryGetValue(item.ProductId, out var checkedProduct))
+                throw new BusinessRuleValidationException("A receipt product was not found.");
+            checkedProduct.EnsureCanApplyMovement(StockMovementType.PurchaseReversal, item.Quantity, item.UnitCost);
+        }
+
         foreach (var item in _items)
         {
             if (!products.TryGetValue(item.ProductId, out var product))
