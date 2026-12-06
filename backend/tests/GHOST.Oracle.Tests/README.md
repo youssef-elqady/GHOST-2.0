@@ -24,17 +24,14 @@ Two projects, deliberately outside `backend/GHOST.slnx` so nothing here can gate
 | `Recovery` | Recovery | power outage never billed, automatic close, admin's later decision |
 | `Reporting` | Reporting | net revenue, gross and net profit, margin, gaming split, expense spread, venue day |
 
-`KnownDefects/` holds tests that state the approved rule and currently fail because the product breaks it. They are
-marked `Category=KnownDefect` and run separately, so the rule suite stays green while a real defect stays visible.
+A defect the suite finds lives in its own category folder with the rest of that category's rules, never in a separate
+folder: when the fix lands the test moves with it and turns green in place. The five atomicity defects (6 Dec 2026) were
+moved out of `KnownDefects/` this way, and the folder is gone.
 
 ## Running it
 
 ```bash
-dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release \
-  --filter "Category!=KnownDefect"
-
-dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release \
-  --filter "Category=KnownDefect"
+dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release
 ```
 
 Coverage (Cobertura XML, product assemblies only, migrations excluded):
