@@ -120,7 +120,8 @@ async function openShift(admin: Api, staff: Api, staffUserId: string) {
   const day = await ensureOpenDay(admin)
   const opened = await staff.raw('POST', `/api/business-days/${day.id}/shifts`, { staffUserId, openingCash: n(expected.amount ?? 0) })
   if (opened.status >= 300) throw new Error(`opening a shift failed: ${opened.status} ${opened.text.slice(0, 240)}`)
-  return { shiftId: opened.json.id as string, dayId: day.id as string, openingCash: n(expected.amount ?? 0) }
+  // The open endpoint answers { shiftId }; the day reads answer { id }.
+  return { shiftId: (opened.json.shiftId ?? opened.json.id) as string, dayId: day.id as string, openingCash: n(expected.amount ?? 0) }
 }
 
 type Movement = { id: string; type: string; qtyDelta: number; unitCost: number; balanceAfter: number; reason: string; createdAt: string }
@@ -579,7 +580,7 @@ test('one venue day: every number checked against every other @consistency @clos
         'the amount the open endpoint accepts', `refused ${attempt.status}`, 'the screen must offer an opening the API accepts (D1)')
     } else {
       agree('C14a', `the offered opening ${show(offeredAmount)} was accepted`)
-      const cash = await admin.okGet(`/api/shifts/${attempt.json.id}/cash`)
+      const cash = await admin.okGet(`/api/shifts/${attempt.json.shiftId ?? attempt.json.id}/cash`)
       mustAgree('C14b', 'accepted opening vs cash actually in the drawer', 'shift opening', n(cash.openingCash), 'drawer after the collection', offeredAmount,
         'a shift must open on the cash the drawer really holds')
     }
