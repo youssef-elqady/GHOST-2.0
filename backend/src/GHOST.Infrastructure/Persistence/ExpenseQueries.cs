@@ -182,6 +182,27 @@ public sealed class ExpenseQueries : IExpenseQueries
                 .ToListAsync(cancellationToken))
             .ToDictionary(x => x.StaffUserId, x => x.Amount);
 
+    /// <summary>
+    /// The wage on the worker card of each staff member, in force on a day. The salaries page reads it when no salary term
+    /// exists, so a salary the admin set on the workers page is not invisible on the salaries page (and the other way
+    /// round in WorkersHandler): one person, one salary, whichever of the two pages he set it on.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, decimal>> WorkerCardWageByStaffUserAsync(
+        DateOnly onDay, CancellationToken cancellationToken)
+    {
+        var rows = await _db.Workers.AsNoTracking()
+            .Where(w => w.LinkedUserId != null)
+            .Join(
+                _db.WorkerWages.AsNoTracking().Where(x => x.EffectiveFrom <= onDay),
+                w => w.Id,
+                x => x.WorkerId,
+                (w, x) => new { UserId = w.LinkedUserId!.Value, x.MonthlySalary, x.EffectiveFrom })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.UserId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.EffectiveFrom).First().MonthlySalary);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
         => (await StaffMoneyAsync(from, to, cancellationToken))
@@ -213,11 +234,13 @@ public sealed class ExpenseQueries : IExpenseQueries
 
         var money = await StaffMoneyAsync(fromAt, toAt, cancellationToken);
         var onTheCard = await WithdrawalsOnTheWorkerCardAsync(fromAt, toAt, cancellationToken);
+        var cardWage = await WorkerCardWageByStaffUserAsync(to.AddDays(-1), cancellationToken);
 
         var items = staff.Select(s =>
         {
             var term = terms.FirstOrDefault(t => t.StaffUserId == s.Id);
-            var monthly = term?.MonthlyAmount ?? 0m;
+            // No salary term: use the wage on the person's worker card, which is where the workers page sets it.
+            var monthly = term?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
             var took = money.TryGetValue(s.Id, out var found) ? found : (Paid: 0m, Advances: 0m);
             var paid = took.Paid;
             // What the person took: advances, goods at the staff price, drawer advances, and anything signed off on their

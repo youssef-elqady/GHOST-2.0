@@ -292,6 +292,10 @@ public sealed class WorkersHandler
             .GroupBy(shift => shift.StaffUserId)
             .ToDictionary(group => group.Key, group => (DateTimeOffset?)group.Min(shift => shift.OpenedAt));
         // A day-rate worker earns by attendance, each present day at the rate in force on that day (owner, 4 Dec 2026).
+        // The salary the salaries page shows for this month. Read here so a person cannot show 3000 there and nothing on
+        // the worker card, and the figure the card pays out is the figure it shows.
+        var salariesByStaffUser = (await _expenses.GetSalariesAsync(first, cancellationToken)).Items
+            .ToDictionary(row => row.StaffUserId, row => row.MonthlyAmount);
         var dayRates = await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
         var present = (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
         var rows = new List<WorkerBalanceDto>();
@@ -341,14 +345,18 @@ public sealed class WorkersHandler
             }
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
             var wage = await _workers.GetWageInForceAsync(w.Id, next.AddDays(-1), cancellationToken);
+            decimal? cardSalary = wage?.MonthlySalary;
+            if (cardSalary is null && w.LinkedUserId is { } linkedForSalary
+                && salariesByStaffUser.TryGetValue(linkedForSalary, out var onTheSalaryPage))
+                cardSalary = onTheSalaryPage;
             var fromCashier = w.LinkedUserId is not null;
             var mins = fromCashier ? minutes.GetValueOrDefault(w.LinkedUserId!.Value) : 0m;
             var shifts = fromCashier ? WorkerPay.Shifts(mins) : days.GetValueOrDefault(w.Id); // helpers: admin-entered days count as shifts
-            var earned = WorkerPay.Earned(wage?.MonthlySalary ?? 0m, shifts);
+            var earned = WorkerPay.Earned(cardSalary ?? 0m, shifts);
             var taken = withdrawn.GetValueOrDefault(w.Id)
                 + (w.LinkedUserId is { } linkedUser ? staffTaken.GetValueOrDefault(linkedUser) : 0m);
             var cashierOpenSince = w.LinkedUserId is { } linkedAccount ? openSince.GetValueOrDefault(linkedAccount) : null;
-            rows.Add(new WorkerBalanceDto(w.Id, w.Name, wage?.MonthlySalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
+            rows.Add(new WorkerBalanceDto(w.Id, w.Name, cardSalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
                 HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince, LinkedUserId: w.LinkedUserId));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);

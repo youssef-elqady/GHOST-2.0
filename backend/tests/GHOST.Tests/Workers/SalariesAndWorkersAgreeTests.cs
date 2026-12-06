@@ -77,6 +77,39 @@ public sealed class SalariesAndWorkersAgreeTests
         Assert.Equal(0m, worker.Balance);
     }
 
+    [Fact]
+    public async Task A_salary_set_on_the_salaries_page_is_the_salary_the_workers_page_shows()
+    {
+        var (db, staff) = await WorldAsync(0m);
+        await using var _ = db;
+        db.StaffSalaryTerms.Add(StaffSalaryTerm.Set(staff, 3000m, Month, Admin));
+        await db.SaveChangesAsync();
+
+        var salary = (await new ExpenseQueries(db).GetSalariesAsync(Month)).Items.Single(r => r.StaffUserId == staff);
+        var worker = (await Workers(db).BalancesAsync("2026-12", Now)).Value!.Single(r => r.LinkedUserId == staff);
+
+        Assert.Equal(3000m, salary.MonthlyAmount);
+        // The worker card used to show no salary at all and earn 0 from it.
+        Assert.Equal(3000m, worker.MonthlySalary);
+    }
+
+    [Fact]
+    public async Task A_wage_set_on_the_workers_page_is_the_salary_the_salaries_page_shows()
+    {
+        var (db, staff) = await WorldAsync(0m);
+        await using var _ = db;
+        var workerId = await db.Workers.Where(w => w.LinkedUserId == staff).Select(w => w.Id).SingleAsync();
+        db.WorkerWages.Add(WorkerWage.Set(workerId, 2500m, Month, Admin));
+        await db.SaveChangesAsync();
+
+        var salary = (await new ExpenseQueries(db).GetSalariesAsync(Month)).Items.Single(r => r.StaffUserId == staff);
+        var worker = (await Workers(db).BalancesAsync("2026-12", Now)).Value!.Single(r => r.LinkedUserId == staff);
+
+        // The salaries page used to show 0 and a remaining of 0 while the worker card showed 2,500.
+        Assert.Equal(2500m, salary.MonthlyAmount);
+        Assert.Equal(2500m, worker.MonthlySalary);
+    }
+
     private sealed class NoAudit : IAuditTrail
     {
         public void Record(Guid actor, string action, string entityType, string entityId, string? json = null) { }
