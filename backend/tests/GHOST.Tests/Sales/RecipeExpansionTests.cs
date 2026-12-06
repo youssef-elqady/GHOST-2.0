@@ -142,4 +142,46 @@ public sealed class RecipeExpansionTests
 
         Assert.Equal(1.0m, leaves[spice]);
     }
+    [Fact]
+    public async Task Exactly_the_documented_maximum_recipe_depth_is_allowed()
+    {
+        var nodes = Enumerable.Range(0, RecipeExpansion.MaxDepth + 1).Select(_ => Guid.NewGuid()).ToArray();
+        var lines = Enumerable.Range(0, RecipeExpansion.MaxDepth)
+            .Select(i => Line(nodes[i], nodes[i + 1], 2m)).ToArray();
+        var leaves = await RecipeExpansion.ToIngredientsAsync(
+            new Dictionary<Guid, decimal> { [nodes[0]] = 1m },
+            (ids, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(lines.Where(l => ids.Contains(l.ProductId)).ToArray()));
+        Assert.Equal(16m, Assert.Single(leaves).Value);
+        Assert.True(leaves.ContainsKey(nodes[^1]));
+    }
+
+    [Fact]
+    public async Task Selling_nested_drinks_together_does_not_bypass_the_depth_limit()
+    {
+        var nodes = Enumerable.Range(0, RecipeExpansion.MaxDepth + 2).Select(_ => Guid.NewGuid()).ToArray();
+        var lines = Enumerable.Range(0, RecipeExpansion.MaxDepth + 1)
+            .Select(i => Line(nodes[i], nodes[i + 1], 1m)).ToArray();
+        var sold = nodes[..^1].ToDictionary(id => id, _ => 1m);
+        await Assert.ThrowsAsync<BusinessRuleValidationException>(() => RecipeExpansion.ToIngredientsAsync(sold,
+            (ids, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(lines.Where(l => ids.Contains(l.ProductId)).ToArray())));
+    }
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(4, false)]
+    [InlineData(5, false)]
+    [InlineData(1, true)]
+    [InlineData(4, true)]
+    [InlineData(5, true)]
+    public async Task Depth_rule_does_not_depend_on_which_other_drinks_are_sold(int depth, bool sellEveryDrink)
+    {
+        var nodes = Enumerable.Range(0, depth + 1).Select(_ => Guid.NewGuid()).ToArray();
+        var lines = Enumerable.Range(0, depth).Select(i => Line(nodes[i], nodes[i + 1], 1m)).ToArray();
+        var sold = (sellEveryDrink ? nodes[..^1] : nodes[..1]).ToDictionary(id => id, _ => 1m);
+        Task<IReadOnlyDictionary<Guid, decimal>> Run() => RecipeExpansion.ToIngredientsAsync(sold,
+            (ids, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(lines.Where(l => ids.Contains(l.ProductId)).ToArray()));
+        if (depth > RecipeExpansion.MaxDepth)
+            await Assert.ThrowsAsync<BusinessRuleValidationException>(Run);
+        else
+            Assert.Equal(sellEveryDrink ? depth : 1m, Assert.Single(await Run()).Value);
+    }
 }

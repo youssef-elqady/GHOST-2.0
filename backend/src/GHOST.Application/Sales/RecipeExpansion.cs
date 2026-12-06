@@ -22,20 +22,24 @@ public static class RecipeExpansion
         // wide invoice still costs one round trip per depth, not one per product.
         var graph = new Dictionary<Guid, List<RecipeLine>>();
         var frontier = startingQuantities.Keys.ToHashSet();
-        for (var depth = 0; depth < MaxDepth && frontier.Count > 0; depth++)
+        var loaded = new HashSet<Guid>();
+        // One extra read identifies the leaf after the last allowed recipe level. A non-empty
+        // frontier alone does not mean another recipe exists: it may contain only raw ingredients.
+        for (var depth = 0; depth <= MaxDepth && frontier.Count > 0; depth++)
         {
             var recipes = await loadRecipes(frontier.ToList(), cancellationToken);
             var byProduct = recipes.GroupBy(r => r.ProductId).ToDictionary(g => g.Key, g => g.ToList());
             var next = new HashSet<Guid>();
             foreach (var id in frontier)
             {
+                loaded.Add(id);
                 if (!byProduct.TryGetValue(id, out var lines))
                     continue;
                 graph[id] = lines;
                 foreach (var line in lines)
                     next.Add(line.IngredientId);
             }
-            frontier = next.Where(id => !graph.ContainsKey(id)).ToHashSet();
+            frontier = next.Where(id => !loaded.Contains(id)).ToHashSet();
         }
 
         if (frontier.Count > 0)
@@ -57,6 +61,10 @@ public static class RecipeExpansion
             }
             if (ancestors.Contains(id))
                 throw new BusinessRuleValidationException("A drink's recipe refers back to itself. Fix the recipe before selling it.");
+            // Breadth-first loading depth is not recipe depth when this invoice also sells a
+            // nested drink directly. Enforce the cap on every expansion path, independently.
+            if (ancestors.Count >= MaxDepth)
+                throw new BusinessRuleValidationException($"A drink's recipe is nested more than {MaxDepth} levels deep. Simplify it before selling it.");
             ancestors.Add(id);
             foreach (var line in lines)
                 Expand(line.IngredientId, line.Quantity * quantity);
