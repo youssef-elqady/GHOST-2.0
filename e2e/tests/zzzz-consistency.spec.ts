@@ -314,11 +314,15 @@ test('one venue day: every number checked against every other @consistency @clos
   agree('S3b', `one draft drink and one approved drink sold for ${show(n(testDrinksSale.total))}`)
 
   // 4. The venue's expenses: rent, electricity, salaries, one miscellaneous, one dated into an earlier day (D7).
-  const expense = async (category: string, amount: number, source: 'Drawer' | 'Outside', note: string, paidAt?: string) =>
-    (await admin.okPost('/api/expenses', { category, amount, source, note, idempotencyKey: `${uniq}-exp-${note}`, paidAt: paidAt ?? iso(new Date()) })).id as string
+  // A salary or an advance must name the person it belongs to, and only those two categories may.
+  const expense = async (category: string, amount: number, source: 'Drawer' | 'Outside', note: string, paidAt?: string, staffId?: string) =>
+    (await admin.okPost('/api/expenses', {
+      category, amount, source, note, paidAt: paidAt ?? iso(new Date()), idempotencyKey: `${uniq}-exp-${note}`,
+      ...(staffId ? { staffUserId: staffId } : {}),
+    })).id as string
   const rent = await expense('إيجار', 3000, 'Outside', 'إيجار')
   const power = await expense('كهرباء ومياه', 450.5, 'Outside', 'كهرباء')
-  const wages = await expense('مرتبات', 5000, 'Outside', 'مرتبات')
+  const wages = await expense('مرتبات', 5000, 'Outside', 'مرتبات', undefined, staffUserId)
   const misc = await expense('أخرى', 75, 'Drawer', 'نثري')
   const backdated = await expense('مستلزمات', 120, 'Drawer', 'مصروف بتاريخ سابق', iso(new Date(cairoDayStart(-3).getTime() + 12 * 3600_000)))
   const outsideTotal = 3000 + 450.5 + 5000
@@ -326,10 +330,15 @@ test('one venue day: every number checked against every other @consistency @clos
   agree('S5', `expenses: ${show(outsideTotal)} outside, ${show(drawerExpenses)} from the drawer; rows ${[rent, power, wages, misc, backdated].filter(Boolean).length}/5`)
 
   // 5. Real device sessions: two devices with rates, one invoiced in shift A, one cancelled with products on it.
-  const devices = (await admin.okGet('/api/devices')) as any[]
-  const deviceA = devices[0]
-  const deviceB = devices[1]
-  for (const d of [deviceA, deviceB]) await admin.okPut(`/api/devices/${d.id}/rates`, { rates: [{ playType: 'Single', hourlyRate: 60 }] })
+  // The CI database has no devices either, so this run creates the two it plays on, each with a rate, and activates them.
+  const makeDevice = async (name: string) => {
+    const made = await admin.okPost('/api/devices', { name: `${name} ${uniq}`, category: 'بلايستيشن', rates: [{ playType: 'Single', hourlyRate: 60 }] })
+    const id = (made.deviceId ?? made.id) as string
+    await admin.okPost(`/api/devices/${id}/activate`)
+    return { id }
+  }
+  const deviceA = await makeDevice('جهاز أ')
+  const deviceB = await makeDevice('جهاز ب')
   const startSession = async (deviceId: string, shiftId: string, items: { productId: string; quantity: number }[] = []) => {
     const created = await staff.okPost('/api/sessions', { shiftId, deviceId, playType: 'Single', timeLimitMinutes: 60 })
     const sessionId = created.sessionId as string
