@@ -214,4 +214,20 @@ public sealed class CheckoutTests
         Assert.Equal(sale.Items.Sum(i => i.LineTotal), sale.Subtotal);
         Assert.Equal(sale.Subtotal - sale.DiscountAmount, sale.Total);
     }
+
+    // Moved from KnownDefects (6 Dec 2026): fixed in the domain; every refusal now happens before anything moves.
+    [Fact]
+    public void Checkout_with_a_short_payment_and_no_customer_name_leaves_stock_and_cash_untouched()
+    {
+        var shift = TestWorld.OpenShift(100m);
+        var cola = TestWorld.Sellable("كولا", 25m, stock: 10);
+
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            Sale.CheckoutCash(shift, TestWorld.Staff, "GS-1", new[] { new Sale.ProductLine(cola, 2) },
+                null, null, null, amountReceived: 30m, debtCustomerName: "  ", allowDebt: true));
+
+        // Refused for a missing name, yet the two cans already left the shelf and no cash was recorded.
+        Assert.Equal(10m, cola.StockQuantity);
+        Assert.Equal(100m, shift.ExpectedCash);
+    }
 }

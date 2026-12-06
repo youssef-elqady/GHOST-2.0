@@ -311,24 +311,8 @@ public sealed record DiscountInput(
         if (amountReceived is { } shortGiven && shortGiven >= 0 && shortGiven < sale.Total && !allowDebt)
             throw new BusinessRuleValidationException(FormattableString.Invariant($"Received amount is less than the invoice total. Remaining: {sale.Total - shortGiven:0.##}"));
 
-        foreach (var line in products)
-        {
-            // A made item's own quantity is not a stock balance: its ingredients are taken out by the caller. Moving it
-            // here would refuse the sale of any drink whose stock row was never filled (the intake screen refuses made
-            // items on purpose, so the row can only be empty or wrong).
-            if (line.Product.TrackStock && !line.IsMade)
-            {
-                line.Product.ApplyMovement(
-                    StockMovementType.Sale,
-                    line.Quantity,
-                    staffId,
-                    $"Sale {invoiceNumber}",
-                    shiftId: shift.Id,
-                    sourceType: nameof(Sale),
-                    sourceId: sale.Id);
-            }
-        }
-
+        // Every refusal condition for the payment is checked here, BEFORE stock or cash moves (a refusal must leave
+        // every object untouched, whoever saves afterwards).
         // Partly paid: only the cash really received goes into the drawer. The rest is a debt of a named customer.
         // An empty received amount, or one at least equal to the total, is a normal full payment.
         var received = sale.Total;
@@ -346,6 +330,25 @@ public sealed record DiscountInput(
             received = given;
             sale.DebtCustomerName = customer;
             sale.DebtAmount = sale.Total - given;
+        }
+
+        // Nothing below this line can refuse for a payment reason.
+        foreach (var line in products)
+        {
+            // A made item's own quantity is not a stock balance: its ingredients are taken out by the caller. Moving it
+            // here would refuse the sale of any drink whose stock row was never filled (the intake screen refuses made
+            // items on purpose, so the row can only be empty or wrong).
+            if (line.Product.TrackStock && !line.IsMade)
+            {
+                line.Product.ApplyMovement(
+                    StockMovementType.Sale,
+                    line.Quantity,
+                    staffId,
+                    $"Sale {invoiceNumber}",
+                    shiftId: shift.Id,
+                    sourceType: nameof(Sale),
+                    sourceId: sale.Id);
+            }
         }
 
         if (received > 0)
