@@ -36,6 +36,15 @@ public sealed record RevokedSession(Guid UserId, Guid FamilyId);
 public sealed class RefreshTokenService
 {
     public const string ReplayReason = "replay_detected";
+
+    /// <summary>
+    /// How long a refresh token that was just consumed still counts as "the same rotation" instead of a replay.
+    /// One page refreshes itself and is navigated at the same time, so two requests can carry the same cookie: the
+    /// first consumes it and the second arrives a moment later. Without this window the second one looked like a stolen
+    /// token and revoked every session of that user. Ten seconds, deliberately not configurable, so it can never be
+    /// widened into a hole a replayed token could walk through.
+    /// </summary>
+    public static readonly TimeSpan ReplayGraceWindow = TimeSpan.FromSeconds(10);
     public const string LogoutReason = "logout";
     public const string SessionsRevokedReason = "sessions_revoked";
 
@@ -101,6 +110,17 @@ public sealed class RefreshTokenService
 
         if (token.IsConsumed || token.IsRevoked)
         {
+            // A token consumed seconds ago is the same rotation arriving twice, not a replay: hand the caller a live
+            // token of the same family and leave the family alone (see ReplayGraceWindow).
+            var sibling = await IssueSiblingWithinGraceAsync(token, now, cancellationToken);
+            if (sibling is not null)
+            {
+                if (transaction is not null)
+                    await transaction.CommitAsync(cancellationToken);
+
+                return sibling;
+            }
+
             await RevokeFamilyInternalAsync(token.FamilyId, ReplayReason, now, cancellationToken);
             if (transaction is not null)
                 await transaction.CommitAsync(cancellationToken);
@@ -132,6 +152,18 @@ public sealed class RefreshTokenService
                 await transaction.RollbackAsync(cancellationToken);
 
             _dbContext.ChangeTracker.Clear();
+
+            // The loser of the race re-reads the token: if the winner consumed it moments ago, this is the same
+            // rotation arriving twice and both callers get a live token. Only an older token is a replay.
+            var raced = await _dbContext.RefreshTokens
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
+            var siblingAfterRace = raced is null
+                ? null
+                : await IssueSiblingWithinGraceAsync(raced, now, cancellationToken);
+            if (siblingAfterRace is not null)
+                return siblingAfterRace;
+
             await RevokeFamilyInternalAsync(token.FamilyId, ReplayReason, now, cancellationToken);
 
             return new RefreshResult(
@@ -143,6 +175,42 @@ public sealed class RefreshTokenService
             token.UserId,
             token.FamilyId,
             new IssuedRefreshToken(raw, token.FamilyId, replacement.ExpiresAt));
+    }
+
+    /// <summary>
+    /// The same rotation, arriving a second time: issues another live token in the same family and returns Rotated.
+    /// Null when the presented token was not consumed inside the grace window, or when the family is no longer alive
+    /// (logout, password change or an earlier replay killed it) - a grace window never resurrects a dead session.
+    /// </summary>
+    private async Task<RefreshResult?> IssueSiblingWithinGraceAsync(
+        RefreshToken token,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (token.IsRevoked || token.ConsumedAt is not { } consumedAt)
+            return null;
+
+        if (now - consumedAt > ReplayGraceWindow || now >= token.FamilyExpiresAt)
+            return null;
+
+        var familyAlive = await _dbContext.RefreshTokens.AnyAsync(
+            item => item.FamilyId == token.FamilyId
+                    && item.RevokedAt == null
+                    && item.ConsumedAt == null
+                    && item.ExpiresAt > now,
+            cancellationToken);
+        if (!familyAlive)
+            return null;
+
+        var (sibling, raw) = CreateToken(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
+        _dbContext.RefreshTokens.Add(sibling);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new RefreshResult(
+            RefreshOutcome.Rotated,
+            token.UserId,
+            token.FamilyId,
+            new IssuedRefreshToken(raw, token.FamilyId, sibling.ExpiresAt));
     }
 
     /// <summary>Revokes the family of the presented token. Idempotent; null when unknown.</summary>

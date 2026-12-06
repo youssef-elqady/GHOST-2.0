@@ -271,20 +271,27 @@ public sealed class AuthControllerTests
     {
         await using var fixture = await IdentityFixture.CreateAsync();
         var user = await fixture.CreateUserAsync();
-        var first = await fixture.RefreshTokens.StartFamilyAsync(user.Id, CancellationToken.None);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
 
-        var second = await fixture.RefreshTokens.RotateAsync(first.RawValue, CancellationToken.None);
+        var second = await service.RotateAsync(first.RawValue, CancellationToken.None);
         Assert.Equal(RefreshOutcome.Rotated, second.Outcome);
 
-        var replay = await fixture.RefreshTokens.RotateAsync(first.RawValue, CancellationToken.None);
+        // A replay is a token presented after the grace window. Inside it, the same token is the same rotation
+        // arriving twice (see Refresh_SecondRefreshInsideTheGraceWindowKeepsTheSession).
+        clock.Advance(RefreshTokenService.ReplayGraceWindow + TimeSpan.FromSeconds(1));
+
+        var replay = await service.RotateAsync(first.RawValue, CancellationToken.None);
         Assert.Equal(RefreshOutcome.ReplayDetected, replay.Outcome);
 
         // The legitimate descendant is also dead after replay detection.
-        var descendant = await fixture.RefreshTokens.RotateAsync(
+        var descendant = await service.RotateAsync(
             second.Replacement!.RawValue, CancellationToken.None);
         Assert.Equal(RefreshOutcome.ReplayDetected, descendant.Outcome);
         Assert.All(await fixture.DbContext.RefreshTokens.ToListAsync(), token => Assert.True(token.IsRevoked));
-        Assert.False(await fixture.RefreshTokens.IsFamilyActiveAsync(
+        Assert.False(await service.IsFamilyActiveAsync(
             user.Id, first.FamilyId, CancellationToken.None));
     }
 
@@ -293,11 +300,15 @@ public sealed class AuthControllerTests
     {
         await using var fixture = await IdentityFixture.CreateAsync();
         var user = await fixture.CreateUserAsync();
-        var first = await fixture.RefreshTokens.StartFamilyAsync(user.Id, CancellationToken.None);
-        await fixture.RefreshTokens.RotateAsync(first.RawValue, CancellationToken.None);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        await service.RotateAsync(first.RawValue, CancellationToken.None);
+        clock.Advance(RefreshTokenService.ReplayGraceWindow + TimeSpan.FromSeconds(1));
 
         var http = TrustedContext(first.RawValue);
-        var controller = fixture.CreateController(fixture.CreateTokenService(), http);
+        var controller = fixture.CreateController(fixture.CreateTokenService(), http, service);
         var result = await controller.Refresh(CancellationToken.None);
 
         Assert.IsType<UnauthorizedObjectResult>(result);
@@ -305,6 +316,51 @@ public sealed class AuthControllerTests
             item.Action == "Authentication.RefreshReplayDetected");
         Assert.Contains("expires=", http.Response.Headers.SetCookie.ToString(),
             StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Refresh_SecondRefreshInsideTheGraceWindowKeepsTheSession()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+
+        // Two refreshes carrying the same cookie: the page navigated while the app was refreshing itself.
+        var one = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var two = await service.RotateAsync(first.RawValue, CancellationToken.None);
+
+        Assert.Equal(RefreshOutcome.Rotated, one.Outcome);
+        Assert.Equal(RefreshOutcome.Rotated, two.Outcome);
+        Assert.NotNull(two.Replacement);
+        Assert.True(await service.IsFamilyActiveAsync(user.Id, first.FamilyId, CancellationToken.None));
+
+        // The session carries on: the token the second refresh handed out rotates like any other.
+        clock.Advance(TimeSpan.FromMinutes(9));
+        var next = await service.RotateAsync(two.Replacement!.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, next.Outcome);
+    }
+
+    [Fact]
+    public async Task Refresh_GraceWindowNeverResurrectsARevokedFamily()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        await service.RotateAsync(first.RawValue, CancellationToken.None);
+        await service.RevokeAllForUserAsync(user.Id, RefreshTokenService.LogoutReason, CancellationToken.None);
+
+        var afterLogout = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.ReplayDetected, afterLogout.Outcome);
+        Assert.False(await service.IsFamilyActiveAsync(user.Id, first.FamilyId, CancellationToken.None));
     }
 
     [Fact]
@@ -439,12 +495,13 @@ public sealed class AuthControllerTests
         public AuthController Controller { get; }
         public RefreshTokenService RefreshTokens { get; }
 
-        public AuthController CreateController(JwtTokenService tokenService, HttpContext? httpContext) =>
+        public AuthController CreateController(
+            JwtTokenService tokenService, HttpContext? httpContext, RefreshTokenService? refreshTokens = null) =>
             new(
                 UserManager,
                 tokenService,
                 AuditWriter,
-                RefreshTokens,
+                refreshTokens ?? RefreshTokens,
                 Options.Create(new RefreshTokenOptions()),
                 new TestHostEnvironment())
             {
