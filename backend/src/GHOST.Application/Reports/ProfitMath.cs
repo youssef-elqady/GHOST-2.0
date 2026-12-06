@@ -29,12 +29,7 @@ public sealed record ProfitStatement(
     decimal Withdrawals,
     decimal StockPurchases,
     decimal StaffRevenue,
-    /// <summary>
-    /// The cost of what staff took, already inside <see cref="ProductCost"/>: they are one figure, never two to add.
-    /// Named this way on purpose. A plain "staffCost" sitting beside "productCost" invited a screen to add them, and
-    /// the page's own arithmetic (510 net revenue - 229.24 = 280.76 gross profit) shows the 10 is already inside.
-    /// </summary>
-    decimal StaffCostIncludedInProductCost,
+    decimal StaffCost,
     /// <summary>Revenue from invoices alone (play time + products). Staff consumption is its own line, never folded in here.</summary>
     decimal InvoicesRevenue = 0m,
     /// <summary>False when products were sold but no cost was ever recorded for them: a margin is then unknown, not 100%.</summary>

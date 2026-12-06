@@ -126,7 +126,7 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
         await using var mid = ScratchDb.NewContext();
         var withTake = (await new ReportQueries(mid).GetProfitAsync(From, To)).Statement;
         Assert.Equal(start.StaffRevenue + 40m, withTake.StaffRevenue);
-        Assert.Equal(start.StaffCostIncludedInProductCost + 20m, withTake.StaffCostIncludedInProductCost);
+        Assert.Equal(start.StaffCost + 20m, withTake.StaffCost);
 
         var reversed = await handler.ReverseAsync(new ReverseConsumptionCommand(admin, taken.Value!.Id, "ci"));
         Assert.True(reversed.IsSuccess, reversed.Error);
@@ -134,7 +134,7 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
         await using var after = ScratchDb.NewContext();
         var end = (await new ReportQueries(after).GetProfitAsync(From, To)).Statement;
         Assert.Equal(start.StaffRevenue, end.StaffRevenue);
-        Assert.Equal(start.StaffCostIncludedInProductCost, end.StaffCostIncludedInProductCost);
+        Assert.Equal(start.StaffCost, end.StaffCost);
 
         // S1: the stock must be back to 10, not 6.
         await using var check = ScratchDb.NewContext();
