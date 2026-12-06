@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pageReady } from './support/helpers'
 
 // Staff adds a NEW product inside stock intake and receives stock for it; Admin sees it waiting for a price.
 const pw = process.env.E2E_PASSWORD ?? ''
@@ -34,7 +35,7 @@ test('new product from stock intake, pending admin pricing', async ({ browser, r
   await ap.goto('/admin/login')
   await ap.getByPlaceholder('اسم المستخدم').fill('e2e_admin'); await ap.getByPlaceholder('كلمة المرور').fill(pw)
   await ap.getByRole('button', { name: 'تسجيل الدخول' }).click(); await ap.waitForURL(/\/admin$/)
-  await ap.goto('/admin/products'); await ap.waitForTimeout(1500)
+  await ap.goto('/admin/products'); await pageReady(ap)
   await expect(ap.locator('article', { hasText: 'شيبسي جديد' }).first()).toContainText('بانتظار التسعير')
   await ap.screenshot({ path: 'test-results/intake-4-admin-products-pending.png', fullPage: true })
   // A drink made from a recipe is never receivable (owner's question 20:15): the server refuses it and says why,

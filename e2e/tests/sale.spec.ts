@@ -1,4 +1,4 @@
-import { openShiftWithDrawer } from './support/helpers'
+import { openShiftWithDrawer, pageReady } from './support/helpers'
 import { expect, test, type Page } from '@playwright/test'
 import { latinWords } from './support/helpers'
 
@@ -47,7 +47,7 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
 
   // 1. Admin adds a product in the UI
   await signIn(ap, '/admin/login', 'e2e_admin'); await ap.waitForURL(/\/admin$/)
-  await ap.goto('/admin/products'); await ap.waitForTimeout(1500)
+  await ap.goto('/admin/products'); await pageReady(ap)
   await ap.getByRole('button', { name: 'إضافة منتج', exact: true }).click() // the add form is collapsed by design
   const form = ap.getByRole('form', { name: 'إضافة منتج' })
   await form.getByLabel('الاسم').fill(name)
@@ -68,7 +68,7 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
   expect(rc.status()).toBeLessThan(300)
 
   // 3. The receipt is recorded the moment staff submit it - no approval step (owner's rule, 3 Dec 2026)
-  await ap.goto('/admin/inventory'); await ap.waitForTimeout(1500)
+  await ap.goto('/admin/inventory'); await pageReady(ap)
   await shot(ap, '03-admin-inventory-recorded')
   await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
   await expect(ap.getByRole('dialog', { name: 'تفاصيل الاستلام' })).toContainText('معتمد')
@@ -184,7 +184,7 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
 
   // 6. Admin sees the results
   for (const [r, n] of [['/sales', '11-admin-sales'], ['/sessions', '12-admin-sessions'], ['/products', '13-admin-products-stock'], ['/cash-reconciliation', '14-admin-reconciliation'], ['/shifts', '15-admin-shifts'], ['', '16-admin-overview'], ['/reports', '17-admin-reports'], ['/audit-logs', '18-admin-audit']]) {
-    await ap.goto('/admin' + r); await ap.waitForTimeout(1500)
+    await ap.goto('/admin' + r); await pageReady(ap)
     await shot(ap, n)
     const t = await ap.locator('body').innerText()
     if (bad.test(t)) problems.push(`bad copy ${r}: ${t.match(bad)?.[0]}`)
@@ -206,6 +206,9 @@ test('product, recorded receipt, cash sale, session, admin views', async ({ brow
   // The app renews the session on its own. A "تسجيل الدخول مجددًا" banner here is the defect, not a runner hiccup, so this
   // fails instead of signing in again and hiding it (review P2-10).
   await ap.goto('/admin/sales')
+  // The shell checks the session before rendering, and a placeholder has no re-login banner either, so both checks below
+  // must be made on the real page: on 6 Dec 2026 this read the placeholder and then waited 20 s for a row that never came.
+  await pageReady(ap)
   await expect(ap.getByRole('button', { name: 'تسجيل الدخول مجددًا' }), 'the session renewed on its own: no fresh sign-in banner on a normal navigation').toHaveCount(0, { timeout: 15_000 })
   await expect(ap.getByRole('button', { name: 'تفاصيل' }).first()).toBeVisible({ timeout: 20_000 })
   await ap.getByRole('button', { name: 'تفاصيل' }).first().click()
