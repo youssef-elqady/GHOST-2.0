@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The independent business-rules oracle: the owner's rules written as plain arithmetic, in a project that
+    references NO GHOST assembly on purpose. A test that compares the application against this library can never
+    accidentally compare the application with itself, and other QA work (mutation testing, load testing) can reuse
+    the same oracle without taking a dependency on the product code.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GHOST.Oracle</RootNamespace>
+  </PropertyGroup>
+
+</Project>

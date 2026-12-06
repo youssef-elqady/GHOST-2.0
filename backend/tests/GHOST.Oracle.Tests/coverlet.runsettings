@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Coverage for the business-rules suite: Cobertura XML (the format the CI job uploads) over the product assemblies
+  only. EF migrations are excluded: they are generated schema steps, not business logic, and counting their thousands of
+  lines hides the number that matters. Run it with:
+    dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj \
+      --settings backend/tests/GHOST.Oracle.Tests/coverlet.runsettings \
+      --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[GHOST.Domain]*,[GHOST.Application]*,[GHOST.API]*,[GHOST.Infrastructure]*</Include>
+          <Exclude>[GHOST.Infrastructure]*.Migrations.*,[GHOST.Infrastructure]*Migration*,[GHOST.Seed]*,[GHOST.Bootstrap]*</Exclude>
+          <ExcludeByAttribute>GeneratedCodeAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+          <DeterministicReport>true</DeterministicReport>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
