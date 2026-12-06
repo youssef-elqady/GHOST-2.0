@@ -34,6 +34,7 @@ public sealed class CloseShiftHandler
     private readonly IUninvoicedSessionGuard? _uninvoiced;
     private readonly GHOST.Application.Debts.IManualDebtStore? _debts;
     private readonly IStaffNameLookup? _names;
+    private readonly ICarriedDrinkSettlement? _carriedDrinks;
 
     /// <summary>
     /// Every collaborator is required (owner's review, 4 Dec 2026). They used to be optional, so a registration that went
@@ -47,8 +48,10 @@ public sealed class CloseShiftHandler
         ICurrentUser currentUser,
         IUninvoicedSessionGuard uninvoiced,
         GHOST.Application.Debts.IManualDebtStore debts,
-        IStaffNameLookup names)
+        IStaffNameLookup names,
+        ICarriedDrinkSettlement? carriedDrinks = null)
     {
+        _carriedDrinks = carriedDrinks;
         _businessDayRepository = businessDayRepository ?? throw new ArgumentNullException(nameof(businessDayRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
@@ -130,6 +133,31 @@ public sealed class CloseShiftHandler
                 OperationAudit.Record(_audit, _currentUser, "ManualDebt.Recorded", "ManualDebt", debt.Id,
                     new { debt.DebtorName, debt.Amount, source = "ShiftCloseDeficit", shiftId = shift.Id, openerId = shift.StaffUserId });
                 staffDebtId = debt.Id;
+            }
+
+            // Owner, 6 Dec 2026: a drink from a cancelled session that nobody charged becomes a debt on the staff member who owned
+            // the session ("دين على الموظف لحد ما نشوف حسابه فين"). It leaves the carried list in the same save, so it cannot be charged
+            // on the till as well. Same debt path as the shortage above; no cash and no stock move.
+            if (_carriedDrinks is not null && _debts is not null)
+            {
+                var waiting = await _carriedDrinks.TakeWaitingDrinksAsync(shift.Id, _currentUser?.UserId ?? shift.StaffUserId, cancellationToken);
+                foreach (var drink in waiting)
+                {
+                    var ownerName = _names is null ? null : await _names.GetNameAsync(drink.OwnerUserId, cancellationToken);
+                    var reason = $"مشروب جلسة ملغية بدون حساب: {drink.Summary}";
+                    if (reason.Length > ManualDebt.MaxReasonLength)
+                        reason = reason[..(ManualDebt.MaxReasonLength - 1)] + "…";
+                    var drinkDebt = ManualDebt.Create(
+                        string.IsNullOrWhiteSpace(ownerName) ? "الموظف" : ownerName,
+                        customerId: null,
+                        workerId: null,
+                        amount: drink.Amount,
+                        reason: reason,
+                        recordedById: _currentUser?.UserId is { } who && who != Guid.Empty ? who : shift.StaffUserId);
+                    await _debts.AddAsync(drinkDebt, cancellationToken);
+                    OperationAudit.Record(_audit, _currentUser, "ManualDebt.Recorded", "ManualDebt", drinkDebt.Id,
+                        new { drinkDebt.DebtorName, drinkDebt.Amount, source = "CancelledSessionDrinks", shiftId = shift.Id, sessionId = drink.SessionId, ownerId = drink.OwnerUserId });
+                }
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);

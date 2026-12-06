@@ -9,5 +9,5 @@ public interface IStocktakeOpenGuard
     Task<bool> IsAnyOpenAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The message shown to staff, in Arabic.</summary>
-    public const string Message = "الجرد شغال دلوقتي، مينفعش أي حركة مخزون (بيع أو استلام أو تعديل) لحد ما الجرد يتقفل. خلّصوا الجرد أو الغوا العدّ الأول وبعدين كملوا.";
+    public const string Message = "الجرد شغال دلوقتي، مينفعش أي حركة مخزون (بيع أو استلام أو تعديل) لحد ما الجرد يخلص. خلّصوا الجرد الأول وبعدين كملوا.";
 }
