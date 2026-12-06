@@ -483,6 +483,20 @@ public sealed class ReportQueries : IReportQueries
         static decimal Sum(IEnumerable<CashTransaction> tx, CashTransactionType type)
             => tx.Where(t => t.Type == type).Sum(t => t.Amount);
 
+        // An expense reversal is an Adjustment-In row that names the expense entry it cancels (ExpensesHandler.ReverseAsync).
+        // It belongs to the Expense column: left among the adjustments, the same money shows twice and the columns stop
+        // adding up to the expected cash the drawer was counted against.
+        static decimal ExpenseReversed(Shift s)
+            => s.CashTransactions
+                .Where(t => t.Type == CashTransactionType.Adjustment
+                            && t.Direction == CashDirection.In
+                            && t.SourceType == nameof(ExpenseEntry)
+                            && t.SourceId is { } reversed
+                            && s.CashTransactions.Any(e => e.Type == CashTransactionType.Expense
+                                                           && e.SourceType == nameof(ExpenseEntry)
+                                                           && e.SourceId == reversed))
+                .Sum(t => t.Amount);
+
         return shifts.Select(s => new ShiftReportRow(
             s.Id,
             s.StaffUserId,
@@ -492,7 +506,7 @@ public sealed class ReportQueries : IReportQueries
             s.Status.ToString(),
             Sum(s.CashTransactions, CashTransactionType.OpeningBalance),
             Sum(s.CashTransactions, CashTransactionType.SaleCash),
-            Sum(s.CashTransactions, CashTransactionType.Expense),
+            Sum(s.CashTransactions, CashTransactionType.Expense) - ExpenseReversed(s),
             Sum(s.CashTransactions, CashTransactionType.Withdrawal),
             Sum(s.CashTransactions, CashTransactionType.StockPurchase)
                 - Sum(s.CashTransactions, CashTransactionType.StockPurchaseReversal),
@@ -501,7 +515,11 @@ public sealed class ReportQueries : IReportQueries
             s.ActualCash,
             s.CashDifference,
             Sum(s.CashTransactions, CashTransactionType.SupplierPayment),
-            Sum(s.CashTransactions, CashTransactionType.DebtPayment))).ToList();
+            Sum(s.CashTransactions, CashTransactionType.DebtPayment),
+            Sum(s.CashTransactions, CashTransactionType.OwnerCollection),
+            // Every other adjustment (a reversed supplier payment, a hand correction): the expense reversals already
+            // sit in the Expense column above.
+            s.CashTransactions.Where(t => t.Type == CashTransactionType.Adjustment).Sum(t => t.SignedAmount) - ExpenseReversed(s))).ToList();
     }
 
     public async Task<IReadOnlyList<EmployeeReportRow>> GetEmployeeReportAsync(

@@ -84,8 +84,8 @@ public sealed class ReportsController : ControllerBase
         var rows = await _queries.GetShiftReportAsync(start, end, cancellationToken);
         return IsCsv(format)
             ? Csv("shifts",
-                new[] { "Staff", "OpenedAt", "ClosedAt", "Status", "Opening", "SalesCash", "Expenses", "Withdrawals", "StockPurchases", "Refunds", "Expected", "Actual", "Difference" },
-                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.StaffName, r.OpenedAt, r.ClosedAt, r.Status, r.OpeningCash, r.SalesCash, r.Expenses, r.Withdrawals, r.StockPurchases, r.Refunds, r.ExpectedCash, r.ActualCash, r.Difference }))
+                new[] { "Staff", "OpenedAt", "ClosedAt", "Status", "Opening", "SalesCash", "Expenses", "Withdrawals", "StockPurchases", "Refunds", "SupplierPayments", "DebtPayments", "OwnerCollections", "Adjustments", "Expected", "Actual", "Difference" },
+                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.StaffName, r.OpenedAt, r.ClosedAt, r.Status, r.OpeningCash, r.SalesCash, r.Expenses, r.Withdrawals, r.StockPurchases, r.Refunds, r.SupplierPayments, r.DebtPayments, r.OwnerCollections, r.Adjustments, r.ExpectedCash, r.ActualCash, r.Difference }))
             : Ok(rows);
     }
 
