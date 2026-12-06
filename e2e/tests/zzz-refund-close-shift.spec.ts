@@ -56,38 +56,26 @@ test('@closes-shift refund then close shift, admin sees both', async ({ browser,
   // shift with open sessions, and that rule is right, so the test settles them before it asks the staff screen to close.
   await settleOpenSessions(request, A, S, shift.id)
 
+  // The counted cash is the drawer's own expected cash, read from the server: the screen refuses a short count until a
+  // reason is typed (owner's rule, 5 Dec 2026), and this spec is about the refund reaching the close, not about that
+  // refusal, which zz9-staff-money-flows asserts on its own.
+  const drawer = await (await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: A })).json() as { expectedCash: number }
+  const counted = Number(drawer.expectedCash).toFixed(2)
+
   const s = await staffPage(browser)
   s.page.on('pageerror', (e) => problems.push(e.message))
   s.page.on('dialog', (d) => void d.accept())
   await s.page.getByRole('button', { name: /شيفتي/ }).first().click()
   await expect(s.page.getByRole('heading', { name: 'إغلاق الشيفت' })).toBeVisible()
   await s.page.screenshot({ path: 'test-results/close-1-form.png', fullPage: true })
-  await s.page.getByLabel('النقدية المعدودة (ج.م)').fill('500')
-  // The reason is not offered up front (owner's rule, 5 Dec 2026): it appears only after the screen refuses a short
-  // drawer with ReasonRequired. Absent before the refusal, present after it - both are asserted.
+  // The reason is not offered up front (owner's rule, 5 Dec 2026): it appears only when the screen refuses a short count.
   await expect(s.page.getByLabel(/سبب الفرق/)).toHaveCount(0)
+  await s.page.getByLabel('النقدية المعدودة (ج.م)').fill(counted)
   await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
-  const reason = s.page.getByLabel(/سبب الفرق/)
-  if (await reason.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    // The field mounts on the refusal, which also re-renders the form, so a single fill can land on the node React is
-    // about to replace. Fill until the field actually holds the text, then prove it, then click.
-    const reasonText = 'فرق متوقع بعد الاسترداد في الاختبار'
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await reason.fill(reasonText)
-      if ((await reason.inputValue()) === reasonText) break
-      await s.page.waitForTimeout(300)
-    }
-    await expect(reason).toHaveValue(reasonText)
-    // The close button stays refused until the reason is in state, so the hint disappearing is the precondition.
-    await expect(s.page.getByTestId('reason-required')).toHaveCount(0)
-    await s.page.getByRole('button', { name: 'إغلاق الشيفت' }).click()
-  }
-  await s.page.waitForTimeout(2000)
+  await expect(s.page.getByText(/تم إغلاق الشيفت/).first()).toBeVisible({ timeout: 15_000 })
   await s.page.screenshot({ path: 'test-results/close-2-after.png', fullPage: true })
   const t = await visibleText(s.page)
-  // closing with a difference may ask for a reason: record what the screen says instead of guessing
-  console.log('close shift screen mentions closed:', /تم إغلاق الشيفت/.test(t))
-  expect(t).toContain('تم إغلاق الشيفت')
+  expect(t, `the shift closed with the drawer's own expected cash (${counted})`).toContain('تم إغلاق الشيفت')
 
   const a = await adminPage(browser)
   await a.page.goto('/admin/shifts'); await settle(a.page)
