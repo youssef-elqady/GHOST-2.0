@@ -108,10 +108,16 @@ async function closeAnyOpenShift(admin: Api, staff: Api) {
   return { shiftId, expectedCash: n(cash.expectedCash) }
 }
 
+/** POST, not GET: ensure-open creates today's business day when none is open, and answers { businessDayId }. */
+async function ensureOpenDay(admin: Api): Promise<{ id: string }> {
+  const ensured = await admin.okPost('/api/business-days/ensure-open')
+  return { id: (ensured.businessDayId ?? ensured.id) as string }
+}
+
 /** Opens a shift with exactly the cash the drawer holds (the owner's rule refuses any other number). */
 async function openShift(admin: Api, staff: Api, staffUserId: string) {
   const expected = await staff.okGet('/api/shifts/expected-opening')
-  const day = await admin.okGet('/api/business-days/ensure-open')
+  const day = await ensureOpenDay(admin)
   const opened = await staff.raw('POST', `/api/business-days/${day.id}/shifts`, { staffUserId, openingCash: n(expected.amount ?? 0) })
   if (opened.status >= 300) throw new Error(`opening a shift failed: ${opened.status} ${opened.text.slice(0, 240)}`)
   return { shiftId: opened.json.id as string, dayId: day.id as string, openingCash: n(expected.amount ?? 0) }
@@ -566,7 +572,7 @@ test('one venue day: every number checked against every other @consistency @clos
     if (collect.status >= 300) { blocked.push(`C14 collect refused: ${collect.status} ${collect.text.slice(0, 160)}`); return }
     const offered = await staff.okGet('/api/shifts/expected-opening')
     const offeredAmount = n(offered.amount)
-    const day = await admin.okGet('/api/business-days/ensure-open')
+    const day = await ensureOpenDay(admin)
     const attempt = await staff.raw('POST', `/api/business-days/${day.id}/shifts`, { staffUserId, openingCash: offeredAmount })
     if (attempt.status >= 300) {
       differ('C14a', 'the opening screen offers a number the API refuses', 'expected-opening (what the screen prefills)', offeredAmount,
