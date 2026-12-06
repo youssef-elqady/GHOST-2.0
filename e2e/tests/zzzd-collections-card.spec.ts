@@ -55,9 +55,13 @@ test('@closes-shift the collections drawer card shows the one drawer, not the su
   const opened = await request.post(`${API}/api/business-days/${day.id}/shifts`, { headers: staff, data: { staffUserId: me.id, openingCash: opening } })
   const openedBody = await opened.text()
   expect(opened.status(), `the shift under test opens on the drawer: ${openedBody}`).toBeLessThan(300)
-  const mine = JSON.parse(openedBody)
+  // The open endpoint answers { shiftId }, not { id }: reading the wrong field sent "undefined" into the close path and
+  // the API answered 403, which looked like a permission problem. Fail here, at the shape, if it ever changes again.
+  const mine = JSON.parse(openedBody) as { shiftId?: string }
+  expect(mine.shiftId, `the open response carries the new shift's id: ${openedBody}`).toMatch(/^[0-9a-f-]{36}$/i)
+  const mineShiftId = mine.shiftId as string
   const counted = opening + 400
-  const closedMine = await request.post(`${API}/api/business-days/${mine.businessDayId ?? day.id}/shifts/${mine.id}/close`, {
+  const closedMine = await request.post(`${API}/api/business-days/${day.id}/shifts/${mineShiftId}/close`, {
     headers: staff,
     data: { actualCash: counted, closingReason: '', deficitAsStaffDebt: false },
   })
@@ -67,7 +71,7 @@ test('@closes-shift the collections drawer card shows the one drawer, not the su
   const collected = 250
   const collect = await request.post(`${API}/api/treasury/collect`, {
     headers: admin,
-    data: { amount: collected, reason: 'تحصيل المالك — فحص كارت التحصيل', idempotencyKey: `collections-card-${mine.id}` },
+    data: { amount: collected, reason: 'تحصيل المالك — فحص كارت التحصيل', idempotencyKey: `collections-card-${mineShiftId}` },
   })
   expect(collect.status(), `the owner collects ${collected}: ${await collect.text()}`).toBeLessThan(300)
 
@@ -77,8 +81,8 @@ test('@closes-shift the collections drawer card shows the one drawer, not the su
   const from = new Date(Date.now() - 180 * 86_400_000).toISOString()
   const to = new Date().toISOString()
   const report = await (await request.get(`${API}/api/reports/shifts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: admin })).json() as { shiftId: string; actualCash: number; openedAt: string; drawnAfterClose?: number }[]
-  const newest = [...report].filter((r) => r.shiftId !== mine.id).sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt))[0]
-  const mineRow = report.find((r) => r.shiftId === mine.id)
+  const newest = [...report].filter((r) => r.shiftId !== mineShiftId).sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt))[0]
+  const mineRow = report.find((r) => r.shiftId === mineShiftId)
   expect(mineRow, 'the shift under test is in the report').toBeTruthy()
   expect(Number(mineRow!.drawnAfterClose ?? 0), 'the report carries what was taken out after this close').toBe(collected)
   expect(poolTotal, 'the pool is the newest count less the post-close collection').toBe(counted - collected)
