@@ -84,8 +84,12 @@ export async function settleOpenSessions(
   // Ended sessions left without an invoice by earlier specs block the close just the same.
   for (const s of await list('Completed')) {
     const billed = await request.post(`${API}/api/sales/checkout`, { headers: staffHeaders, data: { shiftId, items: [], sessionId: s.id, idempotencyKey: `settle-ended-${s.id}` } })
-    // A session that already carries an invoice is settled, not a failure.
-    if (billed.status() >= 300 && !/already has an invoice/i.test(await billed.clone().text())) failures.push(`invoice ${s.id}: ${billed.status()} ${await billed.text()}`)
+    // A session that already carries an invoice is settled, not a failure. The body is read once: an APIResponse has no
+    // clone() (that is the browser's Response), so reading it twice threw and took the whole close down with it.
+    if (billed.status() >= 300) {
+      const body = await billed.text()
+      if (!/already has an invoice/i.test(body)) failures.push(`invoice ${s.id}: ${billed.status()} ${body}`)
+    }
   }
   if (failures.length) throw new Error(`settling the shift's sessions failed: ${failures.join(' | ')}`)
 }

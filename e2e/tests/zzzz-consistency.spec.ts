@@ -135,6 +135,20 @@ async function allProducts(admin: Api): Promise<Product[]> {
   }))
 }
 
+
+/** Sells a list of products, one unit each. A server that refuses a very long invoice gets it in chunks of 25. */
+async function sellAll(staff: Api, shiftId: string, list: Product[], key: string) {
+  const lines = list.map((p) => ({ productId: p.id, quantity: 1 }))
+  const whole = await staff.post('/api/sales/checkout', { shiftId, items: lines, idempotencyKey: `${key}-all` })
+  if (whole.status < 300) return { invoice: whole.json, invoices: [whole.json], expected: list.reduce((t, p) => t + p.salePrice, 0), refused: false }
+  const invoices: any[] = []
+  for (let i = 0; i < lines.length; i += 25) {
+    const part = await staff.okPost('/api/sales/checkout', { shiftId, items: lines.slice(i, i + 25), idempotencyKey: `${key}-${i}` })
+    invoices.push(part)
+  }
+  return { invoice: invoices[0], invoices, expected: list.reduce((t, p) => t + p.salePrice, 0), refused: true }
+}
+
 test('one venue day: every number checked against every other @consistency @closes-shift', async ({ browser, request }) => {
   test.setTimeout(900_000)
 
@@ -150,8 +164,13 @@ test('one venue day: every number checked against every other @consistency @clos
     const closed = await closeAnyOpenShift(admin, staff)
     agree('S0', closed ? `closed the leftover shift at its expected cash ${show(closed.expectedCash)}` : 'no shift was open')
   })
-  const shiftA = await openShift(admin, staff, staffUserId)
-  agree('S1', `shift A opened with the drawer's own cash ${show(shiftA.openingCash)}`)
+  // If the leftover shift could not be closed (a pending receipt from another spec, say), work in it rather than
+  // aborting the whole run: the cash checks compare the drawer with its own ledger either way, and shift B is mine.
+  const stillOpen = await staff.get('/api/shifts/current')
+  const shiftA = stillOpen.status === 200
+    ? { shiftId: stillOpen.json.id as string, dayId: (await admin.okGet('/api/business-days/current')).id as string, openingCash: n((await admin.okGet(`/api/shifts/${stillOpen.json.id}/cash`)).openingCash) }
+    : await openShift(admin, staff, staffUserId)
+  agree('S1', stillOpen.status === 200 ? `worked in the shift already open (${shiftA.shiftId.slice(0, 8)})` : `shift A opened with the drawer's own cash ${show(shiftA.openingCash)}`)
 
   const rangeFrom = iso(cairoDayStart(-1))
   const rangeTo = iso(cairoDayStart(1))
@@ -283,9 +302,11 @@ test('one venue day: every number checked against every other @consistency @clos
   // 6. Orders: every priced product at least once, split across the two shifts.
   const half = Math.ceil(priced.length / 2)
   const linesFor = (list: Product[]) => list.map((p) => ({ productId: p.id, quantity: 1 }))
-  const invoiceA = await staff.okPost('/api/sales/checkout', { shiftId: shiftA.shiftId, items: linesFor(priced.slice(0, half)), idempotencyKey: `${uniq}-invA` })
-  const expectedA = priced.slice(0, half).reduce((sum, p) => sum + p.salePrice, 0)
-  mustAgree('S8', 'invoice A total against its own lines', 'checkout.total', n(invoiceA.total), 'Σ price of its lines', expectedA)
+  const soldA = await sellAll(staff, shiftA.shiftId, priced.slice(0, half), `${uniq}-invA`)
+  const invoiceA = soldA.invoice
+  const expectedA = soldA.expected
+  if (soldA.refused) agree('S8', `a ${half}-line invoice was refused, so shift A was sold in ${soldA.invoices.length} invoices of 25 lines`)
+  mustAgree('S8', 'shift A totals against its own lines', 'Σ checkout.total', soldA.invoices.reduce((t, x) => t + n(x.total), 0), 'Σ price of its lines', expectedA)
 
   // A partly paid invoice: 100 total, 60 received, 40 on the customer's debt (D3).
   const debtSale = await staff.okPost('/api/sales/checkout', {
@@ -325,9 +346,10 @@ test('one venue day: every number checked against every other @consistency @clos
   agree('S13', `shift B opened on ${show(shiftB.openingCash)} (shift A's counted cash)`)
   mustAgree('S13b', 'carried cash', "shift B opening", shiftB.openingCash, "shift A counted", n(cashA.expectedCash))
 
-  const invoiceB = await staff.okPost('/api/sales/checkout', { shiftId: shiftB.shiftId, items: linesFor(priced.slice(half)), idempotencyKey: `${uniq}-invB` })
-  const expectedB = priced.slice(half).reduce((sum, p) => sum + p.salePrice, 0)
-  mustAgree('S14', 'invoice B total against its own lines', 'checkout.total', n(invoiceB.total), 'Σ price of its lines', expectedB)
+  const soldB = await sellAll(staff, shiftB.shiftId, priced.slice(half), `${uniq}-invB`)
+  const invoiceB = soldB.invoice
+  const expectedB = soldB.expected
+  mustAgree('S14', 'shift B totals against its own lines', 'Σ checkout.total', soldB.invoices.reduce((t, x) => t + n(x.total), 0), 'Σ price of its lines', expectedB)
 
   const sessionB = await startSession(deviceB.id, shiftB.shiftId)
   await staff.okPost(`/api/sessions/${sessionB}/complete`, { endShiftId: shiftB.shiftId })
@@ -344,7 +366,7 @@ test('one venue day: every number checked against every other @consistency @clos
   // ---------------------------------------------------------------------------------------------------------------
   // 8. Cross-checks. Each one names the two places it compares.
   // ---------------------------------------------------------------------------------------------------------------
-  const invoiceIds = [invoiceA.id, invoiceB.id, sessionSaleA.id, sessionSaleB.id, debtSale.id, refundSale.id] as string[]
+  const invoiceIds = [...soldA.invoices.map((x) => x.id), ...soldB.invoices.map((x) => x.id), sessionSaleA.id, sessionSaleB.id, debtSale.id, refundSale.id, testDrinksSale.id] as string[]
   const saleDetail: Record<string, any> = {}
   await probe('C1', 'every invoice total equals its own lines', async () => {
     for (const id of invoiceIds) {
@@ -429,7 +451,9 @@ test('one venue day: every number checked against every other @consistency @clos
 
     // The delta this spec itself caused, against the statement read before it did anything.
     const b = baselineStatement
-    const myInvoices = [invoiceA, invoiceB, sessionSaleA, sessionSaleB].reduce((t, x) => t + n(x.total), 0)
+    // Gross revenue counts the full Total of every invoice, debt included (the drawer moves 60, revenue is 100 and
+    // the 40 is a debt). A refund is subtracted on its own line, not here.
+    const myInvoices = [...soldA.invoices, ...soldB.invoices, sessionSaleA, sessionSaleB, debtSale, testDrinksSale, refundSale].reduce((t, x) => t + n(x.total), 0)
     mustAgree('C5e', 'revenue delta vs the invoices this spec wrote', 'Δstatement.grossRevenue', n(s.grossRevenue) - n(b.grossRevenue), 'Σ my invoice totals', myInvoices,
       'each invoice is revenue once')
     mustAgree('C5f', 'expense delta vs the rows this spec wrote', 'Δstatement.operatingExpenses', n(s.operatingExpenses) - n(b.operatingExpenses), 'my outside + drawer expenses in range', outsideTotal + 75,

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { API, pw, staffPage, adminPage, settle } from './support/helpers'
+import { API, pw, staffPage, adminPage, settle, settleOpenSessions } from './support/helpers'
 
 // Real API, throwaway DB (CI only). Runs before zzz-refund-close-shift, which closes the shift, so nothing here closes it.
 // Covers: staff withdrawals from the drawer (advance, venue purchase), the blind close refusal, and a staff stock receipt
@@ -34,6 +34,9 @@ test('@closes-shift staff drawer withdrawals, blind close refusal, stock receipt
   expect((list as unknown[]).length).toBeGreaterThanOrEqual(2)
 
   // 2. Blind close: a short count with no reason is refused WITHOUT any figure, and the shift stays open.
+  // The close refuses for another reason first if earlier specs left a session unbilled, so the sessions are settled
+  // here: the rule under test is the blind-count refusal, not the order the suite happens to run in.
+  await settleOpenSessions(request, A, S, shift.id)
   const short = await request.post(`${API}/api/business-days/${shift.businessDayId}/shifts/${shift.id}/close`, { headers: S, data: { actualCash: 0, closingReason: '' } })
   expect(short.status()).toBe(400)
   const shortBody = await short.json()

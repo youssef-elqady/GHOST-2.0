@@ -163,7 +163,8 @@ jobs:
             docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
             sleep 2
           done
-          DB="GHOST_E2E_C${GITHUB_RUN_ID}"
+          # Digits only: the seed tool refuses any database not named GHOST_E2E_<digits> on the runner loopback.
+          DB="GHOST_E2E_9${GITHUB_RUN_ID}"
           echo "E2E_DB=$DB" >> "$GITHUB_ENV"
           docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
 
