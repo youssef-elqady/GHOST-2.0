@@ -34,6 +34,15 @@ public static class AlertTypes
     /// Detail = invoice number, then the items, then the reason, separated by the line character U+2502.
     /// </summary>
     public const string StaffRefund = "StaffRefund";
+
+    /// <summary>One alert for every tracked, active product below its minimum. Amount = how many products; Detail = the first few names. Disappears when restocked.</summary>
+    public const string LowStock = "LowStock";
+
+    /// <summary>A running timed session is past its chosen time and still running. Amount = minutes over; Detail = device name. Disappears when it ends.</summary>
+    public const string SessionOverTime = "SessionOverTime";
+
+    /// <summary>Drinks from cancelled sessions that nobody charged yet. Amount = their value at shelf price; Threshold = 0; Detail = how many drinks. Disappears when charged or taken as a debt at shift close.</summary>
+    public const string CancelledDrinksWaiting = "CancelledDrinksWaiting";
 }
 
 /// <summary>

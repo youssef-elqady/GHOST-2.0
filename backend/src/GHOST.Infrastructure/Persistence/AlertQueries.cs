@@ -267,6 +267,49 @@ public sealed class AlertQueries : IAlertQueries
             AlertTypes.ManyDebtsInShift, "Warning", g.Max(x => x.PaidAt)!.Value, "Shift", g.Key.ShiftId, g.Key.CreatedById, null,
             g.Count(), DebtAlertCountPerShift, null)));
 
+        // 11. Live conditions the Admin must see (owner, 6 Dec 2026). Computed from current data, always shown, one line each,
+        // and each disappears by itself when the cause is gone. No stored state.
+        var nowLive = _time.GetUtcNow();
+
+        // 11a. Low stock: one alert for all tracked, active products below their minimum (not one per product).
+        var lowStock = await _db.Products.AsNoTracking()
+            .Where(p => p.TrackStock && p.Status == ProductStatus.Active && p.StockQuantity < p.MinStock)
+            .OrderBy(p => p.StockQuantity - p.MinStock)
+            .Select(p => new { p.Name, p.UpdatedAt, p.CreatedAt })
+            .ToListAsync(cancellationToken);
+        if (lowStock.Count > 0)
+            alerts.Add(new AlertDto(AlertTypes.LowStock, "Warning", lowStock.Max(p => p.UpdatedAt ?? p.CreatedAt), "Product", Guid.Empty,
+                null, null, lowStock.Count, 0, string.Join('\u060C', lowStock.Take(3).Select(p => p.Name))));
+
+        // 11b. A timed session that is still running past its chosen time. Billing is unchanged; this only tells the Admin.
+        var timed = await _db.Sessions.AsNoTracking()
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
+            .Where(s => s.Status == SessionStatus.Active && s.TimeLimitMinutes != null && !s.NeedsReview)
+            .Take(MaxPerRule).ToListAsync(cancellationToken);
+        var overDevices = timed.SelectMany(s => s.Segments.Where(g => g.EndedAt == null).Select(g => g.DeviceId)).Distinct().ToList();
+        var overNames = await _db.Devices.AsNoTracking().Where(d => overDevices.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken);
+        foreach (var s in timed)
+        {
+            var over = (decimal)Math.Floor((s.GetTotalBillableDuration(nowLive) - TimeSpan.FromMinutes(s.TimeLimitMinutes!.Value)).TotalMinutes);
+            if (over < 1)
+                continue;
+            var dev = s.Segments.Where(g => g.EndedAt == null).Select(g => (Guid?)g.DeviceId).FirstOrDefault();
+            alerts.Add(new AlertDto(AlertTypes.SessionOverTime, "Warning", nowLive.AddMinutes(-(double)over), "Session", s.Id,
+                null, null, over, s.TimeLimitMinutes!.Value, dev is { } id && overNames.TryGetValue(id, out var dn) ? dn : null));
+        }
+
+        // 11c. Drinks a cancelled session kept that nobody charged: one alert with their value. A drink with no price is not counted.
+        var waiting = await (
+                from i in _db.SessionItems.AsNoTracking()
+                join p in _db.Products.AsNoTracking() on i.ProductId equals p.Id
+                where i.RemovedAt == null && p.SalePrice > 0
+                      && _db.Sessions.Any(s => s.Id == i.SessionId && s.Status == SessionStatus.Cancelled)
+                select new { i.Quantity, p.SalePrice, i.CreatedAt })
+            .ToListAsync(cancellationToken);
+        if (waiting.Count > 0)
+            alerts.Add(new AlertDto(AlertTypes.CancelledDrinksWaiting, "Warning", waiting.Max(w => w.CreatedAt), "SessionItem", Guid.Empty,
+                null, null, waiting.Sum(w => w.Quantity * w.SalePrice), 0, waiting.Sum(w => w.Quantity).ToString("0")));
+
         return await AttachNamesAsync(alerts, cancellationToken);
     }
 
