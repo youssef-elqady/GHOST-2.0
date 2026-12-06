@@ -348,4 +348,29 @@ public sealed class StaffConsumptionHandlerTests
         Assert.Equal(1000m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
         Assert.Equal(100m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
     }
+
+    /// <summary>
+    /// A made drink's own row is not a stock balance: the take charges its ingredients and leaves that row alone. The
+    /// reversal put the quantity back on that row whenever the product tracked stock, so reversing one staff drink
+    /// invented drinks' worth of stock that no purchase ever brought in.
+    /// </summary>
+    [Fact]
+    public async Task Reversal_OfARecipeDrink_DoesNotPutStockBackOnTheDrinksOwnRow()
+    {
+        var (db, handler, _, beans, cup, drink) = BuildRecipeWorld(1000m, drinkTracksStock: true);
+        await using var _ = db;
+        var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
+        Assert.True(taken.IsSuccess, taken.Error);
+
+        var reversed = await handler.ReverseAsync(new ReverseConsumptionCommand(Admin, taken.Value!.Id, "خطأ"));
+
+        Assert.True(reversed.IsSuccess, reversed.Error);
+        // What the two drinks really used comes back.
+        Assert.Equal(1000m, db.Products.Single(p => p.Id == beans.Id).StockQuantity);
+        Assert.Equal(100m, db.Products.Single(p => p.Id == cup.Id).StockQuantity);
+        // The drink's own row never moved on the take, so the reversal leaves it at zero.
+        Assert.Equal(0m, db.Products.Single(p => p.Id == drink.Id).StockQuantity);
+        Assert.DoesNotContain(db.Products.Single(p => p.Id == drink.Id).Movements,
+            m => m.Type == StockMovementType.StaffConsumptionReversal);
+    }
 }

@@ -189,13 +189,17 @@ public sealed class StaffConsumptionHandler
         if (await _ledger.ConsumptionAlreadyReversedAsync(original.Id, cancellationToken))
             return Result<ConsumptionSnapshot>.Failure("This consumption is already reversed.");
 
-        // Ingredients this entry took (by its stock movements, not by today's recipe, which may have changed since).
-        var taken = (await _products.GetMovementsBySourceAsync(nameof(StaffConsumption), original.Id, cancellationToken))
-            .Where(m => m.Type == StockMovementType.RecipeConsumption).ToList();
+        // What this entry really moved (by its stock movements, not by today's recipe, which may have changed since).
+        var movements = (await _products.GetMovementsBySourceAsync(nameof(StaffConsumption), original.Id, cancellationToken)).ToList();
+        var taken = movements.Where(m => m.Type == StockMovementType.RecipeConsumption).ToList();
+        // A take moves the product's own row only when the product has no recipe (RecordLockedAsync). The reversal may
+        // only put that row back when the take moved it: a made drink's row is not a stock balance, so adding the
+        // quantity back to it invented stock that no purchase ever brought in.
+        var productRowMoved = movements.Any(m => m.Type == StockMovementType.StaffConsumption && m.ProductId == original.ProductId);
         await _tx.BeginAsync(cancellationToken);
         try
         {
-            return await ReverseLockedAsync(command, original, taken, cancellationToken);
+            return await ReverseLockedAsync(command, original, taken, productRowMoved, cancellationToken);
         }
         finally
         {
@@ -203,7 +207,7 @@ public sealed class StaffConsumptionHandler
         }
     }
 
-    private async Task<Result<ConsumptionSnapshot>> ReverseLockedAsync(ReverseConsumptionCommand command, StaffConsumption original, IReadOnlyList<StockMovement> taken, CancellationToken cancellationToken)
+    private async Task<Result<ConsumptionSnapshot>> ReverseLockedAsync(ReverseConsumptionCommand command, StaffConsumption original, IReadOnlyList<StockMovement> taken, bool productRowMoved, CancellationToken cancellationToken)
     {
         await _tx.LockProductsAsync(taken.Select(m => m.ProductId).Append(original.ProductId).Distinct().ToList(), cancellationToken);
         var product = await _products.GetAsync(original.ProductId, cancellationToken);
@@ -211,7 +215,7 @@ public sealed class StaffConsumptionHandler
             return Result<ConsumptionSnapshot>.Failure("Product not found.");
 
         var reversal = StaffConsumption.Reverse(original, command.ActorUserId, command.Reason);
-        if (product.TrackStock)
+        if (productRowMoved)
         {
             product.ApplyMovement(
                 StockMovementType.StaffConsumptionReversal,
