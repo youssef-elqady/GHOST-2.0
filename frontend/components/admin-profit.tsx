@@ -90,6 +90,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
       ['مصروفات التشغيل', toMoney2(-s.operatingExpenses)], ['صافي الربح', toMoney2(s.netProfit)], ['هامش صافي الربح %', s.netMarginPercent],
       ['الخصومات', toMoney2(s.discounts)],
       ['مسحوبات المالك (خارج قائمة الدخل)', toMoney2(s.withdrawals)], ['مشتريات مخزون نقدًا (خارج قائمة الدخل)', toMoney2(s.stockPurchases)],
+      ['ديون على العملاء (خارج الإيراد، مش في الربح لحد ما تتحصل)', toMoney2(s.outstandingDebt)],
       ['', ''], ['المصروفات حسب البند', ''],
       ...d.profit.expensesByCategory.map((e) => [e.category, toMoney2(e.amount)] as (string | number)[]),
       ['', ''], ['الهامش حسب الفئة', ''],
@@ -169,7 +170,10 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             <tr><td><strong>صافي الربح</strong></td><td className="admin-mono"><strong data-testid="profit-net">{m(s.netProfit)}</strong></td><td>مجمل الربح − المصروفات</td></tr>
             <tr><td>هامش صافي الربح</td><td className="admin-mono">{percentText(s.netMarginPercent)}</td><td>صافي الربح ÷ صافي الإيراد</td></tr>
           </tbody>
-        </table></div>
+        </table>
+        <div data-testid="profit-debt" style={{ marginTop: 8, opacity: 0.85 }}>
+          ديون على العملاء: <strong className="admin-mono">{m(s.outstandingDebt)}</strong> — خارج الإيراد، ومش محسوبة في الربح لحد ما تتحصل.
+        </div></div>
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
       </div>
 

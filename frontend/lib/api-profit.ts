@@ -12,6 +12,8 @@ export type ProfitStatement = {
   productCost: number
   /** Cost of goods a refund put back on the shelf in the period. Already taken out of grossProfit: do not subtract again. */
   returnedToStockCost: number
+  /** What customers still owe on unpaid invoices. Outside revenue and outside profit until it is collected. */
+  outstandingDebt: number
   grossProfit: number
   operatingExpenses: number
   netProfit: number

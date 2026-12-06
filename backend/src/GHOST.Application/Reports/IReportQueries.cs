@@ -39,7 +39,9 @@ public sealed record DashboardSummary(
     IReadOnlyList<TopProductRow> TopProducts,
     IReadOnlyList<LowStockRow> LowStock,
     /// <summary>Cost of goods a refund returned to stock in the period: not a cost of goods sold any more.</summary>
-    decimal ReturnedToStockCost = 0m);
+    decimal ReturnedToStockCost = 0m,
+    /// <summary>What customers still owe on unpaid invoices: outside revenue, not in profit until collected.</summary>
+    decimal OutstandingDebt = 0m);
 
 public sealed record DailyRow(DateOnly Date, int Invoices, decimal Revenue, decimal GamingRevenue, decimal ProductRevenue);
 

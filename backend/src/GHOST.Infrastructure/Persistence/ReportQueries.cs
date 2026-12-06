@@ -47,6 +47,7 @@ public sealed class ReportQueries : IReportQueries
         // read from the stock movements the refund itself wrote, so it is exactly what came back: a made drink, which no
         // purchase ever brought in, writes no movement and keeps its cost in ProductCost.
         var returnedToStockCost = await ReturnedToStockCostAsync(from, to, cancellationToken);
+        var outstandingDebt = await OutstandingDebtAsync(cancellationToken);
 
         var cash = _db.CashTransactions.AsNoTracking().Where(c => c.CreatedAt >= from && c.CreatedAt < to);
         // P1: a reversed drawer expense comes back as an Adjustment-In row linked to the expense; it cancels the expense here.
@@ -120,8 +121,19 @@ public sealed class ReportQueries : IReportQueries
                 x.ProductId!.Value, x.DescriptionSnapshot, x.Quantity, x.Revenue, x.Revenue - x.Cost)).ToList(),
             lowStock.Select(p => new LowStockRow(
                 p.Id, p.Name, p.StockQuantity, p.MinStock, p.StockLevel.ToString())).ToList(),
-            returnedToStockCost);
+            returnedToStockCost,
+            outstandingDebt);
     }
+
+    /// <summary>
+    /// What customers still owe the venue: the unpaid remainder of every invoice that was not refunded, whatever period
+    /// it was sold in. A balance, not a figure of the period. Revenue is recognised at the sale (owner, 6 Dec 2026), so
+    /// this money is reported beside the statement and never added to revenue or profit until it is collected.
+    /// </summary>
+    private async Task<decimal> OutstandingDebtAsync(CancellationToken cancellationToken)
+        => await _db.Sales.AsNoTracking()
+            .Where(s => s.Status != SaleStatus.Refunded && s.DebtAmount > s.DebtPaid)
+            .SumAsync(s => (decimal?)(s.DebtAmount - s.DebtPaid), cancellationToken) ?? 0m;
 
     /// <summary>
     /// What the refunds of the period put back on the shelf, at the cost the sale carried. Only a refund with "return to
@@ -219,7 +231,8 @@ public sealed class ReportQueries : IReportQueries
             dashboard.StockPurchases,
             staff.Sum(x => x.Amount),
             staff.Sum(x => x.Cost),
-            dashboard.ReturnedToStockCost));
+            dashboard.ReturnedToStockCost,
+            dashboard.OutstandingDebt));
 
         // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
         var spreadRows = await _db.ExpenseEntries.AsNoTracking()
