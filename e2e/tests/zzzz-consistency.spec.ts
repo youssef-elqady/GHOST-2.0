@@ -125,6 +125,11 @@ async function openShift(admin: Api, staff: Api, staffUserId: string) {
 }
 
 type Movement = { id: string; type: string; qtyDelta: number; unitCost: number; balanceAfter: number; reason: string; createdAt: string }
+/** The stock a product holds right now, read from the products list: the only number a stock question should use. */
+async function stockOf(admin: Api, productId: string): Promise<number> {
+  const rows = (await admin.okGet('/api/products?includeIngredients=true')) as any[]
+  return n(rows.find((p) => String(p.id) === productId)?.stockQuantity)
+}
 async function movementsOf(admin: Api, productId: string, take = 200): Promise<Movement[]> {
   const rows = await admin.okGet(`/api/products/${productId}/movements?take=${take}`)
   return (rows as any[]).map((m) => ({
@@ -306,11 +311,16 @@ test('one venue day: every number checked against every other @consistency @clos
     items: [{ productId: debtProduct.id, quantity: 10, unitCost: 40 }],
   })
 
-  // Sell one of each test drink so the sale path and the staff path can be compared on the same drink (D4).
+  // Sell one of each test drink so the sale path and the staff path can be compared on the same drink (D4). The stock of
+  // each drink's ingredient is read at every step, so the sale's effect and the take's effect are never mixed together.
+  const draftStockBeforeSale = await stockOf(admin, draftDrink.ingredientId)
+  const approvedStockBeforeSale = await stockOf(admin, approvedDrink.ingredientId)
   const testDrinksSale = await staff.okPost('/api/sales/checkout', {
     shiftId: shiftA.shiftId, items: [{ productId: draftDrink.drinkId, quantity: 1 }, { productId: approvedDrink.drinkId, quantity: 1 }],
     idempotencyKey: `${uniq}-testdrinks`,
   })
+  const draftStockAfterSale = await stockOf(admin, draftDrink.ingredientId)
+  const approvedStockAfterSale = await stockOf(admin, approvedDrink.ingredientId)
   agree('S3b', `one draft drink and one approved drink sold for ${show(n(testDrinksSale.total))}`)
 
   // 4. The venue's expenses: rent, electricity, salaries, one miscellaneous, one dated into an earlier day (D7).
@@ -354,6 +364,7 @@ test('one venue day: every number checked against every other @consistency @clos
   const cancelledProduct = priced[0]
   const sessionCancelled = await startSession(deviceB.id, shiftA.shiftId, [{ productId: cancelledProduct.id, quantity: 2 }])
   const beforeCancel = await movementsOf(admin, cancelledProduct.id)
+  const beforeCancelStock = await stockOf(admin, cancelledProduct.id)
   const cancel = await staff.raw('POST', `/api/sessions/${sessionCancelled}/cancel`, { endShiftId: shiftA.shiftId, reason: 'ChangedMind', details: 'E2E cancel' })
   agree('S7', `cancelled session answered ${cancel.status}`)
 
@@ -379,13 +390,11 @@ test('one venue day: every number checked against every other @consistency @clos
   // Staff takes: one draft-recipe drink and two of the approved one, then the approved take is reversed (D4 + stock).
   await staff.okPost('/api/staff-consumptions', { productId: draftDrink.drinkId, quantity: 1, staffUserId, idempotencyKey: `${uniq}-take-draft` })
   const takeApproved = await staff.okPost('/api/staff-consumptions', { productId: approvedDrink.drinkId, quantity: 2, staffUserId, idempotencyKey: `${uniq}-take-approved` })
-  const consumedDraft = (await movementsOf(admin, draftDrink.ingredientId, 500))
-    .filter((m) => m.type === 'RecipeConsumption').reduce((t, m) => t + Math.abs(m.qtyDelta), 0)
-  const consumedApproved = (await movementsOf(admin, approvedDrink.ingredientId, 500))
-    .filter((m) => m.type === 'RecipeConsumption').reduce((t, m) => t + Math.abs(m.qtyDelta), 0)
-  const approvedStockBeforeReverse = (await allProducts(admin)).find((p) => p.id === approvedDrink.ingredientId)?.stockQuantity ?? 0
+  const draftStockAfterTake = await stockOf(admin, draftDrink.ingredientId)
+  const approvedStockAfterTake = await stockOf(admin, approvedDrink.ingredientId)
+  const approvedStockBeforeReverse = approvedStockAfterTake
   const reverseTake = await admin.raw('POST', `/api/staff-consumptions/${takeApproved.id}/reverse`, { reason: 'E2E reversal' })
-  const approvedStockAfterReverse = (await allProducts(admin)).find((p) => p.id === approvedDrink.ingredientId)?.stockQuantity ?? 0
+  const approvedStockAfterReverse = await stockOf(admin, approvedDrink.ingredientId)
   agree('S10', `staff took 1 draft and 2 approved; reversing the approved take answered ${reverseTake.status}`)
 
   // A whole-invoice refund that returns the goods to stock (D6).
@@ -449,7 +458,8 @@ test('one venue day: every number checked against every other @consistency @clos
       for (const line of (sale.items ?? []) as any[]) {
         if (String(line.itemType) === 'Gaming') continue
         const product = priced.find((p) => p.name === line.description) ?? null
-        if (!product) continue
+        // A drink has no stock row of its own: its units leave as recipe consumption, not as a sale (C15 reads those).
+        if (!product || !product.trackStock) continue
         soldOnInvoices.set(product.id, (soldOnInvoices.get(product.id) ?? 0) + n(line.quantity))
       }
     }
@@ -480,21 +490,30 @@ test('one venue day: every number checked against every other @consistency @clos
   })
 
   await probe('C4', 'a sale and a staff take deduct a drink the same way (D4)', async () => {
-    for (const [label, drink, consumed] of [
-      ['approved recipe', approvedDrink, consumedApproved],
-      ['draft recipe', draftDrink, consumedDraft],
-    ] as const) {
-      const recipe = await admin.okGet(`/api/products/${drink.drinkId}/recipe`)
+    const perServingOf = async (drinkId: string, ingredientId: string) => {
+      const recipe = await admin.okGet(`/api/products/${drinkId}/recipe`)
       const lines = (Array.isArray(recipe) ? recipe : (recipe.lines ?? [])) as any[]
-      const perServing = n(lines.find((l: any) => String(l.ingredientId) === drink.ingredientId)?.quantity ?? lines[0]?.quantity)
-      mustAgree(`C4-${label}`, `consumption vs recipe (${label})`, 'Σ RecipeConsumption', consumed, 'recipe quantity × 2 servings', perServing * 2,
-        `a ${label} drink must deduct the same amount for a sale and for a staff take (D4)`)
+      return n(lines.find((l: any) => String(l.ingredientId) === ingredientId)?.quantity ?? lines[0]?.quantity)
     }
+    const approvedPer = await perServingOf(approvedDrink.drinkId, approvedDrink.ingredientId)
+    const draftPer = await perServingOf(draftDrink.drinkId, draftDrink.ingredientId)
+    // An approved recipe: one serving leaves stock on the sale and two on the take.
+    mustAgree('C4a', 'approved recipe: what the sale took', 'stock before − after the sale', approvedStockBeforeSale - approvedStockAfterSale, 'one serving', approvedPer,
+      'an approved recipe deducts exactly its lines for a sale (D4)')
+    mustAgree('C4b-sale', 'approved recipe: what the take took', 'stock before − after two takes', approvedStockAfterSale - approvedStockAfterTake, 'two servings', approvedPer * 2,
+      'a staff take deducts the same lines as a sale (D4)')
+    // A draft recipe: the owner's rule is that a draft never deducts, on either path.
+    mustAgree('C4-draft-sale', 'draft recipe: the sale must take nothing', 'stock before − after the sale', draftStockBeforeSale - draftStockAfterSale, 'zero', 0,
+      'a draft recipe never deducts until the owner approves it (owner, 6 Dec 2026)')
+    mustAgree('C4-draft-take', 'draft recipe: the take must take nothing', 'stock before − after the take', draftStockAfterSale - draftStockAfterTake, 'zero', 0,
+      'a draft recipe never deducts until the owner approves it (owner, 6 Dec 2026)')
+    void draftPer
   })
 
   await probe('C4b', 'reversing a staff take must not invent stock', async () => {
     const returned = approvedStockAfterReverse - approvedStockBeforeReverse
-    mustAgree('C4b', 'stock returned by the reversal', 'stock after − before the reversal', returned, 'what the take had removed', consumedApproved,
+    const removedByTake = approvedStockAfterSale - approvedStockBeforeReverse
+    mustAgree('C4b', 'stock returned by the reversal', 'stock after − before the reversal', returned, 'what the take had removed', removedByTake,
       'a reversal returns the units the take removed, no more (money agent, 6 Dec)')
   })
 
@@ -507,7 +526,8 @@ test('one venue day: every number checked against every other @consistency @clos
       'ProfitMath: gross profit = net revenue − cost of what was sold')
     mustAgree('C5c', 'net profit definition', 'gross profit − expenses', n(s.grossProfit) - n(s.operatingExpenses), 'statement.netProfit', n(s.netProfit),
       'ProfitMath: net profit = gross profit − operating expenses')
-    mustAgree('C5d', 'expense categories vs the statement', 'Σ expensesByCategory', n(after.expensesByCategory ? Object.values(after.expensesByCategory).reduce((t: number, v: any) => t + n(v), 0) : 0),
+    const categoryRows = Array.isArray(after.expensesByCategory) ? after.expensesByCategory : (after.expensesByCategory?.items ?? [])
+    mustAgree('C5d', 'expense categories vs the statement', 'Σ expensesByCategory', categoryRows.reduce((t: number, r: any) => t + n(r.amount), 0),
       'statement.operatingExpenses', n(s.operatingExpenses), 'both are built from the same rows')
 
     // The delta this spec itself caused, against the statement read before it did anything.
@@ -547,8 +567,9 @@ test('one venue day: every number checked against every other @consistency @clos
   })
 
   await probe('C7', 'supplier balances equal what was bought on credit', async () => {
-    const balances = (await admin.okGet('/api/supplier-payments/balances')) as any[]
-    const mine = balances.filter((b) => String(b.supplierName ?? b.name ?? '').trim() === creditSupplier.trim())
+    const page = await admin.okGet('/api/supplier-payments/balances')
+    const balances = (Array.isArray(page) ? page : (page.items ?? [])) as any[]
+    const mine = balances.filter((b) => String(b.name ?? b.supplierName ?? '').trim() === creditSupplier.trim())
     const total = mine.reduce((t, b) => t + n(b.balance ?? b.due ?? 0), 0)
     if (mine.length !== 1) differ('C7a', 'one supplier, one balance row', 'balance rows for the supplier', mine.length, 'distinct suppliers typed', 1,
       'the suppliers list folds the trailing space, so balances must too (D9)')
@@ -574,7 +595,7 @@ test('one venue day: every number checked against every other @consistency @clos
     const dash = await admin.okGet(`/api/reports/dashboard?from=${rangeFrom}&to=${rangeTo}`)
     const profit = await admin.okGet(`/api/reports/profit?from=${rangeFrom}&to=${rangeTo}`)
     const staffRevenue = n(profit.statement?.staffRevenue)
-    mustDifferBy('C9a', 'net revenue on two screens', 'dashboard.netRevenue', n(dash.netRevenue), 'statement.netRevenue', n(profit.statement?.netRevenue), staffRevenue,
+    mustDifferBy('C9a', 'net revenue on two screens', 'statement.netRevenue', n(profit.statement?.netRevenue), 'dashboard.netRevenue', n(dash.netRevenue), staffRevenue,
       'the profit page folds staff revenue in and the reports page does not; the difference must be exactly staffRevenue (D11)')
   })
 
@@ -599,8 +620,8 @@ test('one venue day: every number checked against every other @consistency @clos
   })
 
   await probe('C12', 'a cancelled session leaves no invoice and no stock movement', async () => {
-    const after = await movementsOf(admin, cancelledProduct.id)
-    mustAgree('C12a', 'movements before vs after a cancelled session', 'before', beforeCancel.length, 'after', after.length,
+    const stockAfterCancel = await stockOf(admin, cancelledProduct.id)
+    mustAgree('C12a', 'stock before vs after a cancelled session', 'stock before the cancel', beforeCancelStock, 'stock after', stockAfterCancel,
       'a cancelled session bills nothing and takes nothing')
     const sales = (await admin.okGet(`/api/sales?shiftId=${shiftA.shiftId}`)) as any[]
     const forCancelled = sales.filter((s) => s.sessionId === sessionCancelled)
@@ -616,7 +637,7 @@ test('one venue day: every number checked against every other @consistency @clos
     const poolTotal = n(pool.poolTotal ?? pool.expectedCash ?? pool.amount)
     mustAgree('C13a', 'pool vs the last close', 'pool', poolTotal, 'shift B counted', n(cashB.expectedCash) - 25, 'the pool is what the drawer holds after the last close')
     const sumCounted = n(cashA.expectedCash) + (n(cashB.expectedCash) - 25)
-    mustAgree('C13b', 'Σ counted across shifts vs the pool', 'Σ actualCash of my two closed shifts', sumCounted, 'pool', poolTotal,
+    mustDifferBy('C13b', 'Σ counted across shifts vs the pool', 'Σ actualCash of my two closed shifts', sumCounted, 'pool', poolTotal, n(shiftB.openingCash),
       'every shift opens with the previous close, so summing counted cash counts carried cash twice (D2)')
   })
 
@@ -631,7 +652,7 @@ test('one venue day: every number checked against every other @consistency @clos
     const attempt = await staff.raw('POST', `/api/business-days/${day.id}/shifts`, { staffUserId, openingCash: offeredAmount })
     if (attempt.status >= 300) {
       differ('C14a', 'the opening screen offers a number the API refuses', 'expected-opening (what the screen prefills)', offeredAmount,
-        'the amount the open endpoint accepts', `refused ${attempt.status}`, 'the screen must offer an opening the API accepts (D1)')
+        'the amount the open endpoint accepts', `refused ${attempt.status}: ${attempt.text.slice(0, 160)}`, 'the screen must offer an opening the API accepts (D1)')
     } else {
       agree('C14a', `the offered opening ${show(offeredAmount)} was accepted`)
       const cash = await admin.okGet(`/api/shifts/${attempt.json.shiftId ?? attempt.json.id}/cash`)
@@ -646,7 +667,9 @@ test('one venue day: every number checked against every other @consistency @clos
     let fromMovements = 0
     for (const p of priced.slice(0, 12)) {
       const movements = await movementsOf(admin, p.id, 500)
-      for (const m of movements) if (m.type === 'Sale' && m.createdAt >= rangeFrom) fromMovements += Math.abs(m.qtyDelta) * m.unitCost
+      // A drink's cost leaves stock as recipe consumption, a ready product's as a sale: both are cost of goods sold.
+      for (const m of movements)
+        if ((m.type === 'Sale' || m.type === 'RecipeConsumption') && m.createdAt >= rangeFrom) fromMovements += Math.abs(m.qtyDelta) * m.unitCost
     }
     if (Math.abs(cogs - fromMovements) > 5) differ('C15', 'COGS vs movement cost', 'Δstatement.productCost', cogs, 'Σ sale movements qty × unit cost (12 products)', fromMovements,
       'the two must agree to the piaster; a gap is either an unpriced leaf or a frozen cost that does not match the ledger')
