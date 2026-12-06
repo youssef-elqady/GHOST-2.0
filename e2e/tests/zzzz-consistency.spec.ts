@@ -135,7 +135,7 @@ async function allProducts(admin: Api): Promise<Product[]> {
   }))
 }
 
-test('one venue day: every number checked against every other', async ({ browser, request }) => {
+test('one venue day: every number checked against every other @consistency @closes-shift', async ({ browser, request }) => {
   test.setTimeout(900_000)
 
   const login = async (user: string) =>

@@ -107,9 +107,10 @@ jobs:
           # Specs that close a shift share one mutable shift, so they never run beside anything else: everything else
           # runs in parallel first, then the closing specs run alone and serially. Two sequential passes remove the
           # race (a session completing on a shift while another spec closes it) without serialising the whole suite.
-          if [ -n "${E2E_GREP:-}" ]; then npx playwright test --grep "$E2E_GREP"; else
-            npx playwright test --grep-invert "@closes-shift"
-            npx playwright test --grep "@closes-shift" --workers=1
+          # The consistency spec has its own job below and is non-gating, so the gating suite never runs it.
+          if [ -n "${E2E_GREP:-}" ]; then npx playwright test --grep "$E2E_GREP" --grep-invert "@consistency"; else
+            npx playwright test --grep-invert "@closes-shift|@consistency"
+            npx playwright test --grep "@closes-shift" --grep-invert "@consistency" --workers=1
           fi
 
       - name: Upload report and screenshots
@@ -117,6 +118,103 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            api.log
+            web.log
+
+  # Non-gating on purpose (owner, 6 Dec 2026): the consistency spec asserts that every pair of screens agrees, and the
+  # reconciliation map names defects that are still open, so it is expected to be red until those are fixed. It runs
+  # here, in its own job, prints every disagreement with both places and both numbers, and never fails the workflow, so
+  # the Windows package keeps building while the defects are worked through. Flip continue-on-error to false once the
+  # named defects are fixed.
+  consistency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - name: This job is non-gating until the named defects are fixed
+        run: |
+          echo "::notice::The consistency spec is non-gating (owner, 6 Dec 2026). It is expected to be red until the"
+          echo "::notice::defects in the reconciliation map are fixed; it never blocks the release package."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start a temporary SQL Server container (loopback only)
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          E2E_PW="Zz9#$(openssl rand -hex 12)Qq"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$E2E_PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+          for i in $(seq 1 60); do
+            docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
+            sleep 2
+          done
+          DB="GHOST_E2E_C${GITHUB_RUN_ID}"
+          echo "E2E_DB=$DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
+
+      - name: Build and migrate with dotnet ef database update
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          dotnet build backend/GHOST.slnx --configuration Release
+          CS="Server=127.0.0.1,1433;Database=$E2E_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          echo "GHOST_CS=$CS" >> "$GITHUB_ENV"
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
+
+      - name: Seed the CI-only test users
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+
+      - name: Start the API
+        run: |
+          set -euo pipefail
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153 GHOST_TEST_CLOCK=1
+          nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5153/api/auth/refresh -X POST && break; sleep 1; done
+          tail -5 api.log | sed "s/$SQL_PW/***/g"
+
+      - name: Build and start the frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          pnpm install --no-frozen-lockfile
+          NEXT_PUBLIC_GHOST_API_BASE_URL=http://localhost:5153 pnpm build
+          nohup pnpm exec next start -p 3000 > ../web.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:3000/ && break; sleep 1; done
+
+      - name: Consistency spec (non-gating)
+        working-directory: e2e
+        run: |
+          set -euo pipefail
+          npm install
+          npx playwright install --with-deps chromium
+          npx playwright test --grep "@consistency" --workers=1
+
+      - name: Upload the consistency report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consistency-report
           path: |
             e2e/playwright-report
             e2e/test-results
