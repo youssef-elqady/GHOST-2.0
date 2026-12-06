@@ -24,3 +24,7 @@ This folder contains the v0-generated Staff Dashboard UI imported from `youssef-
 ## Configuration
 
 Set `NEXT_PUBLIC_GHOST_API_BASE_URL` to the local API URL. The default is `http://localhost:5153`.
+
+## CI notes
+
+- The browser end-to-end suite (`.github/workflows/e2e-browser.yml`) runs on any push to the work branch that touches `frontend/`, `e2e/`, `backend/` or the workflow file. An empty commit changes no path, so it does not start a run.
