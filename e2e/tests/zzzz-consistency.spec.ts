@@ -688,11 +688,12 @@ test('one venue day: every number checked against every other @consistency @clos
     for (const p of everyProduct) {
       const movements = await movementsOf(admin, p.id, 500)
       // A drink's cost leaves stock as recipe consumption, a ready product's as a sale: both are cost of goods sold.
-      // A refund puts the goods back and takes its cost back out of cost of sales.
+      // Signed, not absolute: a consumption is a negative delta, and a reversal of it is a positive one that gives the cost
+      // back. A refund keeps its cost in the statement (ReportQueries counts a Refunded invoice in full), so a SaleReturn
+      // adds nothing here.
       for (const m of movements) {
         if (m.createdAt < rangeFrom) continue
-        if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += Math.abs(m.qtyDelta) * m.unitCost
-        if (m.type === 'SaleReturn') fromMovements -= Math.abs(m.qtyDelta) * m.unitCost
+        if (m.type === 'Sale' || m.type === 'RecipeConsumption') fromMovements += -m.qtyDelta * m.unitCost
       }
     }
     if (Math.abs(cogs - fromMovements) > 5) {
