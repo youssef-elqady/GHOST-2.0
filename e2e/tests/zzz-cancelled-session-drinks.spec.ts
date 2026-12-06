@@ -24,7 +24,9 @@ test('a cancelled session keeps its drinks on the till, and charging them there 
   const created = await request.post(`${API}/api/products`, { headers: A, data: { name, barcode: null, sku: null, category: 'مشروبات', unit: 'can', salePrice: 20, minStock: 0, warningStock: 0, trackStock: true } })
   expect(created.status(), `create product: ${await created.text()}`).toBeLessThan(300)
   const product = await created.json() as { id: string }
-  const received = await request.post(`${API}/api/products/${product.id}/movements`, { headers: S, data: { type: 'Purchase', quantity: 5, unitCost: 10, shiftId: shift.id, reason: 'E2E stock' } })
+  // A purchase movement is Admin-only (the staff till records receipts through /api/stock-receipts), so the shop's own
+  // admin stocks the drink and the rest of the spec plays on the staff till.
+  const received = await request.post(`${API}/api/products/${product.id}/movements`, { headers: A, data: { type: 'Purchase', quantity: 5, unitCost: 10, shiftId: shift.id, reason: 'E2E stock' } })
   expect(received.status(), `receive stock: ${await received.text()}`).toBeLessThan(300)
 
   const devices = await (await request.get(`${API}/api/devices`, { headers: S })).json() as { id: string; status: string; rates: { playType: string }[] }[]
