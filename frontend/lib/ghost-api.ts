@@ -95,7 +95,21 @@ export function refreshAccessToken(): Promise<AuthResponse | null> {
       }
     }
     if (leaving()) throw new RefreshUnavailableError()
-    const body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
+    let body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
+    if (response.status === 503 && body?.error === 'refresh_busy') {
+      // The server's grace path lost its collapse race and revoked nothing: the cookie is still good and the family is
+      // alive. Retry at once, with no backoff, because the grace window closes ten seconds after the winning
+      // consumption and a slow retry would present a spent token and become a real sign-out. If the immediate retry is
+      // busy as well, that is the point to treat the session as uncertain rather than sign anyone out.
+      retried = true
+      try { response = await postRefresh() } catch {
+        if (leaving()) throw new RefreshUnavailableError()
+        markUncertain(); throw new RefreshUnavailableError(true)
+      }
+      if (leaving()) throw new RefreshUnavailableError()
+      body = await response.json().catch(() => null) as (AuthResponse & { error?: string }) | null
+      if (response.status === 503 && body?.error === 'refresh_busy') { markUncertain(); throw new RefreshUnavailableError(true) }
+    }
     if (response.status === 401 && body?.error === 'invalid_session') {
       // After a retry this answer may be our own doing: the first attempt could have rotated the token and lost the
       // answer, leaving the retry to present a token that was already spent. Ending the session here would sign a

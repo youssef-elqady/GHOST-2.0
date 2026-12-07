@@ -6,7 +6,7 @@ const AUDIT: Record<string, string> = {
   'Admin.Bootstrapped': 'تهيئة حساب المدير', 'Authentication.AccountLocked': 'إيقاف الحساب مؤقتًا', 'Authentication.LoginFailed': 'محاولة دخول فاشلة',
   'Authentication.LoginSucceeded': 'تسجيل دخول', 'Authentication.Logout': 'تسجيل خروج', 'Authentication.PasswordChangeDenied': 'رفض تغيير كلمة المرور',
   'Authentication.PasswordChangeFailed': 'فشل تغيير كلمة المرور', 'Authentication.PasswordChangeTokenIssued': 'طلب تغيير كلمة المرور', 'Authentication.PasswordChanged': 'تغيير كلمة المرور',
-  'Authentication.RefreshFamilyRevoked': 'إنهاء جلسات الدخول', 'Authentication.RefreshRejected': 'رفض تجديد الدخول', 'Authentication.RefreshReplayDetected': 'محاولة إعادة استخدام دخول قديم',
+  'Authentication.RefreshFamilyRevoked': 'إنهاء جلسات الدخول', 'Authentication.RefreshRejected': 'رفض تجديد الدخول', 'Authentication.RefreshReplayDetected': 'محاولة إعادة استخدام دخول قديم', 'Authentication.RefreshBusy': 'تعارض مؤقت في تجديد الجلسة',
   'Authentication.RefreshSucceeded': 'تجديد الدخول', 'Authentication.SessionsRevoked': 'إنهاء كل جلسات الدخول', 'Authentication.LoginDenied': 'رفض تسجيل الدخول',
   'Authentication.LoginDenied.InactiveAccount': 'رفض الدخول: الحساب موقوف', 'Authentication.LoginDenied.LockedOut': 'رفض الدخول: الحساب مقفل مؤقتًا',
   'Backup.Created': 'نسخة احتياطية', 'Backup.ExternalCopyFailed': 'فشل نسخ النسخة الاحتياطية للخارج', 'Backup.Failed': 'فشل النسخ الاحتياطي',

@@ -114,6 +114,43 @@ test('500 after rotation is ambiguous, explicit invalid_session is the only term
   assert.equal(await api.refreshAccessToken(), null)
 })
 
+// A 503 refresh_busy is the server saying "a concurrent refresh won, nothing was revoked, try again": it is not a
+// sign-out and it must not latch. It is retried at once, because the grace window closes ten seconds after the winning
+// consumption and a slow retry would present a spent token.
+test('refresh_busy is retried at once and never latches the session', async () => {
+  api.clearRefreshUncertainty()
+  let rotations = 0
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return new Response(null, { status: 200 })
+    rotations++
+    if (rotations === 1) return Response.json({ error: 'refresh_busy', retry: true }, { status: 503 })
+    return Response.json(auth('NEW'))
+  }) as typeof fetch
+
+  const session = await api.refreshAccessToken()
+  assert.equal(session?.accessToken, 'NEW')
+  assert.equal(rotations, 2)
+
+  // Nothing was latched: the next refresh still goes to the server instead of throwing at the door.
+  const again = await api.refreshAccessToken()
+  assert.equal(again?.accessToken, 'NEW')
+  assert.equal(rotations, 3)
+})
+
+test('a second refresh_busy latches as uncertain instead of signing the cashier out', async () => {
+  api.clearRefreshUncertainty()
+  let rotations = 0
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('/health/ready')) return new Response(null, { status: 200 })
+    rotations++
+    return Response.json({ error: 'refresh_busy', retry: true }, { status: 503 })
+  }) as typeof fetch
+
+  await assert.rejects(() => api.refreshAccessToken(), (e: unknown) => e instanceof api.RefreshUnavailableError && e.ambiguous)
+  assert.equal(rotations, 2, 'one immediate retry, never a chain')
+  api.clearRefreshUncertainty()
+})
+
 // The reachable trigger for the single retry is the 8 second AbortSignal.timeout on the refresh POST, not a page
 // navigation: a navigation tears the page's JavaScript down instead of raising an error here. These three tests pin
 // exactly that path, and the two ways it must not become a sign-out.
