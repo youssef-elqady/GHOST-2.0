@@ -90,16 +90,49 @@ public sealed class RefreshTokenService
         string? rawToken,
         CancellationToken cancellationToken)
     {
+        try
+        {
+            return await RotateOnceAsync(rawToken, cancellationToken);
+        }
+        catch (Exception exception) when (IsTransientFailure(exception))
+        {
+            // A deadlock or a dropped connection is not an answer to the caller: this request never read the row as
+            // consumed, so run the whole rotation once more. The retry either rotates, or finds the token consumed by
+            // the request that won and takes the grace path. It cannot hand two siblings to one caller: the sibling of
+            // the first attempt was never returned to anyone.
+            _dbContext.ChangeTracker.Clear();
+            return await RotateOnceAsync(rawToken, cancellationToken);
+        }
+    }
+
+    private static bool IsTransientFailure(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is System.Data.Common.DbException { IsTransient: true })
+                return true;
+        }
+
+        return false;
+    }
+
+    private async Task<RefreshResult> RotateOnceAsync(
+        string? rawToken,
+        CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(rawToken) || rawToken.Length > 128)
             return new RefreshResult(RefreshOutcome.Rejected, null, null, null);
 
         var hash = Hash(rawToken);
         var now = _timeProvider.GetUtcNow();
 
+        // Read committed, not serializable: under serializable both refreshes take a shared range lock on the token
+        // row and then both try to update it, which SQL Server settles as a deadlock and one caller gets an exception
+        // instead of a token (SQL Server CI run 47779028479). The row version on RefreshToken already stops two
+        // descendants from being valid: the loser's UPDATE matches no row, DbUpdateConcurrencyException is thrown and
+        // the branch below re-reads and takes the grace path.
         await using var transaction = _dbContext.Database.IsRelational()
-            ? await _dbContext.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken)
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
         var token = await _dbContext.RefreshTokens
