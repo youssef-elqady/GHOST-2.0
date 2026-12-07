@@ -68,6 +68,7 @@ const RULES: [RegExp, string][] = [
   [/^A reversal cannot be reversed/, 'لا يمكن إلغاء إلغاء سابق.'],
   [/^A special price needs the beneficiary|^A special rate needs the beneficiary|^The customer for the special rate was not found/, 'السعر الخاص يحتاج اختيار اسم المستفيد.'],
   [/^A wage already starts on that date/, 'يوجد مرتب يبدأ في هذا التاريخ بالفعل. اختر تاريخًا لاحقًا.'],
+  [/^This month's salary has already been paid/, 'مرتب هذا الشهر اتصرف بالفعل، فمرتبه مايتغيرش دلوقتي. اختار أول يوم في شهر لسه مااتسوّاش.'],
   [/^A day rate already starts on that date/, 'توجد يومية تبدأ في هذا التاريخ بالفعل. اختر تاريخًا لاحقًا؛ السجل القديم لا يتغير.'],
   [/^Another answer was saved at the same moment/, 'حد سجل إجابة في نفس اللحظة. حدّث الصفحة وجرب تاني.'],
   [/^The rate changed at the same moment/, 'اليومية اتغيرت في نفس اللحظة. حدّث الصفحة وجرب تاني.'],

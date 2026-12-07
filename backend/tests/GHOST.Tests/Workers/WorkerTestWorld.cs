@@ -167,6 +167,9 @@ internal sealed class FakeExpenses : IExpenseQueries
 {
     public Dictionary<Guid, decimal> Taken { get; } = new();
 
+    /// <summary>The salary ledger as the handler reads it: a row here is what the month's salaries page would show.</summary>
+    public Dictionary<Guid, SalaryRow> SalaryRows { get; } = new();
+
     public Task<ExpensePage> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
         => Task.FromResult(new ExpensePage(Array.Empty<ExpenseRow>(), Array.Empty<ExpenseCategoryRow>(), 0m, 0m, 0m));
 
@@ -174,7 +177,11 @@ internal sealed class FakeExpenses : IExpenseQueries
         => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
 
     public Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
-        => Task.FromResult(new SalaryPage(month, month.AddMonths(1), Array.Empty<SalaryRow>(), 0m, 0m, 0m, 0m));
+    {
+        var rows = SalaryRows.Values.ToArray();
+        return Task.FromResult(new SalaryPage(month, month.AddMonths(1), rows, rows.Sum(r => r.MonthlyAmount),
+            rows.Sum(r => r.Due), rows.Sum(r => r.Paid), rows.Sum(r => r.Remaining)));
+    }
 
     public Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>(Taken));

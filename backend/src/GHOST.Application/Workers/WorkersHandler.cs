@@ -393,6 +393,17 @@ public sealed class WorkersHandler
             return Result<bool>.Failure("Worker was not found.");
         if (await _workers.GetWageStartingAsync(workerId, from, cancellationToken) is not null)
             return Result<bool>.Failure("A wage already starts on that date. Pick a later date; history is never rewritten.");
+        // A month whose salary has already been paid is settled. A wage dated inside it would recompute what that month was
+        // worth after the owner paid against it, so the figure on his screen would change for a month he has closed (owner,
+        // 7 Dec 2026: a wage change must not reach a settled month). The salary ledger is the record of what was paid.
+        if (worker.LinkedUserId is { } account)
+        {
+            var settledMonth = new DateOnly(from.Year, from.Month, 1);
+            var ledger = await _expenses.GetSalariesAsync(settledMonth, cancellationToken);
+            if (ledger.Items.FirstOrDefault(row => row.StaffUserId == account) is { Paid: > 0m })
+                return Result<bool>.Failure(
+                    "This month's salary has already been paid, so its wage cannot change now. Pick the first day of a month that has not been settled.");
+        }
         try
         {
             await _workers.AddWageAsync(WorkerWage.Set(workerId, monthlySalary, from, adminUserId), cancellationToken);

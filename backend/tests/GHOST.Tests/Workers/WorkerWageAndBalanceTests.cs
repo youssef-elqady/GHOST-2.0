@@ -1,3 +1,4 @@
+using GHOST.Application.Expenses;
 using GHOST.Application.Workers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -17,6 +18,25 @@ public sealed class WorkerWageAndBalanceTests
     private static readonly DateTimeOffset Noon = new(2026, 12, 20, 12, 0, 0, TimeSpan.FromHours(2));
 
     // ---------------------------------------------------------------- the wage
+
+    [Fact]
+    public async Task A_wage_cannot_be_dated_inside_a_month_whose_salary_was_already_paid()
+    {
+        // The hole: a wage dated back into a settled month recomputes what that month was worth after the owner paid it.
+        var store = new FakeWorkerStore();
+        var expenses = new FakeExpenses();
+        var handler = new WorkersHandler(store, new FakeShiftRepository(), new CountingUnitOfWork(), new RecordingAudit(),
+            new FakeAttendance(), expenses);
+        var worker = Worker.Create("محمد روبي", Admin, Account);
+        store.Workers.Add(worker);
+        expenses.SalaryRows[Account] = new SalaryRow(Account, "محمد روبي", 3000m, 3000m, 3000m, 0m, 0m);
+
+        var result = await handler.SetWageAsync(worker.Id, 5000m, "2026-12-01", Admin);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("already been paid", result.Error);
+        Assert.Empty(store.Wages); // nothing was written: the settled month keeps the wage it was paid on
+    }
 
     [Fact]
     public async Task A_wage_is_stored_from_the_date_the_admin_gave()
