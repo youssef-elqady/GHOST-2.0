@@ -44,12 +44,26 @@ public static class EnvironmentSetup
             .ToList();
         notes.Add($"catalogue: {catalog.Count} rows, {sellable.Count} sellable");
 
+        // The venue seed loads the catalogue unpriced, and an unpriced product waits for the admin (Status "Pending"), so a
+        // fresh CI database has no sellable product at all. The load needs something to sell, and pricing a product is
+        // exactly what approves it, so the candidates are the sellable rows when there are any and the unpriced ones when
+        // there are not. Anything picked here gets a whole-EGP price below, which is what makes it sellable.
+        var candidates = sellable.Count > 0
+            ? sellable
+            : catalog.Values
+                .Where(p => !p.IsIngredient)
+                .OrderBy(p => p.Category, StringComparer.Ordinal)
+                .ThenBy(p => p.Name, StringComparer.Ordinal)
+                .ToList();
+        if (sellable.Count == 0)
+            notes.Add($"no priced product in the catalogue yet: choosing among {candidates.Count} unpriced ones and pricing them");
+
         // Classify candidates by reading their recipe, the way the till does. Two ready products and two made drinks is
         // enough to exercise both deduction paths without turning setup into a second all-products run.
         var recipes = new Dictionary<Guid, IReadOnlyList<RecipeLineRow>>();
         var ready = new List<ProductRow>();
         var made = new List<ProductRow>();
-        foreach (var product in sellable.Take(24))
+        foreach (var product in candidates.Take(24))
         {
             var recipe = await ReadRecipeAsync(api, adminToken, product.Id, ct);
             recipes[product.Id] = recipe;
@@ -78,6 +92,14 @@ public static class EnvironmentSetup
         var repriced = await ReadCatalogAsync(api, adminToken, ct);
         loadProducts = loadProducts
             .Select(p => repriced.TryGetValue(p.Id, out var fresh) ? fresh : p)
+            .ToList();
+
+        // Pricing approves a pending product, so the sellable list the last-unit check reads is rebuilt from the server's
+        // answer rather than from what the catalogue held before pricing.
+        sellable = repriced.Values
+            .Where(p => !p.IsIngredient && p.IsSellable)
+            .OrderBy(p => p.Category, StringComparer.Ordinal)
+            .ThenBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
 
         // Stock: the product itself for a ready product, its raw materials for a made one.
