@@ -1,0 +1,122 @@
+name: Load and concurrency (throwaway SQL Server)
+
+# Puts the API under parallel load on a throwaway SQL Server, then checks the money and stock rules straight from the
+# database: the last unit sold once, one invoice per idempotency key, one session per device, every sale deducting
+# exactly its recipe. Additive and non-gating: it never runs as part of the browser/backend gate, only on its own
+# paths or on demand. Everything exists inside the run: the database is GHOST_E2E_<run id> on the runner's loopback,
+# the password is random, and no repository secret is used.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Load profile (smoke 1 min, standard 5 min, extended 15 min, soak 30 min)"
+        required: true
+        default: standard
+        type: choice
+        options: [smoke, standard, extended, soak]
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - "backend/tests/GHOST.LoadTests/**"
+      - ".github/workflows/load-test.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Start a temporary SQL Server container (loopback only)
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          E2E_PW="Zz9#$(openssl rand -hex 12)Qq"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$E2E_PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+          for i in $(seq 1 60); do
+            docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
+            sleep 2
+          done
+          DB="GHOST_E2E_${GITHUB_RUN_ID}"
+          echo "LOAD_DB=$DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
+
+      - name: Build and migrate
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          dotnet build backend/GHOST.slnx --configuration Release
+          CS="Server=127.0.0.1,1433;Database=$LOAD_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          echo "GHOST_CS=$CS" >> "$GITHUB_ENV"
+          # The design-time factory reads the connection string from configuration, and the API validates the token
+          # lifetime on start (1..30 minutes), the same variables the browser and all-products workflows export.
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=30
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
+
+      - name: Seed the CI-only test users (Admin + Staff)
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+
+      - name: Seed the venue's starting data
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/src/GHOST.Seed --configuration Release --no-build -- \
+            deploy/seed/venue-seed.json --apply --confirm-database "$LOAD_DB" 2>&1 | sed "s/$SQL_PW/***/g" | tail -10
+
+      - name: Start the API
+        run: |
+          set -euo pipefail
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=30
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153
+          nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5153/health/ready && break; sleep 1; done
+          curl -s http://localhost:5153/health/ready | head -c 300; echo
+          tail -5 api.log | sed "s/$SQL_PW/***/g"
+
+      - name: Build the load project
+        run: |
+          set -euo pipefail
+          dotnet build backend/tests/GHOST.LoadTests/GHOST.LoadTests.csproj --configuration Release
+
+      - name: Run the load test and the consistency checks
+        working-directory: backend/tests/GHOST.LoadTests
+        env:
+          GHOST_LOAD_API_URL: http://localhost:5153
+          GHOST_LOAD_CONNECTION_STRING: ${{ env.GHOST_CS }}
+          GHOST_LOAD_CONFIRM_DATABASE: ${{ env.LOAD_DB }}
+          GHOST_LOAD_PROFILE: ${{ inputs.profile || 'standard' }}
+        run: |
+          set -euo pipefail
+          dotnet run --configuration Release --no-build -- --profile "$GHOST_LOAD_PROFILE" --out "$GITHUB_WORKSPACE/load-results"
+
+      - name: Upload the reports and the API log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test
+          path: |
+            load-results
+            api.log

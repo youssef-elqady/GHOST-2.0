@@ -12,3 +12,12 @@ MIT License. Copyright (c) the repository author (arhamkhnz). Permission is here
 
 `frontend/public/brand/opening-recitation.mp3` is joined from three per-ayah recordings of Sheikh Mohamed Siddiq Al-Minshawi (Murattal), taken from the public archive everyayah.com: the basmala (whole), the last phrase of At-Talaq 2 and the first phrase of At-Talaq 3 (the two phrases shown on the splash):
 https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3, https://everyayah.com/data/Minshawy_Murattal_128kbps/065002.mp3, https://everyayah.com/data/Minshawy_Murattal_128kbps/065003.mp3
+
+## NBomber 4.1.0 (load and concurrency test)
+
+`backend/tests/GHOST.LoadTests` uses NBomber, pinned to exactly **4.1.0**, the last release published under the Apache
+License 2.0 (https://github.com/PragmaticFlow/NBomber, licence text at
+https://github.com/PragmaticFlow/NBomber/blob/v4.1.0/LICENSE). NBomber 5.x and 6.x ship a commercial licence: 6.x is
+free for personal and academic use only and states that any use by or for an organisation needs a paid licence, so the
+version is pinned and never floated. The package is used by a test project only; no NBomber code is shipped in the
+release package.
