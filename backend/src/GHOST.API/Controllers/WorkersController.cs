@@ -31,6 +31,7 @@ public sealed class WorkersController : ControllerBase
     public sealed record ReverseRequest(string? Reason);
     public sealed record DaysRequest(string? Month, decimal DaysWorked);
     public sealed record DayRateRequest(decimal DailyRate, string? EffectiveFrom);
+    public sealed record DayRateEndRequest(string? EndsOn);
 
     [HttpGet("api/workers")]
     [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
@@ -126,6 +127,16 @@ public sealed class WorkersController : ControllerBase
     {
         if (_currentUser.UserId is not { } adminId) return Unauthorized();
         var result = await _attendance.SetDayRateAsync(workerId, request.DailyRate, request.EffectiveFrom, adminId, GhostClock.UtcNow, ct);
+        return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>Admin only. Ends a day rate on a date: that day is still paid, the days after it are not.</summary>
+    [HttpPut("api/workers/{workerId:guid}/day-rate/end")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> EndDayRate(Guid workerId, [FromBody] DayRateEndRequest request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } adminId) return Unauthorized();
+        var result = await _attendance.EndDayRateAsync(workerId, request.EndsOn, adminId, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(new { ok = true }) : BadRequest(new { error = result.Error });
     }
 

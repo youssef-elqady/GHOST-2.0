@@ -3,6 +3,7 @@ using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Workers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
+using GHOST.Domain.Exceptions;
 
 namespace GHOST.Tests.Workers;
 
@@ -70,6 +71,107 @@ public sealed class WorkerAttendanceTests
         Assert.False(withClosed.HasOpenShift);
         Assert.Null(withClosed.OpenShiftStartedAt);
         Assert.True(withOpen.HasOpenShift);
+    }
+
+    // Owner (7 Dec 2026): a day rate with no end stood for every day after it, so a salary set afterwards was never paid
+    // on any screen. The rate now ends on a date he picks: that day is still paid at the rate, the days after it are not,
+    // and nothing already settled is rewritten.
+    [Fact]
+    public async Task A_day_rate_ends_on_a_date_and_the_days_after_it_are_not_paid()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
+        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1))).IsSuccess);
+
+        var ended = await handler.EndDayRateAsync(worker.Id, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+
+        Assert.True(ended.IsSuccess);
+        Assert.Equal(Day1, attendance.Rates.Single().EndsOn!.Value);
+        Assert.Equal(70m, AttendanceHandler.RateOn(attendance.Rates, worker.Id, Day1)); // the day it ends on is still paid
+        Assert.Null(AttendanceHandler.RateOn(attendance.Rates, worker.Id, Day1.AddDays(1))); // the day after it is not
+        Assert.Equal(70m, await handler.EarnedInMonthAsync(worker.Id, new DateOnly(2026, 12, 1)));
+        Assert.Contains("Worker.DayRateEnded", Audit.Actions);
+    }
+
+    [Fact]
+    public async Task Ending_a_day_rate_cannot_rewrite_a_day_already_paid()
+    {
+        var (handler, attendance, _, _, worker) = Build();
+        await handler.SetDayRateAsync(worker.Id, 70m, Day1.AddDays(-3).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+
+        var refused = await handler.EndDayRateAsync(worker.Id, Day1.AddDays(-1).ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+
+        Assert.False(refused.IsSuccess);
+        Assert.Contains("Pick today or a later date", refused.Error);
+        Assert.Null(attendance.Rates.Single().EndsOn);
+        Assert.DoesNotContain("Worker.DayRateEnded", Audit.Actions);
+    }
+
+    [Fact]
+    public async Task Ending_a_day_rate_nobody_is_on_that_day_is_refused()
+    {
+        var (handler, _, _, _, worker) = Build();
+
+        var refused = await handler.EndDayRateAsync(worker.Id, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
+
+        Assert.False(refused.IsSuccess);
+        Assert.Contains("not on a day rate", refused.Error);
+    }
+
+    [Fact]
+    public void A_day_rate_cannot_end_before_the_day_it_starts()
+    {
+        var rate = WorkerDayRate.Set(Guid.NewGuid(), 70m, Day1, Admin);
+
+        Assert.Throws<BusinessRuleValidationException>(() => rate.End(Day1.AddDays(-1), Admin));
+        Assert.Throws<BusinessRuleValidationException>(() => rate.End(Day1, Guid.Empty));
+        Assert.Null(rate.EndsOn);
+    }
+
+    [Fact]
+    public async Task A_salary_set_after_a_day_rate_ends_is_paid_again()
+    {
+        // The audit's reproduction, with the rate ended: day rate 70 from 1 Oct, ended 31 Oct, monthly salary 2,500 from
+        // 1 Nov. Without the end date the November card read no salary and earned 0, and the 2,500 appeared nowhere.
+        var store = new Store();
+        var attendance = new Attendance();
+        var worker = Worker.Create("محمود صبري", Admin);
+        store.Workers.Add(worker);
+        var rate = WorkerDayRate.Set(worker.Id, 70m, new DateOnly(2026, 10, 1), Admin);
+        rate.End(new DateOnly(2026, 10, 31), Admin);
+        attendance.Rates.Add(rate);
+        store.Wage = WorkerWage.Set(worker.Id, 2500m, new DateOnly(2026, 11, 1), Admin);
+        store.DaysEntered = 30m;
+
+        var handler = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
+        var row = (await handler.BalancesAsync("2026-11", GhostNow(new DateOnly(2026, 11, 30)))).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.Null(row.DayRate);
+        Assert.Equal(2500m, row.MonthlySalary);
+        Assert.Equal(2500m, row.Earned);
+    }
+
+    [Fact]
+    public async Task A_rate_that_ends_mid_month_still_pays_the_days_it_covered()
+    {
+        // The month stays a day-rate month while any of its days is on a rate, so ending it on the 15th cannot wipe the
+        // days already attended: the 3rd is paid, the 20th is not. The monthly salary covers a whole month, so it starts
+        // with the next one.
+        var store = new Store();
+        var attendance = new Attendance();
+        var worker = Worker.Create("محمود صبري", Admin);
+        store.Workers.Add(worker);
+        var rate = WorkerDayRate.Set(worker.Id, 70m, Day1, Admin);
+        rate.End(Day1.AddDays(14), Admin);
+        attendance.Rates.Add(rate);
+        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, Day1.AddDays(2), WorkerAttendanceStatus.Present, Cashier, null));
+        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, Day1.AddDays(19), WorkerAttendanceStatus.Present, Cashier, null));
+
+        var handler = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
+        var row = (await handler.BalancesAsync("2026-12", GhostNow(Day1.AddDays(20)))).Value!.Single(r => r.WorkerId == worker.Id);
+
+        Assert.Equal(70m, row.DayRate);
+        Assert.Equal(70m, row.DayEarned);
     }
 
     private sealed class Attendance : IAttendanceStore

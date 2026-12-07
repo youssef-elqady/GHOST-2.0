@@ -2435,6 +2435,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EffectiveFrom")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2451,6 +2454,8 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WorkerDayRates", null, t =>
                         {
+                            t.HasCheckConstraint("CK_WorkerDayRates_End", "[EndsOn] IS NULL OR [EndsOn] >= [EffectiveFrom]");
+
                             t.HasCheckConstraint("CK_WorkerDayRates_Rate", "[DailyRate] > 0");
                         });
                 });

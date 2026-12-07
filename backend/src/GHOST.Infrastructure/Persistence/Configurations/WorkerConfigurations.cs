@@ -41,11 +41,18 @@ public sealed class WorkerDayRateConfiguration : IEntityTypeConfiguration<Worker
 {
     public void Configure(EntityTypeBuilder<WorkerDayRate> builder)
     {
-        builder.ToTable("WorkerDayRates", table => table.HasCheckConstraint("CK_WorkerDayRates_Rate", "[DailyRate] > 0"));
+        builder.ToTable("WorkerDayRates", table =>
+        {
+            table.HasCheckConstraint("CK_WorkerDayRates_Rate", "[DailyRate] > 0");
+            table.HasCheckConstraint("CK_WorkerDayRates_End", "[EndsOn] IS NULL OR [EndsOn] >= [EffectiveFrom]");
+        });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.DailyRate).HasColumnType("decimal(18,2)");
         builder.Property(x => x.EffectiveFrom).HasColumnType("date");
+        // Nullable on purpose: every row written before this keeps null, which means "still in force", so the column adds
+        // without touching a single existing rate, salary row or closed period.
+        builder.Property(x => x.EndsOn).HasColumnType("date");
         builder.HasOne<Worker>().WithMany().HasForeignKey(x => x.WorkerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.WorkerId, x.EffectiveFrom }).IsUnique().HasDatabaseName("UX_WorkerDayRates_Worker_From");

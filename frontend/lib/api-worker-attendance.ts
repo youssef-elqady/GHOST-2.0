@@ -31,3 +31,11 @@ export function moveAttendance(token: string, workerId: string, input: { fromDay
 export function setWorkerDayRate(token: string, workerId: string, input: { dailyRate: number; effectiveFrom: string }) {
   return apiRequest<unknown>(`/api/workers/${enc(workerId)}/day-rate`, put(input), token)
 }
+
+/**
+ * Admin only. Ends the rate on a date: that day is still paid at the rate and the days after it are not, so a monthly
+ * salary set afterwards is paid again. Nothing already earned changes.
+ */
+export function endWorkerDayRate(token: string, workerId: string, input: { endsOn: string }) {
+  return apiRequest<unknown>(`/api/workers/${enc(workerId)}/day-rate/end`, put(input), token)
+}

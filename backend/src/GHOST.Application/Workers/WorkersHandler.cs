@@ -301,7 +301,15 @@ public sealed class WorkersHandler
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
-            var dayRate = WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1));
+            // A rate that ends during the month still pays the days it covered (owner, 7 Dec 2026: a day rate can end), so
+            // the month stays a day-rate month while any of its days is on a rate, and the card shows the last of them.
+            var monthRates = dayRates
+                .Where(r => r.WorkerId == w.Id && r.EffectiveFrom <= next.AddDays(-1) && (r.EndsOn is null || r.EndsOn >= first))
+                .OrderBy(r => r.EffectiveFrom)
+                .ToArray();
+            var dayRate = monthRates.Length == 0
+                ? (decimal?)null
+                : WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1)) ?? monthRates[^1].DailyRate;
             if (dayRate is { } rate)
             {
                 var hisDays = present.Where(a => a.WorkerId == w.Id).ToArray();

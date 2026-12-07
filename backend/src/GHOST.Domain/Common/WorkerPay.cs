@@ -17,12 +17,15 @@ public static class WorkerPay
 
     public static decimal Earned(decimal monthlySalary, decimal shifts) => decimal.Round(monthlySalary * shifts / MonthDays, 2, MidpointRounding.AwayFromZero);
 
-    /// <summary>The day rate in force on a day: the newest row that starts on or before it. Null when the person has none.</summary>
+    /// <summary>
+    /// The day rate in force on a day: the newest row that starts on or before it and has not ended before it. Null when
+    /// the person has none in force that day, which is what lets a monthly salary take over after a rate ends.
+    /// </summary>
     public static decimal? RateOn(IReadOnlyList<Entities.WorkerDayRate> rates, Guid workerId, DateOnly day)
     {
         decimal? found = null;
         var from = DateOnly.MinValue;
-        foreach (var rate in rates.Where(r => r.WorkerId == workerId && r.EffectiveFrom <= day))
+        foreach (var rate in rates.Where(r => r.WorkerId == workerId && r.PaysFor(day)))
         {
             if (found is null || rate.EffectiveFrom >= from) { found = rate.DailyRate; from = rate.EffectiveFrom; }
         }
@@ -35,6 +38,13 @@ public static class WorkerPay
     /// </summary>
     public static decimal EarnedByAttendance(IReadOnlyList<Entities.WorkerDayRate> rates, IEnumerable<Entities.WorkerAttendance> present, Guid workerId)
         => decimal.Round(present.Where(a => a.WorkerId == workerId && a.IsPresent).Sum(a => RateOn(rates, workerId, a.Day) ?? 0m), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Whether any day rate covers a day of that range. A rate that ends in the middle of a month still pays the days it
+    /// covered, so the month is a day-rate month even though the last day of it is not.
+    /// </summary>
+    public static bool HasRateInRange(IReadOnlyList<Entities.WorkerDayRate> rates, Guid workerId, DateOnly firstDay, DateOnly lastDay)
+        => rates.Any(r => r.WorkerId == workerId && r.EffectiveFrom <= lastDay && (r.EndsOn is null || r.EndsOn >= firstDay));
 
     /// <summary>The first day a day rate applies from, or null when the person has never had one.</summary>
     public static DateOnly? FirstDayRateFrom(IReadOnlyList<Entities.WorkerDayRate> rates, Guid workerId)

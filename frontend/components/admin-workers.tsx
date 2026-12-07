@@ -16,7 +16,7 @@ import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
 import { fullSalaryHandover } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
-import { setWorkerDayRate } from '@/lib/api-worker-attendance'
+import { endWorkerDayRate, setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
 import { getSalaries } from '@/lib/api-expenses'
@@ -99,6 +99,17 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     const v = parseMoney(dayRate[id] ?? '')
     if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return }
     void run(id + 'r', `يومية ${name} بقت ${m(v)} من النهاردة`, async () => { await setWorkerDayRate(token, id, { dailyRate: v, effectiveFrom: todayYmd(timezone) }); setDayRate((d) => { const n = { ...d }; delete n[id]; return n }) })
+  }
+
+  // Owner, 7 Dec 2026: a day rate with no end stood for every day after it, so a salary set afterwards was never paid.
+  // Ending it keeps every day already earned and lets the monthly salary take over from the next month.
+  async function endDayRate(id: string, name: string) {
+    if (!(await confirm({
+      title: 'إنهاء اليومية',
+      confirmLabel: 'إنهاء',
+      message: `اليومية بتتوقف من النهاردة لـ ${name}. الأيام اللي فاتت بتفضل زي ما هي، والمرتب الشهري يشتغل من الشهر الجاي.`,
+    }))) return
+    void run(id + 'e', `اتقفلت يومية ${name}.`, async () => { await endWorkerDayRate(token, id, { endsOn: todayYmd(timezone) }) })
   }
 
   // Paying the full month even though fewer days were worked: the difference stays against him and comes off next month,
@@ -210,6 +221,9 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           <span className="worker-edit-label">اليومية</span>
           <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
+          {w.dayRate != null && (
+            <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'e'} onClick={() => endDayRate(w.workerId, w.name)}>إنهاء اليومية</Button>
+          )}
         </div>
         {!w.shiftsFromCashier && (w.dayRate == null
           ? <div className="worker-edit-group">

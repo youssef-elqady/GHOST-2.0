@@ -289,6 +289,44 @@ public sealed class AttendanceHandler
     }
 
     /// <summary>Admin only. A new rate starts on a date and never rewrites an earlier one.</summary>
+    /// <summary>
+    /// Admin only. Ends a day rate on a date: that day is still paid at the rate, the days after it are not, and the
+    /// monthly salary takes over. Owner, 7 Dec 2026: without this a rate stood for every day after it, so a salary set
+    /// afterwards was never paid on any screen. No row is rewritten and nothing already settled changes.
+    /// </summary>
+    public async Task<Result<bool>> EndDayRateAsync(Guid workerId, string? endsOn, Guid adminUserId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        if (adminUserId == Guid.Empty)
+            return Result<bool>.Failure("The acting user is required.");
+        if (!TryParseDay(endsOn, out var lastDay))
+            return Result<bool>.Failure("The date must look like 2026-12-31.");
+        var worker = await _workers.GetAsync(workerId, cancellationToken);
+        if (worker is null || !worker.IsActive)
+            return Result<bool>.Failure("The worker was not found.");
+        if (lastDay < CalendarDay(now))
+            return Result<bool>.Failure("A day already paid keeps its rate. Pick today or a later date to end it.");
+        var rates = await _attendance.DayRatesAsync(lastDay, cancellationToken);
+        var inForce = rates.Where(r => r.WorkerId == workerId && r.PaysFor(lastDay)).OrderBy(r => r.EffectiveFrom).LastOrDefault();
+        if (inForce is null)
+            return Result<bool>.Failure("This person is not on a day rate on that day.");
+        if (inForce.EndsOn is { } already && already == lastDay)
+            return Result<bool>.Failure("The day rate already ends on that date.");
+        // The store hands back untracked rows for a list read, so the one row to change is read again on the tracker.
+        var rate = await _attendance.GetDayRateStartingAsync(workerId, inForce.EffectiveFrom, cancellationToken);
+        if (rate is null)
+            return Result<bool>.Failure("The day rate changed at the same moment. Refresh and try again.");
+        try
+        {
+            var before = rate.End(lastDay, adminUserId);
+            _audit.Record(adminUserId, "Worker.DayRateEnded", "Worker", workerId.ToString(),
+                JsonSerializer.Serialize(new { endsOn = lastDay.ToString("yyyy-MM-dd"), effectiveFrom = rate.EffectiveFrom.ToString("yyyy-MM-dd"), dailyRate = rate.DailyRate, before = before?.ToString("yyyy-MM-dd") }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (BusinessRuleValidationException ex) { return Result<bool>.Failure(ex.Message); }
+        catch (PersistenceConflictException) { return Result<bool>.Failure("The rate changed at the same moment. Refresh and try again."); }
+        return Result<bool>.Success(true);
+    }
+
     public async Task<Result<bool>> SetDayRateAsync(Guid workerId, decimal dailyRate, string? effectiveFrom, Guid adminUserId, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         if (adminUserId == Guid.Empty)

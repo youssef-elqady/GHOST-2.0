@@ -38,7 +38,7 @@ public sealed class EndpointRoleMatrixTests
         ["StaffDebtsController.List"] = S, ["StaffDebtsController.RecordPayment"] = S,
         ["SpecialPricesController.List"] = A, ["SpecialPricesController.SetProduct"] = A, ["SpecialPricesController.SetRate"] = A, ["SpecialPricesController.Uses"] = A,
         // Attendance on a fixed day rate (owner, 4 Dec 2026): everyone in the venue answers, only the admin changes a rate.
-        ["WorkerAttendanceController.Day"] = S, ["WorkerAttendanceController.Answer"] = S, ["WorkerAttendanceController.Move"] = A, ["WorkersController.SetDayRate"] = A,
+        ["WorkerAttendanceController.Day"] = S, ["WorkerAttendanceController.Answer"] = S, ["WorkerAttendanceController.Move"] = A, ["WorkersController.SetDayRate"] = A, ["WorkersController.EndDayRate"] = A,
         ["WorkersController.List"] = S, ["WorkersController.Create"] = A, ["WorkersController.Rename"] = A, ["WorkersController.Withdraw"] = S, ["WorkersController.Reverse"] = A, ["WorkersController.Mine"] = S,
         ["WorkersController.Balances"] = A, ["WorkersController.Entries"] = A, ["WorkersController.SetWage"] = A, ["WorkersController.SetDays"] = A, ["WorkersController.Deactivate"] = A,
         ["ReportsController.Dashboard"] = A, ["ReportsController.Daily"] = A, ["ReportsController.Shifts"] = A,
