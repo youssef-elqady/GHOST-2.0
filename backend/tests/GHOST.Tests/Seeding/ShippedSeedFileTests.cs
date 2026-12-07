@@ -45,8 +45,9 @@ public sealed class ShippedSeedFileTests
             Array.Empty<(string, string)>());
 
         Assert.Empty(plan.Errors);
-        // 197 menu products from the owner's menu + اندومي + طاجن نوتيلا + the seven drinks his catalog had but the menu did not (3 Dec 2026).
-        Assert.Equal(208, plan.NewProducts.Count);
+        // 197 menu products from the owner's menu + اندومي + طاجن نوتيلا + the seven drinks his catalog had but the menu did not (3 Dec 2026),
+        // less the two espressos he took off the menu for good (7 Dec 2026: the venue has no machine).
+        Assert.Equal(206, plan.NewProducts.Count);
         Assert.Equal(10, plan.NewDevices.Count);
         Assert.Equal(2, plan.NewStaff?.Count ?? 0);
         // No price and no hourly rate anywhere: the owner sets both himself.
@@ -154,7 +155,7 @@ public sealed class ShippedSeedFileTests
         var plan = VenueSeedPlanner.Plan(seed, new HashSet<string>(), new HashSet<string>(), existingOnly, Array.Empty<(string, string)>());
 
         Assert.Empty(plan.Errors);
-        Assert.Equal(208, plan.NewProducts.Count);
+        Assert.Equal(206, plan.NewProducts.Count);
         Assert.Contains(plan.NewCategories, c => c == "مشروبات غازية");
         Assert.Contains(plan.NewCategories, c => c == "مشروبات الطاقة");
         Assert.Contains(plan.NewCategories, c => c == "عصائر جاهزة");
@@ -233,10 +234,7 @@ public sealed class ShippedSeedFileTests
         foreach (var p in plan.NewProducts.Where(p => p.Unit is not ("كانز" or "زجاجة") && !IsReadyProduct(p)))
         {
             Assert.True(Has(p.Name, "منديل"), $"{p.Name}: every drink is served with a napkin");
-            // Espresso single/double stay stopped until the venue has a machine (owner, 6 Dec 2026): they are not
-            // served at all, so they carry no serving item.
-            var stopped = p.Name.StartsWith("إسبريسو", StringComparison.Ordinal);
-            if (p.Category == "مشروبات ساخنة" && !stopped && !p.Name.StartsWith("قهوة", StringComparison.Ordinal))
+            if (p.Category == "مشروبات ساخنة" && !p.Name.StartsWith("قهوة", StringComparison.Ordinal))
             {
                 Assert.True(Has(p.Name, "كوب كرتون وسط"), $"{p.Name}: a hot drink in a paper cup carries the cup");
                 Assert.True(Has(p.Name, "غطاء كوب"), $"{p.Name}: a hot drink in a paper cup carries its lid");

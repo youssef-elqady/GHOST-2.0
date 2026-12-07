@@ -12,7 +12,7 @@ import * as path from 'node:path'
  *      this step every sale would correctly deduct zero and the whole run would prove nothing,
  *   3. records an opening stock balance for every product a recipe draws from and every tracked product sold on its
  *      own, so no sale is refused for an empty shelf.
- * Then, for each of the 208 products in turn: one real checkout of quantity 1, the stock balance of every product read
+ * Then, for each of the 206 products in turn: one real checkout of quantity 1, the stock balance of every product read
  * before and after, and the delta compared with the recipe expanded to raw materials. The movement rows are read back
  * too, so the audit trail is checked and not just the balance.
  *
@@ -41,7 +41,7 @@ type Row = {
   notes: string[]
 }
 
-test('every one of the 208 products: a real order deducts exactly its recipe, line by line', async ({ playwright, browser }) => {
+test('every one of the 206 products: a real order deducts exactly its recipe, line by line', async ({ playwright, browser }) => {
   test.setTimeout(60 * 60_000)
   fs.mkdirSync(SHOTS, { recursive: true })
   const request = await playwright.request.newContext()
@@ -91,7 +91,7 @@ test('every one of the 208 products: a real order deducts exactly its recipe, li
   const all = await catalog(A)
   const sellable = all.filter((p) => !p.isIngredient)
   const byId = new Map(all.map((p) => [p.id, p]))
-  if (sellable.length !== 208) failures.push(`catalog has ${sellable.length} sellable products, the seed ships 208`)
+  if (sellable.length !== 206) failures.push(`catalog has ${sellable.length} sellable products, the seed ships 206`)
   setup.push(`catalog: ${all.length} rows, ${sellable.length} sellable, ${all.length - sellable.length} ingredients/packaging`)
 
   // ---------- price everything (a PendingPricing product cannot be sold) ----------
