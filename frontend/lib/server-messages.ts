@@ -17,6 +17,7 @@ const RULES: [RegExp, string][] = [
   [/^The pack name cannot exceed/, 'اسم العبوة طويل جدًا.'],
   [/^A made item cannot be received into stock/, 'المشروب المُحضَّر من وصفة لا يُستلم كمخزون: بيتحضّر في المكان من خاماته، فسجّل الخامات بدل منه.'],
   [/^A made item's ingredients are what leave the shelf/, 'المشروب المُحضَّر بيسحب من خاماته، فمينفعش يتتتبع كمخزون لوحده. شيل وصفته الأول لو عايز تتبعه.'],
+  [/^This product is used in a drink's recipe, so a sale keeps deducting from it/, 'المنتج ده داخل في وصفة مشروب، وكل بيعة بتخصم منه. شيله من الوصفات الأول لو عايز توقف تتبعه.'],
   [/^An ingredient always tracks stock/, 'الخامة دايمًا متتبعة في المخزون: الوصفات بتسحب منها.'],
   [/^A day already paid keeps its rate/, 'اليوم اللي اتصرف خلاص بيفضل بسعره. اختار النهاردة أو تاريخ بعده لو عايز توقف اليومية.'],
   [/^The day rate already ends on that date/, 'اليومية بتخلص في التاريخ ده بالفعل.'],

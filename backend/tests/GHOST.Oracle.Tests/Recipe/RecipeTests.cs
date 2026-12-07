@@ -104,7 +104,7 @@ public sealed class RecipeTests
         Assert.True(ingredient.IsIngredient);
         Assert.False(ingredient.IsSellable);
         Assert.Equal("جم", ingredient.Unit);
-        Assert.Throws<BusinessRuleValidationException>(() => ingredient.SetTrackStock(false));
+        Assert.Throws<BusinessRuleValidationException>(() => ingredient.StopTracking(false));
         Assert.Throws<BusinessRuleValidationException>(() => ingredient.ApproveRecipe(TestWorld.Admin));
     }
 

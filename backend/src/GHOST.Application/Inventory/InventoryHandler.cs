@@ -326,7 +326,27 @@ public sealed class InventoryHandler
 
         try
         {
-            product.SetTrackStock(track);
+            if (track)
+            {
+                product.StartTracking();
+            }
+            else
+            {
+                // The domain refuses to stop tracking a product a drink's recipe pours, so the fact is gathered here: an
+                // approved recipe deducts on a real sale, a draft deducts nothing until the venue approves it.
+                var poured = false;
+                if (_catalog is not null)
+                {
+                    var drinks = (await _products.ListAsync(null, null, cancellationToken))
+                        .Where(candidate => !candidate.IsIngredient)
+                        .Select(candidate => candidate.Id)
+                        .ToList();
+                    if (drinks.Count > 0)
+                        poured = (await _catalog.GetApprovedRecipesAsync(drinks, cancellationToken))
+                            .Any(line => line.IngredientId == productId);
+                }
+                product.StopTracking(poured);
+            }
 
             _audit.Record(
                 actorUserId,

@@ -2,6 +2,7 @@ using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Inventory;
 using GHOST.Domain.Entities;
+using GHOST.Domain.Exceptions;
 using GHOST.Infrastructure.Persistence;
 using GHOST.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -110,4 +111,59 @@ public sealed class TrackStockTests
         Assert.False(off.Value!.TrackStock);
         Assert.Equal(new[] { "Product.TrackStockEnabled", "Product.TrackStockDisabled" }, audit.Actions);
     }
+    // Owner (7 Dec 2026): a product a drink's recipe pours never stops tracking. The rule sits in the entity, so a caller
+    // other than the inventory handler cannot switch it off behind the sale that keeps deducting from it.
+    [Fact]
+    public void The_domain_refuses_to_stop_tracking_a_product_an_approved_recipe_pours()
+    {
+        var admin = Guid.NewGuid();
+        var ready = Product.CreateActive("بيبسي", null, null, "مشروبات غازية", "كانز", 25m, admin, trackStock: true);
+
+        var refused = Assert.Throws<BusinessRuleValidationException>(() => ready.StopTracking(true));
+
+        Assert.Contains("used in a drink's recipe", refused.Message);
+        Assert.True(ready.TrackStock);
+        ready.StopTracking(false);
+        Assert.False(ready.TrackStock);
+    }
+
+    [Fact]
+    public async Task A_product_an_approved_recipe_pours_never_stops_tracking()
+    {
+        await using var db = Db();
+        var (handler, ready, drink, _, audit) = await Seed(db);
+        db.RecipeLines.Add(RecipeLine.Create(drink.Id, ready.Id, 1m));
+        await db.SaveChangesAsync();
+        drink.MarkRecipeDraft();
+        drink.ApproveRecipe(Guid.NewGuid());
+        await db.SaveChangesAsync();
+        var actor = Guid.NewGuid();
+        Assert.True((await handler.SetTrackStockAsync(ready.Id, true, actor)).IsSuccess);
+
+        var off = await handler.SetTrackStockAsync(ready.Id, false, actor);
+
+        Assert.False(off.IsSuccess);
+        Assert.Contains("used in a drink's recipe", off.Error);
+        Assert.Equal(new[] { "Product.TrackStockEnabled" }, audit.Actions);
+        Assert.True((await handler.SetTrackStockAsync(ready.Id, true, actor)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_product_only_a_draft_recipe_pours_can_stop_tracking()
+    {
+        // A draft deducts nothing until the venue approves it, so it cannot be what keeps a product tracking for ever.
+        await using var db = Db();
+        var (handler, ready, drink, _, _) = await Seed(db);
+        db.RecipeLines.Add(RecipeLine.Create(drink.Id, ready.Id, 1m));
+        drink.MarkRecipeDraft();
+        await db.SaveChangesAsync();
+        var actor = Guid.NewGuid();
+        Assert.True((await handler.SetTrackStockAsync(ready.Id, true, actor)).IsSuccess);
+
+        var off = await handler.SetTrackStockAsync(ready.Id, false, actor);
+
+        Assert.True(off.IsSuccess, off.Error);
+        Assert.False(off.Value!.TrackStock);
+    }
+
 }

@@ -284,10 +284,30 @@ public sealed class Product : BaseEntity
     /// here with tracking on - the handler refuses it first - because its ingredients are what leave the shelf, not a
     /// row of its own.
     /// </summary>
-    public void SetTrackStock(bool track)
+    /// <summary>Starts counting this item's own stock row. Nothing to refuse: a row of its own never hides a movement.</summary>
+    public void StartTracking() => SetTracking(true);
+
+    /// <summary>
+    /// Stops counting this item's own stock row. The rule that refuses it lives here, in the entity, so no caller can
+    /// switch tracking off behind the sale that keeps deducting from it (owner, 7 Dec 2026). The caller states what the
+    /// drinks say about this product, because the domain does not read recipe tables: a caller that has not looked cannot
+    /// pass the answer by accident, and the argument has no default.
+    ///
+    /// A product a recipe pours must track: ConsumeForRecipe deducts from it whether or not it tracks, the low-stock card
+    /// reads tracked products only, and a reversed staff take restores tracked components only. Switching it off would
+    /// leave every drink that pours it deducting from a balance the screen calls untracked.
+    /// </summary>
+    public void StopTracking(bool pouredByAnApprovedRecipe)
     {
-        if (IsIngredient && !track)
+        if (IsIngredient)
             throw new BusinessRuleValidationException("An ingredient always tracks stock: the recipes draw from it.");
+        if (pouredByAnApprovedRecipe)
+            throw new BusinessRuleValidationException("This product is used in a drink's recipe, so a sale keeps deducting from it. Remove it from the recipes first if you want to stop tracking it.");
+        SetTracking(false);
+    }
+
+    private void SetTracking(bool track)
+    {
         TrackStock = track;
         MarkAsUpdated();
     }
