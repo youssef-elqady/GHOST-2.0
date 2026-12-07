@@ -30,9 +30,13 @@ export type ExpensePage = {
 export type SalaryRow = {
   staffUserId: string
   name: string
+  /** The salary the person is on, shown as it is. */
   monthlyAmount: number
+  /** What they have actually earned in the worked part of the month (salary / 30 x shifts worked). */
+  due: number
   paid: number
   advances: number
+  /** due - paid - advances. Never the full month minus them. */
   remaining: number
 }
 
@@ -41,6 +45,7 @@ export type SalaryPage = {
   to: string
   items: SalaryRow[]
   totalMonthly: number
+  totalDue: number
   totalPaid: number
   totalRemaining: number
 }

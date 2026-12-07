@@ -236,6 +236,20 @@ public sealed class ExpenseQueries : IExpenseQueries
         var onTheCard = await WithdrawalsOnTheWorkerCardAsync(fromAt, toAt, cancellationToken);
         var cardWage = await WorkerCardWageByStaffUserAsync(to.AddDays(-1), cancellationToken);
 
+        // What the worked part of the month is worth. The salary is earned by open cashier hours, the same rule and the same
+        // row of arithmetic the workers page uses (one shift is 12 hours, earned = salary / 30 x shifts), so the two screens
+        // cannot answer differently about the same person. An open shift counts up to now; a shift belongs to the month it
+        // was opened in.
+        var now = GHOST.Domain.Common.GhostClock.UtcNow;
+        var shifts = await _db.Shifts.AsNoTracking()
+            .Where(s => s.OpenedAt >= fromAt && s.OpenedAt < toAt)
+            .Select(s => new { s.StaffUserId, s.OpenedAt, s.ClosedAt })
+            .ToListAsync(cancellationToken);
+        var minutesByStaffUser = shifts
+            .GroupBy(s => s.StaffUserId)
+            .ToDictionary(g => g.Key,
+                g => g.Sum(s => Math.Max(0m, (decimal)((s.ClosedAt ?? now) - s.OpenedAt).TotalMinutes)));
+
         var items = staff.Select(s =>
         {
             var term = terms.FirstOrDefault(t => t.StaffUserId == s.Id);
@@ -246,17 +260,20 @@ public sealed class ExpenseQueries : IExpenseQueries
             // What the person took: advances, goods at the staff price, drawer advances, and anything signed off on their
             // worker card. The workers page reads the same rows, so the two screens cannot disagree about a month.
             var advances = took.Advances + onTheCard.GetValueOrDefault(s.Id);
+            var due = GHOST.Domain.Common.WorkerPay.Earned(
+                monthly, GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id)));
             return new SalaryRow(
                 s.Id,
                 s.FullName ?? s.UserName ?? string.Empty,
                 monthly,
+                due,
                 paid,
                 advances,
-                decimal.Round(monthly - paid - advances, 2, MidpointRounding.AwayFromZero));
+                decimal.Round(due - paid - advances, 2, MidpointRounding.AwayFromZero));
         })
         .OrderBy(r => r.Name)
         .ToList();
 
-        return new SalaryPage(from, to, items, items.Sum(i => i.MonthlyAmount), items.Sum(i => i.Paid), items.Sum(i => i.Remaining));
+        return new SalaryPage(from, to, items, items.Sum(i => i.MonthlyAmount), items.Sum(i => i.Due), items.Sum(i => i.Paid), items.Sum(i => i.Remaining));
     }
 }

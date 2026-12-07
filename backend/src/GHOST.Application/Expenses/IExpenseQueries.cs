@@ -22,15 +22,21 @@ public sealed record ExpensePage(
     decimal OutsideTotal);
 
 /// <summary>What one staff member is owed this month and what has already been paid or advanced.</summary>
+/// <summary>
+/// One person's month. MonthlyAmount is the salary they are on, shown as it is. Due is what they have actually earned in the
+/// worked part of the month (owner, 7 Dec 2026: "المستحق هو المبلغ المستحق عن فترة العمل، مش المرتب الشهري كامل"), and
+/// Remaining is Due minus what was paid minus the deductions - never the full month minus them.
+/// </summary>
 public sealed record SalaryRow(
     Guid StaffUserId,
     string Name,
     decimal MonthlyAmount,
+    decimal Due,
     decimal Paid,
     decimal Advances,
     decimal Remaining);
 
-public sealed record SalaryPage(DateOnly From, DateOnly To, IReadOnlyList<SalaryRow> Items, decimal TotalMonthly, decimal TotalPaid, decimal TotalRemaining);
+public sealed record SalaryPage(DateOnly From, DateOnly To, IReadOnlyList<SalaryRow> Items, decimal TotalMonthly, decimal TotalDue, decimal TotalPaid, decimal TotalRemaining);
 
 public interface IExpenseQueries
 {
