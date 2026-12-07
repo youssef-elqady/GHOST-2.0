@@ -185,6 +185,9 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
         { "POST", "/api/worker-attendance/{id}", "{}", "status" },
         { "POST", "/api/worker-attendance/{id}/move", "{\"toDay\":\"2026-12-02\"}", "fromDay" },
         { "POST", "/api/worker-attendance/{id}/move", "{\"fromDay\":\"2026-12-01\"}", "toDay" },
+        { "POST", "/api/devices", "{\"category\":\"بلايستيشن\"}", "name" },
+        { "POST", "/api/devices", "{\"name\":\"جهاز\"}", "category" },
+        { "PUT", "/api/devices/{id}/name", "{}", "name" },
     };
 
     [Theory]

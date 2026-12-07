@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.Auditing;
 using GHOST.Application.Abstractions.CurrentUser;
@@ -39,15 +40,17 @@ public sealed class DevicesController : ControllerBase
 
     public sealed record DeviceRateRequest(PlayType PlayType, decimal HourlyRate);
 
+    // A device cannot be created without a name and a category: a missing one used to arrive as an empty string and the
+    // domain refused it with a message about a blank field rather than telling the caller what the body left out.
     public sealed record CreateDeviceRequest(
-        string Name,
-        string Category,
+        string? Name,
+        string? Category,
         IReadOnlyCollection<DeviceRateRequest>? Rates);
 
     public sealed record UpdateDeviceRatesRequest(
         IReadOnlyCollection<DeviceRateRequest> Rates);
 
-    public sealed record RenameDeviceRequest(string Name);
+    public sealed record RenameDeviceRequest(string? Name);
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
@@ -60,9 +63,11 @@ public sealed class DevicesController : ControllerBase
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     [HttpPost]
     public async Task<IActionResult> Create(
-        [FromBody] CreateDeviceRequest request,
+        [FromBody] CreateDeviceRequest? request,
         CancellationToken cancellationToken)
     {
+        if (request is null || string.IsNullOrWhiteSpace(request.Name)) return RequestField.Missing("name");
+        if (string.IsNullOrWhiteSpace(request.Category)) return RequestField.Missing("category");
         var rates = request.Rates?
             .Select(rate => new DeviceRateInput(rate.PlayType, rate.HourlyRate))
             .ToArray() ?? Array.Empty<DeviceRateInput>();
@@ -175,9 +180,11 @@ public sealed class DevicesController : ControllerBase
     [HttpPut("{id:guid}/name")]
     public async Task<IActionResult> Rename(
         Guid id,
-        [FromBody] RenameDeviceRequest request,
+        [FromBody] RenameDeviceRequest? request,
         CancellationToken cancellationToken)
     {
+        if (id == Guid.Empty) return RequestField.Missing("id");
+        if (request is null || string.IsNullOrWhiteSpace(request.Name)) return RequestField.Missing("name");
         var device = await _deviceRepository.GetByIdAsync(id, cancellationToken);
         if (device is null)
             return NotFound(new { error = "Device was not found." });
