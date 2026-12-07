@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Debts;
@@ -21,7 +22,7 @@ public sealed class StaffDebtsController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record RecordPaymentRequest(decimal Amount, string? Note, string? IdempotencyKey);
+    public sealed record RecordPaymentRequest(decimal? Amount, string? Note, string? IdempotencyKey);
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => Ok(await _handler.ListAsync(ct));
@@ -31,7 +32,9 @@ public sealed class StaffDebtsController : ControllerBase
     {
         if (_currentUser.UserId is not { } userId)
             return Unauthorized();
-        var result = await _handler.RecordPaymentAsync(new RecordStaffDebtPaymentCommand(customerId, request.Amount, userId, request.Note, request.IdempotencyKey), ct);
+        if (request.Amount is not { } amount)
+            return RequestField.Missing("amount");
+        var result = await _handler.RecordPaymentAsync(new RecordStaffDebtPaymentCommand(customerId, amount, userId, request.Note, request.IdempotencyKey), ct);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
     }
 }

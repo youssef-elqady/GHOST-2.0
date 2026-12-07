@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Inventory;
@@ -21,7 +22,7 @@ public sealed class StockIntakeController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record CorrectIntakeRequest(decimal Quantity, string? Reason, Guid? ShiftId);
+    public sealed record CorrectIntakeRequest(decimal? Quantity, string? Reason, Guid? ShiftId);
 
     [HttpPost("movements/{movementId:guid}/correct")]
     public async Task<IActionResult> Correct(Guid movementId, [FromBody] CorrectIntakeRequest request, CancellationToken ct)
@@ -29,8 +30,11 @@ public sealed class StockIntakeController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
+        if (request.Quantity is not { } quantity)
+            return RequestField.Missing("quantity");
+
         var result = await _handler.CorrectAsync(
-            new CorrectIntakeCommand(movementId, actorId, _currentUser.IsAdmin, request.Quantity, request.Reason, request.ShiftId), ct);
+            new CorrectIntakeCommand(movementId, actorId, _currentUser.IsAdmin, quantity, request.Reason, request.ShiftId), ct);
 
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)

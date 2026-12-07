@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Inventory;
@@ -27,12 +28,12 @@ public sealed class StockReceiptsController : ControllerBase
     }
 
     /// <summary>Packs + PackCost receives by the carton; Quantity + TotalCost receives a net weighed quantity at the total paid.</summary>
-    public sealed record ReceiptLineRequest(Guid ProductId, decimal Quantity, decimal UnitCost, DateOnly? ExpiryDate,
+    public sealed record ReceiptLineRequest(Guid? ProductId, decimal? Quantity, decimal? UnitCost, DateOnly? ExpiryDate,
         decimal? Packs = null, decimal? PackCost = null, decimal? TotalCost = null);
 
-    public sealed record CreateReceiptRequest(Guid ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null, bool? IsOpening = null);
+    public sealed record CreateReceiptRequest(Guid? ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null, bool? IsOpening = null);
 
-    public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome Outcome, Guid? CashReturnShiftId);
+    public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome? Outcome, Guid? CashReturnShiftId);
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateReceiptRequest request, CancellationToken cancellationToken)
@@ -40,7 +41,26 @@ public sealed class StockReceiptsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
+        // A missing member is the caller's mistake, so it is answered before the shift check can turn it into a 403.
+        if (request.ShiftId is not { } shiftId)
+            return RequestField.Missing("shiftId");
+
+        var requestedLines = request.Items ?? new();
+        var lines = new List<ReceiptLineInput>(requestedLines.Count);
+        for (var i = 0; i < requestedLines.Count; i++)
+        {
+            if (requestedLines[i].ProductId is not { } productId)
+                return RequestField.Missing($"items[{i}].productId");
+            if (requestedLines[i].Quantity is not { } lineQuantity)
+                return RequestField.Missing($"items[{i}].quantity");
+            // Zero cost is a real answer for an opening balance, so only its presence is decided here.
+            if (requestedLines[i].UnitCost is not { } unitCost)
+                return RequestField.Missing($"items[{i}].unitCost");
+            lines.Add(new ReceiptLineInput(productId, lineQuantity, unitCost, requestedLines[i].ExpiryDate,
+                requestedLines[i].Packs, requestedLines[i].PackCost, requestedLines[i].TotalCost));
+        }
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
         // A key is required over HTTP so a double tap or a retry after a timeout cannot record the delivery twice.
@@ -59,10 +79,10 @@ public sealed class StockReceiptsController : ControllerBase
             return BadRequest(new { error = "A credit purchase needs a supplier name." });
 
         var command = new CreateReceiptCommand(
-                request.ShiftId,
+                shiftId,
                 actorId,
                 request.SupplierName,
-                (request.Items ?? new()).Select(i => new ReceiptLineInput(i.ProductId, i.Quantity, i.UnitCost, i.ExpiryDate, i.Packs, i.PackCost, i.TotalCost)).ToList(),
+                lines,
                 request.InvoiceReference,
                 request.Notes,
                 request.IdempotencyKey,
@@ -116,8 +136,12 @@ public sealed class StockReceiptsController : ControllerBase
         if (_currentUser.UserId is not { } adminId)
             return Unauthorized();
 
+        // Absent used to bind 0, which is not one of the two outcomes: the money would have moved with no decision made.
+        if (request.Outcome is not { } outcome)
+            return RequestField.Missing("outcome");
+
         var result = await _handler.RejectAsync(
-            new RejectReceiptCommand(id, adminId, request.Reason ?? string.Empty, request.Outcome, request.CashReturnShiftId),
+            new RejectReceiptCommand(id, adminId, request.Reason ?? string.Empty, outcome, request.CashReturnShiftId),
             cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });

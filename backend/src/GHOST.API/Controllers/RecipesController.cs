@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Catalog;
@@ -22,8 +23,8 @@ public sealed class RecipesController : ControllerBase
     }
 
     public sealed record CreateIngredientRequest(string? Name, string? Unit, GHOST.Domain.Enums.IngredientUnitKind? UnitKind = null);
-    public sealed record DefineIngredientUnitRequest(GHOST.Domain.Enums.IngredientUnitKind Kind, string? PackName, decimal? PackSize);
-    public sealed record RecipeLineRequest(decimal Quantity);
+    public sealed record DefineIngredientUnitRequest(GHOST.Domain.Enums.IngredientUnitKind? Kind, string? PackName, decimal? PackSize);
+    public sealed record RecipeLineRequest(decimal? Quantity);
 
     [HttpPost("ingredients")]
     public async Task<IActionResult> CreateIngredient([FromBody] CreateIngredientRequest request, CancellationToken ct)
@@ -50,7 +51,8 @@ public sealed class RecipesController : ControllerBase
     public async Task<IActionResult> SetIngredientUnit(Guid ingredientId, [FromBody] DefineIngredientUnitRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _handler.SetIngredientUnitAsync(ingredientId, request.Kind, request.PackName, request.PackSize, userId, ct);
+        if (request.Kind is not { } kind) return RequestField.Missing("kind");
+        var result = await _handler.SetIngredientUnitAsync(ingredientId, kind, request.PackName, request.PackSize, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -69,7 +71,8 @@ public sealed class RecipesController : ControllerBase
     public async Task<IActionResult> SetLine(Guid productId, Guid ingredientId, [FromBody] RecipeLineRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _handler.SetRecipeLineAsync(productId, ingredientId, request.Quantity, userId, ct);
+        if (request.Quantity is not { } quantity) return RequestField.Missing("quantity");
+        var result = await _handler.SetRecipeLineAsync(productId, ingredientId, quantity, userId, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

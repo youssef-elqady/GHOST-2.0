@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Cash;
@@ -33,22 +34,22 @@ public sealed class ShiftCashController : ControllerBase
     }
 
     public sealed record ExpenseRequest(
-        decimal Amount,
+        decimal? Amount,
         string? Category,
         string? Reason,
         string? IdempotencyKey);
 
     public sealed record WithdrawalRequest(
-        decimal Amount,
-        WithdrawalCategory Category,
+        decimal? Amount,
+        WithdrawalCategory? Category,
         string? Reason,
         Guid? BeneficiaryUserId,
         string? IdempotencyKey,
         string? CategoryName = null);
 
     public sealed record AcknowledgeHandoverRequest(
-        Guid FromShiftId,
-        decimal ReceivedCash,
+        Guid? FromShiftId,
+        decimal? ReceivedCash,
         string? Note);
 
     /// <summary>
@@ -66,15 +67,21 @@ public sealed class ShiftCashController : ControllerBase
         if (actorId is null)
             return Unauthorized();
 
+        if (request.FromShiftId is not { } fromShiftId)
+            return RequestField.Missing("fromShiftId");
+        // A counted zero is a real handover (the previous drawer held nothing), so only presence is decided here.
+        if (request.ReceivedCash is not { } receivedCash)
+            return RequestField.Missing("receivedCash");
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
         var result = await _handoverHandler.HandleAsync(
             new AcknowledgeHandoverCommand(
-                request.FromShiftId,
+                fromShiftId,
                 shiftId,
                 actorId.Value,
-                request.ReceivedCash,
+                receivedCash,
                 request.Note),
             cancellationToken);
 
@@ -106,6 +113,9 @@ public sealed class ShiftCashController : ControllerBase
         if (actorId is null)
             return Unauthorized();
 
+        if (request.Amount is not { } expenseAmount)
+            return RequestField.Missing("amount");
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
@@ -113,7 +123,7 @@ public sealed class ShiftCashController : ControllerBase
             new RecordExpenseCommand(
                 shiftId,
                 actorId.Value,
-                request.Amount,
+                expenseAmount,
                 request.Category ?? string.Empty,
                 request.Reason ?? string.Empty,
                 request.IdempotencyKey),
@@ -169,6 +179,11 @@ public sealed class ShiftCashController : ControllerBase
         if (actorId is null)
             return Unauthorized();
 
+        if (request.Amount is not { } withdrawalAmount)
+            return RequestField.Missing("amount");
+        if (request.Category is not { } category)
+            return RequestField.Missing("category");
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
@@ -176,8 +191,8 @@ public sealed class ShiftCashController : ControllerBase
             new RecordWithdrawalCommand(
                 shiftId,
                 actorId.Value,
-                request.Amount,
-                request.Category,
+                withdrawalAmount,
+                category,
                 request.Reason ?? string.Empty,
                 // Staff can only take an advance for themselves; only the Admin may name someone else.
                 _currentUser.IsAdmin ? request.BeneficiaryUserId : actorId.Value,

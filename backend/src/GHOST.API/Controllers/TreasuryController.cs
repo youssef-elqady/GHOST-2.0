@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Cash;
@@ -21,7 +22,7 @@ public sealed class TreasuryController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record CollectRequest(decimal Amount, string? Reason, string? IdempotencyKey);
+    public sealed record CollectRequest(decimal? Amount, string? Reason, string? IdempotencyKey);
 
     /// <summary>What the owner can collect right now.</summary>
     [HttpGet("pool")]
@@ -37,8 +38,11 @@ public sealed class TreasuryController : ControllerBase
         var actorId = _currentUser.UserId;
         if (actorId is null) return Unauthorized();
 
+        if (request.Amount is not { } amount)
+            return RequestField.Missing("amount");
+
         var result = await _handler.CollectAsync(
-            new CollectFromTreasuryCommand(actorId.Value, request.Amount, request.Reason, request.IdempotencyKey),
+            new CollectFromTreasuryCommand(actorId.Value, amount, request.Reason, request.IdempotencyKey),
             cancellationToken);
         return result.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, result.Value)

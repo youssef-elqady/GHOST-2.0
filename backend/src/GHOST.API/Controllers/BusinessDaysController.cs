@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Contracts.BusinessDays;
 using GHOST.Application.BusinessDays.CloseShift;
 using GHOST.Application.BusinessDays.EnsureOpen;
@@ -44,8 +45,8 @@ public sealed class BusinessDaysController : ControllerBase
         _closeShiftHandler = closeShiftHandler;
     }
 
-    public sealed record OpenShiftRequest(Guid StaffUserId, decimal OpeningCash);
-    public sealed record CloseShiftRequest(decimal ActualCash, string? ClosingReason, bool DeficitAsStaffDebt = false);
+    public sealed record OpenShiftRequest(Guid? StaffUserId, decimal? OpeningCash);
+    public sealed record CloseShiftRequest(decimal? ActualCash, string? ClosingReason, bool DeficitAsStaffDebt = false);
 
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     [HttpPost]
@@ -53,8 +54,11 @@ public sealed class BusinessDaysController : ControllerBase
         [FromBody] OpenBusinessDayRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.BusinessDate is not { } businessDate)
+            return RequestField.Missing("businessDate");
+
         var result = await _openBusinessDayHandler.HandleAsync(
-            new OpenBusinessDayCommand(request.BusinessDate),
+            new OpenBusinessDayCommand(businessDate),
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -67,7 +71,7 @@ public sealed class BusinessDaysController : ControllerBase
             new
             {
                 businessDayId = result.Value,
-                businessDate = request.BusinessDate
+                businessDate
             });
     }
 
@@ -78,6 +82,11 @@ public sealed class BusinessDaysController : ControllerBase
         [FromBody] CloseShiftRequest request,
         CancellationToken cancellationToken)
     {
+        // The counted cash is the whole point of the close: a body without it used to count as an empty drawer, which is
+        // a shortage and a reason request rather than the contract mistake it is.
+        if (request.ActualCash is not { } actualCash)
+            return RequestField.Missing("actualCash");
+
         if (!await _shiftAccess.CanCloseShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
@@ -85,7 +94,7 @@ public sealed class BusinessDaysController : ControllerBase
             new CloseShiftCommand(
                 businessDayId,
                 shiftId,
-                request.ActualCash,
+                actualCash,
                 request.ClosingReason,
                 request.DeficitAsStaffDebt),
             cancellationToken);
@@ -148,14 +157,20 @@ public sealed class BusinessDaysController : ControllerBase
         if (actorId is null)
             return Unauthorized();
 
-        if (!_currentUser.IsAdmin && request.StaffUserId != actorId.Value)
+        if (request.StaffUserId is not { } staffUserId)
+            return RequestField.Missing("staffUserId");
+        // The drawer holds what the last shift counted, and zero is a real opening (the first shift of a fresh till).
+        if (request.OpeningCash is not { } openingCash)
+            return RequestField.Missing("openingCash");
+
+        if (!_currentUser.IsAdmin && staffUserId != actorId.Value)
             return Forbid();
 
         var result = await _openShiftHandler.HandleAsync(
             new OpenShiftCommand(
                 businessDayId,
-                request.StaffUserId,
-                request.OpeningCash),
+                staffUserId,
+                openingCash),
             cancellationToken);
 
         if (!result.IsSuccess)

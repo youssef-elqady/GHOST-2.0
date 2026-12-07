@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Catalog;
@@ -23,7 +24,7 @@ public sealed class CategoriesController : ControllerBase
 
     public sealed record CreateCategoryRequest(string? Name, string? IconKey);
     public sealed record UpdateCategoryRequest(string? Name, string? IconKey, bool? IsHidden);
-    public sealed record MoveProductsRequest(Guid ToCategoryId);
+    public sealed record MoveProductsRequest(Guid? ToCategoryId);
     public sealed record PrepStepsRequest(string? PrepSteps);
 
     [HttpGet]
@@ -62,7 +63,8 @@ public sealed class CategoriesController : ControllerBase
     public async Task<IActionResult> MoveProducts(Guid id, [FromBody] MoveProductsRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _handler.MoveProductsAsync(id, request.ToCategoryId, userId, ct);
+        if (request.ToCategoryId is not { } toCategoryId) return RequestField.Missing("toCategoryId");
+        var result = await _handler.MoveProductsAsync(id, toCategoryId, userId, ct);
         return result.IsSuccess ? Ok(new { moved = result.Value }) : BadRequest(new { error = result.Error });
     }
 

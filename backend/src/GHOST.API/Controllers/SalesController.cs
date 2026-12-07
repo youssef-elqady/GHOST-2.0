@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Sales;
@@ -36,12 +37,12 @@ public sealed class SalesController : ControllerBase
     public async Task<IActionResult> DiscountPolicy(CancellationToken cancellationToken)
         => Ok(await _handler.GetDiscountPolicyAsync(cancellationToken));
 
-    public sealed record CheckoutLine(Guid ProductId, decimal Quantity);
+    public sealed record CheckoutLine(Guid? ProductId, decimal? Quantity);
 
-    public sealed record CheckoutDiscount(DiscountType Type, decimal Value, string? Reason);
+    public sealed record CheckoutDiscount(DiscountType? Type, decimal? Value, string? Reason);
 
     public sealed record CheckoutRequest(
-        Guid ShiftId,
+        Guid? ShiftId,
         List<CheckoutLine>? Items,
         Guid? SessionId,
         CheckoutDiscount? Discount,
@@ -58,7 +59,7 @@ public sealed class SalesController : ControllerBase
     public sealed record RefundRequest(string? Reason, bool ReturnToStock = false, Guid? CashShiftId = null);
 
     public sealed record QuoteRequest(
-        Guid ShiftId,
+        Guid? ShiftId,
         List<CheckoutLine>? Items,
         Guid? SessionId,
         CheckoutDiscount? Discount,
@@ -76,19 +77,20 @@ public sealed class SalesController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
+        if (ReadSaleBody(request.ShiftId, request.Items, request.Discount, out var shiftId, out var lines, out var discount) is { } missing)
+            return missing;
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
         var result = await _handler.QuoteAsync(
             new QuoteCommand(
-                request.ShiftId,
+                shiftId,
                 actorId,
                 _currentUser.IsAdmin,
-                (request.Items ?? new()).Select(i => new SaleLineInput(i.ProductId, i.Quantity)).ToList(),
+                lines,
                 request.SessionId,
-                request.Discount is null
-                    ? null
-                    : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
+                discount,
                 request.SpecialPrice,
                 request.CarriedItemIds),
             cancellationToken);
@@ -104,7 +106,11 @@ public sealed class SalesController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
+        // A body that left a member out is the caller's mistake: it is answered before the shift check can turn it into a 403.
+        if (ReadSaleBody(request.ShiftId, request.Items, request.Discount, out var shiftId, out var lines, out var discount) is { } missing)
+            return missing;
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
         // Every invoice needs an idempotency key: without one a repeated request (double tap, retry, second client) would
@@ -113,14 +119,12 @@ public sealed class SalesController : ControllerBase
             return BadRequest(new { error = "An idempotency key is required to record an invoice. Reload the page and try again." });
 
         var command = new CheckoutCommand(
-            request.ShiftId,
+            shiftId,
             actorId,
             _currentUser.IsAdmin,
-            (request.Items ?? new()).Select(i => new SaleLineInput(i.ProductId, i.Quantity)).ToList(),
+            lines,
             request.SessionId,
-            request.Discount is null
-                ? null
-                : new DiscountRequest(request.Discount.Type, request.Discount.Value, request.Discount.Reason),
+            discount,
             request.IdempotencyKey,
             request.AmountReceived,
             request.CustomerName,
@@ -230,5 +234,49 @@ public sealed class SalesController : ControllerBase
             id, adminId, request.Reason ?? string.Empty, request.ReturnToStock, request.CashShiftId, cancellationToken, _currentUser.IsAdmin);
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>
+    /// The parts of a quote or a checkout body that the server cannot invent, read once for both endpoints. A line with no
+    /// product or no quantity, and a discount box with no type or no value, used to arrive as 0: a sale of nothing, or a
+    /// discount of nothing that was silently not applied. Each missing member comes back as a 400 naming it.
+    /// </summary>
+    private static IActionResult? ReadSaleBody(
+        Guid? shiftId,
+        List<CheckoutLine>? items,
+        CheckoutDiscount? discount,
+        out Guid readShiftId,
+        out List<SaleLineInput> lines,
+        out DiscountRequest? discountRequest)
+    {
+        readShiftId = shiftId ?? Guid.Empty;
+        lines = new List<SaleLineInput>(items?.Count ?? 0);
+        discountRequest = null;
+
+        if (shiftId is not { } saleShiftId)
+            return RequestField.Missing("shiftId");
+
+        readShiftId = saleShiftId;
+
+        for (var i = 0; i < (items?.Count ?? 0); i++)
+        {
+            var line = items![i];
+            if (line.ProductId is not { } productId)
+                return RequestField.Missing($"items[{i}].productId");
+            if (line.Quantity is not { } quantity)
+                return RequestField.Missing($"items[{i}].quantity");
+            lines.Add(new SaleLineInput(productId, quantity));
+        }
+
+        if (discount is not null)
+        {
+            if (discount.Type is not { } type)
+                return RequestField.Missing("discount.type");
+            if (discount.Value is not { } value)
+                return RequestField.Missing("discount.value");
+            discountRequest = new DiscountRequest(type, value, discount.Reason);
+        }
+
+        return null;
     }
 }

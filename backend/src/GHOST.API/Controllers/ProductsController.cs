@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Inventory;
@@ -50,15 +51,15 @@ public sealed class ProductsController : ControllerBase
 
     public sealed record SetStaffPriceRequest(decimal? StaffPrice);
 
-    public sealed record TrackStockRequest(bool Track);
+    public sealed record TrackStockRequest(bool? Track);
 
     public sealed record RenameProductRequest(string? Name);
 
-    public sealed record SetPriceRequest(decimal Price, string? Reason);
+    public sealed record SetPriceRequest(decimal? Price, string? Reason);
 
     public sealed record AdjustStockRequest(
-        StockMovementType Type,
-        decimal Quantity,
+        StockMovementType? Type,
+        decimal? Quantity,
         decimal? UnitCost,
         Guid? ShiftId,
         string? Reason);
@@ -129,7 +130,10 @@ public sealed class ProductsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        var result = await _handler.SetPriceAsync(id, actorId, request.Price, request.Reason, cancellationToken);
+        if (request.Price is not { } price)
+            return RequestField.Missing("price");
+
+        var result = await _handler.SetPriceAsync(id, actorId, price, request.Reason, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -217,8 +221,13 @@ public sealed class ProductsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
+        if (request.Type is not { } type)
+            return RequestField.Missing("type");
+        if (request.Quantity is not { } quantity)
+            return RequestField.Missing("quantity");
+
         var result = await _handler.AdjustStockAsync(
-            new AdjustStockCommand(id, actorId, request.ShiftId, request.Type, request.Quantity,
+            new AdjustStockCommand(id, actorId, request.ShiftId, type, quantity,
                 request.UnitCost, request.Reason),
             _currentUser.IsAdmin,
             cancellationToken);
@@ -240,7 +249,7 @@ public sealed class ProductsController : ControllerBase
     }
 
     /// <summary>Starts or stops counting the product's own stock row (owner, 6 Dec 2026: the ready products each deduct one unit per sale).</summary>
-    public sealed record StockThresholdRequest(decimal MinStock);
+    public sealed record StockThresholdRequest(decimal? MinStock);
 
     /// <summary>Owner, 6 Dec 2026: the low-stock threshold per product (10 by default), so "قليل في المخزون" fires at his number.</summary>
     [HttpPost("{id:guid}/stock-threshold")]
@@ -250,7 +259,10 @@ public sealed class ProductsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        var result = await _handler.SetStockThresholdAsync(id, request.MinStock, actorId, cancellationToken);
+        if (request.MinStock is not { } minStock)
+            return RequestField.Missing("minStock");
+
+        var result = await _handler.SetStockThresholdAsync(id, minStock, actorId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -261,7 +273,11 @@ public sealed class ProductsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
-        var result = await _handler.SetTrackStockAsync(id, request.Track, actorId, cancellationToken);
+        // Absent used to bind false, which switched stock counting off without anyone asking for it.
+        if (request.Track is not { } track)
+            return RequestField.Missing("track");
+
+        var result = await _handler.SetTrackStockAsync(id, track, actorId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

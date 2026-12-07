@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Expenses;
@@ -30,9 +31,9 @@ public sealed class ExpensesController : ControllerBase
 
     public sealed record RecordExpenseRequest(
         string Category,
-        decimal Amount,
+        decimal? Amount,
         DateTimeOffset? PaidAt,
-        MoneySource Source,
+        MoneySource? Source,
         Guid? StaffUserId,
         string? Note,
         string? IdempotencyKey,
@@ -64,13 +65,20 @@ public sealed class ExpensesController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
+        if (request.Amount is not { } amount)
+            return RequestField.Missing("amount");
+        // Where the money came from decides whether the drawer moves at all, and 0 is not one of the three answers:
+        // an omitted source used to record an expense that no drawer and no treasury had paid.
+        if (request.Source is not { } source)
+            return RequestField.Missing("source");
+
         var result = await _handler.RecordAsync(
             new RecordExpenseEntryCommand(
                 actorId,
                 request.Category,
-                request.Amount,
+                amount,
                 request.PaidAt ?? GhostClock.UtcNow,
-                request.Source,
+                source,
                 request.StaffUserId,
                 request.Note,
                 request.IdempotencyKey,

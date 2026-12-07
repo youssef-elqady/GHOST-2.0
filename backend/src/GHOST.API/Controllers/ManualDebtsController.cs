@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Debts;
@@ -21,8 +22,8 @@ public sealed class ManualDebtsController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record RecordRequest(string DebtorName, Guid? CustomerId, Guid? WorkerId, decimal Amount, string? Reason, string? IdempotencyKey);
-    public sealed record SettleRequest(decimal Amount, string? Note, string? IdempotencyKey);
+    public sealed record RecordRequest(string DebtorName, Guid? CustomerId, Guid? WorkerId, decimal? Amount, string? Reason, string? IdempotencyKey);
+    public sealed record SettleRequest(decimal? Amount, string? Note, string? IdempotencyKey);
     public sealed record ReverseRequest(string? Reason);
 
     [HttpGet]
@@ -36,8 +37,9 @@ public sealed class ManualDebtsController : ControllerBase
     public async Task<IActionResult> Record([FromBody] RecordRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } actorId) return Unauthorized();
+        if (request.Amount is not { } amount) return RequestField.Missing("amount");
         var result = await _handler.RecordAsync(
-            new RecordManualDebtCommand(request.DebtorName, request.CustomerId, request.WorkerId, request.Amount, request.Reason, actorId, request.IdempotencyKey), ct);
+            new RecordManualDebtCommand(request.DebtorName, request.CustomerId, request.WorkerId, amount, request.Reason, actorId, request.IdempotencyKey), ct);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -45,7 +47,8 @@ public sealed class ManualDebtsController : ControllerBase
     public async Task<IActionResult> Settle(Guid id, [FromBody] SettleRequest request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } actorId) return Unauthorized();
-        var result = await _handler.SettleAsync(new SettleManualDebtCommand(id, request.Amount, actorId, request.Note, request.IdempotencyKey), ct);
+        if (request.Amount is not { } amount) return RequestField.Missing("amount");
+        var result = await _handler.SettleAsync(new SettleManualDebtCommand(id, amount, actorId, request.Note, request.IdempotencyKey), ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 

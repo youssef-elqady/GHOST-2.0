@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Sessions;
 using GHOST.Application.Sessions.StartSession;
@@ -49,22 +50,22 @@ public sealed class SessionsController : ControllerBase
     }
 
     public sealed record StartSessionRequest(
-        Guid ShiftId,
-        Guid DeviceId,
-        PlayType PlayType,
+        Guid? ShiftId,
+        Guid? DeviceId,
+        PlayType? PlayType,
         Guid? SpecialCustomerId = null,
         int? TimeLimitMinutes = null);
 
-    public sealed record CompleteSessionRequest(Guid EndShiftId);
+    public sealed record CompleteSessionRequest(Guid? EndShiftId);
 
     public sealed record CancelSessionRequest(
-        Guid EndShiftId,
-        SessionCancelReason Reason,
+        Guid? EndShiftId,
+        SessionCancelReason? Reason,
         string? Details);
 
-    public sealed record TransferSessionRequest(Guid NewDeviceId, PlayType PlayType);
+    public sealed record TransferSessionRequest(Guid? NewDeviceId, PlayType? PlayType);
 
-    public sealed record ChangePlayTypeRequest(PlayType PlayType);
+    public sealed record ChangePlayTypeRequest(PlayType? PlayType);
 
 public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnded);
 
@@ -73,14 +74,22 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
         [FromBody] StartSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.ShiftId, cancellationToken))
+        // Every member is checked before the shift check: a body that left one out is a 400 naming it, not a 403.
+        if (request.ShiftId is not { } shiftId)
+            return RequestField.Missing("shiftId");
+        if (request.DeviceId is not { } deviceId)
+            return RequestField.Missing("deviceId");
+        if (request.PlayType is not { } playType)
+            return RequestField.Missing("playType");
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
         var result = await _startSessionHandler.HandleAsync(
             new StartSessionCommand(
-                request.ShiftId,
-                request.DeviceId,
-                request.PlayType,
+                shiftId,
+                deviceId,
+                playType,
                 request.SpecialCustomerId,
                 request.TimeLimitMinutes),
             cancellationToken);
@@ -93,7 +102,7 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
             new { sessionId = result.Value });
     }
 
-    public sealed record AddSessionItemRequest(Guid ProductId, decimal Quantity);
+    public sealed record AddSessionItemRequest(Guid? ProductId, decimal? Quantity);
 
     /// <summary>
     /// The drinks a cancelled session kept (owner, 6 Dec 2026). The till lists them on its drinks-only page, so they can
@@ -126,7 +135,9 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
             return Forbid();
 
         if (_currentUser.UserId is not { } userId) return Unauthorized();
-        var result = await _itemsHandler.AddAsync(sessionId, request.ProductId, request.Quantity, userId, cancellationToken);
+        if (request.ProductId is not { } productId) return RequestField.Missing("productId");
+        if (request.Quantity is not { } quantity) return RequestField.Missing("quantity");
+        var result = await _itemsHandler.AddAsync(sessionId, productId, quantity, userId, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
@@ -175,11 +186,16 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
         [FromBody] TransferSessionRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.NewDeviceId is not { } newDeviceId)
+            return RequestField.Missing("newDeviceId");
+        if (request.PlayType is not { } playType)
+            return RequestField.Missing("playType");
+
         if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
             return Forbid();
 
         var result = await _transferSessionHandler.HandleAsync(
-            new TransferSessionCommand(sessionId, request.NewDeviceId, request.PlayType),
+            new TransferSessionCommand(sessionId, newDeviceId, playType),
             cancellationToken);
 
         return result.IsSuccess
@@ -194,10 +210,13 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
         [FromBody] ChangePlayTypeRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.PlayType is not { } playType)
+            return RequestField.Missing("playType");
+
         if (!await _shiftAccess.CanControlRunningSessionsAsync(cancellationToken))
             return Forbid();
 
-        var result = await _changePlayTypeHandler.HandleAsync(new ChangePlayTypeCommand(sessionId, request.PlayType), cancellationToken);
+        var result = await _changePlayTypeHandler.HandleAsync(new ChangePlayTypeCommand(sessionId, playType), cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -229,11 +248,14 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
         [FromBody] CompleteSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.EndShiftId, cancellationToken))
+        if (request.EndShiftId is not { } endShiftId)
+            return RequestField.Missing("endShiftId");
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(endShiftId, cancellationToken))
             return Forbid();
 
         var result = await _lifecycleHandler.CompleteAsync(
-            sessionId, request.EndShiftId, cancellationToken);
+            sessionId, endShiftId, cancellationToken);
 
         return result.IsSuccess
             ? Ok(result.Value)
@@ -254,16 +276,21 @@ public sealed record UpdateTimeLimitRequest(int? ExtraMinutes, bool MakeOpenEnde
         if (actorId is null)
             return Unauthorized();
 
-        if (!await _shiftAccess.CanOperateOnShiftAsync(request.EndShiftId, cancellationToken))
+        if (request.EndShiftId is not { } endShiftId)
+            return RequestField.Missing("endShiftId");
+        if (request.Reason is not { } reason)
+            return RequestField.Missing("reason");
+
+        if (!await _shiftAccess.CanOperateOnShiftAsync(endShiftId, cancellationToken))
             return Forbid();
 
         var result = await _cancelSessionHandler.HandleAsync(
             new CancelSessionCommand(
                 sessionId,
-                request.EndShiftId,
+                endShiftId,
                 actorId.Value,
                 _currentUser.IsAdmin,
-                request.Reason,
+                reason,
                 request.Details),
             cancellationToken);
 

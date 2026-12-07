@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Inventory;
@@ -22,7 +23,7 @@ public sealed class StocktakesController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record CountRequest(Guid ProductId, decimal Quantity);
+    public sealed record CountRequest(Guid? ProductId, decimal? Quantity);
 
     public sealed record CountsRequest(List<CountRequest>? Counts);
 
@@ -60,9 +61,15 @@ public sealed class StocktakesController : ControllerBase
             return Unauthorized();
 
         var counts = new Dictionary<Guid, decimal>();
-        foreach (var count in request.Counts ?? new())
+        var lines = request.Counts ?? new();
+        for (var i = 0; i < lines.Count; i++)
         {
-            if (!counts.TryAdd(count.ProductId, count.Quantity))
+            if (lines[i].ProductId is not { } productId)
+                return RequestField.Missing($"counts[{i}].productId");
+            // A counted zero is the answer "the shelf is empty", so only the presence of the number is decided here.
+            if (lines[i].Quantity is not { } quantity)
+                return RequestField.Missing($"counts[{i}].quantity");
+            if (!counts.TryAdd(productId, quantity))
                 return BadRequest(new { error = "A product appears twice in the counts." });
         }
 

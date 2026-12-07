@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Suppliers;
@@ -30,9 +31,9 @@ public sealed class SupplierPaymentsController : ControllerBase
 
     public sealed record RecordPaymentRequest(
         string SupplierName,
-        decimal Amount,
+        decimal? Amount,
         DateTimeOffset? PaidAt,
-        MoneySource Source,
+        MoneySource? Source,
         Guid? ReceiptId,
         string? Note,
         string? IdempotencyKey);
@@ -58,13 +59,20 @@ public sealed class SupplierPaymentsController : ControllerBase
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
+        if (request.Amount is not { } amount)
+            return RequestField.Missing("amount");
+        // The source says which purse the money left; 0 is not one of the three, and an omitted one used to record a
+        // payment that no drawer, no outside purse and no treasury had paid.
+        if (request.Source is not { } source)
+            return RequestField.Missing("source");
+
         var result = await _handler.RecordAsync(
             new RecordSupplierPaymentCommand(
                 actorId,
                 request.SupplierName,
-                request.Amount,
+                amount,
                 request.PaidAt ?? GhostClock.UtcNow,
-                request.Source,
+                source,
                 ShiftId: null,
                 request.ReceiptId,
                 request.Note,
