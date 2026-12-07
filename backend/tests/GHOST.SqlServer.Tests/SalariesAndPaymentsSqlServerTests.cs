@@ -109,7 +109,11 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         Assert.Equal(1000m, row.Paid);
         // S2: 60 advance from the drawer + 50 taken (2 x 25) must both be deducted. (The scratch drawer holds only 100.)
         Assert.Equal(110m, row.Advances);
-        Assert.Equal(1890m, row.Remaining);
+        // This person worked no shift this month, so the month owes nothing (owner, 7 Dec 2026: due is what the worked part
+        // earned, not the full salary), and what they took stands as owed back. Before that decision this read 1,890, which
+        // paid them a month they never worked.
+        Assert.Equal(0m, row.Due);
+        Assert.Equal(-1110m, row.Remaining);
     }
 
     [ScratchFact]

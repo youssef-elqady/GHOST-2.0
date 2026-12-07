@@ -27,7 +27,10 @@ public sealed class SettledWageSqlServerTests : IAsyncLifetime
 
     private static async Task<(Guid Admin, Guid Staff, Guid WorkerId)> WorldAsync(bool salaryPaidInDecember)
     {
-        var (admin, staff, _) = await ScratchDb.SeedOpenShiftAsync();
+        // The linked account must hold the Staff role: the salary ledger lists staff from the role join, so an account
+        // without it has no ledger row and the guard would read "nothing paid" - a green test proving nothing.
+        var (admin, _, _) = await ScratchDb.SeedOpenShiftAsync();
+        var staff = await ScratchDb.SeedStaffRoleUserAsync("settled");
         await using var db = ScratchDb.NewContext();
         var worker = Worker.Create("عامل " + Guid.NewGuid().ToString("N")[..6], admin, staff);
         db.Workers.Add(worker);
