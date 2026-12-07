@@ -124,8 +124,21 @@ public sealed class ShiftBlindCloseTests
             Assert.Equal(JsonValueKind.Null, root.GetProperty("actualCash").ValueKind);
             Assert.Equal(JsonValueKind.Null, root.GetProperty("cashDifference").ValueKind);
             Assert.Equal(1100m, root.GetProperty("openingCash").GetDecimal());
-            // Not just zeroed in a field: the expected figure is nowhere in the payload.
-            Assert.DoesNotContain("1200", raw);
+            // Not just zeroed in a field: the expected figure is nowhere in the payload as a value. Checked on the parsed
+            // numbers rather than the raw text, because an identifier is a random GUID and a GUID can contain the digits
+            // 1200 by chance - a CI run on 7 Dec 2026 failed on exactly that, inside a staffUserId.
+            var numbers = new List<decimal>();
+            void Collect(JsonElement element)
+            {
+                switch (element.ValueKind)
+                {
+                    case JsonValueKind.Number: numbers.Add(element.GetDecimal()); break;
+                    case JsonValueKind.Object: foreach (var member in element.EnumerateObject()) Collect(member.Value); break;
+                    case JsonValueKind.Array: foreach (var item in element.EnumerateArray()) Collect(item); break;
+                }
+            }
+            Collect(root);
+            Assert.DoesNotContain(1200m, numbers);
             Assert.DoesNotContain("1,200", raw);
         }
 
