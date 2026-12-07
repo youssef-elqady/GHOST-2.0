@@ -159,10 +159,33 @@ public static class EnvironmentSetup
             .Where(p => !recipes.ContainsKey(p.Id) || recipes[p.Id].Count == 0)
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .FirstOrDefault();
+
+        // The venue seed prices nothing, so after the load set is priced the sellable list holds those four products and
+        // nothing else: the check reported itself not applicable on the first green run (7 Dec 2026). The candidate then
+        // has to come out of the unpriced catalogue, priced here, which is what makes it sellable.
+        if (lastUnit is null)
+        {
+            var unpriced = catalog.Values
+                .Where(p => !p.IsIngredient && p.TrackStock && !loadProducts.Any(l => l.Id == p.Id))
+                .OrderBy(p => p.Category, StringComparer.Ordinal)
+                .ThenBy(p => p.Name, StringComparer.Ordinal)
+                .ToList();
+            foreach (var product in unpriced)
+            {
+                var recipe = await ReadRecipeAsync(api, adminToken, product.Id, ct);
+                if (recipe.Count > 0) continue; // a made drink deducts its ingredients, so its own shelf would never move
+                var priced = await api.PutAsync($"/api/products/{product.Id}/price", new { price = 10, reason = "load test pricing (throwaway CI database)" }, adminToken, ct);
+                if (!priced.IsSuccess) continue;
+                recipes[product.Id] = recipe;
+                lastUnit = product;
+                notes.Add($"priced {product.Name} to sell it as the last unit: the seed prices nothing, so no tracked ready product outside the load set was sellable");
+                break;
+            }
+            if (lastUnit is null)
+                notes.Add($"last-unit check skipped: none of the {unpriced.Count} unpriced tracked products outside the load set is ready (each has a recipe)");
+        }
         if (lastUnit is not null && !recipes.ContainsKey(lastUnit.Id))
             recipes[lastUnit.Id] = Array.Empty<RecipeLineRow>();
-        if (lastUnit is null)
-            notes.Add("last-unit check skipped: no tracked ready product outside the load set");
 
         var auditFrom = DateTimeOffset.UtcNow;
         var finalCatalog = await ReadCatalogAsync(api, adminToken, ct);
