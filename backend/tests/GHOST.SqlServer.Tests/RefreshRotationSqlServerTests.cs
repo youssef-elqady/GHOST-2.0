@@ -127,6 +127,53 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
+    public async Task Revoking_one_users_sessions_leaves_another_users_family_alone()
+    {
+        var mineUserId = await ScratchDb.SeedUserAsync("rva");
+        var otherUserId = await ScratchDb.SeedUserAsync("rvb");
+
+        IssuedRefreshToken mine;
+        IssuedRefreshToken other;
+        await using (var seed = ScratchDb.NewContext())
+        {
+            var service = NewService(seed);
+            mine = await service.StartFamilyAsync(mineUserId, CancellationToken.None);
+            other = await service.StartFamilyAsync(otherUserId, CancellationToken.None);
+        }
+
+        int revoked;
+        await using (var revoke = ScratchDb.NewContext())
+            revoked = await NewService(revoke).RevokeAllForUserAsync(
+                mineUserId, RefreshTokenService.SessionsRevokedReason, CancellationToken.None);
+
+        _output.WriteLine("tokens revoked: " + revoked);
+        Assert.True(revoked >= 1, "the set-based revoke must actually update this user's rows");
+
+        await using var check = ScratchDb.NewContext();
+        var checker = NewService(check);
+        Assert.False(
+            await checker.IsFamilyActiveAsync(mineUserId, mine.FamilyId, CancellationToken.None),
+            "the revoked user's family must be inactive");
+        Assert.True(
+            await checker.IsFamilyActiveAsync(otherUserId, other.FamilyId, CancellationToken.None),
+            "another user's family must not be touched by this revoke");
+
+        var now = DateTimeOffset.UtcNow;
+        var otherLive = await check.RefreshTokens.CountAsync(
+            token => token.FamilyId == other.FamilyId
+                     && token.RevokedAt == null
+                     && token.ConsumedAt == null
+                     && token.ExpiresAt > now,
+            CancellationToken.None);
+        Assert.Equal(1, otherLive);
+
+        // And the untouched user's token still rotates: the revoke did not quietly consume it either.
+        await using var rotate = ScratchDb.NewContext();
+        var rotated = await NewService(rotate).RotateAsync(other.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, rotated.Outcome);
+    }
+
+    [ScratchFact]
     public async Task A_logout_racing_a_rotation_always_ends_with_the_family_revoked()
     {
         var failures = new ConcurrentBag<string>();
