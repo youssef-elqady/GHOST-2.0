@@ -1,0 +1,255 @@
+name: Coverage baseline (non-gating)
+
+# A reporting baseline for the three suites that prove behaviour: the unit tests, the SQL Server integration tests and the
+# business-rules oracle. It collects coverage, prints a plain summary into the run log and uploads the Cobertura XML.
+#
+# It is deliberately not a gate. There is no threshold here, no step that fails a build on a coverage number, and no
+# required check points at this workflow: owner's decision, 7 Dec 2026 - "reporting baseline only, no threshold that fails a
+# build yet". Every test step below is continue-on-error, so a red run here reports and never blocks a release.
+#
+# Nothing about the existing workflows changed: this file stands on its own and reuses the oracle suite's runsettings,
+# which already limits coverage to the product assemblies and leaves the generated migrations out.
+
+on:
+  push:
+    branches:
+      - wip/v2-features
+    paths:
+      - "backend/**"
+      - ".github/workflows/coverage-baseline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  RUNSETTINGS: backend/tests/GHOST.Oracle.Tests/coverlet.runsettings
+
+jobs:
+  unit:
+    name: Unit tests coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          dotnet --version
+
+      - name: Restore and build
+        run: |
+          set -euo pipefail
+          dotnet restore backend/tests/GHOST.Tests/GHOST.Tests.csproj
+          dotnet build backend/tests/GHOST.Tests/GHOST.Tests.csproj -c Release --no-restore
+
+      - name: Unit tests with coverage (reporting only)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          dotnet test backend/tests/GHOST.Tests/GHOST.Tests.csproj -c Release --no-build \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" --results-directory artifacts/coverage-unit \
+            --logger "trx;LogFileName=unit.trx"
+          echo "unit exit: $?"
+
+      - name: Summarise
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.4.4
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          reportgenerator -reports:"artifacts/coverage-unit/**/coverage.cobertura.xml" -targetdir:artifacts/summary-unit \
+            -reporttypes:"TextSummary"
+          cat artifacts/summary-unit/Summary.txt
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-unit
+          path: |
+            artifacts/coverage-unit
+            artifacts/summary-unit
+          if-no-files-found: warn
+
+  oracle:
+    name: Business rules coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          dotnet --version
+
+      - name: Restore and build
+        run: |
+          set -euo pipefail
+          dotnet restore backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj
+          dotnet build backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release --no-restore
+
+      - name: Rule tests with coverage (reporting only)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release --no-build \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" --results-directory artifacts/coverage-oracle \
+            --logger "trx;LogFileName=oracle.trx"
+          echo "oracle exit: $?"
+
+      - name: Summarise
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.4.4
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          reportgenerator -reports:"artifacts/coverage-oracle/**/coverage.cobertura.xml" -targetdir:artifacts/summary-oracle \
+            -reporttypes:"TextSummary"
+          cat artifacts/summary-oracle/Summary.txt
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-oracle
+          path: |
+            artifacts/coverage-oracle
+            artifacts/summary-oracle
+          if-no-files-found: warn
+
+  sqlserver:
+    name: SQL Server integration coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          dotnet --version
+
+      - name: Start a temporary SQL Server container
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql-cov -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" \
+            -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+
+      - name: Wait until SQL Server accepts real connections
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            if docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql-cov /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server ready after about $((i*2)) seconds"; exit 0
+            fi
+            sleep 2
+          done
+          echo "SQL Server did not become ready"; docker logs ghost-sql-cov 2>&1 | tail -40; exit 1
+
+      - name: Create the isolated databases
+        run: |
+          set -euo pipefail
+          COV_DB="GHOST_COV_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          case "$COV_DB" in GHOST_COV_[0-9]*_[0-9]*) ;; *) echo "Unexpected database name"; exit 1;; esac
+          echo "COV_DB=$COV_DB" >> "$GITHUB_ENV"
+          echo "AUTH_SRC_DB=${COV_DB}_auth" >> "$GITHUB_ENV"
+          q() { docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql-cov /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b "$@"; }
+          q -Q "CREATE DATABASE [$COV_DB]; CREATE DATABASE [${COV_DB}_auth];"
+
+      - name: Install dotnet-ef and build
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          dotnet restore backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj
+          dotnet build backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj -c Release --no-restore
+
+      - name: Apply the real EF Core migrations to both databases
+        run: |
+          set -euo pipefail
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci
+          export Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789
+          export Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          for DB in "$COV_DB" "$AUTH_SRC_DB"; do
+            CS="Server=127.0.0.1,1433;Database=$DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+            export ConnectionStrings__DefaultConnection="$CS"
+            dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release \
+              --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g"
+          done
+          docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql-cov /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b \
+            -Q "ALTER DATABASE [$AUTH_SRC_DB] MODIFY NAME = [GHOST_AUTH02_COV]"
+
+      - name: SQL Server tests with coverage (reporting only)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$COV_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_COV;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj -c Release --no-build \
+            --filter "FullyQualifiedName!~KnownDefect" --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --results-directory artifacts/coverage-sqlserver --logger "trx;LogFileName=sqlserver.trx" 2>&1 \
+            | sed "s/$SQL_PW/***/g"
+          echo "sqlserver exit: ${PIPESTATUS[0]}"
+
+      - name: Summarise
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.4.4
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          reportgenerator -reports:"artifacts/coverage-sqlserver/**/coverage.cobertura.xml" -targetdir:artifacts/summary-sqlserver \
+            -reporttypes:"TextSummary"
+          cat artifacts/summary-sqlserver/Summary.txt
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-sqlserver
+          path: |
+            artifacts/coverage-sqlserver
+            artifacts/summary-sqlserver
+          if-no-files-found: warn
