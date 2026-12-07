@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Workers;
@@ -41,9 +42,11 @@ public sealed class WorkerAttendanceController : ControllerBase
     /// <summary>حاضر or مجاش for one worker. Staff answer the current venue day; the admin may also fill in an earlier one.</summary>
     [HttpPost("{workerId:guid}")]
     [Authorize(Policy = AuthorizationPolicies.StaffOrAdmin)]
-    public async Task<IActionResult> Answer(Guid workerId, [FromBody] AnswerRequest request, CancellationToken ct)
+    public async Task<IActionResult> Answer(Guid workerId, [FromBody] AnswerRequest? request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
+        if (workerId == Guid.Empty) return RequestField.Missing("workerId");
+        if (request is null || string.IsNullOrWhiteSpace(request.Status)) return RequestField.Missing("status");
         var result = await _handler.AnswerAsync(new AnswerAttendanceCommand(workerId, request.Status, request.Day), userId, _currentUser.IsAdmin, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
@@ -54,9 +57,12 @@ public sealed class WorkerAttendanceController : ControllerBase
     /// </summary>
     [HttpPost("{workerId:guid}/move")]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
-    public async Task<IActionResult> Move(Guid workerId, [FromBody] MoveRequest request, CancellationToken ct)
+    public async Task<IActionResult> Move(Guid workerId, [FromBody] MoveRequest? request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId) return Unauthorized();
+        if (workerId == Guid.Empty) return RequestField.Missing("workerId");
+        if (request is null || string.IsNullOrWhiteSpace(request.FromDay)) return RequestField.Missing("fromDay");
+        if (string.IsNullOrWhiteSpace(request.ToDay)) return RequestField.Missing("toDay");
         var result = await _handler.MoveAsync(workerId, request.FromDay, request.ToDay, request.Reason, userId, GhostClock.UtcNow, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }

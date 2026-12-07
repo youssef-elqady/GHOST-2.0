@@ -179,7 +179,13 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
         { "PUT", "/api/workers/{id}/day-rate", "{\"effectiveFrom\":\"2026-12-01\"}", "dailyRate" },
         { "PUT", "/api/workers/{id}/day-rate/end", "{}", "endsOn" },
         { "PUT", "/api/workers/{id}/days", "{\"daysWorked\":5}", "month" },
-        { "PUT", "/api/workers/{id}/days", "{\"month\":\"2026-12\"}", "daysWorked" },    };
+        { "PUT", "/api/workers/{id}/days", "{\"month\":\"2026-12\"}", "daysWorked" },
+
+        // Attendance answers and the device card.
+        { "POST", "/api/worker-attendance/{id}", "{}", "status" },
+        { "POST", "/api/worker-attendance/{id}/move", "{\"toDay\":\"2026-12-02\"}", "fromDay" },
+        { "POST", "/api/worker-attendance/{id}/move", "{\"fromDay\":\"2026-12-01\"}", "toDay" },
+    };
 
     [Theory]
     [MemberData(nameof(MissingMembers))]
