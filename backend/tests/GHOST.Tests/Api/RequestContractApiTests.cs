@@ -458,4 +458,68 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
         var stored = await db.ExpenseEntries.AsNoTracking().OrderByDescending(e => e.CreatedAt).FirstAsync();
         Assert.Equal(1, stored.CoveredMonths);
     }
+    /// <summary>
+    /// The two read-only controllers in this pass take no body, so their contract is the query string: a range that is
+    /// backwards or wider than the cap, and a kind outside the four the timeline serves, are refused with a 400 that
+    /// says which one, instead of an empty page that reads like "there was nothing that day".
+    /// </summary>
+    [Theory]
+    [InlineData("/api/attendance/timeline?from=2026-12-05T00:00:00Z&to=2026-12-01T00:00:00Z", "'from' must be before 'to'.")]
+    [InlineData("/api/attendance/timeline?from=2026-01-01T00:00:00Z&to=2026-12-01T00:00:00Z", "The range cannot exceed 62 days.")]
+    [InlineData("/api/attendance/timeline?kind=everything", "kind must be one of: all, auth, shift, sale, change.")]
+    [InlineData("/api/attendance/staff?from=2026-12-05T00:00:00Z&to=2026-12-01T00:00:00Z", "'from' must be before 'to'.")]
+    [InlineData("/api/attendance/shifts?from=2026-01-01T00:00:00Z&to=2026-12-01T00:00:00Z", "The range cannot exceed 62 days.")]
+    public async Task An_attendance_query_that_cannot_be_served_says_which_part_is_wrong(string path, string expectedError)
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (status, error) = await SendAsync(client, HttpMethod.Get, path, null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal(expectedError, error);
+    }
+
+    /// <summary>No query at all is a real request: the last day, every kind. It answers 200, not a refusal.</summary>
+    [Fact]
+    public async Task An_attendance_timeline_with_no_query_answers_the_last_day()
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (status, error) = await SendAsync(client, HttpMethod.Get, "/api/attendance/timeline", null);
+
+        Assert.True(status == HttpStatusCode.OK, $"Expected 200, got {(int)status}: {error}");
+    }
+
+    /// <summary>
+    /// A shift id that names nothing is a 404 with a plain message, never a 500 and never somebody else's shift. The
+    /// all-zero id is the case a client sends when it forgot to fill the field in.
+    /// </summary>
+    [Fact]
+    public async Task A_shift_id_that_names_nothing_is_a_404_and_not_a_server_error()
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (emptyStatus, emptyError) = await SendAsync(client, HttpMethod.Get, $"/api/shifts/{Guid.Empty}", null);
+        var (randomStatus, randomError) = await SendAsync(client, HttpMethod.Get, $"/api/shifts/{Guid.NewGuid()}", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, emptyStatus);
+        Assert.Equal("Not found.", emptyError);
+        Assert.Equal(HttpStatusCode.NotFound, randomStatus);
+        Assert.Equal("Not found.", randomError);
+    }
+
+    /// <summary>A status outside the enum is a request mistake, and the model binder refuses it as one.</summary>
+    [Fact]
+    public async Task A_shift_status_outside_the_enum_is_refused()
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (status, _) = await SendAsync(client, HttpMethod.Get, "/api/shifts?status=AlmostOpen", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+    }
 }
