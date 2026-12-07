@@ -186,6 +186,15 @@ public static class EnvironmentSetup
         }
         if (lastUnit is not null && !recipes.ContainsKey(lastUnit.Id))
             recipes[lastUnit.Id] = Array.Empty<RecipeLineRow>();
+        if (lastUnit is not null)
+        {
+            // C6 needs exactly one on the shelf, and a manual adjustment cannot invent it: ManualAdjustment is not
+            // inbound (only Purchase, SaleReturn and StaffConsumptionReversal are), so the domain reads it as a deduction
+            // and refuses it against an empty shelf (run 47898229347). Receive the unit here, in setup, so the check is
+            // about the race alone, and exactly one of it so the check's own adjustment stays a no-op.
+            await ReceiveOpeningStockAsync(api, adminToken, shiftId, new Dictionary<Guid, decimal> { [lastUnit.Id] = 1m }, ct);
+            notes.Add($"received one unit of {lastUnit.Name} for the last-unit check");
+        }
 
         var auditFrom = DateTimeOffset.UtcNow;
         var finalCatalog = await ReadCatalogAsync(api, adminToken, ct);
