@@ -222,14 +222,14 @@ jobs:
               --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g"
           done
           docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql-cov /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b \
-            -Q "ALTER DATABASE [$AUTH_SRC_DB] MODIFY NAME = [GHOST_AUTH02_COV]"
+            -Q "ALTER DATABASE [$AUTH_SRC_DB] MODIFY NAME = [GHOST_AUTH02_IT]"
 
       - name: SQL Server tests with coverage (reporting only)
         continue-on-error: true
         run: |
           set -uo pipefail
           export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$COV_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
-          export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_COV;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_IT;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj -c Release --no-build \
             --filter "FullyQualifiedName!~KnownDefect" --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
             --results-directory artifacts/coverage-sqlserver --logger "trx;LogFileName=sqlserver.trx" 2>&1 \
