@@ -133,7 +133,10 @@ public static class EnvironmentSetup
         var current = await api.GetAsync("/api/shifts/current", token, ct);
         if (current.IsSuccess && current.Guid("id") is { } open) return open;
 
-        var opened = await api.PostAsync($"/api/business-days/{businessDayId}/shifts", new { staffUserId = adminUserId, openingCash = 5000 }, token, ct);
+        // Opening cash has to equal what is actually in the drawer: the API refuses 5,000 against an empty drawer with
+        // "The drawer holds less than that: 0.00 is in it now". This database is created empty for this run and nothing has
+        // been sold in it, so the drawer holds nothing and the shift opens on 0.
+        var opened = await api.PostAsync($"/api/business-days/{businessDayId}/shifts", new { staffUserId = adminUserId, openingCash = 0 }, token, ct);
         if (!opened.IsSuccess)
             throw new InvalidOperationException("could not open a shift: " + opened.Describe());
 
