@@ -13,7 +13,13 @@ public enum RefreshOutcome
 {
     Rotated,
     Rejected,
-    ReplayDetected
+    ReplayDetected,
+
+    /// <summary>
+    /// The same rotation arrived so many times at once that this request lost every collapse attempt. Nothing is
+    /// revoked and nothing is lost: the caller keeps its cookie and retries. Never a session loss, never a family revoke.
+    /// </summary>
+    Busy
 }
 
 public sealed record IssuedRefreshToken(
@@ -45,6 +51,9 @@ public sealed class RefreshTokenService
     /// widened into a hole a replayed token could walk through.
     /// </summary>
     public static readonly TimeSpan ReplayGraceWindow = TimeSpan.FromSeconds(10);
+
+    /// <summary>How many times a grace request collapses the family's live token before it tells the caller to retry.</summary>
+    private const int GraceSiblingAttempts = 2;
     public const string LogoutReason = "logout";
     public const string SessionsRevokedReason = "sessions_revoked";
 
@@ -226,29 +235,47 @@ public sealed class RefreshTokenService
         if (now - consumedAt > ReplayGraceWindow || now >= token.FamilyExpiresAt)
             return null;
 
-        var live = await _dbContext.RefreshTokens
-            .Where(item => item.FamilyId == token.FamilyId
-                           && item.RevokedAt == null
-                           && item.ConsumedAt == null
-                           && item.ExpiresAt > now)
-            .ToListAsync(cancellationToken);
-        if (live.Count == 0)
-            return null;
+        for (var attempt = 1; ; attempt++)
+        {
+            var live = await _dbContext.RefreshTokens
+                .Where(item => item.FamilyId == token.FamilyId
+                               && item.RevokedAt == null
+                               && item.ConsumedAt == null
+                               && item.ExpiresAt > now)
+                .ToListAsync(cancellationToken);
+            if (live.Count == 0)
+                return null;
 
-        var (sibling, raw) = CreateToken(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
-        // The sibling becomes the family's only live token: the one the first request was handed a moment ago is
-        // consumed here. Two refreshes of the same cookie are one rotation arriving twice, so they must not leave two
-        // live chains behind, each able to rotate on its own (owner, 7 Dec 2026: "no token branches are created").
-        foreach (var alive in live)
-            alive.MarkConsumed(sibling.Id, now);
-        _dbContext.RefreshTokens.Add(sibling);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            var (sibling, raw) = CreateToken(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
+            // The sibling becomes the family's only live token: the one the first request was handed a moment ago is
+            // consumed here. Two refreshes of the same cookie are one rotation arriving twice, so they must not leave
+            // two live chains behind, each able to rotate on its own (owner, 7 Dec 2026: "no token branches").
+            foreach (var alive in live)
+                alive.MarkConsumed(sibling.Id, now);
+            _dbContext.RefreshTokens.Add(sibling);
 
-        return new RefreshResult(
-            RefreshOutcome.Rotated,
-            token.UserId,
-            token.FamilyId,
-            new IssuedRefreshToken(raw, token.FamilyId, sibling.ExpiresAt));
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return new RefreshResult(
+                    RefreshOutcome.Rotated,
+                    token.UserId,
+                    token.FamilyId,
+                    new IssuedRefreshToken(raw, token.FamilyId, sibling.ExpiresAt));
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < GraceSiblingAttempts)
+            {
+                // Another grace request collapsed the same live token first. Re-read the family and collapse again.
+                _dbContext.ChangeTracker.Clear();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Every attempt lost the race. This is a collision, not a dead session: revoking here would turn a
+                // collision into a session loss, so the caller is told to retry and the family is left alone.
+                _dbContext.ChangeTracker.Clear();
+                return new RefreshResult(RefreshOutcome.Busy, token.UserId, token.FamilyId, null);
+            }
+        }
     }
 
     /// <summary>Revokes the family of the presented token. Idempotent; null when unknown.</summary>

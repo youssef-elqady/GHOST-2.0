@@ -300,6 +300,17 @@ public sealed class AuthController : ControllerBase
 
         switch (result.Outcome)
         {
+            case RefreshOutcome.Busy:
+                // The same rotation arrived so many times at once that every collapse attempt lost. Nothing was
+                // revoked and the cookie stays: the page retries and gets a token. This is never a sign-out.
+                await _auditWriter.WriteSystemAsync(
+                    "Authentication.RefreshBusy",
+                    result.UserId,
+                    cancellationToken);
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new { error = "refresh_busy", retry = true });
+
             case RefreshOutcome.ReplayDetected:
                 await _auditWriter.WriteSystemAsync(
                     "Authentication.RefreshReplayDetected",

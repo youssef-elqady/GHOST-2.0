@@ -72,6 +72,61 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
+    public async Task Three_refreshes_of_one_cookie_never_throw_and_never_leave_more_than_one_live_token()
+    {
+        var userId = await ScratchDb.SeedUserAsync("rt3");
+
+        IssuedRefreshToken start;
+        await using (var seed = ScratchDb.NewContext())
+            start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failures = new ConcurrentBag<string>();
+
+        async Task<RefreshResult?> RefreshAsync()
+        {
+            await using var db = ScratchDb.NewContext();
+            var service = NewService(db);
+            await gate.Task;
+            try { return await service.RotateAsync(start.RawValue, CancellationToken.None); }
+            catch (Exception exception) { failures.Add(exception.GetType().Name + ": " + exception.Message); return null; }
+        }
+
+        var calls = new[] { RefreshAsync(), RefreshAsync(), RefreshAsync() };
+        gate.SetResult();
+        var results = await Task.WhenAll(calls);
+
+        foreach (var result in results)
+            _output.WriteLine("outcome: " + (result is null ? "exception" : result.Outcome.ToString()));
+        _output.WriteLine("failures: " + (failures.IsEmpty ? "none" : string.Join(" | ", failures)));
+
+        // A collision is allowed to answer Busy so the page retries; it is never allowed to throw, and it is never
+        // allowed to sign the page out.
+        Assert.Empty(failures);
+        Assert.All(results, result =>
+        {
+            Assert.NotNull(result);
+            Assert.True(
+                result!.Outcome is RefreshOutcome.Rotated or RefreshOutcome.Busy,
+                "a caller gets a token or a retry, never a replay and never an exception");
+        });
+        Assert.Contains(results, result => result!.Outcome == RefreshOutcome.Rotated);
+
+        await using var check = ScratchDb.NewContext();
+        Assert.True(await NewService(check).IsFamilyActiveAsync(userId, start.FamilyId, CancellationToken.None));
+
+        var now = DateTimeOffset.UtcNow;
+        var live = await check.RefreshTokens.CountAsync(
+            token => token.FamilyId == start.FamilyId
+                     && token.RevokedAt == null
+                     && token.ConsumedAt == null
+                     && token.ExpiresAt > now,
+            CancellationToken.None);
+        _output.WriteLine("live tokens left in the family: " + live);
+        Assert.Equal(1, live);
+    }
+
+    [ScratchFact]
     public async Task A_token_consumed_before_the_window_is_still_a_replay_and_revokes_the_family()
     {
         var userId = await ScratchDb.SeedUserAsync("rtp");
