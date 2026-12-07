@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.WebUtilities;
-using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using GHOST.Domain.Entities;
@@ -244,7 +243,13 @@ public sealed class RefreshTokenService
                                && item.ExpiresAt > now)
                 .ToListAsync(cancellationToken);
             if (live.Count == 0)
+            {
+                // Deliberate, and it is not a bug to "fix" into a Busy: a sibling is inserted in the same transaction
+                // that consumes its parent, so whoever reads a consumed token also sees its replacement committed.
+                // An empty live set therefore means the family was revoked (logout, password change, a replay) or has
+                // expired, and the caller must end the session rather than retry.
                 return null;
+            }
 
             var (sibling, raw) = CreateToken(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
             // The sibling becomes the family's only live token: the one the first request was handed a moment ago is
