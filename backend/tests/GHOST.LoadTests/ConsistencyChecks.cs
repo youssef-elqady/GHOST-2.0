@@ -179,7 +179,7 @@ public static class ConsistencyChecks
         if (unexpected.Count > 0) problems.Add("unexpected answers: " + string.Join("; ", unexpected.Take(4).Select(r => r.Describe())));
         if (invoices != 1) problems.Add($"{invoices} invoices were written for the ten attempts");
         if (Math.Abs(after) > 0.0005m) problems.Add($"the shelf ended at {after:0.###}, not 0");
-        if (Math.Abs(moved) > 0.0005m) problems.Add($"movement rows sum to {moved:0.###} since the run started, not -1 (a re-run after an earlier check on this product is expected to differ)");
+        if (Math.Abs(moved + 1m) > 0.0005m) problems.Add($"movement rows sum to {moved:0.####} since the check started, not -1");
 
         return problems.Count == 0
             ? new Finding(code, title, true, $"10 parallel tills: 1 sale, 9 refused for stock, shelf 0, one invoice, one movement row")
