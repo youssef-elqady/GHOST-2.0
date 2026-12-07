@@ -193,16 +193,21 @@ public sealed class RefreshTokenService
         if (now - consumedAt > ReplayGraceWindow || now >= token.FamilyExpiresAt)
             return null;
 
-        var familyAlive = await _dbContext.RefreshTokens.AnyAsync(
-            item => item.FamilyId == token.FamilyId
-                    && item.RevokedAt == null
-                    && item.ConsumedAt == null
-                    && item.ExpiresAt > now,
-            cancellationToken);
-        if (!familyAlive)
+        var live = await _dbContext.RefreshTokens
+            .Where(item => item.FamilyId == token.FamilyId
+                           && item.RevokedAt == null
+                           && item.ConsumedAt == null
+                           && item.ExpiresAt > now)
+            .ToListAsync(cancellationToken);
+        if (live.Count == 0)
             return null;
 
         var (sibling, raw) = CreateToken(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
+        // The sibling becomes the family's only live token: the one the first request was handed a moment ago is
+        // consumed here. Two refreshes of the same cookie are one rotation arriving twice, so they must not leave two
+        // live chains behind, each able to rotate on its own (owner, 7 Dec 2026: "no token branches are created").
+        foreach (var alive in live)
+            alive.MarkConsumed(sibling.Id, now);
         _dbContext.RefreshTokens.Add(sibling);
         await _dbContext.SaveChangesAsync(cancellationToken);
 

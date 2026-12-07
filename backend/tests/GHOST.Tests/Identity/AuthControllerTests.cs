@@ -476,6 +476,181 @@ public sealed class AuthControllerTests
             token.FamilyId != old.FamilyId && !token.IsRevoked);
     }
 
+    // ---- The proofs the owner asked for before the ten-second grace can be treated as approved. ----
+    // Proof 1, concurrency safety on a real server, lives in GHOST.SqlServer.Tests/RefreshRotationSqlServerTests.cs.
+
+    /// <summary>
+    /// Proof 2, no branching: after the same cookie refreshes twice inside the window, exactly one live token is left
+    /// in the family, and it is the one the second call was handed.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_GraceHitLeavesExactlyOneLiveTokenInTheFamily()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        var one = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var two = await service.RotateAsync(first.RawValue, CancellationToken.None);
+
+        Assert.Equal(RefreshOutcome.Rotated, one.Outcome);
+        Assert.Equal(RefreshOutcome.Rotated, two.Outcome);
+        Assert.NotNull(two.Replacement);
+
+        var now = clock.GetUtcNow();
+        var live = await fixture.DbContext.RefreshTokens
+            .Where(t => t.FamilyId == first.FamilyId
+                        && t.RevokedAt == null
+                        && t.ConsumedAt == null
+                        && t.ExpiresAt > now)
+            .ToListAsync();
+
+        Assert.Single(live);
+        Assert.Equal(RefreshTokenService.Hash(two.Replacement!.RawValue), live[0].TokenHash);
+    }
+
+    /// <summary>
+    /// Regression for the collapse itself: however many times the same rotation arrives, the family never holds more
+    /// than one live token, and a token the collapse replaced is itself a grace hit, not a replay.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_RepeatedGraceHitsNeverLeaveMoreThanOneLiveToken()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        var rotated = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        Assert.NotNull(rotated.Replacement);
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var grace = await service.RotateAsync(first.RawValue, CancellationToken.None);
+            Assert.Equal(RefreshOutcome.Rotated, grace.Outcome);
+            Assert.Equal(1, await LiveTokenCountAsync(fixture, first.FamilyId, clock.GetUtcNow()));
+        }
+
+        // The token the first refresh handed out was consumed by the collapse, so presenting it is the same rotation
+        // arriving late: still one live token, never a second chain.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var late = await service.RotateAsync(rotated.Replacement!.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, late.Outcome);
+        Assert.Equal(1, await LiveTokenCountAsync(fixture, first.FamilyId, clock.GetUtcNow()));
+        Assert.True(await service.IsFamilyActiveAsync(user.Id, first.FamilyId, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// The price of one live token, written down so nobody discovers it in production: the token the first refresh
+    /// handed out is consumed by the collapse, so a client still holding it is a grace hit while it is inside the
+    /// window and a replay after it. Two live tokens would keep that client alive and break the no-branch rule; this
+    /// is the trade-off the owner chose on 7 Dec 2026.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_TheSupersededTokenIsAGraceHitInsideTheWindowAndAReplayAfterIt()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        var rotated = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        Assert.NotNull(rotated.Replacement);
+
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var grace = await service.RotateAsync(first.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, grace.Outcome);
+
+        // Inside the window the superseded token still rotates.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var stillInside = await service.RotateAsync(rotated.Replacement!.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, stillInside.Outcome);
+
+        // Past the window it is a replay, and the family goes: one live token means the superseded one cannot be
+        // honoured forever.
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var pastWindow = await service.RotateAsync(rotated.Replacement.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.ReplayDetected, pastWindow.Outcome);
+        Assert.False(await service.IsFamilyActiveAsync(user.Id, first.FamilyId, CancellationToken.None));
+    }
+
+    private static Task<int> LiveTokenCountAsync(IdentityFixture fixture, Guid familyId, DateTimeOffset now) =>
+        fixture.DbContext.RefreshTokens.CountAsync(token =>
+            token.FamilyId == familyId
+            && token.RevokedAt == null
+            && token.ConsumedAt == null
+            && token.ExpiresAt > now);
+
+    /// <summary>
+    /// Proof 3, revocation stays intact: a password change during the window kills the family, and the grace path
+    /// cannot hand out a live token from a dead family.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_GraceWindowNeverResurrectsAFamilyAfterPasswordChange()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var first = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        await service.RotateAsync(first.RawValue, CancellationToken.None);
+
+        // The admin changes the password: every older session goes.
+        await service.RevokeAllForUserAsync(
+            user.Id, RefreshTokenService.SessionsRevokedReason, CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var afterChange = await service.RotateAsync(first.RawValue, CancellationToken.None);
+
+        Assert.Equal(RefreshOutcome.ReplayDetected, afterChange.Outcome);
+        Assert.Null(afterChange.Replacement);
+        Assert.False(await service.IsFamilyActiveAsync(user.Id, first.FamilyId, CancellationToken.None));
+        Assert.Empty(await fixture.DbContext.RefreshTokens
+            .Where(t => t.FamilyId == first.FamilyId && t.RevokedAt == null && t.ConsumedAt == null)
+            .ToListAsync());
+    }
+
+    /// <summary>
+    /// Proof 4, the window ends: the same cookie is the same rotation just inside ten seconds, and a replay just
+    /// after it, which revokes the family.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_GraceWindowEndsTenSecondsAfterTheRotation()
+    {
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var user = await fixture.CreateUserAsync();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = new RefreshTokenService(
+            fixture.DbContext, Options.Create(new RefreshTokenOptions()), clock);
+
+        var inside = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        await service.RotateAsync(inside.RawValue, CancellationToken.None);
+        clock.Advance(TimeSpan.FromMilliseconds(9_999));
+        var stillGrace = await service.RotateAsync(inside.RawValue, CancellationToken.None);
+        Assert.Equal(RefreshOutcome.Rotated, stillGrace.Outcome);
+        Assert.NotNull(stillGrace.Replacement);
+
+        var outside = await service.StartFamilyAsync(user.Id, CancellationToken.None);
+        await service.RotateAsync(outside.RawValue, CancellationToken.None);
+        clock.Advance(TimeSpan.FromMilliseconds(10_001));
+        var replay = await service.RotateAsync(outside.RawValue, CancellationToken.None);
+
+        Assert.Equal(RefreshOutcome.ReplayDetected, replay.Outcome);
+        Assert.Null(replay.Replacement);
+        Assert.False(await service.IsFamilyActiveAsync(user.Id, outside.FamilyId, CancellationToken.None));
+    }
+
     private sealed class FakeTimeProvider : TimeProvider
     {
         private DateTimeOffset _now;

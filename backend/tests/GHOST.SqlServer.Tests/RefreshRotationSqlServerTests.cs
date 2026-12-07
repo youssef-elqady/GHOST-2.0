@@ -1,0 +1,108 @@
+using System.Collections.Concurrent;
+using GHOST.API.Authentication;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace GHOST.SqlServer.Tests;
+
+/// <summary>
+/// Proof for the ten-second replay grace on a real SQL Server, where two refreshes carrying the same cookie are two
+/// connections and two serializable transactions instead of one sequential call. What has to hold: neither caller
+/// loses the session, the family stays alive, and a token consumed before the window is still a replay.
+/// </summary>
+public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
+{
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public RefreshRotationSqlServerTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+    public Task InitializeAsync() => ScratchDb.EnterAsync();
+    public Task DisposeAsync() => ScratchDb.LeaveAsync();
+
+    private static RefreshTokenService NewService(GHOST.Infrastructure.Persistence.GHOSTDbContext db) =>
+        new(db, Options.Create(new RefreshTokenOptions()), TimeProvider.System);
+
+    [ScratchFact]
+    public async Task Two_refreshes_with_the_same_cookie_neither_lose_the_session_nor_kill_the_family()
+    {
+        var userId = await ScratchDb.SeedUserAsync("rtg");
+
+        IssuedRefreshToken start;
+        await using (var seed = ScratchDb.NewContext())
+            start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failures = new ConcurrentBag<string>();
+
+        async Task<RefreshResult?> RefreshAsync()
+        {
+            await using var db = ScratchDb.NewContext();
+            var service = NewService(db);
+            await gate.Task;
+            try { return await service.RotateAsync(start.RawValue, CancellationToken.None); }
+            catch (Exception exception) { failures.Add(exception.GetType().Name + ": " + exception.Message); return null; }
+        }
+
+        var calls = new[] { RefreshAsync(), RefreshAsync() };
+        gate.SetResult();
+        var results = await Task.WhenAll(calls);
+
+        _output.WriteLine("failures: " + (failures.IsEmpty ? "none" : string.Join(" | ", failures)));
+        foreach (var result in results)
+            _output.WriteLine("outcome: " + (result is null ? "exception" : result.Outcome.ToString()));
+
+        Assert.Empty(failures);
+        Assert.All(results, result =>
+        {
+            Assert.NotNull(result);
+            Assert.Equal(RefreshOutcome.Rotated, result!.Outcome);
+            Assert.NotNull(result.Replacement);
+        });
+
+        await using var check = ScratchDb.NewContext();
+        Assert.True(await NewService(check).IsFamilyActiveAsync(userId, start.FamilyId, CancellationToken.None));
+
+        var now = DateTimeOffset.UtcNow;
+        var live = await check.RefreshTokens.CountAsync(
+            token => token.FamilyId == start.FamilyId
+                     && token.RevokedAt == null
+                     && token.ConsumedAt == null
+                     && token.ExpiresAt > now,
+            CancellationToken.None);
+        _output.WriteLine("live tokens left in the family: " + live);
+        Assert.Equal(1, live);
+    }
+
+    [ScratchFact]
+    public async Task A_token_consumed_before_the_window_is_still_a_replay_and_revokes_the_family()
+    {
+        var userId = await ScratchDb.SeedUserAsync("rtp");
+
+        IssuedRefreshToken start;
+        await using (var seed = ScratchDb.NewContext())
+            start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
+
+        await using (var rotate = ScratchDb.NewContext())
+        {
+            var rotated = await NewService(rotate).RotateAsync(start.RawValue, CancellationToken.None);
+            Assert.Equal(RefreshOutcome.Rotated, rotated.Outcome);
+        }
+
+        // Move the consumption eleven seconds back: the same cookie is now an old token, not the same rotation.
+        await using (var backdate = ScratchDb.NewContext())
+        {
+            var hash = RefreshTokenService.Hash(start.RawValue);
+            var rows = await backdate.Database.ExecuteSqlRawAsync(
+                "UPDATE RefreshTokens SET ConsumedAt = DATEADD(second, -11, SYSDATETIMEOFFSET()) WHERE TokenHash = {0}",
+                hash);
+            Assert.Equal(1, rows);
+        }
+
+        await using var replay = ScratchDb.NewContext();
+        var service = NewService(replay);
+        var result = await service.RotateAsync(start.RawValue, CancellationToken.None);
+
+        _output.WriteLine("outcome after the window: " + result.Outcome);
+        Assert.Equal(RefreshOutcome.ReplayDetected, result.Outcome);
+        Assert.Null(result.Replacement);
+        Assert.False(await service.IsFamilyActiveAsync(userId, start.FamilyId, CancellationToken.None));
+    }
+}
