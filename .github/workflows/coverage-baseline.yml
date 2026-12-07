@@ -191,8 +191,11 @@ jobs:
       - name: Create the isolated databases
         run: |
           set -euo pipefail
-          COV_DB="GHOST_COV_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
-          case "$COV_DB" in GHOST_COV_[0-9]*_[0-9]*) ;; *) echo "Unexpected database name"; exit 1;; esac
+          # The scratch guard in the test project only accepts a database named GHOST_SCRATCH_* or GHOST_IT_*, so this
+          # one is named the way the tests require. Called GHOST_COV_ before, every test refused to run and the job
+          # reported 69 failures and 0% coverage while looking green in the summary.
+          COV_DB="GHOST_SCRATCH_COV_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          case "$COV_DB" in GHOST_SCRATCH_COV_[0-9]*_[0-9]*) ;; *) echo "Unexpected database name"; exit 1;; esac
           echo "COV_DB=$COV_DB" >> "$GITHUB_ENV"
           echo "AUTH_SRC_DB=${COV_DB}_auth" >> "$GITHUB_ENV"
           q() { docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql-cov /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b "$@"; }
