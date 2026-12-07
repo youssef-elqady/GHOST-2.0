@@ -240,6 +240,8 @@ public static class ConsistencyChecks
         var active = await db.ActiveSessionsOnDeviceAsync(device.Id, ct);
 
         var problems = new List<string>();
+        if (created.Count == 0)
+            problems.Add("no session opened at all: " + (results.FirstOrDefault()?.Describe() ?? "no answer from the API"));
         if (created.Count != 1) problems.Add($"{created.Count} sessions opened on one device, exactly 1 must");
         if (active != 1) problems.Add($"{active} sessions are active on the device");
         var unexpected = results.Where(r => r.Status != 201 && r.Status != 400).ToList();

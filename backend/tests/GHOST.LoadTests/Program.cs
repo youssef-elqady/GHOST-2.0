@@ -81,6 +81,20 @@ if (settings.RunConsistency)
 
 await LoadReport.WriteAsync(settings, environment, database, databasePhase, apiPhase, state, findings);
 
+// Also put the report on the job summary, so a failed run is readable on its own page instead of only in an artifact.
+var summaryPath = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
+if (!string.IsNullOrEmpty(summaryPath))
+{
+    try
+    {
+        await File.AppendAllTextAsync(summaryPath, await File.ReadAllTextAsync(Path.Combine(settings.OutputDirectory, "load-report.md")));
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine("Could not write the job summary: " + exception.Message);
+    }
+}
+
 var defects = findings.Count(finding => !finding.Passed && finding.Severity == "defect");
 Console.WriteLine(defects == 0 ? "Verdict: no defect found." : $"Verdict: {defects} defect(s) found.");
 return defects == 0 ? 0 : 1;

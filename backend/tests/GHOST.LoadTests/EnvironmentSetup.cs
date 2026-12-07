@@ -36,6 +36,31 @@ public static class EnvironmentSetup
             throw new InvalidOperationException("no active devices: the session scenario has nothing to start a session on.");
         notes.Add($"{devices.Count} active devices");
 
+        // A session cannot start without an hourly rate for its play type, and the venue seed creates the rooms without
+        // rates, so the whole session scenario would answer 400 and prove nothing (first CI run, 7 Dec 2026: 8,436
+        // requests, every one "No rate is configured for play type 'Single'"). Give every device used a rate, then start
+        // and end one session as a canary, so a broken session path fails here instead of after the load.
+        const int sessionPlayType = 1; // Single
+        foreach (var device in devices)
+        {
+            if (await HasRateAsync(api, adminToken, device.Id, ct)) continue;
+            var set = await api.PutAsync($"/api/devices/{device.Id}/rates", new
+            {
+                rates = new[] { new { playType = sessionPlayType, hourlyRate = 60m } }
+            }, adminToken, ct);
+            if (!set.IsSuccess)
+                throw new InvalidOperationException($"could not set a rate on '{device.Name}': {set.Describe()}");
+            notes.Add($"set an hourly rate on '{device.Name}' (the seed creates rooms without one)");
+        }
+
+        var canary = await api.PostAsync("/api/sessions", new { shiftId, deviceId = devices[0].Id, playType = sessionPlayType }, adminToken, ct);
+        if (!canary.IsSuccess || canary.Guid("sessionId") is not { } canarySession)
+            throw new InvalidOperationException("a session cannot start on the first device, so the session scenario would prove nothing: " + canary.Describe());
+        var canaryEnd = await api.PostAsync($"/api/sessions/{canarySession}/complete", new { endShiftId = shiftId }, adminToken, ct);
+        if (!canaryEnd.IsSuccess)
+            throw new InvalidOperationException("a session could start but not end: " + canaryEnd.Describe());
+        notes.Add($"one session started and ended on '{devices[0].Name}' before the load, so the session path is proven");
+
         var catalog = await ReadCatalogAsync(api, adminToken, ct);
         var sellable = catalog.Values
             .Where(p => !p.IsIngredient && p.IsSellable)
@@ -67,6 +92,16 @@ public static class EnvironmentSetup
         {
             var recipe = await ReadRecipeAsync(api, adminToken, product.Id, ct);
             recipes[product.Id] = recipe;
+            // A draft recipe deducts nothing (the owner's rule, 6 Dec 2026), so a sale of a made drink would leave stock
+            // untouched and every deduction check would fail while the sale itself behaved correctly. Approve it first,
+            // the way the all-products run does, and say so in the report.
+            if (recipe.Count > 0 && !await IsRecipeApprovedAsync(api, adminToken, product.Id, ct))
+            {
+                var approve = await api.PostAsync($"/api/products/{product.Id}/recipe/approve", null, adminToken, ct);
+                if (!approve.IsSuccess)
+                    throw new InvalidOperationException($"could not approve the draft recipe of {product.Name}: {approve.Describe()}");
+                notes.Add($"approved the draft recipe of {product.Name} (a draft deducts nothing)");
+            }
             if (recipe.Count > 0) made.Add(product);
             else if (product.TrackStock) ready.Add(product);
             if (ready.Count >= 2 && made.Count >= 2) break;
@@ -255,6 +290,32 @@ public static class EnvironmentSetup
                     throw new InvalidOperationException("opening stock receipt could not be approved: " + approved.Describe());
             }
         }
+    }
+
+    private static async Task<bool> HasRateAsync(GhostApi api, string token, Guid deviceId, CancellationToken ct)
+    {
+        var response = await api.GetAsync("/api/devices", token, ct);
+        var json = response.Json;
+        if (json is not { ValueKind: JsonValueKind.Array } array) return false;
+        foreach (var device in array.EnumerateArray())
+        {
+            if (ReadGuid(device, "id") != deviceId) continue;
+            if (!device.TryGetProperty("rates", out var rates) || rates.ValueKind != JsonValueKind.Array) return false;
+            foreach (var rate in rates.EnumerateArray())
+                if (string.Equals(ReadString(rate, "playType"), "Single", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+        return false;
+    }
+
+    private static async Task<bool> IsRecipeApprovedAsync(GhostApi api, string token, Guid productId, CancellationToken ct)
+    {
+        var response = await api.GetAsync($"/api/products/{productId}/recipe", token, ct);
+        var json = response.Json;
+        if (json is not { ValueKind: JsonValueKind.Object } root) return false;
+        var status = ReadString(root, "recipeStatus");
+        return string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Guid? FindUserId(ApiResult users, string userName)
