@@ -127,6 +127,52 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
+    public async Task A_logout_racing_a_rotation_always_ends_with_the_family_revoked()
+    {
+        var failures = new ConcurrentBag<string>();
+
+        for (var iteration = 1; iteration <= 10; iteration++)
+        {
+            var userId = await ScratchDb.SeedUserAsync("rtl");
+
+            IssuedRefreshToken start;
+            await using (var seed = ScratchDb.NewContext())
+                start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
+
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            async Task RotateAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var service = NewService(db);
+                await gate.Task;
+                try { await service.RotateAsync(start.RawValue, CancellationToken.None); }
+                catch (Exception exception) { failures.Add("rotate " + iteration + ": " + exception.GetType().Name + ": " + exception.Message); }
+            }
+
+            async Task LogoutAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var service = NewService(db);
+                await gate.Task;
+                try { await service.RevokeFamilyByTokenAsync(start.RawValue, RefreshTokenService.LogoutReason, CancellationToken.None); }
+                catch (Exception exception) { failures.Add("logout " + iteration + ": " + exception.GetType().Name + ": " + exception.Message); }
+            }
+
+            var tasks = new[] { RotateAsync(), LogoutAsync() };
+            gate.SetResult();
+            await Task.WhenAll(tasks);
+
+            await using var check = ScratchDb.NewContext();
+            var active = await NewService(check).IsFamilyActiveAsync(userId, start.FamilyId, CancellationToken.None);
+            _output.WriteLine($"iteration {iteration}: family active after logout = {active}");
+            Assert.False(active, $"iteration {iteration}: a logout that raced a rotation left the session alive");
+        }
+
+        Assert.Empty(failures);
+    }
+
+    [ScratchFact]
     public async Task A_token_consumed_before_the_window_is_still_a_replay_and_revokes_the_family()
     {
         var userId = await ScratchDb.SeedUserAsync("rtp");

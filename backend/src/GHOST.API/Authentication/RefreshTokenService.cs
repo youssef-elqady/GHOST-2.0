@@ -308,13 +308,28 @@ public sealed class RefreshTokenService
         CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
+        // One set-based UPDATE, not a load-revoke-save: a rotation that commits between the read and the save moves a
+        // row version, the tracked save would match no row, and the whole revoke would roll back and leave the session
+        // alive (logout, password change and user disable all come through here). RefreshTokens carries no append-only
+        // trigger, no audit hook and no SaveChanges interceptor, so nothing is bypassed by not loading the rows.
+        if (_dbContext.Database.IsRelational())
+        {
+            return await _dbContext.RefreshTokens
+                .Where(item => item.UserId == userId && item.RevokedAt == null)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(item => item.RevokedAt, now)
+                        .SetProperty(item => item.RevocationReason, Reason(reason)),
+                    cancellationToken);
+        }
+
+        // The in-memory provider the unit tests use has no ExecuteUpdate, so the tracked shape stays for it only.
+        // Production is SQL Server and takes the branch above, which the SQL Server tests cover.
         var tokens = await _dbContext.RefreshTokens
             .Where(item => item.UserId == userId && item.RevokedAt == null)
             .ToListAsync(cancellationToken);
-
         foreach (var token in tokens)
-            token.Revoke(reason, now);
-
+            token.Revoke(Reason(reason), now);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return tokens.Count;
     }
@@ -345,14 +360,34 @@ public sealed class RefreshTokenService
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        // Same reason as RevokeAllForUserAsync: a set-based UPDATE cannot lose to a rotation that commits in between,
+        // so a replay always ends with the family revoked instead of an exception and a surviving session.
+        if (_dbContext.Database.IsRelational())
+        {
+            await _dbContext.RefreshTokens
+                .Where(item => item.FamilyId == familyId && item.RevokedAt == null)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(item => item.RevokedAt, now)
+                        .SetProperty(item => item.RevocationReason, Reason(reason)),
+                    cancellationToken);
+            return;
+        }
+
         var tokens = await _dbContext.RefreshTokens
             .Where(item => item.FamilyId == familyId && item.RevokedAt == null)
             .ToListAsync(cancellationToken);
-
         foreach (var token in tokens)
-            token.Revoke(reason, now);
-
+            token.Revoke(Reason(reason), now);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static string Reason(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A revocation reason is required.", nameof(reason));
+
+        return reason.Trim();
     }
 
     private (RefreshToken Entity, string Raw) CreateToken(
