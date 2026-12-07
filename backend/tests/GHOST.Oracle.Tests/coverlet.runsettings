@@ -2,10 +2,9 @@
 <!--
   Coverage for the business-rules suite: Cobertura XML (the format the CI job uploads) over the product assemblies
   only. EF migrations are excluded: they are generated schema steps, not business logic, and counting their thousands of
-  lines hides the number that matters. Run it with:
-    dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj \
-      --settings backend/tests/GHOST.Oracle.Tests/coverlet.runsettings \
-      --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
+  lines hides the number that matters. Run it by pointing the test settings switch at this file, exactly as the "Rule
+  tests" step in .github/workflows/oracle-tests.yml does. The command line is not spelled out here on purpose: an XML
+  comment may not contain two hyphens in a row, and the switch name starts with two.
 -->
 <RunSettings>
   <DataCollectionRunSettings>

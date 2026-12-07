@@ -84,7 +84,7 @@ test('a sale made through the API is one invoice on the sales screen with the sa
     await pageReady(page)
     await page.getByLabel('بحث برقم الفاتورة').first().fill(sale.invoiceNumber)
     await page.getByRole('button', { name: 'بحث', exact: true }).first().click()
-    const row = page.locator('tr').filter({ hasText: sale.invoiceNumber }).first()
+    const row = page.locator('article.calm-device-row').filter({ hasText: sale.invoiceNumber }).first()
     await expect(row, 'the invoice the API created is on the sales screen').toBeVisible({ timeout: 20_000 })
     await expect(row, 'the row shows the total the server charged').toContainText(amountRe(sale.total))
     await page.screenshot({ path: 'qa-artifacts/parity/sale-total.png', fullPage: true })
