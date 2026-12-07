@@ -163,6 +163,10 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
         // Expenses.
         { "POST", "/api/expenses", "{\"category\":\"إيجار\"}", "amount" },
         { "POST", "/api/expenses", "{\"category\":\"إيجار\",\"amount\":3000}", "source" },
+
+        // Salaries: the monthly amount is the one member a salary cannot be recorded without.
+        { "PUT", "/api/salaries/{id}", "{}", "monthlyAmount" },
+        { "PUT", "/api/salaries/{id}", "{\"monthlyAmount\":null}", "monthlyAmount" },
     };
 
     [Theory]
@@ -181,6 +185,36 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Equal($"{expectedField} is required.", error);
+    }
+
+    /// <summary>
+    /// A salary of zero is a real answer - a person kept on the books without pay - so it must reach the handler instead of
+    /// being refused as a missing member. A user that does not exist is then the handler's own refusal, which is what proves
+    /// the request got past the contract check.
+    /// </summary>
+    [Fact]
+    public async Task A_salary_of_zero_is_present_and_reaches_the_handler()
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (status, error) = await SendAsync(client, HttpMethod.Put, $"/api/salaries/{Guid.NewGuid()}", "{\"monthlyAmount\":0}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal("Staff member not found.", error);
+    }
+
+    /// <summary>A route id of all zeros is a contract mistake, not a person, and it says so.</summary>
+    [Fact]
+    public async Task An_empty_salary_id_is_refused_by_name()
+    {
+        var admin = Admin();
+        using var client = Client(_factory, admin.Token);
+
+        var (status, error) = await SendAsync(client, HttpMethod.Put, $"/api/salaries/{Guid.Empty}", "{\"monthlyAmount\":3000}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal("staffUserId is required.", error);
     }
 
     /// <summary>

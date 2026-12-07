@@ -1,3 +1,4 @@
+using GHOST.API.Contracts;
 using GHOST.API.Security;
 using GHOST.Application.Abstractions.CurrentUser;
 using GHOST.Application.Expenses;
@@ -23,7 +24,9 @@ public sealed class SalariesController : ControllerBase
         _currentUser = currentUser;
     }
 
-    public sealed record SetSalaryRequest(decimal MonthlyAmount, DateOnly? EffectiveFrom);
+    /// <summary>A monthly salary, and the date it starts from. Both are optional to the binder, so the endpoint can say
+    /// which one a body left out instead of recording a salary of zero.</summary>
+    public sealed record SetSalaryRequest(decimal? MonthlyAmount, DateOnly? EffectiveFrom);
 
     /// <summary>A month as yyyy-MM; today's month when omitted.</summary>
     [HttpGet]
@@ -42,13 +45,21 @@ public sealed class SalariesController : ControllerBase
     }
 
     [HttpPut("{staffUserId:guid}")]
-    public async Task<IActionResult> Set(Guid staffUserId, [FromBody] SetSalaryRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Set(Guid staffUserId, [FromBody] SetSalaryRequest? request, CancellationToken cancellationToken)
     {
         if (_currentUser.UserId is not { } actorId)
             return Unauthorized();
 
+        if (request is null)
+            return RequestField.Missing("monthlyAmount");
+        if (staffUserId == Guid.Empty)
+            return RequestField.Missing("staffUserId");
+        // Zero is a real salary (a person kept on the books without pay), so only the absence of the member is refused here.
+        if (request.MonthlyAmount is not { } monthly)
+            return RequestField.Missing("monthlyAmount");
+
         var result = await _handler.SetSalaryAsync(
-            new SetSalaryCommand(actorId, staffUserId, request.MonthlyAmount, request.EffectiveFrom ?? GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow)),
+            new SetSalaryCommand(actorId, staffUserId, monthly, request.EffectiveFrom ?? GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow)),
             cancellationToken);
 
         return result.IsSuccess ? Ok(new { id = result.Value }) : BadRequest(new { error = result.Error });
