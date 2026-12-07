@@ -167,7 +167,19 @@ public sealed class RequestContractApiTests : IClassFixture<RefundApiFactory>
         // Salaries: the monthly amount is the one member a salary cannot be recorded without.
         { "PUT", "/api/salaries/{id}", "{}", "monthlyAmount" },
         { "PUT", "/api/salaries/{id}", "{\"monthlyAmount\":null}", "monthlyAmount" },
-    };
+
+        // Workers and their money: a name, a person, an amount, a date. Each one used to bind to nothing and carry on.
+        { "POST", "/api/workers", "{}", "name" },
+        { "POST", "/api/worker-withdrawals", "{\"amount\":100}", "workerId" },
+        { "POST", "/api/worker-withdrawals", "{\"workerId\":\"{id}\"}", "amount" },
+        { "POST", "/api/worker-withdrawals/{id}/reverse", "{}", "reason" },
+        { "PUT", "/api/workers/{id}/name", "{}", "name" },
+        { "PUT", "/api/workers/{id}/wage", "{}", "monthlySalary" },
+        { "PUT", "/api/workers/{id}/wage", "{\"monthlySalary\":3000}", "effectiveFrom" },
+        { "PUT", "/api/workers/{id}/day-rate", "{\"effectiveFrom\":\"2026-12-01\"}", "dailyRate" },
+        { "PUT", "/api/workers/{id}/day-rate/end", "{}", "endsOn" },
+        { "PUT", "/api/workers/{id}/days", "{\"daysWorked\":5}", "month" },
+        { "PUT", "/api/workers/{id}/days", "{\"month\":\"2026-12\"}", "daysWorked" },    };
 
     [Theory]
     [MemberData(nameof(MissingMembers))]
