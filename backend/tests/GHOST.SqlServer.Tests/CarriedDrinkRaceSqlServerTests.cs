@@ -90,12 +90,17 @@ public sealed class CarriedDrinkRaceSqlServerTests : IAsyncLifetime
         var sales = await check.Sales.CountAsync(s => s.ShiftId == shiftId);
         var item = await check.SessionItems.AsNoTracking().SingleAsync(i => i.Id == itemId);
         var product = await check.Products.AsNoTracking().SingleAsync(p => p.Id == productId);
-        var movements = await check.StockMovements.CountAsync(m => m.ProductId == productId);
-        _output.WriteLine($"sales: {sales}, item settled: {item.IsRemoved}, stock: {product.StockQuantity}, movements: {movements}");
+        // The seed put the starting stock in with a Purchase movement, so the count is the sale-side rows only: the
+        // question is whether the drink left the shelf once, not how the shelf was stocked.
+        var movements = await check.StockMovements
+            .Where(m => m.ProductId == productId && m.Type == GHOST.Domain.Enums.StockMovementType.Sale)
+            .ToListAsync();
+        _output.WriteLine($"sales: {sales}, item settled: {item.IsRemoved}, stock: {product.StockQuantity}, sale movements: {movements.Count}");
 
         Assert.Equal(1, sales);                 // one invoice, never two
         Assert.True(item.IsRemoved);            // the drink is settled, so it cannot be charged again
         Assert.Equal(9m, product.StockQuantity); // exactly one unit left the shelf
-        Assert.Equal(1, movements);              // and exactly one movement wrote it
+        Assert.Equal(1, movements.Count);        // and exactly one sale movement wrote it
+        Assert.Equal(-1m, movements[0].QtyDelta);
     }
 }
