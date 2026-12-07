@@ -20,3 +20,23 @@ export function findPriceDrift(cart: PricedLine[], fresh: { id: string; salePric
   }
   return { missing, changed }
 }
+
+/**
+ * One cart line as the server priced it. The unit price comes from the quote, because that is the figure checkout will
+ * charge: with the special-price box ticked it is below the shelf price, and a cart line showing the shelf price sits
+ * beside a total that does not add up to it, a difference the cashier cannot explain to the customer. The line total
+ * is multiplied here from the quantity on screen, so a quote that has not caught up with the last tap never leaves a
+ * total that disagrees with the quantity printed next to it. Before the first quote arrives the shelf price is used,
+ * the same fallback the total uses.
+ */
+export type QuotedLine = { unitPrice: number }
+export type CartLineView = { unitPrice: number; lineTotal: number; specialPrice: boolean }
+
+export function cartLineView(line: { quantity: number; salePrice: number }, quoted: QuotedLine | undefined): CartLineView {
+  const unitPrice = quoted ? quoted.unitPrice : line.salePrice
+  return {
+    unitPrice,
+    lineTotal: Math.round(unitPrice * line.quantity * 100) / 100,
+    specialPrice: unitPrice < line.salePrice,
+  }
+}
