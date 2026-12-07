@@ -81,7 +81,10 @@ public static class VenueSeedPlanner
             var text = p.PrepSteps?.Trim();
             if (string.IsNullOrEmpty(text)) continue;
             var key = NameNormalizer.Fold(p.Name);
-            if (key.Length == 0 || !existing.TryGetValue(key, out var current)) continue;
+            if (key.Length == 0) continue;
+            // Assigned before it is tested, so removing the test below still compiles and the mutant can be judged.
+            var present = existing.TryGetValue(key, out var current);
+            if (!present) continue;
             if (string.Equals((current ?? string.Empty).Trim(), text, StringComparison.Ordinal)) continue;
             refresh.Add(new PrepStepRefresh(p.Name.Trim(), text));
         }

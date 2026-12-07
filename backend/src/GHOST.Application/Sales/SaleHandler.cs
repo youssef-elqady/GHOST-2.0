@@ -647,7 +647,12 @@ public sealed class SaleHandler
         var ingredients = (await _products.GetManyAsync(neededStock.Keys.ToList(), cancellationToken)).ToDictionary(p => p.Id);
         foreach (var (ingredientId, quantity) in neededStock)
         {
-            if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
+            // The local is assigned on every path before it is read. Written inside the short-circuit condition instead,
+            // a mutant that removes or rewrites that condition leaves the local unassigned, the mutated code does not
+            // compile, and the mutation run cannot judge it. The dictionary never holds a null product, so a miss and a
+            // null are the same case, and the outcome is unchanged.
+            ingredients.TryGetValue(ingredientId, out var ingredient);
+            if (quantity <= 0 || ingredient is null)
                 continue;
             if (!ingredient.IsIngredient && !ingredient.IsSellable)
                 continue;

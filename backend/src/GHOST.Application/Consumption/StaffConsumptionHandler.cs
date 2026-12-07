@@ -107,8 +107,11 @@ public sealed class StaffConsumptionHandler
             return Result<ConsumptionSnapshot>.Failure("Product not found.");
 
         // Same key means the same take: a double tap or a retry after a timeout gets the first row back, never a second charge.
-        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey)
-            && await _ledger.GetConsumptionByKeyAsync(command.IdempotencyKey, cancellationToken) is { } already)
+        // The lookup result is assigned before it is tested, so a mutant on the test still compiles and can be judged.
+        var already = string.IsNullOrWhiteSpace(command.IdempotencyKey)
+            ? null
+            : await _ledger.GetConsumptionByKeyAsync(command.IdempotencyKey, cancellationToken);
+        if (already is not null)
             return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
                 already.Id, already.StaffUserId, already.ProductId, already.Quantity, already.UnitPrice, already.Amount, already.Cost, product.StockQuantity));
 
@@ -129,7 +132,15 @@ public sealed class StaffConsumptionHandler
             var ingredients = ingredientIds.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(ingredientIds, cancellationToken)).ToDictionary(p => p.Id);
             var unitCost = perServing.Count == 0
                 ? product.AvgCost
-                : decimal.Round(perServing.Sum(leaf => ingredients.TryGetValue(leaf.Key, out var ing) ? leaf.Value * ing.AvgCost : 0m), 4, MidpointRounding.AwayFromZero);
+                : decimal.Round(perServing.Sum(leaf => LeafCost(leaf, ingredients)), 4, MidpointRounding.AwayFromZero);
+
+            // A leaf the catalogue does not hold costs nothing, exactly as the inline form did. As its own function the
+            // local is assigned before it is read, so the mutation run can judge this branch instead of dropping it.
+            static decimal LeafCost(KeyValuePair<Guid, decimal> leaf, Dictionary<Guid, Product> byId)
+            {
+                byId.TryGetValue(leaf.Key, out var ing);
+                return ing is null ? 0m : leaf.Value * ing.AvgCost;
+            }
             entry = StaffConsumption.Record(
                 command.StaffUserId,
                 product.Id,
