@@ -184,7 +184,10 @@ test('one venue day: every number checked against every other @consistency @clos
 
   const login = async (user: string) =>
     (await (await request.post(`${API}/api/auth/login`, { data: { username: user, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
-  const admin = client(request, await login('e2e_admin'))
+  const adminToken = await login('e2e_admin')
+  const admin = client(request, adminToken)
+  // The clock helper talks to /api/test/clock with raw headers, not through the client, so the same admin token is kept here.
+  const adminHeaders = { Authorization: `Bearer ${adminToken}`, 'X-GHOST-Request': '1', 'Content-Type': 'application/json' }
   const staff = client(request, await login('e2e_staff'))
   const users = await admin.okGet('/api/users?pageSize=50')
   const staffUserId = (users.items as any[]).find((u) => u.userName === 'e2e_staff').id as string
@@ -785,9 +788,9 @@ test('one venue day: every number checked against every other @consistency @clos
     let twelve = 'not recorded'
     try {
       const venueDay = (await admin.okGet('/api/business-days/current')).businessDate as string
-      await setVenueHour(request, A, venueDay, 8, 0)
+      await setVenueHour(request, adminHeaders, venueDay, 8, 0)
       const shiftC = await openShift(admin, staff, staffUserId)
-      await setVenueHour(request, A, venueDay, 20, 0)
+      await setVenueHour(request, adminHeaders, venueDay, 20, 0)
       const cashC = await admin.okGet(`/api/shifts/${shiftC.shiftId}/cash`)
       const closeC = await staff.raw('POST', `/api/business-days/${shiftC.dayId}/shifts/${shiftC.shiftId}/close`, {
         actualCash: n(cashC.expectedCash), closingReason: 'E2E: twelve hours, for the salary check', deficitAsStaffDebt: false,
@@ -796,7 +799,7 @@ test('one venue day: every number checked against every other @consistency @clos
         ? `a twelve-hour shift closed at its counted cash ${show(n(cashC.expectedCash))}`
         : `the twelve-hour shift was refused at close: ${closeC.status} ${closeC.text.slice(0, 160)}`
     } finally {
-      await realClock(request, A)
+      await realClock(request, adminHeaders)
     }
     const worker = await admin.okPost('/api/workers', { name: `عامل ${uniq}`, linkedUserId: staffUserId })
     const wage = await admin.raw('PUT', `/api/workers/${worker.id}/wage`, { monthlySalary: 5000, effectiveFrom: `${month}-01` })
