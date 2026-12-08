@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { realClock, setVenueHour } from './support/helpers'
 
 /** Reads a rendered money figure: Latin or Arabic-Indic digits, thousands separators and a currency suffix. */
 function parseCardMoney(text: string): number {
@@ -777,6 +778,26 @@ test('one venue day: every number checked against every other @consistency @clos
     // The month this check uses is left unsettled by design: the salary expense in step 4 is paid against the admin, so the
     // staff account's month is open and the wage below is accepted instead of refused.
     const month = new Date().toISOString().slice(0, 7)
+    // A cashier earns by the hours of shift actually worked: shifts = minutes / 720, earned = salary / 30 x shifts. The
+    // shifts this run opens last about a minute, which rounds to 0.00 shifts, so the two screens were compared at 0 against
+    // 0. One shift is given twelve hours through the CI clock, inside the venue's own day: open at 08:00, close at 20:00.
+    // The clock goes back to real time in the finally, before anything else reads it.
+    let twelve = 'not recorded'
+    try {
+      const venueDay = (await admin.okGet('/api/business-days/current')).businessDate as string
+      await setVenueHour(request, A, venueDay, 8, 0)
+      const shiftC = await openShift(admin, staff, staffUserId)
+      await setVenueHour(request, A, venueDay, 20, 0)
+      const cashC = await admin.okGet(`/api/shifts/${shiftC.shiftId}/cash`)
+      const closeC = await staff.raw('POST', `/api/business-days/${shiftC.dayId}/shifts/${shiftC.shiftId}/close`, {
+        actualCash: n(cashC.expectedCash), closingReason: 'E2E: twelve hours, for the salary check', deficitAsStaffDebt: false,
+      })
+      twelve = closeC.status < 300
+        ? `a twelve-hour shift closed at its counted cash ${show(n(cashC.expectedCash))}`
+        : `the twelve-hour shift was refused at close: ${closeC.status} ${closeC.text.slice(0, 160)}`
+    } finally {
+      await realClock(request, A)
+    }
     const worker = await admin.okPost('/api/workers', { name: `عامل ${uniq}`, linkedUserId: staffUserId })
     const wage = await admin.raw('PUT', `/api/workers/${worker.id}/wage`, { monthlySalary: 5000, effectiveFrom: `${month}-01` })
     if (wage.status >= 300) { blocked.push(`C18 the wage was refused: ${wage.status} ${wage.text.slice(0, 200)}`); return }
@@ -795,7 +816,7 @@ test('one venue day: every number checked against every other @consistency @clos
       `the salaries page builds its month in UTC and subtracts advances; the workers page uses earned − withdrawn (D15); days worked ${days.status < 300 ? '26 recorded' : `refused ${days.status}`}`)
     // Both rows in full, so a figure that looks odd in the report can be read without a second run: the salaries page
     // computes Due and Remaining, the workers page computes Earned and Balance, and the two must land on the same number.
-    agree('C18b', `days call ${days.status}${days.status < 300 ? '' : ` ${days.text.slice(0, 120)}`} · salaries: monthly ${show(n(salaryRow.monthlyAmount ?? 0))}, due ${show(n(salaryRow.due ?? 0))}, paid ${show(n(salaryRow.paid ?? 0))}, advances ${show(n(salaryRow.advances ?? 0))}, remaining ${show(remaining)} | workers: earned ${show(n(workerRow.earned ?? 0))}, withdrawn ${show(n(workerRow.withdrawn ?? 0))}, balance ${show(balance)}, shifts ${show(n(workerRow.shifts ?? 0))}, days present ${show(n(workerRow.daysPresent ?? 0))}, day rate ${show(n(workerRow.dayRate ?? 0))}, salary earned ${show(n(workerRow.salaryEarned ?? 0))}, day earned ${show(n(workerRow.dayEarned ?? 0))}`)
+    agree('C18b', `${twelve} · days call ${days.status}${days.status < 300 ? '' : ` ${days.text.slice(0, 120)}`} · salaries: monthly ${show(n(salaryRow.monthlyAmount ?? 0))}, due ${show(n(salaryRow.due ?? 0))}, paid ${show(n(salaryRow.paid ?? 0))}, advances ${show(n(salaryRow.advances ?? 0))}, remaining ${show(remaining)} | workers: earned ${show(n(workerRow.earned ?? 0))}, withdrawn ${show(n(workerRow.withdrawn ?? 0))}, balance ${show(balance)}, hours ${show(n(workerRow.hoursOpen ?? 0))}, shifts ${show(n(workerRow.shifts ?? 0))}, days present ${show(n(workerRow.daysPresent ?? 0))}, day rate ${show(n(workerRow.dayRate ?? 0))}, salary earned ${show(n(workerRow.salaryEarned ?? 0))}, day earned ${show(n(workerRow.dayEarned ?? 0))}`)
   })
 
   // ---------------------------------------------------------------------------------------------------------------
