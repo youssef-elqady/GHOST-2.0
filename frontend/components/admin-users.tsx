@@ -44,29 +44,29 @@ export function AdminUsers({ token, timezone }: Props) {
     if (await run(() => resetStaffPassword(token, id, resetPassword), 'تم تغيير كلمة المرور. سيُطلب من الموظف تغييرها عند الدخول التالي، وتم إنهاء جلساته الحالية.')) { setResetFor(null); setResetPasswordValue('') }
   }
   const items = state.data?.items ?? []
-  return <div className="admin-page-content">
+  return <div className="admin-page-content" data-testid="users-page">
     <PageHeader title="المستخدمون والصلاحيات" description="الأدوار في النظام: مدير وموظف فقط. إدارة حسابات الموظفين من هنا؛ حسابات المدير للقراءة فقط." />
-    <form onSubmit={(e) => void create(e)} aria-label="إضافة موظف">
+    <form onSubmit={(e) => void create(e)} aria-label="إضافة موظف" data-testid="users-create-form">
       <h2>إضافة موظف</h2>
-      <label>اسم المستخدم <input required maxLength={64} value={userName} onChange={(e) => setUserName(e.target.value)} autoComplete="off" /></label>{' '}
-      <label>الاسم الكامل <input required maxLength={128} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" /></label>{' '}
-      <label>كلمة المرور المبدئية <input required type="password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>{' '}
-      <button type="submit" disabled={busy}>إنشاء</button>
+      <label>اسم المستخدم <input required maxLength={64} data-testid="users-create-username" value={userName} onChange={(e) => setUserName(e.target.value)} autoComplete="off" /></label>{' '}
+      <label>الاسم الكامل <input required maxLength={128} data-testid="users-create-fullname" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" /></label>{' '}
+      <label>كلمة المرور المبدئية <input required type="password" minLength={8} maxLength={128} data-testid="users-create-password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></label>{' '}
+      <button type="submit" data-testid="users-create-submit" disabled={busy}>إنشاء</button>
       <p><small>12 حرفًا على الأقل مع حرف كبير وصغير ورقم ورمز. يُطلب من الموظف تغييرها عند أول دخول.</small></p>
     </form>
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <p role="alert" className="admin-login-error" data-testid="users-create-error">{error}</p>}
     {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table">
+    {items.length > 0 && <div className="admin-table-scroll"><table className="admin-data-table" data-testid="users-table">
       <thead><tr><th scope="col">اسم المستخدم</th><th scope="col">الاسم</th><th scope="col">اسم الترحيب</th><th scope="col">الدور</th><th scope="col">الحالة</th><th scope="col">تغيير كلمة المرور عند الدخول</th><th scope="col">أُنشئ</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
-      <tbody>{items.map((u) => <tr key={u.id}>
-        <td className="admin-mono">{u.userName}</td><td>{u.fullName}</td><td>{u.welcomeName ? `مرحبا يا ${u.welcomeName}` : '—'}</td><td>{roleLabel(u.role)}</td><td>{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
-        <td><button type="button" disabled={busy} onClick={() => { setWelcomeFor(welcomeFor === u.id ? null : u.id); setWelcomeDraft(u.welcomeName ?? '') }}>اسم الترحيب</button>{' '}
-          {welcomeFor === u.id && <div><label>اسم الترحيب <input maxLength={60} value={welcomeDraft} onChange={(e) => setWelcomeDraft(e.target.value)} aria-label={`اسم الترحيب لـ ${u.userName}`} /></label> <button type="button" disabled={busy} onClick={async () => { if (await run(() => setWelcomeName(token, u.id, welcomeDraft.trim()), welcomeDraft.trim() ? 'تم حفظ اسم الترحيب.' : 'تم مسح اسم الترحيب.')) setWelcomeFor(null) }}>حفظ</button> <small>سيبه فاضي لو عايز الترحيب بالاسم الكامل.</small></div>}
+      <tbody>{items.map((u) => <tr key={u.id} data-testid="users-row" data-user-name={u.userName}>
+        <td className="admin-mono" data-testid="users-row-username">{u.userName}</td><td>{u.fullName}</td><td>{u.welcomeName ? `مرحبا يا ${u.welcomeName}` : '—'}</td><td>{roleLabel(u.role)}</td><td data-testid="users-row-state">{u.isActive ? 'نشط' : 'موقوف'}</td><td>{u.mustChangePassword ? 'مطلوب' : 'لا'}</td><td>{when(u.createdAt, timezone)}</td>
+        <td><button type="button" data-testid="users-welcome-toggle" disabled={busy} onClick={() => { setWelcomeFor(welcomeFor === u.id ? null : u.id); setWelcomeDraft(u.welcomeName ?? '') }}>اسم الترحيب</button>{' '}
+          {welcomeFor === u.id && <div><label>اسم الترحيب <input maxLength={60} data-testid="users-welcome-input" value={welcomeDraft} onChange={(e) => setWelcomeDraft(e.target.value)} aria-label={`اسم الترحيب لـ ${u.userName}`} /></label> <button type="button" data-testid="users-welcome-save" disabled={busy} onClick={async () => { if (await run(() => setWelcomeName(token, u.id, welcomeDraft.trim()), welcomeDraft.trim() ? 'تم حفظ اسم الترحيب.' : 'تم مسح اسم الترحيب.')) setWelcomeFor(null) }}>حفظ</button> <small>سيبه فاضي لو عايز الترحيب بالاسم الكامل.</small></div>}
           {u.role === 'Staff' && <>
-          <button type="button" disabled={busy} onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPasswordValue('') }}>تغيير كلمة المرور</button>{' '}
-          <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: u.isActive ? 'إيقاف حساب' : 'تفعيل حساب', danger: u.isActive, confirmLabel: u.isActive ? 'إيقاف' : 'تفعيل', message: u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟' })) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
-          {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" minLength={8} maxLength={128} value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}
+          <button type="button" data-testid="users-reset-toggle" disabled={busy} onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPasswordValue('') }}>تغيير كلمة المرور</button>{' '}
+          <button type="button" data-testid="users-toggle-active" disabled={busy} onClick={async () => { if (await confirm({ title: u.isActive ? 'إيقاف حساب' : 'تفعيل حساب', danger: u.isActive, confirmLabel: u.isActive ? 'إيقاف' : 'تفعيل', message: u.isActive ? 'إيقاف هذا الحساب وإنهاء جلساته؟' : 'إعادة تفعيل هذا الحساب؟' })) void run(() => setStaffActive(token, u.id, !u.isActive), u.isActive ? 'تم إيقاف الحساب.' : 'تم تفعيل الحساب.') }}>{u.isActive ? 'إيقاف' : 'تفعيل'}</button>
+          {resetFor === u.id && <div><label>كلمة المرور الجديدة <input type="password" minLength={8} maxLength={128} data-testid="users-reset-input" value={resetPassword} onChange={(e) => setResetPasswordValue(e.target.value)} autoComplete="new-password" aria-label={`كلمة مرور جديدة لـ ${u.userName}`} /></label> <button type="button" data-testid="users-reset-save" disabled={busy || !resetPassword} onClick={() => void reset(u.id)}>حفظ</button></div>}
         </>}</td>
       </tr>)}</tbody>
     </table></div>}

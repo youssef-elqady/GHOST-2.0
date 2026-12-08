@@ -3,7 +3,7 @@
   "date": "2026-12-08",
   "repo": "youssef-elqady/GHOST-2.0",
   "branch": "fix/refresh-rotation-readcommitted",
-  "head": "184647c",
+  "head": "d2a6e99",
   "tool": "scripts/gen-ui-inventory.mjs (static extraction of frontend/app, frontend/components and e2e/tests) + scripts/ui-screen-map.json",
   "note": "Every number below is produced by the script from the source at the head recorded here. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement."
  },
@@ -15,9 +15,9 @@
   "buttons": 297,
   "inputs": 192,
   "links": 47,
-  "distinctTestIds": 225,
-  "existingSpecFiles": 57,
-  "existingTests": 76,
+  "distinctTestIds": 301,
+  "existingSpecFiles": 59,
+  "existingTests": 78,
   "existingTestNote": "test( declarations at the start of a line across e2e/tests; parameterised tests count once here."
  },
  "routes": [
@@ -379,9 +379,22 @@
    },
    "selectors": {
     "dataTestIds": [
-     "drawer-withdrawals"
+     "drawer-withdrawals",
+     "withdrawals-amount",
+     "withdrawals-empty",
+     "withdrawals-error",
+     "withdrawals-form",
+     "withdrawals-no-shift",
+     "withdrawals-note",
+     "withdrawals-person",
+     "withdrawals-row",
+     "withdrawals-row-amount",
+     "withdrawals-row-person",
+     "withdrawals-section",
+     "withdrawals-submit",
+     "withdrawals-table"
     ],
-    "count": 1,
+    "count": 14,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [],
@@ -596,13 +609,35 @@
     "tables": 0
    },
    "selectors": {
-    "dataTestIds": [],
-    "count": 0,
-    "reliesOnLabelsOnly": true
+    "dataTestIds": [
+     "device-rate-movie",
+     "device-rate-multi",
+     "device-rate-save",
+     "device-rate-single",
+     "device-rename-input",
+     "device-rename-save",
+     "device-toggle-active",
+     "devices-add-toggle",
+     "devices-create-category",
+     "devices-create-form",
+     "devices-create-movie",
+     "devices-create-multi",
+     "devices-create-name",
+     "devices-create-single",
+     "devices-create-submit",
+     "devices-manager",
+     "devices-refresh",
+     "devices-row",
+     "devices-row-details",
+     "devices-search"
+    ],
+    "count": 20,
+    "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/aaa-business-day.spec.ts",
     "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts"
@@ -1507,12 +1542,26 @@
     "tables": 1
    },
    "selectors": {
-    "dataTestIds": [],
-    "count": 0,
-    "reliesOnLabelsOnly": true
+    "dataTestIds": [
+     "audit-action",
+     "audit-days",
+     "audit-empty",
+     "audit-entity",
+     "audit-next",
+     "audit-page",
+     "audit-page-count",
+     "audit-prev",
+     "audit-row",
+     "audit-table",
+     "audit-values-panel",
+     "audit-values-toggle"
+    ],
+    "count": 12,
+    "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts"
@@ -1540,13 +1589,33 @@
     "tables": 1
    },
    "selectors": {
-    "dataTestIds": [],
-    "count": 0,
-    "reliesOnLabelsOnly": true
+    "dataTestIds": [
+     "users-create-error",
+     "users-create-form",
+     "users-create-fullname",
+     "users-create-password",
+     "users-create-submit",
+     "users-create-username",
+     "users-page",
+     "users-reset-input",
+     "users-reset-save",
+     "users-reset-toggle",
+     "users-row",
+     "users-row-state",
+     "users-row-username",
+     "users-table",
+     "users-toggle-active",
+     "users-welcome-input",
+     "users-welcome-save",
+     "users-welcome-toggle"
+    ],
+    "count": 18,
+    "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
     "e2e/tests/users.spec.ts",
+    "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts"
@@ -1574,12 +1643,27 @@
     "tables": 2
    },
    "selectors": {
-    "dataTestIds": [],
-    "count": 0,
-    "reliesOnLabelsOnly": true
+    "dataTestIds": [
+     "settings-backup-now",
+     "settings-backup-row",
+     "settings-backups-empty",
+     "settings-backups-table",
+     "settings-digits",
+     "settings-error",
+     "settings-page",
+     "settings-preferences-save",
+     "settings-receipt-print",
+     "settings-receipt-profile",
+     "settings-row",
+     "settings-table",
+     "settings-theme-dark"
+    ],
+    "count": 13,
+    "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
+    "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts"
@@ -1945,6 +2029,29 @@
     "/admin/expenses",
     "/admin/reports",
     "/admin/shifts"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz21-worker-withdrawals-screen.spec.ts",
+   "tests": [
+    "worker withdrawals screen: a withdrawal is recorded, shown, and takes the drawer down by its amount"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz22-admin-screen-selectors.spec.ts",
+   "tests": [
+    "the four screens that had no selectors: each id is present and the control behind it works"
+   ],
+   "adminRoutes": [
+    "/admin/audit-logs",
+    "/admin/devices",
+    "/admin/settings",
+    "/admin/users-roles"
    ],
    "closesShift": false,
    "consistency": false
@@ -2335,12 +2442,7 @@
    "severity": "info",
    "source": "generated",
    "detail": "Screens with no data-testid at all: automation can only address them by Arabic label or ARIA role.",
-   "screens": [
-    "admin:devices",
-    "admin:audit-logs",
-    "admin:users-roles",
-    "admin:settings"
-   ]
+   "screens": []
   },
   {
    "id": "QA-03",

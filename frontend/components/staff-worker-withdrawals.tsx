@@ -52,25 +52,25 @@ export function StaffWorkerWithdrawals({ token, shiftId, onOpenShift }: { token:
   }
 
   return (
-    <section className="panel" aria-label="مسحوبات العاملين">
+    <section className="panel" aria-label="مسحوبات العاملين" data-testid="withdrawals-section">
       <div className="panel-heading"><div><h2>مسحوبات العاملين</h2><p>أي مبلغ يأخذه شخص من الدرج (موظف أو عامل) يُسجَّل باسمه ويُخصم من كاش الشيفت. الأسماء يضيفها الأدمن فقط.</p></div></div>
-      {!shiftId && <p className="modal-note">لا يوجد شيفت مفتوح. <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك أولًا ←</button></p>}
-      <form onSubmit={(e) => void submit(e)} className="calm-device-fields" aria-label="تسجيل سحب">
-        {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
-        <label>الشخص<select value={workerId} onChange={(e) => setWorkerId(e.target.value)} aria-label="الشخص"><option value="">اختر الاسم</option>{(workers ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+      {!shiftId && <p className="modal-note" data-testid="withdrawals-no-shift">لا يوجد شيفت مفتوح. <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك أولًا ←</button></p>}
+      <form onSubmit={(e) => void submit(e)} className="calm-device-fields" aria-label="تسجيل سحب" data-testid="withdrawals-form">
+        {error && <p role="alert" className="admin-login-error" data-testid="withdrawals-error">{error}<ErrorDetails text={errorDetails} /></p>}
+        <label>الشخص<select value={workerId} onChange={(e) => setWorkerId(e.target.value)} aria-label="الشخص" data-testid="withdrawals-person"><option value="">اختر الاسم</option>{(workers ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
         {workers !== null && workers.length === 0 && <p className="modal-note">لا توجد أسماء في القائمة. يضيف الأدمن الأشخاص من صفحة «العاملون».</p>}
-        <label>المبلغ (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ السحب" /></label>
-        <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" maxLength={300} aria-label="ملاحظة السحب" /></label>
-        <Button type="submit" disabled={busy || !valid || !shiftId}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السحب'}</Button>
+        <label>المبلغ (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ السحب" data-testid="withdrawals-amount" /></label>
+        <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" maxLength={300} aria-label="ملاحظة السحب" data-testid="withdrawals-note" /></label>
+        <Button type="submit" data-testid="withdrawals-submit" disabled={busy || !valid || !shiftId}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السحب'}</Button>
       </form>
       <h3>سحوباتك في هذا الشيفت</h3>
-      {entries.length === 0 ? <p className="subheading">لا توجد سحوبات مسجلة بعد.</p> : (
+      {entries.length === 0 ? <p className="subheading" data-testid="withdrawals-empty">لا توجد سحوبات مسجلة بعد.</p> : (
         <div className="record-table-wrap">
-          <table className="record-table" aria-label="سحوباتك في هذا الشيفت">
+          <table className="record-table" aria-label="سحوباتك في هذا الشيفت" data-testid="withdrawals-table">
             <thead><tr><th scope="col">الشخص</th><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">ملاحظة</th></tr></thead>
-            <tbody>{entries.map((x) => <tr key={x.id}>
-              <td>{x.workerName}</td>
-              <td className="num">{money(x.amount)}</td>
+            <tbody>{entries.map((x) => <tr key={x.id} data-testid="withdrawals-row">
+              <td data-testid="withdrawals-row-person">{x.workerName}</td>
+              <td className="num" data-testid="withdrawals-row-amount">{money(x.amount)}</td>
               <td className="num">{time(x.createdAt)}</td>
               <td className="rec-note">{x.note || '—'}</td>
             </tr>)}</tbody>

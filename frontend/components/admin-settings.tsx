@@ -54,40 +54,40 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     setSaved(true)
   }
   const d = state.data
-  return <div className="admin-page-content">
+  return <div className="admin-page-content" data-testid="settings-page">
     <PageHeader title="الإعدادات" description="إعدادات النظام والنسخ الاحتياطي وتفضيلات العرض." />
-    {error && <p role="alert" className="admin-login-error">{error}</p>}
+    {error && <p role="alert" className="admin-login-error" data-testid="settings-error">{error}</p>}
     {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
       <h2>إعدادات النظام</h2>
-      <div className="admin-table-scroll"><table className="admin-data-table admin-settings-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
+      <div className="admin-table-scroll"><table className="admin-data-table admin-settings-table" data-testid="settings-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
-          return <tr key={s.key}><td>{settingLabel(s.key)[0]}</td><td>{settingLabel(s.key)[1] || s.description}</td>
-            <td><input inputMode="decimal" value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabel(s.key)[0]} /></td>
+          return <tr key={s.key} data-testid="settings-row" data-setting-key={s.key}><td>{settingLabel(s.key)[0]}</td><td>{settingLabel(s.key)[1] || s.description}</td>
+            <td><input inputMode="decimal" data-testid={`settings-input-${s.key}`} value={value} onChange={(e) => setEdits({ ...edits, [s.key]: e.target.value })} aria-label={settingLabel(s.key)[0]} /></td>
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
-            <td><button type="button" disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabel(s.key)[0]} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
+            <td><button type="button" data-testid={`settings-save-${s.key}`} disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabel(s.key)[0]} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
       <h2>النسخ الاحتياطي</h2>
-      <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
-      {d.backups.length === 0 ? <p>لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
-        <tbody>{d.backups.map((b) => <tr key={b.id}><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
+      <button type="button" data-testid="settings-backup-now" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
+      {d.backups.length === 0 ? <p data-testid="settings-backups-empty">لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="settings-backups-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
+        <tbody>{d.backups.map((b) => <tr key={b.id} data-testid="settings-backup-row"><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
     </>}
     <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
-    <label><input type="checkbox" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
-    <label>عرض الأرقام <select value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
+    <label><input type="checkbox" data-testid="settings-theme-dark" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
+    <label>عرض الأرقام <select data-testid="settings-digits" value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
     <span>المنطقة الزمنية: القاهرة (توقيت مصر)</span>{' '}
-    <button type="button" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
+    <button type="button" data-testid="settings-preferences-save" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
     <h2>طابعة الإيصالات (هذا الجهاز فقط)</h2>
     <p>جرّب كل شكل على الطابعة الحقيقية واطبع إيصالًا تجريبيًا، وبعدين اختر الشكل اللي طلع أحسن. الإيصال التجريبي أرقامه ثابتة ولا يمس أي بيع أو خزينة.</p>
     <label>شكل الإيصال
-      <select value={receiptProfile.id} onChange={(e) => setReceiptProfile(saveReceiptProfile(e.target.value))} aria-label="شكل الإيصال">
+      <select value={receiptProfile.id} onChange={(e) => setReceiptProfile(saveReceiptProfile(e.target.value))} aria-label="شكل الإيصال" data-testid="settings-receipt-profile">
         {RECEIPT_PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
     </label>{' '}
     <label className="special-price-toggle"><input type="checkbox" checked={receiptWatermark} onChange={(e) => setReceiptWatermark(saveReceiptWatermark(e.target.checked))} /> علامة الشبح الخفيفة خلف الفاتورة (مطبوعة افتراضيًا، ويمكن إطفاؤها لو الطابعة نفّشت الرمادي)</label>{' '}
-    <button type="button" onClick={() => {
+    <button type="button" data-testid="settings-receipt-print" onClick={() => {
       // The slip is an 80mm roll, not an A4 page: the page size and the chosen profile apply to this print only.
       document.body.classList.add('receipt-printing')
       const restorePageSize = useReceiptPageSize()

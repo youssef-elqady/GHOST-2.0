@@ -187,6 +187,7 @@ test('one venue day: every number checked against every other @consistency @clos
   const staff = client(request, await login('e2e_staff'))
   const users = await admin.okGet('/api/users?pageSize=50')
   const staffUserId = (users.items as any[]).find((u) => u.userName === 'e2e_staff').id as string
+  const adminUserId = (users.items as any[]).find((u) => u.userName === 'e2e_admin').id as string
 
   // 0. A clean start: the shift an earlier spec left open is settled and closed at its own expected cash.
   await probe('S0', 'settle the shift an earlier spec left open', async () => {
@@ -349,7 +350,10 @@ test('one venue day: every number checked against every other @consistency @clos
     })).id as string
   const rent = await expense('إيجار', 3000, 'Outside', 'إيجار')
   const power = await expense('كهرباء ومياه', 450.5, 'Outside', 'كهرباء')
-  const wages = await expense('مرتبات', 5000, 'Outside', 'مرتبات', undefined, staffUserId)
+  // The salary is paid against the admin, not the staff account, on purpose: a month whose salary has been paid is settled,
+  // and a settled month refuses a wage change (owner rule, 7 Dec 2026). C18 needs an unsettled month to set a wage in, so
+  // this expense keeps the staff account's month open while still exercising the rule that a salary names its person.
+  const wages = await expense('مرتبات', 5000, 'Outside', 'مرتبات', undefined, adminUserId)
   const backdated = await expense('مستلزمات', 120, 'Outside', 'مصروف بتاريخ سابق', iso(new Date(cairoDayStart(-3).getTime() + 12 * 3600_000)))
   const outsideTotal = 3000 + 450.5 + 5000 + 120
   // A drawer expense needs cash in the drawer, and the drawer opened at zero because no shift has closed yet: the
@@ -448,7 +452,9 @@ test('one venue day: every number checked against every other @consistency @clos
   const cashB = await admin.okGet(`/api/shifts/${shiftB.shiftId}/cash`)
   const shortBy = 25
   const closeB = await staff.raw('POST', `/api/business-days/${shiftB.dayId}/shifts/${shiftB.shiftId}/close`, {
-    actualCash: n(cashB.expectedCash) - shortBy, closingReason: 'E2E: counted short on purpose', deficitAsStaffDebt: false,
+    // The 25 is booked as the person's debt, which is the seed C17a needs: a short close with the debt switched on has to
+    // reach the manual debts list. With it off, the same shortage is an expense line and there is nothing to compare.
+    actualCash: n(cashB.expectedCash) - shortBy, closingReason: 'E2E: counted short on purpose', deficitAsStaffDebt: true,
   })
   if (closeB.status >= 300) throw new Error(`closing shift B failed: ${closeB.status} ${closeB.text.slice(0, 240)}`)
   agree('S15', `shift B closed ${show(shortBy)} short; the API answered ${closeB.status}`)
@@ -753,28 +759,41 @@ test('one venue day: every number checked against every other @consistency @clos
   await probe('C17', 'a short close reaches the person it was booked on (D16)', async () => {
     const debts = (await admin.okGet('/api/manual-debts')) as any
     const rows = Array.isArray(debts) ? debts : (debts.items ?? [])
-    const mine = rows.filter((d: any) => n(d.amount) === 25 || String(d.note ?? '').includes('عجز'))
-    if (mine.length) agree('C17a', `the short close shows on manual debts (${mine.length} row)`)
-    else blocked.push('C17a the 25 shortage did not appear on the manual debts list (deficitAsStaffDebt was off, so it may be an expense line instead)')
+    // The debt this run books names the person and carries the shortage reason, so the match is on both, not on an amount
+    // that another spec could also have used.
+    const mine = rows.filter((d: any) => n(d.amount) === 25 && /عجز|counted short/.test(String(d.reason ?? d.note ?? '')))
+    if (mine.length) {
+      const row = mine[0]
+      mustAgree('C17a', 'the short close vs the debt it booked', 'shift B counted short by', shortBy, 'manual debt amount', n(row.amount),
+        'a short close with deficitAsStaffDebt on books the difference as that person\'s debt (D16)')
+      agree('C17a-b', `the debt reads ${show(n(row.amount))} against ${row.debtorName ?? row.staffName ?? row.workerName ?? row.name ?? 'the person'} — ${row.reason ?? row.note ?? 'no reason on the row'} (${mine.length} matching row)`)
+    } else blocked.push('C17a the 25 shortage did not appear on the manual debts list even with deficitAsStaffDebt on')
     const month = new Date().toISOString().slice(0, 7)
     const workers = await admin.get(`/api/workers/balances?month=${month}`)
     if (workers.status === 200) agree('C17b', 'workers balances read')
   })
 
   await probe('C18', 'salaries and the workers page answer the same question (D15)', async () => {
-    const worker = await admin.okPost('/api/workers', { name: `عامل ${uniq}`, linkedUserId: staffUserId })
-    await admin.okPut(`/api/workers/${worker.id}/wage`, { monthlySalary: 5000, effectiveFrom: '2026-12-01' })
+    // The month this check uses is left unsettled by design: the salary expense in step 4 is paid against the admin, so the
+    // staff account's month is open and the wage below is accepted instead of refused.
     const month = new Date().toISOString().slice(0, 7)
+    const worker = await admin.okPost('/api/workers', { name: `عامل ${uniq}`, linkedUserId: staffUserId })
+    const wage = await admin.raw('PUT', `/api/workers/${worker.id}/wage`, { monthlySalary: 5000, effectiveFrom: `${month}-01` })
+    if (wage.status >= 300) { blocked.push(`C18 the wage was refused: ${wage.status} ${wage.text.slice(0, 200)}`); return }
+    // Days worked, so both screens answer about the same month with the same input rather than about an empty month.
+    const days = await admin.raw('PUT', `/api/workers/${worker.id}/days`, { month, daysWorked: 26 })
     const salaries = (await admin.okGet(`/api/salaries?month=${month}`)) as any
     const rows = Array.isArray(salaries) ? salaries : (salaries.items ?? [])
-    const salaryRow = rows.find((r: any) => String(r.staffUserId) === staffUserId || String(r.name ?? '').includes('E2E'))
+    // By account, not by a name that happens to contain "E2E": the admin is an E2E account too and now carries a salary.
+    const salaryRow = rows.find((r: any) => String(r.staffUserId) === staffUserId)
     const balances = (await admin.okGet(`/api/workers/balances?month=${month}`)) as any
     const workerRow = (Array.isArray(balances) ? balances : []).find((b) => String(b.workerId) === String(worker.id))
     if (!salaryRow || !workerRow) { blocked.push('C18 one of the two screens has no row for the worker this run created'); return }
     const remaining = n(salaryRow.remaining ?? salaryRow.remainingAmount)
     const balance = n(workerRow.balance ?? workerRow.remaining)
     mustAgree('C18a', 'what is left for the person this month', 'salaries.remaining', remaining, 'workers.balance', balance,
-      'the salaries page builds its month in UTC and subtracts advances; the workers page uses earned − withdrawn (D15)')
+      `the salaries page builds its month in UTC and subtracts advances; the workers page uses earned − withdrawn (D15); days worked ${days.status < 300 ? '26 recorded' : `refused ${days.status}`}`)
+    agree('C18b', `salary ${show(n(salaryRow.monthlySalary ?? salaryRow.monthlyAmount ?? salaryRow.wage ?? 0))}, paid ${show(n(salaryRow.paid ?? 0))}, remaining ${show(remaining)}; the workers page says ${show(balance)}`)
   })
 
   // ---------------------------------------------------------------------------------------------------------------
