@@ -302,8 +302,11 @@ public sealed class SettingsBackupAlertsTests
     public void Scheduler_ComputesNextRun()
     {
         var now = new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.FromHours(2));
+        // The zone is passed in because the schedule is computed in the venue's zone, not the machine's. Left to default,
+        // this test expected 17:00 on a Cairo machine and got 19:00 on a UTC CI runner: same code, different answer.
+        var venue = TimeZoneInfo.CreateCustomTimeZone("rc+02", TimeSpan.FromHours(2), "rc+02", "rc+02");
 
-        Assert.Equal(TimeSpan.FromHours(17), ScheduledBackupService.NextRunDelay(now, new TimeOnly(3, 0)));
-        Assert.Equal(TimeSpan.FromHours(2), ScheduledBackupService.NextRunDelay(now, new TimeOnly(12, 0)));
+        Assert.Equal(TimeSpan.FromHours(17), ScheduledBackupService.NextRunDelay(now, new TimeOnly(3, 0), venue));
+        Assert.Equal(TimeSpan.FromHours(2), ScheduledBackupService.NextRunDelay(now, new TimeOnly(12, 0), venue));
     }
 }
