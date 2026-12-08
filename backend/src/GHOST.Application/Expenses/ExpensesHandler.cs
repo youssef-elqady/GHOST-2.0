@@ -149,19 +149,37 @@ public sealed class ExpensesHandler
         if (await _ledger.ExpenseAlreadyReversedAsync(original.Id, cancellationToken))
             return Result<ExpenseEntrySnapshot>.Failure("This expense is already reversed.");
 
+        // Owner, 8 Dec 2026: the supplier-payment reversal policy applies to expenses. Money that left the drawer comes
+        // back into the drawer as its own cash movement, and there must be exactly one open drawer to take it, or the
+        // whole reversal is refused before anything is written. An expense paid from the treasury left the drawer too -
+        // while a shift was open it rode that drawer, after hours it came off the closed drawer's remainder - so it needs
+        // a drawer as well. Only an expense paid from outside the shop (MoneySource.Outside) moves no cash.
         Shift? shift = null;
         Guid? cashId = null;
-        if (original.CashTransactionId is not null)
+        var returnsCash = original.CashTransactionId is not null || original.Source == MoneySource.Treasury;
+        if (returnsCash)
         {
-            shift = original.ShiftId is { } shiftId ? await _shifts.GetWithCashAsync(shiftId, cancellationToken) : null;
-            if (shift is null || shift.Status != ShiftStatus.Open)
-            {
-                var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
-                if (open.Count != 1)
-                    return Result<ExpenseEntrySnapshot>.Failure(
-                        "The drawer that paid this is closed and there is no single open shift to take the money back into.");
+            // Owner, 8 Dec 2026, the drawer rule: the shift the cash actually left from gets it back whenever it is still
+            // open, even if other shifts are open too. Only when that shift is closed does the single-open-shift rule
+            // apply, and then a second open drawer means refusal rather than a guess. An expense with no shift of its own
+            // (a treasury payment made after hours) always takes the single-open-shift rule.
+            var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
+            var payingShift = original.ShiftId is { } payingShiftId
+                ? open.FirstOrDefault(candidate => candidate.Id == payingShiftId)
+                : null;
+
+            if (payingShift is not null)
+                shift = payingShift;
+            else if (open.Count == 1)
                 shift = open[0];
-            }
+            else if (open.Count == 0)
+                return Result<ExpenseEntrySnapshot>.Failure(
+                    "No shift is open to take the money back into. Open a shift and reverse this expense again.");
+            else
+                return Result<ExpenseEntrySnapshot>.Failure(
+                    original.ShiftId is null
+                        ? "This expense has no shift of its own and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again."
+                        : "The shift that paid this expense is closed and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again.");
 
             var movement = shift.RecordCash(
                 CashTransactionType.Adjustment,

@@ -28,7 +28,9 @@ public sealed class ShiftReportColumnsTests
     {
         await using var db = NewDb();
         var shift = new BusinessDay(new DateOnly(2026, 12, 3)).OpenShift(Staff, 1000m);
-        var expenseId = Guid.NewGuid();
+        // The expense row and the reversal row, so the cash movements below name the same entry the reversal cancels.
+        var original = ExpenseEntry.Record("كهرباء", 40m, DateTimeOffset.UtcNow, MoneySource.Drawer, Admin, shift.Id);
+        var expenseId = original.Id;
 
         shift.RecordCash(CashTransactionType.SaleCash, CashDirection.In, 60m, Staff, reason: "فاتورة");
         shift.RecordCash(CashTransactionType.Expense, CashDirection.Out, 40m, Staff, reason: "كهرباء", category: "كهرباء",
@@ -38,6 +40,10 @@ public sealed class ShiftReportColumnsTests
         shift.RecordCash(CashTransactionType.OwnerCollection, CashDirection.Out, 300m, Admin, reason: "تحصيل المالك");
 
         db.Shifts.Add(shift);
+        // The reversal row is the authority for the netting: a reversal can land in a later shift than the expense it
+        // cancels, so the report matches the pair by the expense id and not by both rows sitting in one shift.
+        db.ExpenseEntries.Add(original);
+        db.ExpenseEntries.Add(ExpenseEntry.Reverse(original, Admin, "عكس مصروف", cashTransactionId: null));
         await db.SaveChangesAsync();
 
         var rows = await new ReportQueries(db).GetShiftReportAsync(

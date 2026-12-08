@@ -1,0 +1,256 @@
+using GHOST.Application.BusinessDays.OpenShift;
+using GHOST.Application.Cash;
+using GHOST.Application.Expenses;
+using GHOST.Application.Reports;
+using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
+using GHOST.Infrastructure.Persistence;
+using GHOST.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace GHOST.SqlServer.Tests;
+
+/// <summary>
+/// The owner's decision of 8 Dec 2026, in his words: the supplier-payment reversal policy applies to expense reversals.
+/// Money that left the drawer comes back into the drawer as its own movement; exactly one open drawer is required or the
+/// reversal is refused whole; no duplicate and no concurrent double reversal; the original collection row and the audit
+/// trail are never touched; and the reports must not read a reversed amount as money still out of the drawer.
+/// </summary>
+public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
+{
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public ExpenseReversalPolicySqlServerTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
+    public Task InitializeAsync() => ScratchDb.EnterAsync();
+    public Task DisposeAsync() => ScratchDb.LeaveAsync();
+
+    private static TreasuryHandler TreasuryFor(GHOSTDbContext db)
+        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
+
+    private static ExpensesHandler ExpensesFor(GHOSTDbContext db)
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+
+    private static Task<decimal> DrawerAsync(GHOSTDbContext db, Guid shiftId)
+        => new ShiftRepository(db).GetWithCashAsync(shiftId).ContinueWith(t => t.Result!.ExpectedCash);
+
+    private static Task<Guid> PayAsync(GHOSTDbContext db, Guid admin, MoneySource source, decimal amount, string category = "كهرباء")
+        => ExpensesFor(db).RecordAsync(new RecordExpenseEntryCommand(
+                admin, category, amount, DateTimeOffset.UtcNow, source, null, "CI: reversal policy", null))
+            .ContinueWith(t =>
+            {
+                Assert.True(t.Result.IsSuccess, t.Result.Error);
+                return t.Result.Value!.ExpenseId;
+            });
+
+    /// <summary>Point 1: an expense paid out of the drawer comes back into the open drawer as its own movement.</summary>
+    [ScratchFact]
+    public async Task An_expense_paid_from_the_drawer_returns_to_the_open_drawer()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+            Assert.Equal(60m, await DrawerAsync(db, shiftId));
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Equal(100m, shift!.ExpectedCash);
+        var back = Assert.Single(shift.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
+        Assert.Equal(CashTransactionType.Adjustment, back.Type);
+        Assert.Equal(40m, back.Amount);
+        // The original expense row is untouched and the reversal is its own row pointing at it.
+        var original = await read.ExpenseEntries.SingleAsync(e => e.Id == expenseId);
+        Assert.Null(original.ReversalOfId);
+        Assert.Equal(40m, original.Amount);
+        Assert.Equal(1, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == expenseId));
+    }
+
+    /// <summary>Point 1 through the treasury: paid while a shift was open, it rode that drawer, so it comes back to it.</summary>
+    [ScratchFact]
+    public async Task An_expense_paid_from_the_treasury_with_a_shift_open_returns_to_the_open_drawer()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            expenseId = await PayAsync(db, admin, MoneySource.Treasury, 40m);
+            Assert.Equal(60m, await DrawerAsync(db, shiftId));
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        Assert.Equal(100m, await DrawerAsync(read, shiftId));
+        // Point 6: the collection row the settlement wrote is still there, untouched.
+        var draw = await read.Set<TreasuryDraw>().AsNoTracking()
+            .SingleAsync(d => d.IdempotencyKey != null && d.IdempotencyKey.EndsWith(expenseId.ToString()));
+        Assert.Equal(40m, draw.Amount);
+    }
+
+    /// <summary>
+    /// Points 2 and 3 for the treasury case with no cash row: paid with no shift open, the money came off the closed
+    /// drawer's remainder. The reversal still needs exactly one open drawer, and it puts the money back into it.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_treasury_expense_with_no_cash_row_returns_to_the_one_open_drawer()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shift = await db.Shifts.FirstAsync(s => s.Id == shiftId);
+            shift.Close(100m, "CI: counted at close");
+            await db.SaveChangesAsync();
+        }
+
+        Guid expenseId;
+        decimal poolAfterPayment;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var paid = await ExpensesFor(db).RecordAsync(new RecordExpenseEntryCommand(
+                admin, "كهرباء", 40m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "CI: no shift open", null));
+            Assert.True(paid.IsSuccess, paid.Error);
+            expenseId = paid.Value!.ExpenseId;
+            // No cash row: the money left the closed drawer's remainder instead.
+            Assert.Null(paid.Value.CashTransactionId);
+            poolAfterPayment = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+            Assert.Equal(60m, poolAfterPayment);
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shifts = new ShiftRepository(db);
+            var dayId = await db.Shifts.Where(s => s.Id == shiftId).Select(s => s.BusinessDayId).FirstAsync();
+            var opened = await new OpenShiftHandler(new BusinessDayRepository(db), new UnitOfWork(db), new AuditTrail(db), null, shifts)
+                .HandleAsync(new OpenShiftCommand(dayId, staff, poolAfterPayment));
+            Assert.True(opened.IsSuccess, opened.Error);
+
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+            // The drawer opened on the 60 that was left and got the 40 back: it now holds 100.
+            Assert.Equal(100m, (await shifts.GetWithCashAsync(opened.Value))!.ExpectedCash);
+        }
+    }
+
+    /// <summary>Point 2: with no open shift the reversal is refused whole - no reversal row, no cash movement.</summary>
+    [ScratchFact]
+    public async Task Reversing_with_no_open_shift_is_refused_and_writes_nothing()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+            var shift = await db.Shifts.FirstAsync(s => s.Id == shiftId);
+            shift.Close(60m, "CI: counted at close");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            Assert.False(reversed.IsSuccess);
+            Assert.Contains("No shift is open to take the money back into", reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        Assert.Equal(0, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == expenseId));
+        Assert.Equal(60m, await new ShiftRepository(read).CashInDrawerNowAsync());
+        var shiftRows = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.DoesNotContain(shiftRows!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
+    }
+
+    // The two-open-shift cases the owner named cannot be built here: the schema holds a unique filtered index on
+    // Shifts.Status ("Single physical cash register: at most one open shift globally"), so SQL Server refuses a second
+    // open shift. Those branches are covered by ExpenseReversalDrawerRuleTests on an in-memory database, where the
+    // relational constraint does not apply.
+
+    /// <summary>Point 5: a duplicate and two concurrent reversals leave exactly one reversal and one cash movement.</summary>
+    [ScratchFact]
+    public async Task Two_concurrent_reversals_leave_exactly_one_reversal_and_one_cash_movement()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext()) expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+
+        async Task<bool> ReverseOnceAsync()
+        {
+            await using var db = ScratchDb.NewContext();
+            var result = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            return result.IsSuccess;
+        }
+
+        var results = await Task.WhenAll(ReverseOnceAsync(), ReverseOnceAsync());
+        _output.WriteLine($"two concurrent reversals: {results.Count(r => r)} accepted, {results.Count(r => !r)} refused");
+
+        await using var read = ScratchDb.NewContext();
+        Assert.Single(results, r => r);
+        Assert.Equal(1, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == expenseId));
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Single(shift!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
+        Assert.Equal(100m, shift.ExpectedCash);
+
+        // A third attempt after the fact is refused with the plain message, not a database error.
+        await using (var db = ScratchDb.NewContext())
+        {
+            var again = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: again"));
+            Assert.False(again.IsSuccess);
+            Assert.Contains("already reversed", again.Error);
+        }
+    }
+
+    /// <summary>
+    /// Point 7: the shift report must not read a reversed amount as money still out of the drawer, even when the
+    /// reversal landed in a later shift than the one that paid.
+    /// </summary>
+    [ScratchFact]
+    public async Task The_shift_report_nets_a_reversal_that_landed_in_a_later_shift()
+    {
+        var (admin, staff, firstShiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        Guid secondShiftId;
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+            var first = await db.Shifts.FirstAsync(s => s.Id == firstShiftId);
+            first.Close(60m, "CI: counted at close");
+            await db.SaveChangesAsync();
+
+            var shifts = new ShiftRepository(db);
+            var dayId = await db.Shifts.Where(s => s.Id == firstShiftId).Select(s => s.BusinessDayId).FirstAsync();
+            var opened = await new OpenShiftHandler(new BusinessDayRepository(db), new UnitOfWork(db), new AuditTrail(db), null, shifts)
+                .HandleAsync(new OpenShiftCommand(dayId, staff, 60m));
+            Assert.True(opened.IsSuccess, opened.Error);
+            secondShiftId = opened.Value;
+
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var rows = await new ReportQueries(read).GetShiftReportAsync(DateTimeOffset.UtcNow.AddHours(-2), DateTimeOffset.UtcNow.AddHours(2));
+        var firstRow = Assert.Single(rows, r => r.ShiftId == firstShiftId);
+        var secondRow = Assert.Single(rows, r => r.ShiftId == secondShiftId);
+
+        _output.WriteLine($"first shift expenses {firstRow.Expenses}, second shift expenses {secondRow.Expenses}, second shift expected cash {secondRow.ExpectedCash}");
+
+        // The expense was 40 out of the first drawer and the reversal put it back into the second: across the two shifts
+        // the expense column nets to zero, so no report reads the 40 as money still out of the drawer.
+        Assert.Equal(0m, firstRow.Expenses + secondRow.Expenses);
+        Assert.Equal(40m, firstRow.Expenses);
+        Assert.Equal(-40m, secondRow.Expenses);
+        // And the drawer that took the money back holds it.
+        Assert.Equal(100m, secondRow.ExpectedCash);
+    }
+}

@@ -109,11 +109,11 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
     /// <summary>
     /// The audit's case (8 Dec 2026): an expense whose Source is Treasury and which carries no CashTransactionId, because
     /// it was paid while no shift was open, so the settlement took the money out of the closed drawer's remainder as a
-    /// collection part. Reversing it while a shift is open records the reversal and moves no cash at all. Characterisation
-    /// only: this asserts what the code does today so the owner can decide, it does not fix it.
+    /// collection part. It used to reverse with no cash moving; the owner's rule of 8 Dec 2026 now returns the money to
+    /// the one open drawer, and this is the test that measures it.
     /// </summary>
     [ScratchFact]
-    public async Task An_expense_paid_from_the_treasury_with_no_shift_open_and_then_reversed_moves_no_cash_back()
+    public async Task An_expense_paid_from_the_treasury_with_no_shift_open_returns_its_cash_on_reversal()
     {
         var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
         const decimal expense = 40m;
@@ -196,13 +196,13 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         Assert.Equal(100m - expense, poolAfterPayment);
         Assert.Equal(100m - expense, cashInDrawerAfterPayment);
 
-        // The reversal is accepted and moves no cash: the drawer reads the same figure before and after.
+        // The reversal is accepted and the cash comes back into the open drawer: it holds the full 100 again.
         Assert.True(reversed);
         Assert.Equal(100m - expense, drawerBeforeReversal);
-        Assert.Equal(100m - expense, drawerAfterReversal);
-        Assert.Equal(100m - expense, poolAfterReversal);
-        Assert.Equal(100m - expense, cashInDrawerClosed);
-        Assert.Equal(100m - expense, poolClosed);
+        Assert.Equal(100m, drawerAfterReversal);
+        Assert.Equal(100m, poolAfterReversal);
+        Assert.Equal(100m, cashInDrawerClosed);
+        Assert.Equal(100m, poolClosed);
 
         // The collection row that took the 40 out is still there, so the treasury still says the cash is gone.
         Assert.Equal(expense, drawsForThisExpense);

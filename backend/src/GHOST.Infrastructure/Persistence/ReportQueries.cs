@@ -558,15 +558,22 @@ public sealed class ReportQueries : IReportQueries
         // An expense reversal is an Adjustment-In row that names the expense entry it cancels (ExpensesHandler.ReverseAsync).
         // It belongs to the Expense column: left among the adjustments, the same money shows twice and the columns stop
         // adding up to the expected cash the drawer was counted against.
-        static decimal ExpenseReversed(Shift s)
+        // Owner, 8 Dec 2026: the reversal now goes into whichever drawer is open, which can be a later shift than the one
+        // that paid the expense, so the pair is matched by the expense id and not by both rows sitting in one shift. The
+        // reversed amount is money that came back, never money still out of the drawer (the reports' point 7).
+        var reversedExpenseIds = (await _db.ExpenseEntries.AsNoTracking()
+                .Where(e => e.ReversalOfId != null)
+                .Select(e => e.ReversalOfId!.Value)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        decimal ExpenseReversed(Shift s)
             => s.CashTransactions
                 .Where(t => t.Type == CashTransactionType.Adjustment
                             && t.Direction == CashDirection.In
                             && t.SourceType == nameof(ExpenseEntry)
                             && t.SourceId is { } reversed
-                            && s.CashTransactions.Any(e => e.Type == CashTransactionType.Expense
-                                                           && e.SourceType == nameof(ExpenseEntry)
-                                                           && e.SourceId == reversed))
+                            && reversedExpenseIds.Contains(reversed))
                 .Sum(t => t.Amount);
 
         return shifts.Select(s => new ShiftReportRow(
