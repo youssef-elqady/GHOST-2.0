@@ -1,3 +1,4 @@
+using GHOST.Application.BusinessDays.OpenShift;
 using GHOST.Application.Cash;
 using GHOST.Application.Expenses;
 using GHOST.Domain.Entities;
@@ -64,7 +65,8 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
             // reversal does not touch because a reversal writes a cash entry on the shift, not a collection. Scoped to
             // this expense by the key the settlement gives it; the scratch database carries other tests' collections.
             var draw = await db.Set<TreasuryDraw>().AsNoTracking()
-                .SingleOrDefaultAsync(d => d.IdempotencyKey == $"expense-entry:{expenseId}");
+                // The settlement stores the key it was given behind a "settle:" prefix, so match on the expense id.
+                .SingleOrDefaultAsync(d => d.IdempotencyKey != null && d.IdempotencyKey.EndsWith(expenseId.ToString()));
             drawsRecorded = draw?.Amount ?? -1m;
 
             // Close the drawer at the cash it now holds, so the treasury answers from a closed drawer instead of the open one.
@@ -102,5 +104,107 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         // (e) Once the drawer closes, the treasury answers from that count and reads the cash that came back.
         Assert.Equal(drawerAfterReversal, cashInDrawerClosed);
         Assert.Equal(drawerAfterReversal, poolClosed);
+    }
+
+    /// <summary>
+    /// The audit's case (8 Dec 2026): an expense whose Source is Treasury and which carries no CashTransactionId, because
+    /// it was paid while no shift was open, so the settlement took the money out of the closed drawer's remainder as a
+    /// collection part. Reversing it while a shift is open records the reversal and moves no cash at all. Characterisation
+    /// only: this asserts what the code does today so the owner can decide, it does not fix it.
+    /// </summary>
+    [ScratchFact]
+    public async Task An_expense_paid_from_the_treasury_with_no_shift_open_and_then_reversed_moves_no_cash_back()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        const decimal expense = 40m;
+
+        // The paying shift closes at a counted 100, so there is a closed drawer for the settlement to take the money from.
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shift = await db.Shifts.FirstAsync(s => s.Id == shiftId);
+            shift.Close(100m, "CI: counted at close");
+            await db.SaveChangesAsync();
+        }
+
+        decimal poolBefore, poolAfterPayment, cashInDrawerAfterPayment;
+        Guid expenseId;
+        bool carriedCashRow;
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            poolBefore = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+
+            var paid = await ExpensesFor(db).RecordAsync(new RecordExpenseEntryCommand(
+                admin, "كهرباء", expense, DateTimeOffset.UtcNow, MoneySource.Treasury, null,
+                "CI: a treasury expense paid with no shift open", null));
+            Assert.True(paid.IsSuccess, paid.Error);
+            expenseId = paid.Value!.ExpenseId;
+            carriedCashRow = paid.Value.CashTransactionId is not null;
+
+            poolAfterPayment = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+            cashInDrawerAfterPayment = await new ShiftRepository(db).CashInDrawerNowAsync() ?? -1m;
+        }
+
+        // A shift opens on what is left, and the expense is reversed while that shift is open - the audit's sequence.
+        decimal drawerBeforeReversal, drawerAfterReversal, poolAfterReversal, cashInDrawerClosed, poolClosed, drawsForThisExpense;
+        bool reversed;
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shifts = new ShiftRepository(db);
+            var dayId = await db.Shifts.Where(s => s.Id == shiftId).Select(s => s.BusinessDayId).FirstAsync();
+            var opened = await new OpenShiftHandler(new BusinessDayRepository(db), new UnitOfWork(db), new AuditTrail(db), null, shifts)
+                .HandleAsync(new OpenShiftCommand(dayId, staff, poolAfterPayment));
+            Assert.True(opened.IsSuccess, opened.Error);
+
+            drawerBeforeReversal = (await shifts.GetWithCashAsync(opened.Value))!.ExpectedCash;
+
+            var reversedResult = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
+            reversed = reversedResult.IsSuccess;
+
+            drawerAfterReversal = (await shifts.GetWithCashAsync(opened.Value))!.ExpectedCash;
+            poolAfterReversal = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+            drawsForThisExpense = await db.Set<TreasuryDraw>().AsNoTracking()
+                .Where(d => d.IdempotencyKey != null && d.IdempotencyKey.EndsWith(expenseId.ToString()))
+                .SumAsync(d => (decimal?)d.Amount) ?? -1m;
+
+            var closing = await shifts.GetWithCashAsync(opened.Value);
+            closing!.Close(drawerAfterReversal, "CI: counted at close");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            cashInDrawerClosed = await new ShiftRepository(db).CashInDrawerNowAsync() ?? -1m;
+            poolClosed = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+        }
+
+        _output.WriteLine($"expense {expense} paid from the treasury with no shift open, reversed while a shift is open");
+        _output.WriteLine($"treasury pool before the payment: {poolBefore}");
+        _output.WriteLine($"treasury pool after the payment: {poolAfterPayment}, cash in the closed drawer: {cashInDrawerAfterPayment}");
+        _output.WriteLine($"the expense carried a cash row: {carriedCashRow}");
+        _output.WriteLine($"the reversal was accepted: {reversed}");
+        _output.WriteLine($"open drawer before the reversal: {drawerBeforeReversal}, after the reversal: {drawerAfterReversal}");
+        _output.WriteLine($"treasury pool after the reversal: {poolAfterReversal}, after the close: {poolClosed}, cash in the closed drawer: {cashInDrawerClosed}");
+        _output.WriteLine($"the treasury still records {drawsForThisExpense} as taken out for this expense");
+
+        // The payment left no cash row on any shift: the money came out of the closed drawer's remainder instead.
+        Assert.False(carriedCashRow);
+
+        // It left the treasury: 100 in the drawer, 40 out of it, 60 left.
+        Assert.Equal(100m, poolBefore);
+        Assert.Equal(100m - expense, poolAfterPayment);
+        Assert.Equal(100m - expense, cashInDrawerAfterPayment);
+
+        // The reversal is accepted and moves no cash: the drawer reads the same figure before and after.
+        Assert.True(reversed);
+        Assert.Equal(100m - expense, drawerBeforeReversal);
+        Assert.Equal(100m - expense, drawerAfterReversal);
+        Assert.Equal(100m - expense, poolAfterReversal);
+        Assert.Equal(100m - expense, cashInDrawerClosed);
+        Assert.Equal(100m - expense, poolClosed);
+
+        // The collection row that took the 40 out is still there, so the treasury still says the cash is gone.
+        Assert.Equal(expense, drawsForThisExpense);
     }
 }

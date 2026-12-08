@@ -275,7 +275,9 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
         var now = DateTimeOffset.UtcNow;
         var month = new DateOnly(now.Year, now.Month, 1);
-        var worker = Worker.Create("محمود صبري", admin);
+        // A unique name: DayRateSqlServerTests seeds a worker with this name in the same scratch database, and the
+        // normalized name is unique per worker.
+        var worker = Worker.Create($"محمود صبري {Guid.NewGuid().ToString("N")[..6]}", admin);
 
         await using (var db = ScratchDb.NewContext())
         {
