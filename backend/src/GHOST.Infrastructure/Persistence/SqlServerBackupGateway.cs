@@ -21,6 +21,10 @@ public sealed partial class SqlServerBackupGateway : IDatabaseBackupGateway
     public async Task<BackupFileResult> BackupAsync(string filePath, CancellationToken cancellationToken = default)
     {
         var database = QuotedDatabaseName();
+        // SQL Server creates the backup file but never its folder: a folder that was deleted or renamed would make
+        // every nightly backup fail until someone noticed. Best effort - with SQL Server on another machine this
+        // creates the folder here and changes nothing there.
+        TryCreateDirectory(filePath);
         _db.Database.SetCommandTimeout(CommandTimeout);
         // INIT: a name clash overwrites instead of appending a second backup set into the same file.
         await _db.Database.ExecuteSqlRawAsync(
@@ -97,6 +101,21 @@ public sealed partial class SqlServerBackupGateway : IDatabaseBackupGateway
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static void TryCreateDirectory(string filePath)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or ArgumentException or NotSupportedException)
+        {
+            // The backup then fails on the server with its own message, which is recorded on the backup.
         }
     }
 

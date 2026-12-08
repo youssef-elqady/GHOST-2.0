@@ -111,8 +111,9 @@ public sealed class BusinessDaysController : ControllerBase
             return BadRequest(new { error = result.Error });
         }
 
+        // Fire and forget: the close is already saved, and the backup reports its own outcome.
         if (_currentUser.UserId is { } closer)
-            _backupTrigger.Fire(closer);
+            _ = _backupTrigger.FireAsync(closer);
 
         // The Admin sees every figure. Staff get only whether the count was below the required amount.
         if (!_currentUser.IsAdmin)

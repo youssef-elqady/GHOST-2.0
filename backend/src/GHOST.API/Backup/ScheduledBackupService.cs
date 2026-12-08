@@ -66,10 +66,11 @@ public sealed class ScheduledBackupService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var delay = NextRunDelay(_time.GetLocalNow(), at);
+            var delay = NextRunDelay(_time.GetLocalNow(), at, _time.LocalTimeZone);
             try
             {
-                await Task.Delay(delay, stoppingToken);
+                // The injected clock owns the wait as well as the reading, so a moved clock moves the wake-up with it.
+                await Task.Delay(delay, _time, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -97,11 +98,48 @@ public sealed class ScheduledBackupService : BackgroundService
         }
     }
 
-    public static TimeSpan NextRunDelay(DateTimeOffset localNow, TimeOnly at)
+    public static TimeSpan NextRunDelay(DateTimeOffset localNow, TimeOnly at, TimeZoneInfo? zone = null)
+        => NextRunAt(localNow, at, zone) - localNow;
+
+    /// <summary>
+    /// The next time the local wall clock shows <paramref name="at"/>. Today's offset is not the offset of a future local
+    /// time: on the two mornings a year the clocks move, taking today's offset would run the backup an hour early or an
+    /// hour late, so the zone's rules for that day decide the offset instead.
+    /// </summary>
+    public static DateTimeOffset NextRunAt(DateTimeOffset localNow, TimeOnly at, TimeZoneInfo? zone = null)
     {
-        var next = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, at.Hour, at.Minute, 0, localNow.Offset);
+        var timeZone = zone ?? TimeZoneInfo.Local;
+        var wallClock = localNow.DateTime.Date.Add(at.ToTimeSpan());
+        if (wallClock <= localNow.DateTime)
+            wallClock = wallClock.AddDays(1);
+
+        var next = ToInstant(wallClock, localNow.Offset, timeZone);
+
+        // A zone that jumps backwards by more than the time left in the day would otherwise land behind now.
         if (next <= localNow)
-            next = next.AddDays(1);
-        return next - localNow;
+            next = ToInstant(wallClock.AddDays(1), localNow.Offset, timeZone);
+
+        return next;
+    }
+
+    private static DateTimeOffset ToInstant(DateTime wallClock, TimeSpan offsetNow, TimeZoneInfo zone)
+    {
+        try
+        {
+            // On the morning the clocks spring forward this local time may not exist at all: run at the first real
+            // moment after the jump rather than skipping the day's backup.
+            var guard = 0;
+            while (zone.IsInvalidTime(wallClock) && guard++ < 96)
+                wallClock = wallClock.AddMinutes(15);
+
+            var utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified), zone);
+            return new DateTimeOffset(utc, TimeSpan.Zero).ToOffset(zone.GetUtcOffset(utc));
+        }
+        catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException
+                                              or ArgumentException)
+        {
+            // A machine without usable time-zone data still backs up, on the offset it is running on right now.
+            return new DateTimeOffset(DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified), offsetNow);
+        }
     }
 }

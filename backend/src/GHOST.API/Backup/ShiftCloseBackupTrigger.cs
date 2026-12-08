@@ -23,27 +23,27 @@ public sealed class ShiftCloseBackupTrigger
 
     public bool ShouldRun => _options.Enabled && _options.BackupOnShiftClose && !string.IsNullOrWhiteSpace(_options.Directory);
 
-    public void Fire(Guid actorUserId)
-    {
-        if (!ShouldRun)
-            return;
+    /// <summary>
+    /// Runs the backup in the background and hands back the work: the close does not wait for it, but anything that
+    /// needs to know when it finished (a test, a shutdown path) can. Never throws.
+    /// </summary>
+    public Task FireAsync(Guid actorUserId) => ShouldRun ? RunAsync(actorUserId) : Task.CompletedTask;
 
-        _ = Task.Run(async () =>
+    private async Task RunAsync(Guid actorUserId)
+    {
+        try
         {
-            try
-            {
-                using var scope = _scopes.CreateScope();
-                var handler = scope.ServiceProvider.GetRequiredService<BackupHandler>();
-                var result = await handler.RunAsync(BackupType.ShiftClose, actorUserId);
-                if (!result.IsSuccess)
-                    _logger.LogError("Shift-close backup failed: {Error}", result.Error);
-                else if (result.Value!.ExternalCopy is { } copy && copy != "Copied")
-                    _logger.LogError("Shift-close backup external copy problem: {Copy}", copy);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(exception, "Shift-close backup crashed.");
-            }
-        });
+            using var scope = _scopes.CreateScope();
+            var handler = scope.ServiceProvider.GetRequiredService<BackupHandler>();
+            var result = await handler.RunAsync(BackupType.ShiftClose, actorUserId);
+            if (!result.IsSuccess)
+                _logger.LogError("Shift-close backup failed: {Error}", result.Error);
+            else if (result.Value!.ExternalCopy is { } copy && copy != "Copied")
+                _logger.LogError("Shift-close backup external copy problem: {Copy}", copy);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Shift-close backup crashed.");
+        }
     }
 }

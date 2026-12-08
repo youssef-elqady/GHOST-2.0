@@ -68,6 +68,9 @@ public sealed record BackupDto(
 /// </summary>
 public sealed class BackupHandler
 {
+    /// <summary>How long a backup waits for the one already running before it gives up and says so.</summary>
+    public static readonly TimeSpan DefaultWaitForRunningBackup = TimeSpan.FromMinutes(5);
+
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private readonly IBackupRepository _records;
@@ -78,6 +81,7 @@ public sealed class BackupHandler
     private readonly BackupOptions _options;
     private readonly IExternalDriveGuard? _driveGuard;
     private readonly ISystemAuditTrail? _systemAudit;
+    private readonly TimeSpan _waitForRunningBackup;
 
     public BackupHandler(
         IBackupRepository records,
@@ -87,7 +91,8 @@ public sealed class BackupHandler
         TimeProvider time,
         BackupOptions options,
         IExternalDriveGuard? driveGuard = null,
-        ISystemAuditTrail? systemAudit = null)
+        ISystemAuditTrail? systemAudit = null,
+        TimeSpan? waitForRunningBackup = null)
     {
         _driveGuard = driveGuard;
         _systemAudit = systemAudit;
@@ -97,6 +102,7 @@ public sealed class BackupHandler
         _audit = audit;
         _time = time;
         _options = options;
+        _waitForRunningBackup = waitForRunningBackup ?? DefaultWaitForRunningBackup;
     }
 
     public async Task<IReadOnlyList<BackupDto>> ListAsync(int take, CancellationToken cancellationToken = default)
@@ -108,8 +114,10 @@ public sealed class BackupHandler
         if (string.IsNullOrWhiteSpace(_options.Directory))
             return Result<BackupDto>.Failure("Backup:Directory is not configured.");
 
-        if (!await Gate.WaitAsync(0, cancellationToken))
-            return Result<BackupDto>.Failure("A backup is already running.");
+        // A shift-close backup is the one that has to capture the shift that just closed. Dropping it because the daily
+        // backup happened to be running would leave the venue with no backup of that shift, so it waits instead.
+        if (!await Gate.WaitAsync(_waitForRunningBackup, cancellationToken))
+            return await RecordSkippedAsync(type, actorUserId, cancellationToken);
 
         try
         {
@@ -126,6 +134,9 @@ public sealed class BackupHandler
             }
             catch (OperationCanceledException)
             {
+                // A shutdown in the middle of BACKUP DATABASE leaves a truncated file that the restore runbook would
+                // offer as the newest backup. It is never kept, and no record pretends a backup happened.
+                _gateway.TryDelete(filePath);
                 throw;
             }
             catch (Exception exception)
@@ -183,6 +194,26 @@ public sealed class BackupHandler
         {
             Gate.Release();
         }
+    }
+
+    /// <summary>
+    /// A backup that never started is still a backup the venue did not get, so it is recorded and audited like any
+    /// other failure: it then reaches the admin as a BackupFailed alert instead of only reaching a log file.
+    /// </summary>
+    private async Task<Result<BackupDto>> RecordSkippedAsync(
+        BackupType type, Guid? actorUserId, CancellationToken cancellationToken)
+    {
+        var error = $"Another backup was still running after {_waitForRunningBackup.TotalMinutes:0.#} minutes, so this one did not run.";
+        var record = BackupRecord.Failed(type, null, error, actorUserId, _time.GetUtcNow());
+        await _records.AddAsync(record, cancellationToken);
+        if (actorUserId is { } actor)
+            _audit.Record(actor, "Backup.Failed", "BackupRecord", record.Id.ToString(),
+                JsonSerializer.Serialize(new { type = type.ToString(), record.Error }));
+        else
+            _systemAudit?.Record("Backup.Failed", "BackupRecord", record.Id.ToString(),
+                JsonSerializer.Serialize(new { type = type.ToString(), record.Error }));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<BackupDto>.Failure("Backup failed: " + error);
     }
 
     private async Task PruneAsync(BackupRecord justCreated, CancellationToken cancellationToken)
