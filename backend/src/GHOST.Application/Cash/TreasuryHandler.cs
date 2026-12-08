@@ -98,12 +98,14 @@ public sealed class TreasuryHandler
     /// </summary>
     public async Task<decimal?> GetExpectedOpeningAsync(CancellationToken cancellationToken = default)
     {
-        var pool = await GetPoolAsync(cancellationToken);
-        if (!pool.IsSuccess || pool.Value is null)
-            return null;
-        if (pool.Value.OpenShiftId is not null)
-            return null;
-        return pool.Value.UncollectedClosedShifts.Count == 0 ? 0m : pool.Value.PoolTotal;
+        // One source with the open rule: the suggestion the shift screen shows and the figure OpenShiftHandler validates
+        // are both read from IShiftRepository.CashInDrawerNowAsync, so the screen cannot offer a number the server refuses.
+        // It used to be derived here from the treasury pool instead, which answered 0 whenever that pool had nothing
+        // uncollected and refused to open while the drawer really held money (owner, 8 Dec 2026, from the C18 probe).
+        var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
+        if (open.Count > 0)
+            return null; // a shift is open: there is no next opening to suggest
+        return await _shifts.CashInDrawerNowAsync(cancellationToken) ?? 0m;
     }
 
     public async Task<Result<TreasurySettlementSnapshot>> SettleAsync(

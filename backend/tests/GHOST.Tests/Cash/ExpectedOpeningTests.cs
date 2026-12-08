@@ -14,8 +14,13 @@ public sealed class ExpectedOpeningTests
 {
     private static readonly Guid Admin = Guid.NewGuid();
 
-    private sealed class Shifts(params Shift[] rows) : IShiftRepository
+    private sealed class Shifts(ClosedShiftCashSnapshot? latest, params Shift[] rows) : IShiftRepository
     {
+        /// <summary>The same rule the real repository applies: the last counted cash less what left the drawer after
+        /// the close. The handler must read the suggestion from here, so the fake carries it too.</summary>
+        public Task<decimal?> CashInDrawerNowAsync(CancellationToken ct = default)
+            => Task.FromResult(latest is null ? (decimal?)null : latest.ActualCash - latest.AlreadyCollected);
+
         public Task<Shift?> GetWithCashAsync(Guid id, CancellationToken ct = default) => Task.FromResult(rows.FirstOrDefault(s => s.Id == id));
         public Task<Shift?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(rows.FirstOrDefault(s => s.Id == id));
         public Task<IReadOnlyList<Shift>> GetOpenShiftsForUserWithCashAsync(Guid userId, CancellationToken ct = default)
@@ -45,7 +50,7 @@ public sealed class ExpectedOpeningTests
     }
 
     private static TreasuryHandler Handler(ClosedShiftCashSnapshot? latest, params Shift[] open)
-        => new(new Shifts(open), new Draws(latest), new Uow(), new Audit());
+        => new(new Shifts(latest, open), new Draws(latest), new Uow(), new Audit());
 
     [Fact]
     public async Task Closed_at_100_and_admin_collects_50_the_next_shift_opens_at_50()

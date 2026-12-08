@@ -113,9 +113,15 @@ export async function openShiftWithDrawer(
 ) {
   if ((await request.get(`${API}/api/shifts/current`, { headers })).status() === 200) return
   const expected = await (await request.get(`${API}/api/shifts/expected-opening`, { headers })).json() as { amount: number | null }
+  // Null means a shift is open somewhere, so there is no opening to suggest. Sending 0 then hides the reason behind the
+  // open rule's refusal ("The drawer holds 40.00 now"), which is how C18 spent a run looking like a product bug.
+  if (expected.amount === null) {
+    const stillOpen = await request.get(`${API}/api/shifts/current`, { headers })
+    throw new Error(`the opening suggestion is null while /api/shifts/current answers ${stillOpen.status()}: ${(await stillOpen.text()).slice(0, 200)}`)
+  }
   const day = await (await request.get(`${API}/api/business-days/current`, { headers })).json()
   const me = (await (await request.get(`${API}/api/users?pageSize=50`, { headers: adminHeaders })).json()).items.find((u: { userName: string }) => u.userName === 'e2e_staff')
-  const opened = await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: expected.amount ?? 0 }, headers })
+  const opened = await request.post(`${API}/api/business-days/${day.id}/shifts`, { data: { staffUserId: me.id, openingCash: expected.amount }, headers })
   if (opened.status() >= 300) throw new Error(`opening the shift failed: ${opened.status()} ${await opened.text()}`)
 }
 
