@@ -1,8 +1,14 @@
 name: Frontend tests (non-gating)
 
 # Owner, 8 Dec 2026 (option B): the frontend's own tests, typecheck and lint run on every frontend change for one week and
-# report clearly, and gate nothing while we learn what they catch. Nothing here can fail the branch: every step is
-# continue-on-error, and the job itself is continue-on-error, so the result is a report and never a red build.
+# report clearly, and gate nothing while we learn what they catch. Nothing here can fail the branch: the job itself is
+# continue-on-error, so the result is a report and never a red build.
+#
+# 8 Dec 2026: the checks now report what actually happened. They used to be continue-on-error as well, which reports a
+# failing check as success, and `pnpm ... 2>&1 | tee x.log` handed the step the exit code of tee rather than the check's.
+# Each check now runs with `set -o pipefail` and no continue-on-error, so a failing check fails its own step and prints
+# as failed in the summary below. The job keeps its continue-on-error, so it still cannot block anything, and `if:
+# always()` on the checks keeps one failure from hiding the other two.
 #
 # This file is new on purpose. The existing Frontend CI workflow is left exactly as it is.
 
@@ -47,18 +53,24 @@ jobs:
 
       - name: Typecheck
         id: typecheck
-        continue-on-error: true
-        run: pnpm typecheck 2>&1 | tee typecheck.log
+        if: always()
+        run: |
+          set -o pipefail
+          pnpm typecheck 2>&1 | tee typecheck.log
 
       - name: Unit tests
         id: tests
-        continue-on-error: true
-        run: pnpm test 2>&1 | tee tests.log
+        if: always()
+        run: |
+          set -o pipefail
+          pnpm test 2>&1 | tee tests.log
 
       - name: Lint
         id: lint
-        continue-on-error: true
-        run: pnpm lint 2>&1 | tee lint.log
+        if: always()
+        run: |
+          set -o pipefail
+          pnpm lint 2>&1 | tee lint.log
 
       - name: Report
         if: always()
@@ -72,7 +84,7 @@ jobs:
             echo "| unit tests | ${{ steps.tests.outcome }} |"
             echo "| lint | ${{ steps.lint.outcome }} |"
             echo ""
-            echo "A failing row is a finding to read, not a blocked build."
+            echo "A failing row is a finding to read, not a blocked build: the job is continue-on-error, so it never gates."
           } >> "$GITHUB_STEP_SUMMARY"
           for f in typecheck.log tests.log lint.log; do
             [ -f "$f" ] || continue
