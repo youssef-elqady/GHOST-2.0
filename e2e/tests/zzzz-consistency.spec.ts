@@ -759,14 +759,14 @@ test('one venue day: every number checked against every other @consistency @clos
   await probe('C17', 'a short close reaches the person it was booked on (D16)', async () => {
     const debts = (await admin.okGet('/api/manual-debts')) as any
     const rows = Array.isArray(debts) ? debts : (debts.items ?? [])
-    // The debt this run books names the person and carries the shortage reason, so the match is on both, not on an amount
-    // that another spec could also have used.
-    const mine = rows.filter((d: any) => n(d.amount) === 25 && /عجز|counted short/.test(String(d.reason ?? d.note ?? '')))
+    // The list carries the debtor's name and the amount, not the reason (ManualDebtSnapshot), so the match is the amount
+    // plus the seeded person the shortage was booked on, never the amount alone.
+    const mine = rows.filter((d: any) => n(d.amount) === 25 && /E2E/.test(String(d.debtorName ?? '')))
     if (mine.length) {
       const row = mine[0]
       mustAgree('C17a', 'the short close vs the debt it booked', 'shift B counted short by', shortBy, 'manual debt amount', n(row.amount),
         'a short close with deficitAsStaffDebt on books the difference as that person\'s debt (D16)')
-      agree('C17a-b', `the debt reads ${show(n(row.amount))} against ${row.debtorName ?? row.staffName ?? row.workerName ?? row.name ?? 'the person'} — ${row.reason ?? row.note ?? 'no reason on the row'} (${mine.length} matching row)`)
+      agree('C17a-b', `the debt reads ${show(n(row.amount))} against ${row.debtorName ?? 'no name'} · remaining ${show(n(row.remaining ?? row.amount))} · ${row.status ?? 'no status'} (${mine.length} matching row)`)
     } else blocked.push('C17a the 25 shortage did not appear on the manual debts list even with deficitAsStaffDebt on')
     const month = new Date().toISOString().slice(0, 7)
     const workers = await admin.get(`/api/workers/balances?month=${month}`)
@@ -846,6 +846,7 @@ test('one venue day: every number checked against every other @consistency @clos
     '',
     ...findings.map((f) => `${f.id} ${f.title}: ${f.a} = ${show(f.av)} vs ${f.b} = ${show(f.bv)}${f.why ? ` — ${f.why}` : ''}`),
     ...blocked.map((b) => `NOT RUN ${b}`),
+    ...agreed.filter((a) => /^C1[78]/.test(a)).map((a) => `AGREED ${a}`),
   ].join('\n')
   console.log(`CONSISTENCY REPORT\n${summary}\nshots: ${shots.join(', ')}`)
 

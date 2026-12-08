@@ -15,13 +15,15 @@ test('the four screens that had no selectors: each id is present and the control
   const rows = page.getByTestId('audit-row')
   await expect(rows.first(), 'the audit trail has rows to filter').toBeVisible()
   const before = await rows.count()
+  // Filter by an action the trail actually holds, read off the rows: choosing an action with no entries proves nothing
+  // about the filter, and that is exactly what the first version of this spec got wrong.
+  const actionLabel = (await rows.first().locator('td').nth(2).innerText()).trim()
   const action = page.getByTestId('audit-action')
-  const options = await action.locator('option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter(Boolean))
-  expect(options.length, 'the audit action filter offers real actions').toBeGreaterThan(0)
-  await action.selectOption(options[0])
-  await expect.poll(async () => rows.count(), { message: 'filtering by one action narrows the trail' }).toBeLessThanOrEqual(before)
-  const actions = await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText))
-  expect(actions.length, 'the filtered trail still shows rows').toBeGreaterThan(0)
+  await action.selectOption({ label: actionLabel })
+  await expect.poll(async () => rows.count(), { message: `the filter returns the rows of ${actionLabel}` }).toBeGreaterThan(0)
+  const shown = await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText))
+  expect(shown.length, 'the filter never returns more rows than the unfiltered trail').toBeLessThanOrEqual(before)
+  for (const text of shown) expect(text, `every row shown is ${actionLabel}`).toContain(actionLabel)
   // Page one cannot go back, which proves the pager is bound to the page it is showing.
   await expect(page.getByTestId('audit-prev')).toBeDisabled()
 
