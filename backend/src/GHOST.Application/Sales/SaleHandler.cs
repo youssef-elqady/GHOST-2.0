@@ -181,7 +181,10 @@ public sealed class SaleHandler
             && await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) != 1m)
             return Result<SaleQuoteDto>.Failure("Only an Admin can apply a discount.");
 
-        var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
+        // The quote only asks whether the shift exists, so it reads the shift without its cash movements (owner, 8 Dec
+        // 2026, the scoped 1205 work): loading the drawer's rows for a preview was a read that took locks on rows the
+        // checkout then had to wait for, for figures the preview never uses.
+        var shift = await _shifts.GetAsync(command.ShiftId, cancellationToken);
         if (shift is null)
             return Result<SaleQuoteDto>.Failure("Shift was not found.");
 
