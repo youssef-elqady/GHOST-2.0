@@ -95,7 +95,9 @@ public sealed class ShiftCashController : ControllerBase
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> GetSummary(Guid shiftId, CancellationToken cancellationToken)
     {
-        // Reading a closed shift's drawer is allowed for its owner, so use the close-level check.
+        // AdminOnly above is what keeps the drawer closed to staff, blind counting included. This second check is the
+        // ownership guard that would still hold if the endpoint were ever opened to the shift's owner - a closed shift
+        // can still be read by the person who closed it - so it is CanCloseShiftAsync, not CanOperateOnShiftAsync.
         if (!await _shiftAccess.CanCloseShiftAsync(shiftId, cancellationToken))
             return Forbid();
 

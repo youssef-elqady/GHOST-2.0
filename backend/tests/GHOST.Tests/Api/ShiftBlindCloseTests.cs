@@ -189,4 +189,78 @@ public sealed class ShiftBlindCloseTests
             Assert.DoesNotContain("1,000", raw);
         }
     }
+
+    [Fact]
+    public async Task The_drawer_summary_is_closed_to_a_staff_token_even_on_his_own_shift()
+    {
+        using var factory = new ShiftBlindCloseFactory();
+        string staffToken, adminToken;
+        Guid shiftId;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<GHOSTDbContext>();
+            var admin = MakeActor(sp, "adm", "Admin");
+            var staff = MakeActor(sp, "stf", "Staff");
+            staffToken = staff.Token;
+            adminToken = admin.Token;
+
+            var day = new BusinessDay(new DateOnly(2200, 4, 1));
+            var shift = day.OpenShift(staff.User.Id, 1000m);
+            shift.RecordCash(CashTransactionType.SaleCash, CashDirection.In, 200m, staff.User.Id, reason: "seed");
+            Assert.Equal(1200m, shift.ExpectedCash);
+            shiftId = shift.Id;
+            db.BusinessDays.Add(day);
+            await db.SaveChangesAsync();
+        }
+
+        // The drawer ledger with its expected cash is the Admin's. A staff token gets a refusal, not a blanked payload:
+        // this endpoint is the one place the whole ledger leaves the server, so nothing else may open it.
+        using (var client = Client(factory, staffToken))
+        {
+            var response = await client.GetAsync($"/api/shifts/{shiftId}/cash");
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.DoesNotContain("1200", await response.Content.ReadAsStringAsync());
+        }
+
+        using (var client = Client(factory, adminToken))
+        {
+            var response = await client.GetAsync($"/api/shifts/{shiftId}/cash");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(1200m, json.RootElement.GetProperty("expectedCash").GetDecimal());
+        }
+    }
+
+    [Fact]
+    public async Task A_staff_token_reads_his_own_drawer_withdrawals_and_not_another_persons()
+    {
+        using var factory = new ShiftBlindCloseFactory();
+        string tokenA;
+        Guid shiftA, shiftB;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<GHOSTDbContext>();
+            var a = MakeActor(sp, "sta", "Staff");
+            var b = MakeActor(sp, "stb", "Staff");
+            tokenA = a.Token;
+
+            var day = new BusinessDay(new DateOnly(2200, 4, 2));
+            var first = day.OpenShift(a.User.Id, 500m);
+            var second = day.OpenShift(b.User.Id, 500m);
+            shiftA = first.Id;
+            shiftB = second.Id;
+            db.BusinessDays.Add(day);
+            await db.SaveChangesAsync();
+        }
+
+        using (var client = Client(factory, tokenA))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/shifts/{shiftA}/cash/withdrawals")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/shifts/{shiftB}/cash/withdrawals")).StatusCode);
+        }
+    }
 }
