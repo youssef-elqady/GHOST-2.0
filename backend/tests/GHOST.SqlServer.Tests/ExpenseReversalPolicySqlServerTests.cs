@@ -252,5 +252,152 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
         Assert.Equal(-40m, secondRow.Expenses);
         // And the drawer that took the money back holds it.
         Assert.Equal(100m, secondRow.ExpectedCash);
+
+        // One transaction, one drawer. The reversal row, the cash movement and the audit row all name the drawer that
+        // took the money back; the link to the shift that paid is ReversalOfId, not a second ShiftId.
+        var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
+        var secondShift = await new ShiftRepository(read).GetWithCashAsync(secondShiftId);
+        var back = Assert.Single(secondShift!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
+        var audit = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
+        using var audited = System.Text.Json.JsonDocument.Parse(audit.NewValues!);
+        var auditedShift = audited.RootElement.GetProperty("drawerShiftId").GetGuid();
+
+        _output.WriteLine($"paying shift {firstShiftId}, receiving shift {secondShiftId}");
+        _output.WriteLine($"reversal row shift {reversalRow.ShiftId}, cash movement shift {back.ShiftId}, audit drawer shift {auditedShift}");
+
+        Assert.Equal(secondShiftId, reversalRow.ShiftId);
+        Assert.Equal(secondShiftId, back.ShiftId);
+        Assert.Equal(secondShiftId, auditedShift);
+        Assert.NotEqual(firstShiftId, reversalRow.ShiftId);
+        Assert.Equal(expenseId, reversalRow.ReversalOfId);
+    }
+
+    /// <summary>
+    /// The audit row the reversal writes: one row, naming the original expense and its amount, the reversal amount, the
+    /// cash movement, the drawer that received the money and the reason. It fails the moment the reversal stops writing
+    /// one, which is what a missing row looked like until now - nothing anywhere noticed.
+    /// </summary>
+    [ScratchFact]
+    public async Task The_reversal_writes_one_audit_row_that_names_the_expense_the_cash_the_drawer_and_the_reason()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext()) expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+
+        Guid cashId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: the wrong heading"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+            cashId = reversed.Value!.CashTransactionId!.Value;
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var row = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
+        var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
+        Assert.Equal("ExpenseEntry", row.EntityType);
+        Assert.Equal(reversalRow.Id.ToString(), row.EntityId);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(row.NewValues!);
+        var values = doc.RootElement;
+        Assert.Equal(expenseId, values.GetProperty("originalExpenseId").GetGuid());
+        Assert.Equal(40m, values.GetProperty("originalAmount").GetDecimal());
+        Assert.Equal(40m, values.GetProperty("reversalAmount").GetDecimal());
+        Assert.Equal(cashId, values.GetProperty("cashTransactionId").GetGuid());
+        Assert.Equal(shiftId, values.GetProperty("drawerShiftId").GetGuid());
+        Assert.Equal("CI: the wrong heading", values.GetProperty("reason").GetString());
+
+        // The same reason in the other two places, so one reversal is not three stories.
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        var movement = Assert.Single(shift!.CashTransactions, c => c.Id == cashId);
+        Assert.Equal("CI: the wrong heading", movement.Reason);
+        Assert.Equal("CI: the wrong heading", reversalRow.Note);
+
+        _output.WriteLine($"audit row: {row.NewValues}");
+        _output.WriteLine($"cash movement reason: {movement.Reason}, reversal note: {reversalRow.Note}");
+    }
+
+    /// <summary>
+    /// When nobody types a reason the three places that record one used to disagree: the note carried the expense id, the
+    /// cash movement said only "عكس مصروف", and the audit row recorded null. They now carry the same string.
+    /// </summary>
+    [ScratchFact]
+    public async Task When_nobody_types_a_reason_the_note_the_cash_movement_and_the_audit_all_carry_the_same_one()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid expenseId;
+        await using (var db = ScratchDb.NewContext()) expenseId = await PayAsync(db, admin, MoneySource.Drawer, 40m);
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, null));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+        }
+
+        var expected = $"عكس مصروف {expenseId}";
+        await using var read = ScratchDb.NewContext();
+        var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        var movement = Assert.Single(shift!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
+        var audit = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
+        using var doc = System.Text.Json.JsonDocument.Parse(audit.NewValues!);
+        var auditedReason = doc.RootElement.GetProperty("reason").GetString();
+
+        _output.WriteLine($"note: {reversalRow.Note}");
+        _output.WriteLine($"cash movement reason: {movement.Reason}");
+        _output.WriteLine($"audit reason: {auditedReason}");
+
+        Assert.Equal(expected, reversalRow.Note);
+        Assert.Equal(expected, movement.Reason);
+        Assert.Equal(expected, auditedReason);
+        Assert.False(string.IsNullOrWhiteSpace(auditedReason));
+    }
+
+    /// <summary>
+    /// A real row-version clash between two DIFFERENT expenses on one drawer: the loser's unit of work read the drawer
+    /// before the winner saved, so its copy of the row version is stale. This is the path that ends in the "drawer
+    /// changed" message rather than "already reversed", and until now no test produced it on SQL Server.
+    /// </summary>
+    [ScratchFact]
+    public async Task Two_reversals_of_different_expenses_on_one_drawer_clash_on_the_row_version()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        Guid firstExpense, secondExpense;
+        await using (var db = ScratchDb.NewContext())
+        {
+            firstExpense = await PayAsync(db, admin, MoneySource.Drawer, 40m, "كهرباء");
+            secondExpense = await PayAsync(db, admin, MoneySource.Drawer, 25m, "مياه");
+            Assert.Equal(35m, await DrawerAsync(db, shiftId));
+        }
+
+        // The second reversal's unit of work holds the drawer as it was before the first reversal saved.
+        await using var stale = ScratchDb.NewContext();
+        var held = await new ShiftRepository(stale).GetWithCashAsync(shiftId);
+        Assert.Equal(35m, held!.ExpectedCash);
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var first = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, firstExpense, "CI: first"));
+            Assert.True(first.IsSuccess, first.Error);
+        }
+
+        var second = await ExpensesFor(stale).ReverseAsync(new ReverseExpenseEntryCommand(admin, secondExpense, "CI: second"));
+        _output.WriteLine($"the reversal holding the stale drawer answered: {second.Error}");
+
+        Assert.False(second.IsSuccess);
+        Assert.Contains("The drawer changed at the same moment this reversal was being saved", second.Error);
+        Assert.DoesNotContain("already reversed", second.Error);
+
+        // Nothing was written, and the rows it tried to write are not left tracked for a later save to pick up.
+        Assert.Empty(stale.ChangeTracker.Entries().Where(e => e.State == EntityState.Added));
+        await Assert.ThrowsAsync<GHOST.Application.Common.Exceptions.PersistenceConflictException>(
+            () => stale.SaveChangesAsync());
+
+        await using var read = ScratchDb.NewContext();
+        Assert.Equal(0, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == secondExpense));
+        Assert.Equal(1, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == firstExpense));
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Equal(75m, shift!.ExpectedCash);
+        Assert.DoesNotContain(shift.CashTransactions, c => c.SourceId == secondExpense && c.Direction == CashDirection.In);
+        Assert.Equal(1, await read.AuditLogs.CountAsync(a => a.Action == "Expense.Reversed"));
     }
 }

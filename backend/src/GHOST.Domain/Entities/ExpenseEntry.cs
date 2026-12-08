@@ -107,7 +107,18 @@ public sealed class ExpenseEntry : BaseEntity
         CashTransactionId = cashTransactionId;
     }
 
-    public static ExpenseEntry Reverse(ExpenseEntry original, Guid createdById, string? reason = null, Guid? cashTransactionId = null)
+    /// <summary>
+    /// The reversal row. Its ShiftId names the drawer the money actually went back into, which can be a later shift than
+    /// the one that paid the expense, and it is null when no cash moved; the row's own ReversalOfId is the link back to
+    /// the original, so one row no longer points at two different shifts. Its Note is the reason the reversal was given,
+    /// the same string the cash movement and the audit row carry.
+    /// </summary>
+    public static ExpenseEntry Reverse(
+        ExpenseEntry original,
+        Guid createdById,
+        string? reason = null,
+        Guid? cashTransactionId = null,
+        Guid? drawerShiftId = null)
     {
         if (original.IsReversal)
             throw new BusinessRuleValidationException("A reversal cannot itself be reversed.");
@@ -118,7 +129,7 @@ public sealed class ExpenseEntry : BaseEntity
             Amount = original.Amount,
             PaidAt = GhostClock.UtcNow,
             Source = original.Source,
-            ShiftId = original.ShiftId,
+            ShiftId = drawerShiftId,
             StaffUserId = original.StaffUserId,
             CashTransactionId = cashTransactionId,
             Note = string.IsNullOrWhiteSpace(reason) ? $"عكس مصروف {original.Id}" : reason.Trim(),

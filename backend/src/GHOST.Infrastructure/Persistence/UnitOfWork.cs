@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.Infrastructure.Persistence;
 
-public sealed class UnitOfWork : IUnitOfWork, IAtomicUnitOfWork
+public sealed class UnitOfWork : IUnitOfWork, IAtomicUnitOfWork, ITrackedChangeCleanup
 {
     private readonly GHOSTDbContext _dbContext;
 
@@ -33,6 +33,16 @@ public sealed class UnitOfWork : IUnitOfWork, IAtomicUnitOfWork
                 "This operation conflicts with an existing record. Refresh the data and try again.",
                 exception);
         }
+    }
+
+    /// <summary>
+    /// Detaches every entity this unit of work added and has not saved. Called after a save failed, so the rows that
+    /// never reached the database cannot be written by a later save in the same scope.
+    /// </summary>
+    public void DiscardAddedChanges()
+    {
+        foreach (var entry in _dbContext.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+            entry.State = EntityState.Detached;
     }
 
     /// <summary>

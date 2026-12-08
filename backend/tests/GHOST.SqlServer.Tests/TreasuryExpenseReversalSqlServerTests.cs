@@ -219,4 +219,51 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         // The collection row that took the 40 out is still there, so the treasury still says the cash is gone.
         Assert.Equal(expense, drawsForThisExpense);
     }
+
+    /// <summary>
+    /// The one comparison the open-drawer assertions cannot make. While a shift is open the treasury's pool IS that
+    /// shift's expected cash, so asserting the two are equal compares one field with itself and cannot fail for anything
+    /// the reversal does. Once the drawer is closed the two figures come from two different queries - the treasury's
+    /// closed-shift remainder and the repository's cash-in-drawer - and a draw taken after the close has to come off
+    /// both, or the venue holds two different answers to the same question.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_collection_taken_after_the_close_comes_off_the_pool_and_the_drawer_by_the_same_amount()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(100m);
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shift = await db.Shifts.FirstAsync(s => s.Id == shiftId);
+            shift.Close(100m, "CI: counted at close");
+            await db.SaveChangesAsync();
+        }
+
+        decimal poolBefore, drawerBefore, poolAfter, drawerAfter;
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            poolBefore = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+            drawerBefore = await new ShiftRepository(db).CashInDrawerNowAsync() ?? -1m;
+
+            var collected = await TreasuryFor(db).CollectAsync(
+                new CollectFromTreasuryCommand(admin, 30m, "CI: the owner took it", null));
+            Assert.True(collected.IsSuccess, collected.Error); // the collection saves itself
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            poolAfter = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
+            drawerAfter = await new ShiftRepository(db).CashInDrawerNowAsync() ?? -1m;
+        }
+
+        _output.WriteLine($"a drawer closed at 100, then the owner took 30 out of it");
+        _output.WriteLine($"before the collection: pool {poolBefore}, drawer {drawerBefore}");
+        _output.WriteLine($"after the collection:  pool {poolAfter}, drawer {drawerAfter}");
+
+        Assert.Equal(100m, poolBefore);
+        Assert.Equal(100m, drawerBefore);
+        Assert.Equal(70m, poolAfter);
+        Assert.Equal(70m, drawerAfter);
+        Assert.Equal(poolAfter, drawerAfter);
+    }
 }

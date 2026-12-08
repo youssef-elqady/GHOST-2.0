@@ -39,10 +39,12 @@ public sealed class ExpensesHandler
     private readonly IMoneyLedgerRepository _ledger;
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
+    private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail _audit;
     private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
 
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null, GHOST.Application.Cash.TreasuryHandler? treasury = null)
+    // The audit trail is required, not optional: a reversal that silently wrote no audit row left the record with no
+    // trace of who gave the money back, and nothing failed. The compiler now refuses a handler built without one.
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
         _ledger = ledger;
         _shifts = shifts;
@@ -128,7 +130,7 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure(ex.Message);
         }
 
-        _audit?.Record(command.ActorUserId, "Expense.Recorded", "ExpenseEntry", entry.Id.ToString(),
+        _audit.Record(command.ActorUserId, "Expense.Recorded", "ExpenseEntry", entry.Id.ToString(),
             System.Text.Json.JsonSerializer.Serialize(new { entry.Category, entry.Amount, source = entry.Source.ToString(), entry.ShiftId, entry.StaffUserId }));
         await _ledger.AddExpenseAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -154,6 +156,11 @@ public sealed class ExpensesHandler
         // whole reversal is refused before anything is written. An expense paid from the treasury left the drawer too -
         // while a shift was open it rode that drawer, after hours it came off the closed drawer's remainder - so it needs
         // a drawer as well. Only an expense paid from outside the shop (MoneySource.Outside) moves no cash.
+        // One reason for the three places that record it. It used to disagree: the expense note carried the expense id,
+        // the cash movement said only "عكس مصروف", and the audit row recorded null whenever nobody typed one, so the three
+        // records of one reversal told three different stories.
+        var reason = string.IsNullOrWhiteSpace(command.Reason) ? $"عكس مصروف {original.Id}" : command.Reason.Trim();
+
         Shift? shift = null;
         Guid? cashId = null;
         var returnsCash = original.CashTransactionId is not null || original.Source == MoneySource.Treasury;
@@ -197,7 +204,7 @@ public sealed class ExpensesHandler
                 CashDirection.In,
                 original.Amount,
                 command.ActorUserId,
-                reason: command.Reason ?? "عكس مصروف",
+                reason: reason,
                 category: original.Category,
                 beneficiaryUserId: original.StaffUserId,
                 sourceType: nameof(ExpenseEntry),
@@ -206,8 +213,10 @@ public sealed class ExpensesHandler
             cashId = movement.Id;
         }
 
-        var reversal = ExpenseEntry.Reverse(original, command.ActorUserId, command.Reason, cashId);
-        _audit?.Record(command.ActorUserId, "Expense.Reversed", "ExpenseEntry", reversal.Id.ToString(),
+        // The reversal row's ShiftId is the drawer the money went into (shift?.Id), not the one that paid: the cash
+        // movement, the audit row and this row now name the same shift, and ReversalOfId keeps the link to the original.
+        var reversal = ExpenseEntry.Reverse(original, command.ActorUserId, reason, cashId, shift?.Id);
+        _audit.Record(command.ActorUserId, "Expense.Reversed", "ExpenseEntry", reversal.Id.ToString(),
             System.Text.Json.JsonSerializer.Serialize(new
             {
                 originalExpenseId = original.Id,
@@ -215,7 +224,7 @@ public sealed class ExpensesHandler
                 reversalAmount = reversal.Amount,
                 cashTransactionId = cashId,
                 drawerShiftId = shift?.Id,
-                reason = command.Reason
+                reason
             }));
         await _ledger.AddExpenseAsync(reversal, cancellationToken);
         try
@@ -224,6 +233,12 @@ public sealed class ExpensesHandler
         }
         catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
         {
+            // The save failed, so nothing was written - but the reversal row, its cash movement and the audit row are
+            // still tracked as Added on this unit of work, and a later save in the same scope would write them after all.
+            // They are detached here so "nothing was written" stays true for as long as the unit of work lives.
+            if (_unitOfWork is ITrackedChangeCleanup cleanup)
+                cleanup.DiscardAddedChanges();
+
             // Two different things land here: a concurrent reversal of this same expense (the unique index on
             // ReversalOfId), and a rowversion clash on the drawer itself, where nothing was written and this expense is
             // still un-reversed. Telling the second case it was "already reversed" sends the person to the wrong place.
