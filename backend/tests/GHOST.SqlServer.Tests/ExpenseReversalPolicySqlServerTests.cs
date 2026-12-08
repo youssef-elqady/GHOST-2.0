@@ -258,7 +258,8 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
         var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
         var secondShift = await new ShiftRepository(read).GetWithCashAsync(secondShiftId);
         var back = Assert.Single(secondShift!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
-        var audit = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
+        var audit = await read.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.Action == "Expense.Reversed" && a.EntityId == reversalRow.Id.ToString());
         using var audited = System.Text.Json.JsonDocument.Parse(audit.NewValues!);
         var auditedShift = audited.RootElement.GetProperty("drawerShiftId").GetGuid();
 
@@ -293,8 +294,10 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
         }
 
         await using var read = ScratchDb.NewContext();
-        var row = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
         var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
+        // Scoped to this reversal: the scratch database carries the reversals other tests wrote.
+        var row = await read.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.Action == "Expense.Reversed" && a.EntityId == reversalRow.Id.ToString());
         Assert.Equal("ExpenseEntry", row.EntityType);
         Assert.Equal(reversalRow.Id.ToString(), row.EntityId);
 
@@ -338,7 +341,8 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
         var reversalRow = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == expenseId);
         var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
         var movement = Assert.Single(shift!.CashTransactions, c => c.SourceId == expenseId && c.Direction == CashDirection.In);
-        var audit = await read.AuditLogs.AsNoTracking().SingleAsync(a => a.Action == "Expense.Reversed");
+        var audit = await read.AuditLogs.AsNoTracking()
+            .SingleAsync(a => a.Action == "Expense.Reversed" && a.EntityId == reversalRow.Id.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(audit.NewValues!);
         var auditedReason = doc.RootElement.GetProperty("reason").GetString();
 
@@ -389,15 +393,18 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
 
         // Nothing was written, and the rows it tried to write are not left tracked for a later save to pick up.
         Assert.Empty(stale.ChangeTracker.Entries().Where(e => e.State == EntityState.Added));
+        // Through the unit of work, which is what turns the provider's concurrency exception into the message above.
         await Assert.ThrowsAsync<GHOST.Application.Common.Exceptions.PersistenceConflictException>(
-            () => stale.SaveChangesAsync());
+            () => new UnitOfWork(stale).SaveChangesAsync());
 
         await using var read = ScratchDb.NewContext();
         Assert.Equal(0, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == secondExpense));
-        Assert.Equal(1, await read.ExpenseEntries.CountAsync(e => e.ReversalOfId == firstExpense));
+        var firstReversal = await read.ExpenseEntries.AsNoTracking().SingleAsync(e => e.ReversalOfId == firstExpense);
         var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
         Assert.Equal(75m, shift!.ExpectedCash);
         Assert.DoesNotContain(shift.CashTransactions, c => c.SourceId == secondExpense && c.Direction == CashDirection.In);
-        Assert.Equal(1, await read.AuditLogs.CountAsync(a => a.Action == "Expense.Reversed"));
+        // One audit row, for the reversal that was written; none at all for the one that was refused.
+        Assert.Equal(1, await read.AuditLogs.CountAsync(a => a.Action == "Expense.Reversed" && a.EntityId == firstReversal.Id.ToString()));
+        Assert.Equal(0, await read.AuditLogs.CountAsync(a => a.NewValues != null && a.NewValues.Contains(secondExpense.ToString())));
     }
 }
