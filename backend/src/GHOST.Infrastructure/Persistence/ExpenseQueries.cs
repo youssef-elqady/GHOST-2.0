@@ -212,6 +212,7 @@ public sealed class ExpenseQueries : IExpenseQueries
     {
         var from = new DateOnly(month.Year, month.Month, 1);
         var to = from.AddMonths(1);
+        var lastDay = to.AddDays(-1);
         // The month is the venue's month: a UTC month put everything taken between midnight and the UTC offset on the
         // first into the month before it (00:30 in Cairo is still the previous day in UTC).
         var fromAt = GHOST.Application.Common.VenueClock.DayStart(from);
@@ -234,7 +235,7 @@ public sealed class ExpenseQueries : IExpenseQueries
 
         var money = await StaffMoneyAsync(fromAt, toAt, cancellationToken);
         var onTheCard = await WithdrawalsOnTheWorkerCardAsync(fromAt, toAt, cancellationToken);
-        var cardWage = await WorkerCardWageByStaffUserAsync(to.AddDays(-1), cancellationToken);
+        var cardWage = await WorkerCardWageByStaffUserAsync(lastDay, cancellationToken);
 
         // What the worked part of the month is worth. The salary is earned by open cashier hours, the same rule and the same
         // row of arithmetic the workers page uses (one shift is 12 hours, earned = salary / 30 x shifts), so the two screens
@@ -250,30 +251,119 @@ public sealed class ExpenseQueries : IExpenseQueries
             .ToDictionary(g => g.Key,
                 g => g.Sum(s => Math.Max(0m, (decimal)((s.ClosedAt ?? now) - s.OpenedAt).TotalMinutes)));
 
-        var items = staff.Select(s =>
+        // The day-rate route reads the same rows the workers page reads and answers through the same domain helpers
+        // (WorkerPay.HasRateInRange / EarnedByAttendance / FirstDayRateFrom / Earned): a day is worth the rate in force on it.
+        var cards = await _db.Workers.AsNoTracking().ToListAsync(cancellationToken);
+        var rates = await _db.WorkerDayRates.AsNoTracking().Where(r => r.EffectiveFrom <= lastDay).ToListAsync(cancellationToken);
+        var present = await _db.WorkerAttendance.AsNoTracking()
+            .Where(a => a.Day >= from && a.Day < to && a.Status == WorkerAttendanceStatus.Present)
+            .ToListAsync(cancellationToken);
+        var daysEntered = await _db.WorkerMonthDays.AsNoTracking().Where(d => d.Month == from)
+            .ToDictionaryAsync(d => d.WorkerId, d => d.DaysWorked, cancellationToken);
+        var wageRows = await _db.WorkerWages.AsNoTracking().Where(w => w.EffectiveFrom <= lastDay).ToListAsync(cancellationToken);
+        var withdrawnByWorker = (await _db.WorkerWithdrawals.AsNoTracking()
+                .Where(x => x.CreatedAt >= fromAt && x.CreatedAt < toAt)
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => x.WorkerId)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.ReversalOfId == null ? x.Amount : -x.Amount));
+
+        decimal? WageOn(Guid workerId, DateOnly day) => wageRows
+            .Where(w => w.WorkerId == workerId && w.EffectiveFrom <= day)
+            .OrderByDescending(w => w.EffectiveFrom)
+            .Select(w => (decimal?)w.MonthlySalary)
+            .FirstOrDefault();
+
+        // One person's month when any day of it is on a day rate: the attended days at the rate in force on each, plus what
+        // the days before the first rate earned. Null when the month is not a day-rate month for that card.
+        (decimal Monthly, decimal Due)? DayRateMonth(GHOST.Domain.Entities.Worker card)
         {
-            var term = terms.FirstOrDefault(t => t.StaffUserId == s.Id);
+            if (!GHOST.Domain.Common.WorkerPay.HasRateInRange(rates, card.Id, from, lastDay)) return null;
+            var dayEarned = GHOST.Domain.Common.WorkerPay.EarnedByAttendance(rates, present, card.Id);
+            var salaryEarned = 0m;
+            decimal? salaryMonthly = null;
+            if (GHOST.Domain.Common.WorkerPay.FirstDayRateFrom(rates, card.Id) is { } started && started > from)
+            {
+                salaryMonthly = WageOn(card.Id, started.AddDays(-1));
+                if (salaryMonthly is { } monthly)
+                {
+                    if (card.LinkedUserId is { } account)
+                    {
+                        // A cashier earns by open hours, so only the hours before the switch belong to the salary.
+                        var startedAt = GHOST.Application.Common.VenueClock.DayStart(started);
+                        var beforeMinutes = shifts
+                            .Where(s => s.StaffUserId == account && s.OpenedAt < startedAt)
+                            .Sum(s => Math.Max(0m, (decimal)((s.ClosedAt ?? now) - s.OpenedAt).TotalMinutes));
+                        salaryEarned = GHOST.Domain.Common.WorkerPay.Earned(monthly, GHOST.Domain.Common.WorkerPay.Shifts(beforeMinutes));
+                    }
+                    else
+                    {
+                        // A helper's days are the admin's own count for the month, but the salary covers only the days
+                        // before the switch (the workers page draws the same line, for the same reason).
+                        var daysBeforeSwitch = started.DayNumber - from.DayNumber;
+                        salaryEarned = GHOST.Domain.Common.WorkerPay.Earned(monthly,
+                            Math.Min(daysEntered.GetValueOrDefault(card.Id), daysBeforeSwitch));
+                    }
+                }
+            }
+            return (salaryMonthly ?? 0m, decimal.Round(salaryEarned + dayEarned, 2, MidpointRounding.AwayFromZero));
+        }
+
+        var items = new List<SalaryRow>();
+        foreach (var s in staff)
+        {
+            var card = cards.FirstOrDefault(w => w.LinkedUserId == s.Id);
             // No salary term: use the wage on the person's worker card, which is where the workers page sets it.
-            var monthly = term?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
+            var monthly = terms.FirstOrDefault(t => t.StaffUserId == s.Id)?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
             var took = money.TryGetValue(s.Id, out var found) ? found : (Paid: 0m, Advances: 0m);
-            var paid = took.Paid;
             // What the person took: advances, goods at the staff price, drawer advances, and anything signed off on their
             // worker card. The workers page reads the same rows, so the two screens cannot disagree about a month.
             var advances = took.Advances + onTheCard.GetValueOrDefault(s.Id);
-            var due = GHOST.Domain.Common.WorkerPay.Earned(
-                monthly, GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id)));
-            return new SalaryRow(
+            var byDay = card is null ? null : DayRateMonth(card);
+            var due = byDay?.Due
+                ?? GHOST.Domain.Common.WorkerPay.Earned(monthly, GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id)));
+            items.Add(new SalaryRow(
                 s.Id,
+                card?.Id,
                 s.FullName ?? s.UserName ?? string.Empty,
+                byDay?.Monthly ?? monthly,
+                due,
+                took.Paid,
+                advances,
+                decimal.Round(due - took.Paid - advances, 2, MidpointRounding.AwayFromZero)));
+        }
+
+        // A person on the cards with no staff account of their own earns on this page the same way the workers page pays
+        // them: the day-rate route, or the admin's own day count against the wage on the card. Without these rows the
+        // page's totals were short by everyone the workers page pays by the day.
+        foreach (var card in cards.Where(w => w.IsActive && !staff.Any(s => s.Id == w.LinkedUserId)))
+        {
+            var byDay = DayRateMonth(card);
+            decimal monthly;
+            decimal due;
+            if (byDay is { } day)
+            {
+                monthly = day.Monthly;
+                due = day.Due;
+            }
+            else
+            {
+                monthly = WageOn(card.Id, lastDay) ?? 0m;
+                due = GHOST.Domain.Common.WorkerPay.Earned(monthly, daysEntered.GetValueOrDefault(card.Id));
+            }
+            var advances = withdrawnByWorker.GetValueOrDefault(card.Id);
+            if (monthly == 0m && due == 0m && advances == 0m) continue;
+            items.Add(new SalaryRow(
+                null,
+                card.Id,
+                card.Name,
                 monthly,
                 due,
-                paid,
+                0m,
                 advances,
-                decimal.Round(due - paid - advances, 2, MidpointRounding.AwayFromZero));
-        })
-        .OrderBy(r => r.Name)
-        .ToList();
+                decimal.Round(due - advances, 2, MidpointRounding.AwayFromZero)));
+        }
 
+        items = items.OrderBy(r => r.Name).ToList();
         return new SalaryPage(from, to, items, items.Sum(i => i.MonthlyAmount), items.Sum(i => i.Due), items.Sum(i => i.Paid), items.Sum(i => i.Remaining));
     }
 }

@@ -295,7 +295,8 @@ public sealed class WorkersHandler
         // The salary the salaries page shows for this month. Read here so a person cannot show 3000 there and nothing on
         // the worker card, and the figure the card pays out is the figure it shows.
         var salariesByStaffUser = (await _expenses.GetSalariesAsync(first, cancellationToken)).Items
-            .ToDictionary(row => row.StaffUserId, row => row.MonthlyAmount);
+            .Where(row => row.StaffUserId is not null)
+            .ToDictionary(row => row.StaffUserId!.Value, row => row.MonthlyAmount);
         var dayRates = await _attendance.DayRatesAsync(next.AddDays(-1), cancellationToken);
         var present = (await _attendance.AttendanceAsync(first, next, cancellationToken)).Where(a => a.IsPresent).ToArray();
         var rows = new List<WorkerBalanceDto>();

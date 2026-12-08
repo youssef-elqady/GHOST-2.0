@@ -28,7 +28,10 @@ export type ExpensePage = {
 }
 
 export type SalaryRow = {
-  staffUserId: string
+  /** Null for a person on the worker cards with no staff account of their own. */
+  staffUserId: string | null
+  /** The worker card the row came from, when there is one. */
+  workerId: string | null
   name: string
   /** The salary the person is on, shown as it is. */
   monthlyAmount: number

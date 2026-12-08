@@ -29,7 +29,7 @@ public sealed class WorkerWageAndBalanceTests
             new FakeAttendance(), expenses);
         var worker = Worker.Create("محمد روبي", Admin, Account);
         store.Workers.Add(worker);
-        expenses.SalaryRows[Account] = new SalaryRow(Account, "محمد روبي", 3000m, 3000m, 3000m, 0m, 0m);
+        expenses.SalaryRows[Account] = new SalaryRow(Account, null, "محمد روبي", 3000m, 3000m, 3000m, 0m, 0m);
 
         var result = await handler.SetWageAsync(worker.Id, 5000m, "2026-12-01", Admin);
 

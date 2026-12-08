@@ -28,7 +28,8 @@ public sealed record ExpensePage(
 /// Remaining is Due minus what was paid minus the deductions - never the full month minus them.
 /// </summary>
 public sealed record SalaryRow(
-    Guid StaffUserId,
+    Guid? StaffUserId,
+    Guid? WorkerId,
     string Name,
     decimal MonthlyAmount,
     decimal Due,

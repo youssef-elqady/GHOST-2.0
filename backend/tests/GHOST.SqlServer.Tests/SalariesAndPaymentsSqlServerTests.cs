@@ -2,6 +2,7 @@ using GHOST.Application.Cash;
 using GHOST.Application.Consumption;
 using GHOST.Application.Expenses;
 using GHOST.Application.Suppliers;
+using GHOST.Application.Workers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Infrastructure.Persistence;
@@ -13,6 +14,8 @@ namespace GHOST.SqlServer.Tests;
 /// <summary>Salary page and supplier payment reversal on a real SQL Server (CI scratch database only).</summary>
 public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+    public SalariesAndPaymentsSqlServerTests(Xunit.Abstractions.ITestOutputHelper output) => _output = output;
     public Task InitializeAsync() => ScratchDb.EnterAsync();
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
@@ -163,5 +166,58 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         // E1: a double click must never put the 20 back twice.
         await using var check = ScratchDb.NewContext();
         Assert.Equal(1, await check.SupplierPayments.CountAsync(p => p.ReversalOfId == paymentId));
+    }
+
+    /// <summary>
+    /// 0013, owner option A, on a real SQL Server: a day-rate person reads the same figure on both routes. Mahmoud on 200 a
+    /// day, ten days present this month, nothing paid, 500 taken. The salaries page used to read Due 0 and Remaining -500
+    /// (a debt on him) while the workers page read earned 2,000 and 1,500 owed to him.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_day_rate_person_reads_the_same_figure_on_the_salaries_page_and_the_workers_page()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var now = DateTimeOffset.UtcNow;
+        var month = new DateOnly(now.Year, now.Month, 1);
+        var worker = Worker.Create("محمود صبري", admin);
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            db.Workers.Add(worker);
+            db.WorkerDayRates.Add(WorkerDayRate.Set(worker.Id, 200m, month, admin));
+            for (var day = 0; day < 10; day++)
+                db.WorkerAttendance.Add(WorkerAttendance.Record(worker.Id, month.AddDays(day), WorkerAttendanceStatus.Present, admin, null));
+            await db.SaveChangesAsync();
+        }
+
+        // The 500 he took, signed off on his card, with the drawer movement the row points at.
+        await using (var db = ScratchDb.NewContext())
+        {
+            var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
+            var movement = shift!.RecordCash(CashTransactionType.Withdrawal, CashDirection.Out, 500m, admin, "سلفة",
+                WithdrawalCategory.Advance.ToString());
+            db.WorkerWithdrawals.Add(WorkerWithdrawal.Record(worker.Id, 500m, shiftId, movement.Id, admin, "سلفة", "ci-13-" + Guid.NewGuid()));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var salaries = await new ExpenseQueries(read).GetSalariesAsync(month);
+        var onSalaries = Assert.Single(salaries.Items, i => i.WorkerId == worker.Id);
+
+        var balances = await new WorkersHandler(new WorkerStore(read), new ShiftRepository(read), new UnitOfWork(read),
+                new GHOST.Infrastructure.Persistence.AuditTrail(read), new AttendanceStore(read), new ExpenseQueries(read))
+            .BalancesAsync($"{month.Year:D4}-{month.Month:D2}", now);
+        Assert.True(balances.IsSuccess, balances.Error);
+        var onWorkers = Assert.Single(balances.Value!, b => b.WorkerId == worker.Id);
+
+        _output.WriteLine($"salaries: monthly {onSalaries.MonthlyAmount}, due {onSalaries.Due}, paid {onSalaries.Paid}, advances {onSalaries.Advances}, remaining {onSalaries.Remaining}");
+        _output.WriteLine($"workers:  earned {onWorkers.Earned}, withdrawn {onWorkers.Withdrawn}, balance {onWorkers.Balance}, days present {onWorkers.DaysPresent}, day rate {onWorkers.DayRate}");
+
+        // The same two numbers, from two different queries, for the same person and the same month.
+        Assert.Equal(2000m, onWorkers.Earned);
+        Assert.Equal(onWorkers.Earned, onSalaries.Due);
+        Assert.Equal(500m, onSalaries.Advances);
+        Assert.Equal(onWorkers.Balance, onSalaries.Remaining);
+        Assert.Equal(1500m, onSalaries.Remaining);
     }
 }
