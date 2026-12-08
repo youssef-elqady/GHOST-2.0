@@ -12,7 +12,9 @@ public sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<Supp
         builder.ToTable("SupplierPayments", table =>
         {
             table.HasCheckConstraint("CK_SupplierPayments_Amount", "[Amount] > 0");
-            table.HasCheckConstraint("CK_SupplierPayments_Source", "[Source] IN (1, 2)");
+            // Treasury (3) is a real source for a supplier payment: the screen offers it and the handler settles it. The check
+            // was left at 1,2 when the expense table was widened in V2I, so a treasury payment was refused by the database.
+            table.HasCheckConstraint("CK_SupplierPayments_Source", "[Source] IN (1, 2, 3)");
         });
 
         builder.HasKey(x => x.Id);

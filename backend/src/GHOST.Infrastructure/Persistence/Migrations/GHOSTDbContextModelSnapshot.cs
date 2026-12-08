@@ -2170,7 +2170,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_SupplierPayments_Amount", "[Amount] > 0");
 
-                            t.HasCheckConstraint("CK_SupplierPayments_Source", "[Source] IN (1, 2)");
+                            t.HasCheckConstraint("CK_SupplierPayments_Source", "[Source] IN (1, 2, 3)");
                         });
                 });
 
