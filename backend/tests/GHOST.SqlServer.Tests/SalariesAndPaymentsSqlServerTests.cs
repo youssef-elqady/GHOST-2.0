@@ -169,6 +169,101 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// 0011, owner option A: a treasury settlement takes the money out of the open drawer, so its reversal has to put it
+    /// back there as an Adjustment In. Before this the reversal returned the supplier's balance and left the drawer short
+    /// by the whole payment, so the drawer never matched its own ledger again.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_treasury_payment_reversal_puts_the_cash_back_in_the_open_drawer()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 0);
+        var supplier = "مورد-خزينة-" + Guid.NewGuid().ToString("N")[..8];
+        await SeedCreditAsync(shiftId, staff, productId, supplier);
+
+        Guid paymentId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var pay = await TreasuryPaymentsHandlerFor(db).RecordAsync(new RecordSupplierPaymentCommand(
+                admin, supplier, 20m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, null, "ci", "ci-treasury-" + Guid.NewGuid()));
+            Assert.True(pay.IsSuccess, pay.Error);
+            paymentId = pay.Value!.PaymentId;
+            // The settlement came out of the open drawer: 100 - 20.
+            var paid = await new ShiftRepository(db).GetWithCashAsync(shiftId);
+            Assert.Equal(80m, paid!.ExpectedCash);
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await TreasuryPaymentsHandlerFor(db).ReverseAsync(new ReverseSupplierPaymentCommand(admin, paymentId, "ci"));
+            Assert.True(reversed.IsSuccess, reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        var shift = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Equal(100m, shift!.ExpectedCash);
+        var back = Assert.Single(shift.CashTransactions, c => c.Amount == 20m && c.Direction == CashDirection.In);
+        Assert.Equal(CashTransactionType.Adjustment, back.Type);
+        Assert.Equal(1, await read.SupplierPayments.CountAsync(p => p.ReversalOfId == paymentId));
+        // The supplier is owed the 50 again, and the reversal is the row that says so.
+        Assert.Equal(50m, await new MoneyLedgerRepository(read).SupplierBalanceAsync(supplier));
+    }
+
+    /// <summary>With no single open shift the reversal has nowhere to put the cash, so it is refused before anything is
+    /// written: the payment keeps its place and no reversal row appears.</summary>
+    [ScratchFact]
+    public async Task A_treasury_payment_reversal_with_no_open_shift_is_refused()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 0);
+        var supplier = "مورد-خزينة-" + Guid.NewGuid().ToString("N")[..8];
+        await SeedCreditAsync(shiftId, staff, productId, supplier);
+
+        Guid paymentId;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var pay = await TreasuryPaymentsHandlerFor(db).RecordAsync(new RecordSupplierPaymentCommand(
+                admin, supplier, 20m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, null, "ci", "ci-treasury-" + Guid.NewGuid()));
+            Assert.True(pay.IsSuccess, pay.Error);
+            paymentId = pay.Value!.PaymentId;
+            // The drawer is counted at what it holds, so the close leaves no shortage behind: the only open shift is gone.
+            var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
+            shift!.Close(80m, "ci: closed before the reversal");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = ScratchDb.NewContext())
+        {
+            var reversed = await TreasuryPaymentsHandlerFor(db).ReverseAsync(new ReverseSupplierPaymentCommand(admin, paymentId, "ci"));
+            Assert.False(reversed.IsSuccess);
+            Assert.Contains("no single open shift", reversed.Error);
+        }
+
+        await using var read = ScratchDb.NewContext();
+        Assert.Equal(0, await read.SupplierPayments.CountAsync(p => p.ReversalOfId == paymentId));
+        // The supplier still holds the payment: nothing was returned on paper either.
+        Assert.Equal(30m, await new MoneyLedgerRepository(read).SupplierBalanceAsync(supplier));
+    }
+
+    /// <summary>A credit receipt of 10 x 5 puts 50 on the supplier's account, so a 20 payment is inside what is owed.</summary>
+    private static async Task SeedCreditAsync(Guid shiftId, Guid staff, Guid productId, string supplier)
+    {
+        await using var db = ScratchDb.NewContext();
+        var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
+        var product = await db.Products.SingleAsync(p => p.Id == productId);
+        db.StockReceipts.Add(StockReceipt.Receive(
+            shift!, staff, supplier,
+            new[] { new StockReceipt.Line(product, 10m, 5m, null) },
+            invoiceReference: "ci-treasury", paymentTerms: StockReceiptPaymentTerms.OnCredit));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The payment handler with a real treasury behind it, as the API wires it.</summary>
+    private static SupplierPaymentsHandler TreasuryPaymentsHandlerFor(GHOSTDbContext db) =>
+        new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db),
+            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db)));
+
+    /// <summary>
     /// 0013, owner option A, on a real SQL Server: a day-rate person reads the same figure on both routes. Mahmoud on 200 a
     /// day, ten days present this month, nothing paid, 500 taken. The salaries page used to read Due 0 and Remaining -500
     /// (a debt on him) while the workers page read earned 2,000 and 1,500 owed to him.
