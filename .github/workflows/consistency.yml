@@ -8,6 +8,8 @@ name: Consistency probe (throwaway DB)
 # Its own workflow, not a job inside the browser suite, for one practical reason: a push cancels the in-flight run in
 # its own concurrency group, and the consistency spec needs many small iterations while the browser suite needs 40
 # uninterrupted minutes. Separate groups, separate clocks.
+# Trigger commit, 8 Dec 2026: this file is in the workflow's own push paths, so adding this comment line starts the
+# probe on wip/v2-features. Nothing else in this file changed, and no product or test code is touched by this commit.
 on:
   workflow_dispatch:
   push:
