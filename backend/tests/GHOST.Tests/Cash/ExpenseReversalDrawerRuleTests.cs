@@ -22,11 +22,21 @@ public sealed class ExpenseReversalDrawerRuleTests
     private static readonly Guid Admin = Guid.NewGuid();
     private static readonly Guid Staff = Guid.NewGuid();
 
-    private static GHOSTDbContext NewDb()
-        => new(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
+    private static GHOSTDbContext NewDb(string? name = null)
+        => new(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(name ?? Guid.NewGuid().ToString("N")).Options);
 
-    private static ExpensesHandler HandlerFor(GHOSTDbContext db)
-        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), treasury: null);
+    private static ExpensesHandler HandlerFor(GHOSTDbContext db, GHOST.Application.Abstractions.Persistence.IUnitOfWork? unitOfWork = null)
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db), treasury: null);
+
+    /// <summary>A unit of work that loses a race: it runs a hook first, then reports the persistence conflict.</summary>
+    private sealed class LosingUnitOfWork(Action beforeConflict) : GHOST.Application.Abstractions.Persistence.IUnitOfWork
+    {
+        public Task<int> SaveChangesAsync(CancellationToken ct = default)
+        {
+            beforeConflict();
+            throw new GHOST.Application.Common.Exceptions.PersistenceConflictException("rowversion clash on the drawer");
+        }
+    }
 
     /// <summary>An expense of 40 out of a drawer, with the cash movement the reversal will point at.</summary>
     private static ExpenseEntry DrawerExpense(BusinessDay day, Shift paying)
@@ -110,5 +120,57 @@ public sealed class ExpenseReversalDrawerRuleTests
         Assert.False(reversed.IsSuccess);
         Assert.Contains("This expense has no shift of its own and more than one shift is open", reversed.Error);
         Assert.Equal(0, await db.ExpenseEntries.CountAsync(e => e.ReversalOfId == entry.Id));
+    }
+
+    /// <summary>
+    /// The rowversion clash on the drawer is not the same thing as a duplicate reversal. When the row landed first, the
+    /// person is told the expense is already reversed; when it did not, they are told the drawer moved and to try again,
+    /// because nothing was written and the expense is still open.
+    /// </summary>
+    [Fact]
+    public async Task The_loser_of_a_drawer_race_is_told_the_drawer_changed_and_to_try_again()
+    {
+        await using var db = NewDb();
+        var day = new BusinessDay(new DateOnly(2026, 12, 8));
+        var paying = day.OpenShift(Staff, 100m);
+        var entry = DrawerExpense(day, paying);
+        db.Shifts.Add(paying);
+        db.ExpenseEntries.Add(entry);
+        await db.SaveChangesAsync();
+
+        var reversed = await HandlerFor(db, new LosingUnitOfWork(() => { }))
+            .ReverseAsync(new ReverseExpenseEntryCommand(Admin, entry.Id, "CI: reverse it"));
+
+        Assert.False(reversed.IsSuccess);
+        Assert.Contains("The drawer changed at the same moment this reversal was being saved", reversed.Error);
+        Assert.DoesNotContain("already reversed", reversed.Error);
+    }
+
+    [Fact]
+    public async Task The_loser_is_told_the_expense_is_already_reversed_when_the_row_landed_first()
+    {
+        var name = Guid.NewGuid().ToString("N");
+        await using var db = NewDb(name);
+        var day = new BusinessDay(new DateOnly(2026, 12, 8));
+        var paying = day.OpenShift(Staff, 100m);
+        var entry = DrawerExpense(day, paying);
+        db.Shifts.Add(paying);
+        db.ExpenseEntries.Add(entry);
+        await db.SaveChangesAsync();
+
+        // The winning request writes its reversal row between this request's pre-check and its save, so the re-read in
+        // the catch is what decides the message.
+        var loser = new LosingUnitOfWork(() =>
+        {
+            using var winner = NewDb(name);
+            var original = winner.ExpenseEntries.Single(e => e.Id == entry.Id);
+            winner.ExpenseEntries.Add(ExpenseEntry.Reverse(original, Admin, "CI: the winner", cashTransactionId: null));
+            winner.SaveChanges();
+        });
+
+        var reversed = await HandlerFor(db, loser).ReverseAsync(new ReverseExpenseEntryCommand(Admin, entry.Id, "CI: reverse it"));
+
+        Assert.False(reversed.IsSuccess);
+        Assert.Contains("This expense is already reversed", reversed.Error);
     }
 }

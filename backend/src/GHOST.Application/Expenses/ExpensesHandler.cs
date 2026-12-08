@@ -163,23 +163,34 @@ public sealed class ExpensesHandler
             // open, even if other shifts are open too. Only when that shift is closed does the single-open-shift rule
             // apply, and then a second open drawer means refusal rather than a guess. An expense with no shift of its own
             // (a treasury payment made after hours) always takes the single-open-shift rule.
-            var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
-            var payingShift = original.ShiftId is { } payingShiftId
-                ? open.FirstOrDefault(candidate => candidate.Id == payingShiftId)
-                : null;
+            // The paying shift is read directly, not looked for among the open shifts: that list is capped and unordered,
+            // so a guard that only worked inside it would stop holding the day a second register exists.
+            Shift? payingShift = null;
+            if (original.ShiftId is { } payingShiftId)
+            {
+                var candidate = await _shifts.GetWithCashAsync(payingShiftId, cancellationToken);
+                if (candidate is { Status: ShiftStatus.Open })
+                    payingShift = candidate;
+            }
 
             if (payingShift is not null)
+            {
                 shift = payingShift;
-            else if (open.Count == 1)
-                shift = open[0];
-            else if (open.Count == 0)
-                return Result<ExpenseEntrySnapshot>.Failure(
-                    "No shift is open to take the money back into. Open a shift and reverse this expense again.");
+            }
             else
-                return Result<ExpenseEntrySnapshot>.Failure(
-                    original.ShiftId is null
-                        ? "This expense has no shift of its own and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again."
-                        : "The shift that paid this expense is closed and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again.");
+            {
+                var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
+                if (open.Count == 1)
+                    shift = open[0];
+                else if (open.Count == 0)
+                    return Result<ExpenseEntrySnapshot>.Failure(
+                        "No shift is open to take the money back into. Open a shift and reverse this expense again.");
+                else
+                    return Result<ExpenseEntrySnapshot>.Failure(
+                        original.ShiftId is null
+                            ? "This expense has no shift of its own and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again."
+                            : "The shift that paid this expense is closed and more than one shift is open, so the money has no single drawer. Close the extra shifts and reverse this expense again.");
+            }
 
             var movement = shift.RecordCash(
                 CashTransactionType.Adjustment,
@@ -196,6 +207,16 @@ public sealed class ExpensesHandler
         }
 
         var reversal = ExpenseEntry.Reverse(original, command.ActorUserId, command.Reason, cashId);
+        _audit?.Record(command.ActorUserId, "Expense.Reversed", "ExpenseEntry", reversal.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                originalExpenseId = original.Id,
+                originalAmount = original.Amount,
+                reversalAmount = reversal.Amount,
+                cashTransactionId = cashId,
+                drawerShiftId = shift?.Id,
+                reason = command.Reason
+            }));
         await _ledger.AddExpenseAsync(reversal, cancellationToken);
         try
         {
@@ -203,7 +224,13 @@ public sealed class ExpensesHandler
         }
         catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
         {
-            return Result<ExpenseEntrySnapshot>.Failure("This entry is already reversed.");
+            // Two different things land here: a concurrent reversal of this same expense (the unique index on
+            // ReversalOfId), and a rowversion clash on the drawer itself, where nothing was written and this expense is
+            // still un-reversed. Telling the second case it was "already reversed" sends the person to the wrong place.
+            if (await _ledger.ExpenseAlreadyReversedAsync(original.Id, cancellationToken))
+                return Result<ExpenseEntrySnapshot>.Failure("This expense is already reversed.");
+            return Result<ExpenseEntrySnapshot>.Failure(
+                "The drawer changed at the same moment this reversal was being saved. Nothing was written; reverse the expense again.");
         }
 
         return Result<ExpenseEntrySnapshot>.Success(
