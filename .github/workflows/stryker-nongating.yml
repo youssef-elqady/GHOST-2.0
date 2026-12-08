@@ -1,0 +1,92 @@
+name: Mutation testing (non-gating)
+
+# Owner, 8 Dec 2026 (option B): mutation testing gets its own workflow, on its own schedule and on demand, and gates
+# nothing. It answers one question - where would the tests not notice a wrong line - and a surviving mutant is a finding
+# to read, not a build to block. Every step is continue-on-error, the job is continue-on-error, and no existing workflow
+# is modified: this file is the whole change.
+#
+# The project defaults to the domain rules (money arithmetic, worker pay, shift and cash rules) because that is where a
+# mutant would cost real money. The CI-only throwaway database is not involved: Stryker runs the unit suite.
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Project to mutate"
+        required: false
+        default: "src/GHOST.Domain/GHOST.Domain.csproj"
+      test_project:
+        description: "Test project that should catch the mutants"
+        required: false
+        default: "tests/GHOST.Tests/GHOST.Tests.csproj"
+  schedule:
+    # Monday 03:00 UTC, after the nightly runs, so a report is waiting at the start of the week.
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    name: Stryker.NET (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Stryker.NET
+        continue-on-error: true
+        run: dotnet tool install --global dotnet-stryker
+
+      - name: Mutate
+        continue-on-error: true
+        env:
+          PROJECT: ${{ inputs.project || 'src/GHOST.Domain/GHOST.Domain.csproj' }}
+          TEST_PROJECT: ${{ inputs.test_project || 'tests/GHOST.Tests/GHOST.Tests.csproj' }}
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet stryker \
+            --project "$PROJECT" \
+            --test-project "$TEST_PROJECT" \
+            --reporter cleartext \
+            --reporter html \
+            --output StrykerOutput \
+            2>&1 | tee stryker.log
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "### Mutation testing (non-gating)"
+            echo ""
+            if [ -f stryker.log ]; then
+              echo "| figure | value |"
+              echo "| --- | --- |"
+              grep -E "^(Killed|Survived|Timeout|No coverage|Compile error|Runtime error|Ignored|Total mutants|Mutation score)" stryker.log | head -20 || true
+              echo ""
+              echo "#### Tail of the run"
+              echo '```'
+              tail -40 stryker.log
+              echo '```'
+            else
+              echo "No log was produced: the tool did not start. That is a finding about this workflow, not about the code."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-report
+          path: |
+            backend/StrykerOutput
+            backend/stryker.log
+          if-no-files-found: warn
