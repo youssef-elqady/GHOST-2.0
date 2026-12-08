@@ -81,12 +81,15 @@ public sealed record AdjustStockCommand(
 /// </summary>
 public sealed class InventoryHandler
 {
-    /// <summary>Movement types Staff may record; purchases need the receipt flow and Admin.</summary>
-    public static readonly StockMovementType[] ManualTypes =
+    /// <summary>
+    /// Movement types Staff may record (owner, 8 Dec 2026, option B): what happened to the goods - waste and expiry. A
+    /// manual adjustment is the Admin's own correction of the count, so it stays with him; purchases go through the
+    /// receipt flow. This is the list the handler enforces, not the screen's: the screen follows it, it does not decide.
+    /// </summary>
+    public static readonly StockMovementType[] StaffTypes =
     {
         StockMovementType.Waste,
-        StockMovementType.Expired,
-        StockMovementType.ManualAdjustment
+        StockMovementType.Expired
     };
 
     private readonly IProductRepository _products;
@@ -415,8 +418,14 @@ public sealed class InventoryHandler
         bool actorIsAdmin,
         CancellationToken cancellationToken)
     {
-        if (!actorIsAdmin && !ManualTypes.Contains(command.Type))
-            return Result<StockMovementDto>.Failure("Only an Admin can record this movement type.");
+        if (!actorIsAdmin && !StaffTypes.Contains(command.Type))
+        {
+            // A specific sentence for the one case a person will actually hit: a manual adjustment is not a thing that
+            // happened to the goods, it is a correction of the books, and the owner keeps that with the Admin.
+            return Result<StockMovementDto>.Failure(command.Type == StockMovementType.ManualAdjustment
+                ? "A manual adjustment is the Admin's correction. Record what happened to the goods as waste or expired, or ask the Admin to adjust the count."
+                : "Only an Admin can record this movement type.");
+        }
 
         if (command.Type is StockMovementType.Sale or StockMovementType.SaleReturn
             or StockMovementType.RecipeConsumption or StockMovementType.StocktakeAdjustment)

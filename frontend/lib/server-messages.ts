@@ -213,6 +213,7 @@ const RULES: [RegExp, string][] = [
   [/^A receipt needs at least one item/, 'أضف منتجًا واحدًا على الأقل للتوريد.'],
   [/^A reason is required|^A correction reason is required|^A refund reason is required|^A rejection reason is required|^A discount reason is required|^Cancellation reason is required/, 'اكتب السبب أولًا.'],
   [/^Only an Admin can/, 'هذا الإجراء للمدير فقط.'],
+  [/^A manual adjustment is the Admin's correction/, 'التسوية اليدوية تعديل للمدير فقط. سجّل اللي حصل للبضاعة كهالك أو منتهي الصلاحية، أو اطلب من المدير يعدّل الجرد.'],
   [/^Discount cannot exceed the subtotal|^Percent discount cannot exceed/, 'الخصم أكبر من المسموح.'],
   [/^Only a paid invoice can be refunded/, 'يمكن استرجاع الفواتير المدفوعة فقط.'],
   [/^Only a paid or refunded invoice can be printed/, 'يمكن طباعة الفواتير المدفوعة أو المستردة فقط.'],
