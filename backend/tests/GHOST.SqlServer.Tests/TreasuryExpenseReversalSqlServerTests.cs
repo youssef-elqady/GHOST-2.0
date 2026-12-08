@@ -104,6 +104,10 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         // (e) Once the drawer closes, the treasury answers from that count and reads the cash that came back.
         Assert.Equal(drawerAfterReversal, cashInDrawerClosed);
         Assert.Equal(drawerAfterReversal, poolClosed);
+
+        // (f) The owner's point 1, measured instead of argued: with the drawer closed the treasury figure IS the cash the
+        // reversal put back into that drawer, so the money is back in the treasury as well as in the drawer.
+        Assert.Equal(cashInDrawerClosed, poolClosed);
     }
 
     /// <summary>
@@ -146,7 +150,7 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         }
 
         // A shift opens on what is left, and the expense is reversed while that shift is open - the audit's sequence.
-        decimal drawerBeforeReversal, drawerAfterReversal, poolAfterReversal, cashInDrawerClosed, poolClosed, drawsForThisExpense;
+        decimal drawerBeforeReversal, poolBeforeReversal, drawerAfterReversal, poolAfterReversal, cashInDrawerClosed, poolClosed, drawsForThisExpense;
         bool reversed;
 
         await using (var db = ScratchDb.NewContext())
@@ -158,6 +162,7 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
             Assert.True(opened.IsSuccess, opened.Error);
 
             drawerBeforeReversal = (await shifts.GetWithCashAsync(opened.Value))!.ExpectedCash;
+            poolBeforeReversal = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
 
             var reversedResult = await ExpensesFor(db).ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: reverse it"));
             reversed = reversedResult.IsSuccess;
@@ -185,6 +190,7 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         _output.WriteLine($"the expense carried a cash row: {carriedCashRow}");
         _output.WriteLine($"the reversal was accepted: {reversed}");
         _output.WriteLine($"open drawer before the reversal: {drawerBeforeReversal}, after the reversal: {drawerAfterReversal}");
+        _output.WriteLine($"treasury pool before the reversal: {poolBeforeReversal}");
         _output.WriteLine($"treasury pool after the reversal: {poolAfterReversal}, after the close: {poolClosed}, cash in the closed drawer: {cashInDrawerClosed}");
         _output.WriteLine($"the treasury still records {drawsForThisExpense} as taken out for this expense");
 
@@ -203,6 +209,12 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         Assert.Equal(100m, poolAfterReversal);
         Assert.Equal(100m, cashInDrawerClosed);
         Assert.Equal(100m, poolClosed);
+
+        // The owner's point 1, measured instead of argued: in each state the treasury's figure IS the drawer's figure, so
+        // the cash the reversal returns is back in the treasury as well as in the drawer, and stays there after the close.
+        Assert.Equal(drawerBeforeReversal, poolBeforeReversal);
+        Assert.Equal(drawerAfterReversal, poolAfterReversal);
+        Assert.Equal(cashInDrawerClosed, poolClosed);
 
         // The collection row that took the 40 out is still there, so the treasury still says the cash is gone.
         Assert.Equal(expense, drawsForThisExpense);
