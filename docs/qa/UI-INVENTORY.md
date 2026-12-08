@@ -1,8 +1,10 @@
 # GHOST — UI inventory and functional QA audit
 
-Measured from `wip/v2-features` at `989b822` (6 Dec 2026) by reading `frontend/app`, `frontend/components` and all 56
-existing spec files, and by walking the running app in the new `e2e/qa` suite. The machine-readable version of this file
-is `docs/qa/ui-inventory.json`.
+Measured from `wip/v2-features` at `184647c` (8 Dec 2026) by `scripts/gen-ui-inventory.mjs`, which reads `frontend/app`,
+`frontend/components` and the spec files. The machine-readable version of this file is `docs/qa/ui-inventory.json`, and it
+is generated, not written: run `node scripts/gen-ui-inventory.mjs` after a screen changes, and `--check` in a review to
+prove the committed file still matches the source. The section 2 table below is rendered from the earlier `989b822` pass;
+for current per-screen numbers read the JSON.
 
 One note on scope: the request arrived as a long specification and the last part of it was cut off at "Use stable test data
 and deterministic visual conditions. Avoid flaky". Everything up to that point is answered here. If there were more
@@ -14,11 +16,11 @@ sections after it (data verification, the findings report format, deliverables),
 | --- | --- |
 | Routes in the Next.js app | 34 (25 admin screens, 1 staff screen with 10 sections, 6 detail routes, login, unknown-route fallback) |
 | Screens a person can reach | 35 (25 admin + 10 staff sections) |
-| Buttons across those screens | 299 |
+| Buttons across those screens | 297 |
 | Inputs, selects and textareas | 192 |
 | Links | 47 |
-| Distinct `data-testid` values | 224 |
-| Existing spec files | 56, holding 75 test declarations (a few are parameterised by viewport, so a CI run counts more) |
+| Distinct `data-testid` values | 225 |
+| Existing spec files | 57, holding 76 test declarations (a few are parameterised by viewport, so a CI run counts more) |
 | Existing tests that close a shift | 6 specs tagged `@closes-shift`, run in their own serial pass |
 | Existing tests outside the gate | 1 (`zzzz-consistency`, its own workflow) |
 
@@ -27,7 +29,7 @@ The architecture is what the request assumed: Next.js frontend, .NET API, Electr
 
 ## 2. Every screen, with what is on it
 
-`buttons / inputs / testids` are counted from the source; `specs` is how many of the existing 56 spec files name that
+`buttons / inputs / testids` are counted from the source; `specs` is how many of the existing spec files name that
 screen. `—` in the specs column means no existing spec names it directly (see QA-03).
 
 | Screen | Route | Role | Buttons | Inputs | Test ids | Specs |

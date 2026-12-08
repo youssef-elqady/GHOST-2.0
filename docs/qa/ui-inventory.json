@@ -1,24 +1,61 @@
 {
  "generated": {
-  "date": "2026-12-06",
+  "date": "2026-12-08",
   "repo": "youssef-elqady/GHOST-2.0",
-  "branch": "wip/v2-features",
-  "head": "989b822",
-  "tool": "e2e/qa/ inventory (live) + static extraction of frontend/app and frontend/components"
+  "branch": "fix/refresh-rotation-readcommitted",
+  "head": "184647c",
+  "tool": "scripts/gen-ui-inventory.mjs (static extraction of frontend/app, frontend/components and e2e/tests) + scripts/ui-screen-map.json",
+  "note": "Every number below is produced by the script from the source at the head recorded here. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement."
  },
  "summary": {
   "routes": 34,
   "screens": 35,
   "adminScreens": 25,
   "staffScreens": 10,
-  "buttons": 299,
+  "buttons": 297,
   "inputs": 192,
   "links": 47,
-  "distinctTestIds": 224,
-  "existingSpecFiles": 56,
-  "existingTests": 75,
-  "existingTestNote": "75 test declarations in 56 spec files; a few are parameterised by viewport, so a CI run counts more."
+  "distinctTestIds": 225,
+  "existingSpecFiles": 57,
+  "existingTests": 76,
+  "existingTestNote": "test( declarations at the start of a line across e2e/tests; parameterised tests count once here."
  },
+ "routes": [
+  "/admin/analytics",
+  "/admin/attendance",
+  "/admin/audit-logs",
+  "/admin/cash-reconciliation",
+  "/admin/catalog",
+  "/admin/collections",
+  "/admin/debts/[recordId]",
+  "/admin/debts",
+  "/admin/devices/[deviceId]",
+  "/admin/devices",
+  "/admin/employees/[recordId]",
+  "/admin/employees",
+  "/admin/expenses",
+  "/admin/ingredients",
+  "/admin/inventory",
+  "/admin/login",
+  "/admin",
+  "/admin/products",
+  "/admin/profit",
+  "/admin/reports",
+  "/admin/sales/[recordId]",
+  "/admin/sales",
+  "/admin/sessions/[recordId]",
+  "/admin/sessions",
+  "/admin/settings",
+  "/admin/shifts/[recordId]",
+  "/admin/shifts",
+  "/admin/special-prices",
+  "/admin/suppliers/[recordId]",
+  "/admin/suppliers",
+  "/admin/tasks",
+  "/admin/users-roles",
+  "/admin/workers",
+  "/"
+ ],
  "screens": [
   {
    "id": "staff:overview",
@@ -37,10 +74,10 @@
     "components/worker-attendance-card.tsx"
    ],
    "controls": {
-    "buttons": 21,
+    "buttons": 20,
     "inputs": 2,
     "links": 0,
-    "dialogs": 3,
+    "dialogs": 0,
     "tables": 0
    },
    "selectors": {
@@ -83,10 +120,10 @@
     "components/session-alarm-host.tsx"
    ],
    "controls": {
-    "buttons": 35,
+    "buttons": 34,
     "inputs": 6,
     "links": 0,
-    "dialogs": 4,
+    "dialogs": 0,
     "tables": 0
    },
    "selectors": {
@@ -136,7 +173,7 @@
     "buttons": 24,
     "inputs": 8,
     "links": 0,
-    "dialogs": 1,
+    "dialogs": 0,
     "tables": 1
    },
    "selectors": {
@@ -263,7 +300,7 @@
     "buttons": 4,
     "inputs": 3,
     "links": 0,
-    "dialogs": 1,
+    "dialogs": 0,
     "tables": 2
    },
    "selectors": {
@@ -302,7 +339,7 @@
     "buttons": 3,
     "inputs": 3,
     "links": 0,
-    "dialogs": 2,
+    "dialogs": 1,
     "tables": 0
    },
    "selectors": {
@@ -447,10 +484,10 @@
     "components/staff-dashboard.tsx"
    ],
    "controls": {
-    "buttons": 18,
+    "buttons": 17,
     "inputs": 2,
     "links": 0,
-    "dialogs": 3,
+    "dialogs": 0,
     "tables": 0
    },
    "selectors": {
@@ -516,8 +553,25 @@
     "count": 17,
     "reliesOnLabelsOnly": false
    },
-   "coveredBy": [],
-   "uncovered": true
+   "coveredBy": [
+    "e2e/tests/aaa-business-day.spec.ts",
+    "e2e/tests/operations.spec.ts",
+    "e2e/tests/routes.spec.ts",
+    "e2e/tests/routing.spec.ts",
+    "e2e/tests/sale.spec.ts",
+    "e2e/tests/zz1-copy-sweep.spec.ts",
+    "e2e/tests/zz17-two-windows-stale-balance.spec.ts",
+    "e2e/tests/zz2-dark-mode.spec.ts",
+    "e2e/tests/zz3-a11y-print-perf.spec.ts",
+    "e2e/tests/zz5-old-cookie-and-loops.spec.ts",
+    "e2e/tests/zz8-admin-login-stale-staff-cookie.spec.ts",
+    "e2e/tests/zzy-desktop-sweep.spec.ts",
+    "e2e/tests/zzy-presentation-sweep.spec.ts",
+    "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+   ],
+   "uncovered": false
   },
   {
    "id": "admin:devices",
@@ -538,7 +592,7 @@
     "buttons": 8,
     "inputs": 10,
     "links": 1,
-    "dialogs": 1,
+    "dialogs": 0,
     "tables": 0
    },
    "selectors": {
@@ -662,7 +716,7 @@
     "buttons": 5,
     "inputs": 3,
     "links": 4,
-    "dialogs": 1,
+    "dialogs": 0,
     "tables": 0
    },
    "selectors": {
@@ -700,7 +754,7 @@
     "buttons": 5,
     "inputs": 3,
     "links": 5,
-    "dialogs": 1,
+    "dialogs": 0,
     "tables": 2
    },
    "selectors": {
@@ -768,6 +822,7 @@
    "coveredBy": [
     "e2e/tests/zz13-debt.spec.ts",
     "e2e/tests/zz14-debt-people.spec.ts",
+    "e2e/tests/zz17-two-windows-stale-balance.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts"
@@ -910,7 +965,7 @@
     "components/admin-workers.tsx"
    ],
    "controls": {
-    "buttons": 10,
+    "buttons": 11,
     "inputs": 6,
     "links": 0,
     "dialogs": 0,
@@ -920,6 +975,7 @@
     "dataTestIds": [
      "pay-full-basis",
      "pay-full-consequence",
+     "salary-due-total",
      "salary-remaining-total",
      "worker-attendance-source",
      "worker-balance",
@@ -934,7 +990,7 @@
      "worker-open-shift-note",
      "worker-withdrawn-note"
     ],
-    "count": 15,
+    "count": 16,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -965,7 +1021,7 @@
     "buttons": 20,
     "inputs": 17,
     "links": 0,
-    "dialogs": 2,
+    "dialogs": 0,
     "tables": 3
    },
    "selectors": {
@@ -1016,7 +1072,7 @@
     "buttons": 20,
     "inputs": 17,
     "links": 0,
-    "dialogs": 2,
+    "dialogs": 0,
     "tables": 3
    },
    "selectors": {
@@ -1531,49 +1587,6 @@
    "uncovered": false
   }
  ],
- "findings": [
-  {
-   "id": "QA-01",
-   "kind": "dead-control",
-   "severity": "low",
-   "screen": "staff:/ (every staff section)",
-   "target": "button[aria-label=\"التنبيهات\"] in the top bar",
-   "evidence": "components/staff-dashboard.tsx:234 - <button className=\"icon-button notification\" aria-label=\"التنبيهات\"><Bell size={19} /></button> with no onClick; the admin shell has a real bell (components/admin-bell.tsx) with its own panel",
-   "detail": "The staff notification bell is decoration. Pressing it produces no dialog, no navigation, no request and no change on screen.",
-   "repro": [
-    "log in as e2e_staff",
-    "click the bell in the top bar",
-    "nothing happens"
-   ],
-   "owner": "product decision: wire it to the same alerts the admin bell shows, or remove it"
-  },
-  {
-   "id": "QA-02",
-   "kind": "selector-gap",
-   "severity": "info",
-   "screen": "admin:devices, admin:audit-logs, admin:users-roles, admin:settings",
-   "target": "no data-testid anywhere in the screen component",
-   "evidence": "static scan of components/admin-device-manager.tsx, admin-audit.tsx, admin-users.tsx, admin-settings.tsx: zero data-testid attributes",
-   "detail": "Automation on these four screens can only address controls by Arabic label or ARIA role. A copy change breaks those tests; a data-testid would not.",
-   "repro": [
-    "grep -c data-testid on the four components returns 0"
-   ],
-   "owner": "cheap to add while the screen is next touched; not urgent"
-  },
-  {
-   "id": "QA-03",
-   "kind": "coverage-gap",
-   "severity": "info",
-   "screen": "admin:overview, staff:worker-withdrawals",
-   "target": "no existing spec names the screen directly",
-   "evidence": "the 56 spec files in e2e/tests mention no /admin overview route and no مسحوبات العاملين section by name",
-   "detail": "The overview is exercised indirectly (every spec that logs in lands on /admin, and saleb-overview checks its chart against the reports). Worker withdrawals are exercised inside zz14-v2 and zz9, through the API, not through the screen.",
-   "repro": [
-    "grep the spec titles and routes for the two screens"
-   ],
-   "owner": "covered by the new inventory and control audit, which walk both"
-  }
- ],
  "existingSpecs": [
   {
    "file": "e2e/tests/aaa-business-day.spec.ts",
@@ -1586,7 +1599,7 @@
     "/admin/login",
     "/admin/shifts"
    ],
-   "closesShift": false,
+   "closesShift": true,
    "consistency": false
   },
   {
@@ -1770,7 +1783,8 @@
     "page language and direction are Arabic and RTL"
    ],
    "adminRoutes": [
-    "/admin"
+    "/admin",
+    "/admin${r}: ${w.join("
    ],
    "closesShift": false,
    "consistency": false
@@ -1862,7 +1876,9 @@
    "tests": [
     "a payment from a window that was left open is refused, and the other window can pay"
    ],
-   "adminRoutes": [],
+   "adminRoutes": [
+    "/admin/debts/${encodeURIComponent(key)}"
+   ],
    "closesShift": false,
    "consistency": false
   },
@@ -1944,6 +1960,7 @@
    ],
    "adminRoutes": [
     "/admin",
+    "/admin${r}: ${v.id} (${v.nodes.length})",
     "/admin/sales"
    ],
    "closesShift": false,
@@ -1968,6 +1985,7 @@
     "mismatched cookies (admin in the staff cookie, staff in the admin cookie) never loop"
    ],
    "adminRoutes": [
+    "/admin",
     "/admin/login"
    ],
    "closesShift": false,
@@ -2000,7 +2018,9 @@
    "tests": [
     "admin signing in on \"/\" with a stale staff token in the admin cookie slot lands on /admin and stays"
    ],
-   "adminRoutes": [],
+   "adminRoutes": [
+    "/admin"
+   ],
    "closesShift": false,
    "consistency": false
   },
@@ -2012,7 +2032,7 @@
    "adminRoutes": [
     "/admin/suppliers"
    ],
-   "closesShift": true,
+   "closesShift": false,
    "consistency": false
   },
   {
@@ -2057,12 +2077,14 @@
     "@closes-shift the shift screen refuses an opening that does not match what the drawer holds"
    ],
    "adminRoutes": [],
-   "closesShift": true,
+   "closesShift": false,
    "consistency": false
   },
   {
    "file": "e2e/tests/zzy-desktop-sweep.spec.ts",
-   "tests": [],
+   "tests": [
+    "desktop ${size}: staff and admin screens"
+   ],
    "adminRoutes": [
     "/admin",
     "/admin/login"
@@ -2111,7 +2133,7 @@
    "adminRoutes": [
     "/admin/collections"
    ],
-   "closesShift": true,
+   "closesShift": false,
    "consistency": false
   },
   {
@@ -2120,7 +2142,16 @@
     "@closes-shift a special price left above a cut shelf price charges the shelf price, never more"
    ],
    "adminRoutes": [],
-   "closesShift": true,
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzzf-admin-bell-panel.spec.ts",
+   "tests": [
+    "@closes-shift the admin bell panel opens fully inside a ${width}px screen, full of items"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
    "consistency": false
   },
   {
@@ -2214,7 +2245,9 @@
   },
   {
    "file": "e2e/tests/zzzt-pos-cart-layout.spec.ts",
-   "tests": [],
+   "tests": [
+    "the cart is a roomy area with a visible total and pay button at ${size.width}x${size.height}"
+   ],
    "adminRoutes": [],
    "closesShift": false,
    "consistency": false
@@ -2283,8 +2316,50 @@
     "/admin/sales",
     "/admin/shifts"
    ],
-   "closesShift": true,
+   "closesShift": false,
    "consistency": true
+  }
+ ],
+ "findings": [
+  {
+   "id": "QA-01",
+   "kind": "dead-control",
+   "severity": "low",
+   "source": "generated",
+   "detail": "Buttons with an aria-label, no onClick, no submit and no formAction. Each one is drawn and does nothing.",
+   "controls": []
+  },
+  {
+   "id": "QA-02",
+   "kind": "selector-gap",
+   "severity": "info",
+   "source": "generated",
+   "detail": "Screens with no data-testid at all: automation can only address them by Arabic label or ARIA role.",
+   "screens": [
+    "admin:devices",
+    "admin:audit-logs",
+    "admin:users-roles",
+    "admin:settings"
+   ]
+  },
+  {
+   "id": "QA-03",
+   "kind": "coverage-gap",
+   "severity": "info",
+   "source": "generated",
+   "detail": "Screens no spec file names by route (or, for a staff section, by its Arabic name).",
+   "screens": [
+    "staff:worker-withdrawals"
+   ]
+  },
+  {
+   "id": "QA-04",
+   "kind": "stale-map",
+   "severity": "info",
+   "source": "generated",
+   "detail": "Routes in frontend/app that no screen in scripts/ui-screen-map.json covers, and screens whose route has no page.tsx. Both mean the map has fallen behind the product.",
+   "unmappedRoutes": [],
+   "screensWithoutPage": []
   }
  ]
 }

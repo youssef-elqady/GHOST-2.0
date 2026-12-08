@@ -1,0 +1,532 @@
+[
+  {
+    "id": "staff:overview",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "الرئيسية",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-dashboard.tsx",
+      "components/admin-business-day.tsx",
+      "components/worker-attendance-card.tsx"
+    ]
+  },
+  {
+    "id": "staff:devices",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "الأجهزة والجلسات",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-dashboard.tsx",
+      "components/staff-session-controls.tsx",
+      "components/session-end-warning.tsx",
+      "components/session-alarm-host.tsx"
+    ]
+  },
+  {
+    "id": "staff:products",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "الطلبات والمنتجات",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-pos.tsx",
+      "components/product-card-sheet.tsx",
+      "components/pos-category-tiles.tsx",
+      "components/customer-picker.tsx"
+    ]
+  },
+  {
+    "id": "staff:intake",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "توريد المخزون",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-intake.tsx"
+    ]
+  },
+  {
+    "id": "staff:payments",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "الفواتير والمدفوعات",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/invoices-panel.tsx",
+      "components/receipt-test-sheet.tsx"
+    ]
+  },
+  {
+    "id": "staff:debts",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "الديون",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-debts.tsx",
+      "components/staff-dialog.tsx"
+    ]
+  },
+  {
+    "id": "staff:worker-withdrawals",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "مسحوبات العاملين",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-worker-withdrawals.tsx",
+      "components/staff-drawer-withdrawals.tsx"
+    ]
+  },
+  {
+    "id": "staff:drinks",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "مشروباتي",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-drinks.tsx"
+    ]
+  },
+  {
+    "id": "staff:shift",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "شيفتي",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-shift.tsx"
+    ]
+  },
+  {
+    "id": "staff:history",
+    "area": "staff",
+    "route": "/",
+    "nameAr": "سجل نشاطي",
+    "requiredRoles": [
+      "Staff",
+      "Admin"
+    ],
+    "roleNote": "Staff or Admin; an Admin who opens \"/\" is sent to /admin",
+    "detailRoutes": [],
+    "components": [
+      "components/staff-dashboard.tsx"
+    ]
+  },
+  {
+    "id": "admin:overview",
+    "area": "admin",
+    "route": "/admin",
+    "nameAr": "نظرة عامة",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-business-day.tsx",
+      "components/admin-outage-review.tsx",
+      "components/admin-overview-live.tsx",
+      "components/admin-intake-report.tsx"
+    ]
+  },
+  {
+    "id": "admin:devices",
+    "area": "admin",
+    "route": "/admin/devices",
+    "nameAr": "الأجهزة",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/devices/:deviceId"
+    ],
+    "components": [
+      "components/admin-device-manager.tsx"
+    ]
+  },
+  {
+    "id": "admin:shifts",
+    "area": "admin",
+    "route": "/admin/shifts",
+    "nameAr": "الشيفتات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/shifts/:recordId"
+    ],
+    "components": [
+      "components/admin-shifts.tsx"
+    ]
+  },
+  {
+    "id": "admin:cash-reconciliation",
+    "area": "admin",
+    "route": "/admin/cash-reconciliation",
+    "nameAr": "مطابقة الخزينة",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-shifts.tsx"
+    ]
+  },
+  {
+    "id": "admin:sessions",
+    "area": "admin",
+    "route": "/admin/sessions",
+    "nameAr": "الجلسات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/sessions/:recordId"
+    ],
+    "components": [
+      "components/admin-sessions.tsx",
+      "components/admin-outage-review.tsx"
+    ]
+  },
+  {
+    "id": "admin:sales",
+    "area": "admin",
+    "route": "/admin/sales",
+    "nameAr": "المبيعات والفواتير",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/sales/:recordId"
+    ],
+    "components": [
+      "components/admin-sales.tsx"
+    ]
+  },
+  {
+    "id": "admin:debts",
+    "area": "admin",
+    "route": "/admin/debts",
+    "nameAr": "الديون",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/debts/:recordId"
+    ],
+    "components": [
+      "components/admin-debt-detail.tsx",
+      "components/admin-debts.tsx"
+    ]
+  },
+  {
+    "id": "admin:catalog",
+    "area": "admin",
+    "route": "/admin/catalog",
+    "nameAr": "الأقسام والخامات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-catalog.tsx"
+    ]
+  },
+  {
+    "id": "admin:ingredients",
+    "area": "admin",
+    "route": "/admin/ingredients",
+    "nameAr": "الخامات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-ingredients.tsx"
+    ]
+  },
+  {
+    "id": "admin:special-prices",
+    "area": "admin",
+    "route": "/admin/special-prices",
+    "nameAr": "الأسعار الخاصة",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-special-prices.tsx"
+    ]
+  },
+  {
+    "id": "admin:workers",
+    "area": "admin",
+    "route": "/admin/workers",
+    "nameAr": "العاملون والمسحوبات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-workers.tsx"
+    ]
+  },
+  {
+    "id": "admin:products",
+    "area": "admin",
+    "route": "/admin/products",
+    "nameAr": "المنتجات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-products.tsx"
+    ]
+  },
+  {
+    "id": "admin:inventory",
+    "area": "admin",
+    "route": "/admin/inventory",
+    "nameAr": "المخزون",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-products.tsx"
+    ]
+  },
+  {
+    "id": "admin:suppliers",
+    "area": "admin",
+    "route": "/admin/suppliers",
+    "nameAr": "الموردون",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/suppliers/:recordId"
+    ],
+    "components": [
+      "components/admin-suppliers.tsx"
+    ]
+  },
+  {
+    "id": "admin:collections",
+    "area": "admin",
+    "route": "/admin/collections",
+    "nameAr": "التحصيل",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-collections.tsx"
+    ]
+  },
+  {
+    "id": "admin:profit",
+    "area": "admin",
+    "route": "/admin/profit",
+    "nameAr": "الأرباح",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-profit.tsx"
+    ]
+  },
+  {
+    "id": "admin:expenses",
+    "area": "admin",
+    "route": "/admin/expenses",
+    "nameAr": "المصروفات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-expenses.tsx"
+    ]
+  },
+  {
+    "id": "admin:reports",
+    "area": "admin",
+    "route": "/admin/reports",
+    "nameAr": "التقارير",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-reports.tsx"
+    ]
+  },
+  {
+    "id": "admin:employees",
+    "area": "admin",
+    "route": "/admin/employees",
+    "nameAr": "الموظفون",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [
+      "/admin/employees/:recordId"
+    ],
+    "components": [
+      "components/admin-reports.tsx"
+    ]
+  },
+  {
+    "id": "admin:analytics",
+    "area": "admin",
+    "route": "/admin/analytics",
+    "nameAr": "التحليلات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-reports.tsx"
+    ]
+  },
+  {
+    "id": "admin:attendance",
+    "area": "admin",
+    "route": "/admin/attendance",
+    "nameAr": "الحضور وساعات العمل",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-attendance.tsx"
+    ]
+  },
+  {
+    "id": "admin:tasks",
+    "area": "admin",
+    "route": "/admin/tasks",
+    "nameAr": "المهام",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-tasks.tsx"
+    ]
+  },
+  {
+    "id": "admin:audit-logs",
+    "area": "admin",
+    "route": "/admin/audit-logs",
+    "nameAr": "سجل التدقيق",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-audit.tsx"
+    ]
+  },
+  {
+    "id": "admin:users-roles",
+    "area": "admin",
+    "route": "/admin/users-roles",
+    "nameAr": "المستخدمون والصلاحيات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-users.tsx"
+    ]
+  },
+  {
+    "id": "admin:settings",
+    "area": "admin",
+    "route": "/admin/settings",
+    "nameAr": "الإعدادات",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-settings.tsx"
+    ]
+  }
+]
