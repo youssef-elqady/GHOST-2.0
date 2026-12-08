@@ -787,8 +787,13 @@ test('one venue day: every number checked against every other @consistency @clos
     // The clock goes back to real time in the finally, before anything else reads it.
     let twelve = 'not recorded'
     try {
+      // C14 leaves a shift open, and the opening screen offers no figure while one is open. So the twelve-hour shift is
+      // made its own: close what is open at its counted cash first (at the real clock, so its own hours stay positive),
+      // then the pool is the cash the drawer really holds and the new shift opens on exactly that.
+      await closeAnyOpenShift(admin, staff)
       const venueDay = (await admin.okGet('/api/business-days/current')).businessDate as string
       await setVenueHour(request, adminHeaders, venueDay, 8, 0)
+      // The shift opens on the drawer's own figure through the endpoint built for it, so the owner's rule is not restated here.
       const shiftC = await openShift(admin, staff, staffUserId)
       await setVenueHour(request, adminHeaders, venueDay, 20, 0)
       const cashC = await admin.okGet(`/api/shifts/${shiftC.shiftId}/cash`)
