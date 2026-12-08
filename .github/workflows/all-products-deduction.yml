@@ -4,6 +4,8 @@ name: All products deduction (throwaway SQL Server)
 # deduction of each sale against that product's recipe, line by line, and reads the movement rows back.
 # Everything exists only inside this run: the database is GHOST_E2E_<run id> on the runner's loopback, the password is
 # random, and no repository secret is used. Nothing here touches the owner's server, GHOST2 or any real database.
+# Trigger commit, 8 Dec 2026: this file is in the workflow's own push paths, so adding this comment line starts the
+# all-products deduction run on wip/v2-features. Comment only; no product or test logic changed.
 on:
   workflow_dispatch:
   push:
