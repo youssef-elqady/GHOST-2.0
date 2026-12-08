@@ -58,7 +58,8 @@ test('a day-rate person lands in المستحق عن العمل with the figure 
 
   const ctx = await adminPage(browser)
   try {
-    await ctx.page.goto('/admin/employees')
+    // The salaries total and the worker cards live on the workers screen; /admin/employees renders a different view.
+    await ctx.page.goto('/admin/workers')
     await settle(ctx.page)
 
     // The figure at the top of the page, read off the screen and compared with the ledger it comes from.

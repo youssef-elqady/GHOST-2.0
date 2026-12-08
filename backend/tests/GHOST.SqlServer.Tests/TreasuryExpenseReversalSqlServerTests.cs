@@ -39,7 +39,7 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
         {
             var paid = await ExpensesFor(db).RecordAsync(new RecordExpenseEntryCommand(
                 admin, "كهرباء", expense, DateTimeOffset.UtcNow, MoneySource.Treasury, null,
-                "CI: an expense paid out of the treasury", "ci-expense-" + Guid.NewGuid()));
+                "CI: an expense paid out of the treasury", null));
             Assert.True(paid.IsSuccess, paid.Error);
             expenseId = paid.Value!.ExpenseId;
 
@@ -60,9 +60,12 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
             var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
             drawerAfterReversal = shift!.ExpectedCash;
             poolAfterReversal = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
-            // What the treasury itself records as having left the drawer: every collection row, which the reversal does
-            // not touch because a reversal writes a cash entry on the shift, not a collection.
-            drawsRecorded = await db.Set<TreasuryDraw>().SumAsync(d => (decimal?)d.Amount) ?? 0m;
+            // What the treasury itself records for THIS payment: the collection row the settlement wrote, which the
+            // reversal does not touch because a reversal writes a cash entry on the shift, not a collection. Scoped to
+            // this expense by the key the settlement gives it; the scratch database carries other tests' collections.
+            var draw = await db.Set<TreasuryDraw>().AsNoTracking()
+                .SingleOrDefaultAsync(d => d.IdempotencyKey == $"expense-entry:{expenseId}");
+            drawsRecorded = draw?.Amount ?? -1m;
 
             // Close the drawer at the cash it now holds, so the treasury answers from a closed drawer instead of the open one.
             shift.Close(drawerAfterReversal, "CI: counted at close");

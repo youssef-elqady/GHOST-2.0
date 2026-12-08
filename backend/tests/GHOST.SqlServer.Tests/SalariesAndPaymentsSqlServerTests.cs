@@ -271,7 +271,8 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
     [ScratchFact]
     public async Task A_day_rate_person_reads_the_same_figure_on_the_salaries_page_and_the_workers_page()
     {
-        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        // The drawer must hold the 500 he took as an advance, or the shift refuses the movement before the pages are read.
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
         var now = DateTimeOffset.UtcNow;
         var month = new DateOnly(now.Year, now.Month, 1);
         var worker = Worker.Create("محمود صبري", admin);
