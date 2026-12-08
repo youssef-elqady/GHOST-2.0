@@ -173,4 +173,49 @@ public sealed class DeadlockProtocolSqlServerTests : IAsyncLifetime
         Assert.Equal(8m, await check.Products.Where(p => p.Id == productId).Select(p => p.StockQuantity).SingleAsync());
         _output.WriteLine($"real-deadlock-victim: retries={retries.Count}; sales=1; cashRows=1; stockRows=1; stockLeft=8");
     }
+
+    /// <summary>
+    /// Owner, 8 Dec 2026, the scoped 1205 work: read concurrency against a checkout. The quote runs continuously on its own
+    /// contexts while a real checkout writes, and afterwards there is exactly one invoice, one cash movement and one stock
+    /// movement. The reader cannot duplicate the writer's work and cannot push it into a second one; the quote no longer
+    /// loads the drawer's cash rows, which is the read that used to take those locks.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_quote_read_running_against_a_checkout_leaves_one_invoice_and_one_movement()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var productId = await ScratchDb.SeedProductAsync(admin, 20m, stock: 10);
+        var key = "dl-read-" + Guid.NewGuid();
+        var retries = new System.Collections.Concurrent.ConcurrentBag<DeadlockRetryEvent>();
+        var stop = 0;
+        var reads = 0;
+
+        var reading = Task.Run(async () =>
+        {
+            while (Volatile.Read(ref stop) == 0)
+            {
+                var (handler, db) = ScratchDb.NewSaleHandler();
+                await using (db)
+                {
+                    var quote = await handler.QuoteAsync(new QuoteCommand(shiftId, staff, false, new[] { new SaleLineInput(productId, 2) }, null, null));
+                    Assert.True(quote.IsSuccess, quote.Error);
+                }
+                Interlocked.Increment(ref reads);
+            }
+        });
+
+        var checkout = await ScratchDb.CheckoutWithRetryAsync(
+            new CheckoutCommand(shiftId, staff, false, new[] { new SaleLineInput(productId, 2) }, null, null, key), retries);
+        Volatile.Write(ref stop, 1);
+        await reading;
+
+        Assert.True(checkout.IsSuccess, checkout.Error);
+        Assert.True(Volatile.Read(ref reads) > 0, "the quote never ran against the checkout");
+        await using var check = ScratchDb.NewContext();
+        Assert.Equal(1, await check.Sales.CountAsync(s => s.ShiftId == shiftId));
+        Assert.Equal(1, await check.CashTransactions.CountAsync(c => c.ShiftId == shiftId && c.Type == CashTransactionType.SaleCash));
+        Assert.Equal(1, await check.StockMovements.CountAsync(m => m.ProductId == productId && m.Type == StockMovementType.Sale));
+        Assert.Equal(8m, await check.Products.Where(p => p.Id == productId).Select(p => p.StockQuantity).SingleAsync());
+        _output.WriteLine($"quote-vs-checkout: quotes={Volatile.Read(ref reads)}; sales=1; cashRows=1; stockRows=1; stockLeft=8");
+    }
 }
