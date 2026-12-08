@@ -153,8 +153,12 @@ public sealed class SupplierPaymentsHandler
         if (await _ledger.PaymentAlreadyReversedAsync(original.Id, cancellationToken))
             return Result<SupplierPaymentSnapshot>.Failure("This payment is already reversed.");
 
+        // A treasury settlement took the money out of the drawer while a shift was open, or off the closed shift's
+        // remainder after hours. Either way the reversal has to put it back where a person can see it: the open drawer, as
+        // an Adjustment In (owner, 8 Dec 2026: option A). With no single open shift there is nowhere to put it, so the
+        // reversal is refused before anything is written rather than leaving the money returned on paper only.
         Shift? shift = null;
-        if (original.Source == MoneySource.Drawer)
+        if (original.Source is MoneySource.Drawer or MoneySource.Treasury)
         {
             shift = original.ShiftId is { } shiftId ? await _shifts.GetWithCashAsync(shiftId, cancellationToken) : null;
             if (shift is null || shift.Status != ShiftStatus.Open)

@@ -153,4 +153,65 @@ public sealed class MoneyHandlersTests
 
         Assert.False(result.IsSuccess);
     }
+
+    /// <summary>0011: a treasury settlement leaves the drawer at payment time, so its reversal has to come back into the
+    /// open drawer as an Adjustment In. Before this, the reversal returned the supplier's balance and left the cash where
+    /// the settlement put it, so the drawer never saw the money again.</summary>
+    [Fact]
+    public async Task TreasuryPayment_ReversalPutsTheCashBackInTheDrawer()
+    {
+        var shift = OpenShift(100m);
+        var ledger = new Ledger();
+        var payment = SupplierPayment.Record(Supplier, 40m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin);
+        ledger.Payments.Add(payment);
+        var handler = new SupplierPaymentsHandler(ledger, new Shifts(shift), new Uow());
+
+        var reversed = await handler.ReverseAsync(new ReverseSupplierPaymentCommand(Admin, payment.Id, null));
+
+        Assert.True(reversed.IsSuccess, reversed.Error);
+        Assert.Equal(140m, shift.ExpectedCash);
+        Assert.NotNull(reversed.Value!.CashTransactionId);
+        // The opening balance is a cash row too, so the assertion is on the reversal's own row: 40 back in, nothing else.
+        var cash = Assert.Single(shift.CashTransactions, c => c.Amount == 40m);
+        Assert.Equal(CashDirection.In, cash.Direction);
+    }
+
+    /// <summary>With no single open shift the reversal has nowhere to put the cash, so it is refused and nothing is
+    /// written: no reversal row, no half-returned payment.</summary>
+    [Fact]
+    public async Task TreasuryPayment_ReversalWithNoSingleOpenShift_IsRefused()
+    {
+        var ledger = new Ledger();
+        var payment = SupplierPayment.Record(Supplier, 40m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin);
+        ledger.Payments.Add(payment);
+        var handler = new SupplierPaymentsHandler(ledger, new Shifts(), new Uow());
+
+        var reversed = await handler.ReverseAsync(new ReverseSupplierPaymentCommand(Admin, payment.Id, null));
+
+        Assert.False(reversed.IsSuccess);
+        Assert.Contains("no single open shift", reversed.Error);
+        Assert.Single(ledger.Payments);
+        Assert.DoesNotContain(ledger.Payments, p => p.IsReversal);
+    }
+
+    /// <summary>The expense side of the same rule: a treasury expense that rode the closed shift's remainder is returned
+    /// to the single open drawer, not left on the books alone.</summary>
+    [Fact]
+    public async Task TreasuryExpense_ReversalPutsTheCashBackInTheDrawer()
+    {
+        var open = OpenShift(100m);
+        var closed = new BusinessDay(DateOnly.FromDateTime(DateTime.UtcNow)).OpenShift(Guid.NewGuid(), 0m);
+        closed.Close(0m, "E2E: closed before the reversal");
+        var ledger = new Ledger();
+        var expense = ExpenseEntry.Record("مستلزمات", 30m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin,
+            shiftId: closed.Id, cashTransactionId: Guid.NewGuid());
+        ledger.Expenses.Add(expense);
+        var handler = new ExpensesHandler(ledger, new Shifts(open, closed), new Uow());
+
+        var reversed = await handler.ReverseAsync(new ReverseExpenseEntryCommand(Admin, expense.Id, "خطأ في المبلغ"));
+
+        Assert.True(reversed.IsSuccess, reversed.Error);
+        Assert.Equal(130m, open.ExpectedCash);
+        Assert.NotNull(reversed.Value!.CashTransactionId);
+    }
 }
