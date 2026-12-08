@@ -1,0 +1,95 @@
+name: Frontend tests (non-gating)
+
+# Owner, 8 Dec 2026 (option B): the frontend's own tests, typecheck and lint run on every frontend change for one week and
+# report clearly, and gate nothing while we learn what they catch. Nothing here can fail the branch: every step is
+# continue-on-error, and the job itself is continue-on-error, so the result is a report and never a red build.
+#
+# This file is new on purpose. The existing Frontend CI workflow is left exactly as it is.
+
+on:
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests-nongating.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests-nongating.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-tests:
+    name: typecheck, unit tests, lint (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install
+        continue-on-error: true
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Typecheck
+        id: typecheck
+        continue-on-error: true
+        run: pnpm typecheck 2>&1 | tee typecheck.log
+
+      - name: Unit tests
+        id: tests
+        continue-on-error: true
+        run: pnpm test 2>&1 | tee tests.log
+
+      - name: Lint
+        id: lint
+        continue-on-error: true
+        run: pnpm lint 2>&1 | tee lint.log
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "### Frontend tests (non-gating, one week)"
+            echo ""
+            echo "| check | result |"
+            echo "| --- | --- |"
+            echo "| typecheck | ${{ steps.typecheck.outcome }} |"
+            echo "| unit tests | ${{ steps.tests.outcome }} |"
+            echo "| lint | ${{ steps.lint.outcome }} |"
+            echo ""
+            echo "A failing row is a finding to read, not a blocked build."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in typecheck.log tests.log lint.log; do
+            [ -f "$f" ] || continue
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "#### $f (last 40 lines)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -40 "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-tests-logs
+          path: |
+            frontend/typecheck.log
+            frontend/tests.log
+            frontend/lint.log
+          if-no-files-found: warn
