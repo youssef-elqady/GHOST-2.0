@@ -14,10 +14,9 @@ import { seedAuditData } from './support/audit-seed'
 // survives both passes) and prints, per screen, the row count, the first row's height, the tallest row, how many rows
 // are taller than the first, the toolbar it found, and the scroll figures. A screen with no rows is listed at the end
 // instead of being quietly photographed as an empty page.
-const VIEWPORTS = [
-  { name: '1920x1080', width: 1920, height: 1080 },
-  { name: '1280x720', width: 1280, height: 720 },
-]
+// One image per screen, viewport only, at the size the shop's screen actually runs: the owner does not want a
+// multi-width set, he wants the screen as it looks when he opens it (12 Dec 2026). No full-page captures either.
+const VIEWPORT = { width: 1920, height: 1080 }
 
 type Screen = { route: string; slug: string; idFrom?: 'sale' | 'session' | 'shift' | 'device' | 'supplier' | 'debt' }
 
@@ -106,13 +105,11 @@ test('audit captures: every admin screen at two widths', async ({ browser, reque
         if (!id) { skipped.push(`${screen.slug} (nothing to open)`); continue }
         route = route.replace('{id}', encodeURIComponent(id))
       }
-      for (const vp of VIEWPORTS) {
-        await page.setViewportSize({ width: vp.width, height: vp.height })
+      {
+        await page.setViewportSize(VIEWPORT)
         await page.goto(route)
         await pageReady(page)
-        const file = `screenshots/audit-${screen.slug}-${vp.name}`
-        await page.screenshot({ path: `${file}.png` })
-        await page.screenshot({ path: `${file}-full.png`, fullPage: true })
+        await page.screenshot({ path: `screenshots/audit-${screen.slug}.png` })
         const m = await page.evaluate(({ rowSelector, toolbars }) => {
           const doc = document.documentElement
           const rows = Array.from(document.querySelectorAll(rowSelector)) as HTMLElement[]
@@ -136,8 +133,8 @@ test('audit captures: every admin screen at two widths', async ({ browser, reque
             scrollHeight: doc.scrollHeight,
           }
         }, { rowSelector: ROW_SELECTOR, toolbars: TOOLBARS })
-        if (m.rows === 0 && vp.name === '1920x1080') empty.push(screen.slug)
-        console.log(`[audit] ${screen.slug} ${vp.name} rows=${m.rows} firstRowTop=${m.firstRowTop} firstRowHeight=${m.firstRowHeight} tallestRowHeight=${m.tallestRowHeight} rowsTallerThanFirst=${m.rowsTallerThanFirst} toolbarHeight=${m.toolbarHeight} toolbarSelector=${m.toolbarSelector} scrollW=${m.scrollWidth} clientW=${m.clientWidth} scrollH=${m.scrollHeight}`)
+        if (m.rows === 0) empty.push(screen.slug)
+        console.log(`[audit] ${screen.slug} rows=${m.rows} firstRowTop=${m.firstRowTop} firstRowHeight=${m.firstRowHeight} tallestRowHeight=${m.tallestRowHeight} rowsTallerThanFirst=${m.rowsTallerThanFirst} toolbarHeight=${m.toolbarHeight} toolbarSelector=${m.toolbarSelector} scrollW=${m.scrollWidth} clientW=${m.clientWidth} scrollH=${m.scrollHeight}`)
       }
     }
     console.log(`[audit-summary] screens=${SCREENS.length} captured=${SCREENS.length - skipped.length} empty=${empty.length} skipped=${skipped.length}`)
