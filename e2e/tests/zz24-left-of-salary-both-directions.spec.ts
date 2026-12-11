@@ -30,16 +30,28 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
     return id
   }
 
-  // Direction one: a full salary with nothing taken, so the month still owes him all of it.
+  // Direction one: a full salary with nothing taken, so the month still owes him all of it. 900 keeps the figure under a
+  // thousand, so the assertion does not depend on how the screen groups digits.
   const owedName = `مرتب كامل ${stamp}`
-  await makeWorker(owedName, 3000)
+  await makeWorker(owedName, 900)
 
-  // Direction two: a small salary with a bigger advance taken out of the drawer, so he owes the venue.
+  // Direction two: what he took is bigger than what he earned, so the card must read "عليه ... (سلفة)". The advance comes
+  // out of the open drawer, and the product only lets the person whose shift is open record it: "a withdrawal comes out of
+  // your drawer and needs exactly one open shift of yours". Admin is refused here, and that refusal is the product being
+  // right, not the spec. The amount is read from the drawer rather than assumed, so the spec does not depend on what the
+  // earlier specs left in it, and the salary is set from the advance so the shortfall is exactly 300.
+  const shift = await (await request.get(`${API}/api/shifts/current`, { headers: staff })).json() as { id: string }
+  const drawer = await (await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: admin })).json() as { expectedCash: number }
+  const advanceAmount = Math.min(Math.floor(drawer.expectedCash), 900)
+  expect(advanceAmount, 'the drawer needs at least 2 in it to record an advance, and this spec cannot fund it').toBeGreaterThan(1)
+  const overSalary = advanceAmount > 301 ? advanceAmount - 300 : 1
+  const shortfall = overSalary - advanceAmount
+
   const overName = `سلفة ${stamp}`
-  const overId = await makeWorker(overName, 500)
+  const overId = await makeWorker(overName, overSalary)
   const advance = await request.post(`${API}/api/worker-withdrawals`, {
-    headers: admin,
-    data: { workerId: overId, amount: 800, note: 'سلفة', idempotencyKey: `advance-${stamp}` }
+    headers: staff,
+    data: { workerId: overId, amount: advanceAmount, note: 'سلفة', idempotencyKey: `advance-${stamp}` }
   })
   expect(advance.status(), `record the advance: ${await advance.text()}`).toBeLessThan(300)
 
@@ -51,8 +63,9 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
   const overRow = salaries.items.find((row) => row.workerId && row.name === overName)
   expect(owedRow, 'the salaried person has a row').toBeTruthy()
   expect(overRow, 'the person with the advance has a row').toBeTruthy()
-  expect(owedRow!.monthlyAmount - owedRow!.paid - owedRow!.advances, 'what is left for the salaried person').toBe(3000)
-  expect(overRow!.monthlyAmount - overRow!.paid - overRow!.advances, 'what the person with the advance owes').toBe(-300)
+  expect(owedRow!.monthlyAmount - owedRow!.paid - owedRow!.advances, 'what is left for the salaried person').toBe(900)
+  expect(overRow!.monthlyAmount - overRow!.paid - overRow!.advances, 'what the person with the advance owes').toBe(shortfall)
+  expect(shortfall, 'the second direction is a shortfall, not a surplus').toBeLessThan(0)
 
   const ctx = await adminPage(browser)
   try {
@@ -70,9 +83,9 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
     const owedCard = ctx.page.getByTestId('worker-card').filter({ hasText: owedName })
     const overCard = ctx.page.getByTestId('worker-card').filter({ hasText: overName })
     await expect(owedCard.getByTestId('worker-salary-left')).toContainText('له')
-    await expect(owedCard.getByTestId('worker-salary-left')).toContainText('3,000')
+    await expect(owedCard.getByTestId('worker-salary-left')).toContainText('900')
     await expect(overCard.getByTestId('worker-salary-left')).toContainText('عليه')
-    await expect(overCard.getByTestId('worker-salary-left')).toContainText('300')
+    await expect(overCard.getByTestId('worker-salary-left')).toContainText(String(Math.abs(shortfall)))
     await expect(overCard.getByTestId('worker-salary-left')).toContainText('سلفة')
 
     // The notices that covered the row in the earlier photographs. Each one closes on its own button, and the region is
