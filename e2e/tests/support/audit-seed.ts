@@ -94,14 +94,26 @@ export async function seedAuditData(api: APIRequestContext): Promise<void> {
 
   const catalog = await (await api.get(`${API}/api/products?includeIngredients=true`, { headers: admin })).json() as { id: string; name: string }[]
   const idOf = new Map(catalog.map((p) => [p.name, p.id]))
+  // No receipt here moves money. The three deliveries are credit purchases and the last line is the opening balance,
+  // and neither takes cash out of the drawer: only a cash purchase does, and the domain refuses one the drawer cannot
+  // cover ("The drawer does not hold enough cash for this movement"). A fixture that raises stock has no business
+  // betting on a drawer balance it never reads. Stock is all the photographs need.
   for (let i = 0; i < RECEIPTS.length; i++) {
     const [supplierName, invoiceReference, notes, lines] = RECEIPTS[i]
     const items = lines.map(([name, quantity, unitCost]) => ({ productId: idOf.get(name), quantity, unitCost }))
     expect(items.every((l) => l.productId), `every receipt line has a product (${supplierName ?? notes})`).toBe(true)
+    const isOpening = notes === 'رصيد افتتاحي'
     const made = await api.post(`${API}/api/stock-receipts`, {
       headers: admin,
-      data: { shiftId: openShift.id, supplierName, invoiceReference, notes, idempotencyKey: `a0000000-0000-4000-8000-00000000000${i}`, items },
+      data: {
+        shiftId: openShift.id, supplierName, invoiceReference, notes, items,
+        idempotencyKey: `a0000000-0000-4000-8000-00000000000${i}`,
+        // A credit purchase is owed to a named supplier and an opening balance is the owner's own count: neither is cash.
+        onCredit: !isOpening,
+        isOpening,
+      },
     })
-    expect(made.status(), `create receipt ${supplierName ?? notes}`).toBeLessThan(300)
+    // The server's own words, not just the status: a refusal here names its rule, and a blind 400 costs a full run.
+    expect(made.status(), `create receipt ${supplierName ?? notes}: ${await made.text()}`).toBeLessThan(300)
   }
 }
