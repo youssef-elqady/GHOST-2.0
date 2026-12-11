@@ -49,9 +49,9 @@ never guesses from a file name.
 | The PC | What happens |
 | --- | --- |
 | No SQL Server | Install `GHOSTSQL` from the media (10-20 minutes), then the database |
-| `GHOSTSQL` already exists (installed by GHOST) | Use it; this is the normal upgrade path |
+| `GHOSTSQL` already exists (installed by GHOST) | Use it, subject to the edition gate; this is the normal upgrade path |
 | Any SQL Server GHOST did not install, no GHOST database | **Stop.** A reviewed plan is required first: the bundled 2025 media replaces shared files in the earlier edition automatically (see below) |
-| SQL Server with a GHOST database | Use that instance, never fork a second one |
+| SQL Server with a GHOST database | Use that instance, never fork a second one; subject to the edition gate |
 | More than one instance, one of them `GHOSTSQL` | Use `GHOSTSQL` |
 | More than one instance, none is `GHOSTSQL` | **Stop.** Reviewed plan |
 | Instance older than SQL Server 2016 | **Stop.** Reviewed plan; installing 2025 beside it would replace its shared components |
@@ -87,6 +87,20 @@ extra question, no extra step.
 One consequence, said plainly: **a PC that already runs SQL Server cannot be used to rehearse a fresh install**, the
 developer's own laptop included. Upgrading an existing GHOST installation on such a PC still works, because nothing new
 is installed there; it is the first install that stops.
+
+**The edition gate.** Before either reuse path is taken, the edition of the instance being reused is read from
+`SERVERPROPERTY('EditionID')` - a stable number, while the edition string varies by bitness and licensing model. Express,
+Express with Advanced Services, Standard, Enterprise, Enterprise Core-based and Web are allowed. **Developer and
+Evaluation stop the install**: Microsoft's terms forbid using either in a production environment, and Evaluation
+additionally stops running one hundred eighty (180) days after it is installed, which at a venue is a database that dies
+mid-year without notice. An edition this installer does not recognise also stops, because an edition nobody can classify
+is not evidence of a safe one.
+
+The only way past that gate is `-AllowNonProductionEdition` **and** typing the edition's own name at the prompt: the
+switch alone would let a script through with nobody looking, the prompt alone would let someone press Enter. Both, with
+the edition id and the clause that was overridden, are written into the install log, so an upgrade on a test machine
+reads as a deliberate decision. Nothing is stored anywhere: it applies to one run on one machine, because a saved flag
+would quietly become the default for the next person.
 
 ## Redistribution and acceptance
 

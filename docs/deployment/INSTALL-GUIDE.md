@@ -11,6 +11,9 @@ STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) 
   changes nothing, because Microsoft's SQL Server 2025 installer replaces shared files in the earlier edition and that
   cannot be switched off. A PC that already runs GHOST on an older SQL Server still upgrades normally; it is the first
   install there that stops.
+- An instance running a Developer or Evaluation edition is refused even on an upgrade: those editions may not be used
+  for real work, and Evaluation stops running 180 days after it is installed. For a test machine only, `-AllowNonProductionEdition`
+  plus typing the edition's name lets it through, and both are written into the install log.
 
 ## Install
 1. (Optional, once) Plug in the external drive. Double click `installer\Prepare-BackupDrive.cmd`, type the drive letter. Write down the printed ExternalDriveId (it looks like `<marker>@<volume serial>`). The drive is recognised by the marker plus the volume serial, not by its letter; a copied marker file on another drive is refused.

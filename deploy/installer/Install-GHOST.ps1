@@ -15,6 +15,7 @@ param(
   [string]$SqlInstance,                 # e.g. GHOSTSQL or MSSQLSERVER. Default: detect, or install SQL Express from prereq\
   [string]$DatabaseName = 'GHOST',
   [switch]$UseExistingDatabase,         # the database already exists and was prepared by the owner: no create, no migrate
+  [switch]$AllowNonProductionEdition,   # reuse an instance running Developer or Evaluation, for a documented test machine only
   [switch]$NoAutoOpen
 )
 $ErrorActionPreference = 'Stop'
@@ -225,18 +226,19 @@ function Test-SqlAcceptanceAnswer([string]$Answer) {
 # holds the GHOST database. A connection that fails is reported as unreadable, never as safe.
 function Get-SqlInstanceFacts([string]$Instance, [string]$ServiceStatus, [string]$DatabaseName) {
   $server = if ($Instance -eq 'MSSQLSERVER') { '(local)' } else { "(local)\$Instance" }
-  $facts = [pscustomobject]@{ Instance = $Instance; Server = $server; ServiceStatus = $ServiceStatus; Edition = ''; Version = ''; HasGhostDatabase = $false; Reachable = $false; Problem = '' }
+  $facts = [pscustomobject]@{ Instance = $Instance; Server = $server; ServiceStatus = $ServiceStatus; Edition = ''; EditionId = ''; Version = ''; HasGhostDatabase = $false; Reachable = $false; Problem = '' }
   try {
     $cn = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Database=master;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"
     $cn.Open()
     try {
       $cmd = $cn.CreateCommand(); $cmd.CommandTimeout = 20
-      $cmd.CommandText = "SELECT CAST(SERVERPROPERTY('Edition') AS nvarchar(200)), CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)), (SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName')"
+      $cmd.CommandText = "SELECT CAST(SERVERPROPERTY('Edition') AS nvarchar(200)), CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)), (SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName'), CAST(SERVERPROPERTY('EditionID') AS nvarchar(50))"
       $rdr = $cmd.ExecuteReader()
       if ($rdr.Read()) {
         $facts.Edition = [string]$rdr.GetValue(0)
         $facts.Version = [string]$rdr.GetValue(1)
         $facts.HasGhostDatabase = ([int]$rdr.GetValue(2) -gt 0)
+        $facts.EditionId = [string]$rdr.GetValue(3)
         $facts.Reachable = $true
       }
       $rdr.Close()
@@ -245,12 +247,67 @@ function Get-SqlInstanceFacts([string]$Instance, [string]$ServiceStatus, [string
   return $facts
 }
 
+# What an instance's edition allows. Keyed on SERVERPROPERTY('EditionID'), which is a stable number while the Edition
+# string varies by bitness and licensing model ("Express Edition (64-bit)", "Enterprise Edition: Core-based Licensing").
+# Production means Microsoft's terms allow running a venue on it; NonProduction means they do not; Unknown means this
+# installer cannot vouch for it, and an edition it cannot classify is treated like one it cannot use.
+function Get-SqlEditionInfo([string]$EditionId) {
+  $map = @{
+    '1804890536'  = @{ Class = 'Production';    Name = 'Enterprise' }
+    '1872460670'  = @{ Class = 'Production';    Name = 'Enterprise Core-based' }
+    '-1534726760' = @{ Class = 'Production';    Name = 'Standard' }
+    '1293598313'  = @{ Class = 'Production';    Name = 'Web' }
+    '-1592396055' = @{ Class = 'Production';    Name = 'Express' }
+    '-133711905'  = @{ Class = 'Production';    Name = 'Express with Advanced Services' }
+    '610778273'   = @{ Class = 'NonProduction'; Name = 'Enterprise Evaluation' }
+    '-2117995310' = @{ Class = 'NonProduction'; Name = 'Developer' }
+    '-1785266663' = @{ Class = 'NonProduction'; Name = 'Developer Standard' }
+    '-1461570097' = @{ Class = 'NonProduction'; Name = 'Azure SQL Edge Developer' }
+  }
+  $id = ([string]$EditionId).Trim()
+  if ($id -and $map.ContainsKey($id)) {
+    $entry = $map[$id]
+    $clause = ''
+    if ($entry.Name -like '*Evaluation*') {
+      # The 180 days is the part that takes a shop down rather than a lawyer's letter: the engine stops running.
+      $clause = "Microsoft's terms say Evaluation may be used only to demonstrate and internally evaluate the software, may not be used in a production environment, and the engine stops running one hundred eighty (180) days after it is installed."
+    } elseif ($entry.Name -like '*Developer*') {
+      $clause = "Microsoft's terms say Developer may not be used in a production environment."
+    }
+    return [pscustomobject]@{ Class = $entry.Class; Name = $entry.Name; Id = $id; Clause = $clause }
+  }
+  return [pscustomobject]@{ Class = 'Unknown'; Name = 'Unrecognised'; Id = $id; Clause = "This installer does not recognise edition id '$id', so it cannot vouch for what Microsoft's terms allow on it." }
+}
+
+# The gate in front of both reuse paths: a venue cannot run on Developer or Evaluation, and an edition nobody here can
+# classify is not evidence of a safe one. -AllowNonProductionEdition is a decision for one run on one machine and is
+# never stored anywhere; the caller also makes the operator type the edition word, and records both in the transcript.
+function Get-SqlEditionGate($Facts, [bool]$AllowNonProductionEdition) {
+  $info = Get-SqlEditionInfo ([string]$Facts.EditionId)
+  if ($info.Class -eq 'Production') {
+    return [pscustomobject]@{ Allowed = $true; Acknowledge = $false; Info = $info; Reason = '' }
+  }
+  $shown = if ($Facts.Edition) { "$($info.Name) ($($Facts.Edition))" } else { $info.Name }
+  $reason = "Instance '$($Facts.Instance)' runs $shown. $($info.Clause)"
+  if (-not $AllowNonProductionEdition) {
+    $reason = "$reason Nothing was changed. If this PC is deliberately a test machine, re-run with -AllowNonProductionEdition and type the edition word at the prompt; the switch, the word and this edition are recorded in the install log."
+    return [pscustomobject]@{ Allowed = $false; Acknowledge = $false; Info = $info; Reason = $reason }
+  }
+  return [pscustomobject]@{ Allowed = $true; Acknowledge = $true; Info = $info; Reason = $reason }
+}
+
+# The typed answer that completes the override. The switch alone would let a script through with nobody looking, and the
+# prompt alone would let someone press Enter; both are required, and the word is the edition's own name.
+function Test-SqlEditionOverrideAnswer([string]$Answer, [string]$Word) {
+  return ($Word -and $Answer -ceq $Word)
+}
+
 # The decision the contract's case matrix describes, as a pure function so it can be proven without a SQL Server
 # (scripts\release\tests\Test-InstallerPreflightSql.ps1).
 #   Install     - no SQL Server on the PC at all: install GHOSTSQL from the package
 #   UseExisting - GHOSTSQL itself, or the one instance that already holds the GHOST database
 #   Stop        - anything else, with the reason the caller prints
-function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string]$InstalledInstance = 'GHOSTSQL', [string]$DatabaseName = 'GHOST') {
+function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string]$InstalledInstance = 'GHOSTSQL', [string]$DatabaseName = 'GHOST', [switch]$AllowNonProductionEdition) {
   $list = @($Instances | Where-Object { $_ })
   $byName = @{}
   foreach ($i in $list) { $byName[[string]$i.Instance] = $i }
@@ -273,7 +330,9 @@ function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string
     if (-not $ours.Reachable) {
       return [pscustomobject]@{ Action = 'Stop'; Instance = $InstalledInstance; Reason = "The instance GHOST installs ($InstalledInstance) exists but cannot be read: $($ours.Problem). Nothing was changed." }
     }
-    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $InstalledInstance; Reason = "$InstalledInstance is the instance GHOST installs, so it is used and nothing new is installed." }
+    $gate = Get-SqlEditionGate -Facts $ours -AllowNonProductionEdition ([bool]$AllowNonProductionEdition)
+    if (-not $gate.Allowed) { return [pscustomobject]@{ Action = 'Stop'; Instance = $InstalledInstance; Reason = $gate.Reason } }
+    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $InstalledInstance; Reason = "$InstalledInstance is the instance GHOST installs, so it is used and nothing new is installed."; AcknowledgeEdition = $gate.Acknowledge; EditionWord = $gate.Info.Name; EditionId = $gate.Info.Id; EditionReason = $gate.Reason }
   }
 
   if ($list.Count -eq 0) {
@@ -282,7 +341,9 @@ function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string
 
   $holdsGhost = @($list | Where-Object { $_.HasGhostDatabase })
   if ($holdsGhost.Count -eq 1 -and $holdsGhost[0].Reachable) {
-    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $holdsGhost[0].Instance; Reason = "The database '$DatabaseName' already exists on instance '$($holdsGhost[0].Instance)', so that instance is used and no second one is created." }
+    $gate = Get-SqlEditionGate -Facts $holdsGhost[0] -AllowNonProductionEdition ([bool]$AllowNonProductionEdition)
+    if (-not $gate.Allowed) { return [pscustomobject]@{ Action = 'Stop'; Instance = $holdsGhost[0].Instance; Reason = $gate.Reason } }
+    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $holdsGhost[0].Instance; Reason = "The database '$DatabaseName' already exists on instance '$($holdsGhost[0].Instance)', so that instance is used and no second one is created."; AcknowledgeEdition = $gate.Acknowledge; EditionWord = $gate.Info.Name; EditionId = $gate.Info.Id; EditionReason = $gate.Reason }
   }
   if ($holdsGhost.Count -gt 1) {
     return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "More than one SQL Server on this PC holds a database named '$DatabaseName', so it is not clear which one is GHOST's. Nothing was changed." }
@@ -427,7 +488,7 @@ function Merge-ServiceEnvironment {
     $name = if ($svc.Name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { $svc.Name -replace '^MSSQL\$','' }
     $found += Get-SqlInstanceFacts -Instance $name -ServiceStatus ([string]$svc.Status) -DatabaseName $DatabaseName
   }
-  $decision = Get-SqlInstanceDecision -Instances $found -RequestedInstance $SqlInstance -DatabaseName $DatabaseName
+  $decision = Get-SqlInstanceDecision -Instances $found -RequestedInstance $SqlInstance -DatabaseName $DatabaseName -AllowNonProductionEdition:$AllowNonProductionEdition
   if ($found.Count -gt 0) {
     Write-Host 'SQL Server on this PC:' -ForegroundColor DarkGray
     foreach ($i in $found) {
@@ -437,6 +498,17 @@ function Merge-ServiceEnvironment {
   }
   if ($decision.Action -eq 'Stop') { Fail $decision.Reason }
   Write-Host $decision.Reason -ForegroundColor DarkGray
+  if ($decision.AcknowledgeEdition) {
+    # The switch alone would let a script through with nobody looking and the prompt alone would let someone press
+    # Enter, so both are required, and the typed word is the edition's own name. Nothing is stored: it is a decision
+    # for this run on this machine, and a saved flag would quietly become the default for the next person.
+    Write-Host ''
+    Write-Host $decision.EditionReason -ForegroundColor Yellow
+    Write-Host 'Typing the edition word is the record that this PC is not the venue. It is written into the install log.' -ForegroundColor Yellow
+    $word = Read-Host ("Type {0} to continue" -f $decision.EditionWord)
+    if (-not (Test-SqlEditionOverrideAnswer $word $decision.EditionWord)) { Fail "The edition was not confirmed, so nothing was changed. This instance runs $($decision.EditionWord) (edition id $($decision.EditionId))." }
+    Write-Host ("EDITION OVERRIDE: -AllowNonProductionEdition on instance '{0}', edition '{1}', edition id {2}, typed '{3}'. Clause overridden: {4} At {5}." -f $decision.Instance, $decision.EditionWord, $decision.EditionId, $word, $decision.EditionReason, (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -ForegroundColor Yellow
+  }
   $SqlInstance = $decision.Instance
   if ($decision.Action -eq 'Install') {
     $setup = Get-ChildItem -LiteralPath (Join-Path $pkg 'prereq') -Filter 'SQLEXPR*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
