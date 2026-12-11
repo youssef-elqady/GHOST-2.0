@@ -61,6 +61,7 @@ const RULES: [RegExp, string][] = [
   [/^The payable was not found/, 'المستحق مش موجود. حدّث الصفحة وجرب تاني.'],
   [/^The payable changed at the same moment/, 'المستحق اتغير في نفس اللحظة اللي كنت بتحفظ فيها. مفيش حاجة اتسجلت، جرب تاني.'],
   [/^This idempotency key was already used for a different repayment/, 'الضغطة دي اتسجلت قبل كده بمبلغ تاني. حدّث الصفحة وجرب تاني.'],
+  [/^This idempotency key was already used for a repayment on another payable/, 'الضغطة دي اتسجلت قبل كده على مستحق تاني. حدّث الصفحة وجرب تاني.'],
   [/^A repayment must be greater than zero/, 'مبلغ الردّ لازم يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],
   [/^A repayment names the drawer movement/, 'الردّ لازم يحدد الحركة النقدية اللي الفلوس خرجت بيها.'],
   [/^A payable must be greater than zero/, 'المستحق لازم يكون أكبر من صفر وبحد أقصى خانتين عشريتين.'],

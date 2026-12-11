@@ -176,6 +176,24 @@ public sealed class AdminPayablesHandlerTests
     }
 
     [Fact]
+    public async Task A_key_already_used_on_another_payable_is_refused()
+    {
+        var (handler, store, draws, _) = Sut(1000m);
+        var first = Payable(400m);
+        var second = Payable(400m);
+        await store.AddAsync(first);
+        await store.AddAsync(second);
+        await handler.SettleAsync(new SettleAdminPayableCommand(Admin, first.Id, 200m, null, "tap-3"));
+
+        var reuse = await handler.SettleAsync(new SettleAdminPayableCommand(Admin, second.Id, 200m, null, "tap-3"));
+
+        Assert.False(reuse.IsSuccess);
+        Assert.Equal(400m, second.Remaining);
+        Assert.Empty(second.Settlements);
+        Assert.Single(draws.Added);
+    }
+
+    [Fact]
     public async Task A_payable_whose_expense_was_reversed_cannot_be_repaid()
     {
         var (handler, store, draws, _) = Sut(1000m);

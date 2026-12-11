@@ -77,6 +77,11 @@ public sealed class AdminPayablesHandler
             var already = await _payables.SettlementByKeyAsync(key, cancellationToken);
             if (already is not null)
             {
+                // The key is unique across every repayment, so one already used on another payable is not this tap
+                // repeated: answering with that repayment would tell the admin a payable was paid when it was not.
+                if (already.PayableId != payable.Id)
+                    return Result<AdminPayableSettlementSnapshot>.Failure(
+                        "This idempotency key was already used for a repayment on another payable.");
                 if (already.Amount != command.Amount)
                     return Result<AdminPayableSettlementSnapshot>.Failure(
                         "This idempotency key was already used for a different repayment.");
