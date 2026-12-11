@@ -63,7 +63,7 @@ test('admin records an expense, sets a fixed salary, and logs what a staff membe
   await personCard.getByRole('button', { name: 'حفظ المرتب' }).click()
   await expect(page.getByText(`مرتب ${personName} الشهري الآن`)).toBeVisible()
   await expect(personCard).toContainText('3,000')
-  await page.screenshot({ path: 'test-results/zz-expenses-2-salary-on-workers.png', fullPage: true })
+  await page.screenshot({ path: 'screenshots/zz-expenses-2-salary-on-workers.png', fullPage: true })
 
   // 3) staff consumption at a real staff price: set 7.5 on the product, take 2, expect 15 charged and deducted
   // The salaries step above left the browser on العاملون; the consumption panel lives on المصروفات, so go back to it.

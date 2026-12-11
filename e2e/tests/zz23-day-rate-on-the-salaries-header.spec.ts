@@ -73,7 +73,7 @@ test('a day-rate person lands in المستحق عن العمل with the figure 
     await expect(card, 'the person has a card').toBeVisible({ timeout: 20_000 })
     await card.getByRole('button').first().click()
     await expect(card.getByTestId('worker-earned')).toContainText(String(expected))
-    await ctx.page.screenshot({ path: 'test-results/salaries-1-day-rate-on-both-sides.png', fullPage: true })
+    await ctx.page.screenshot({ path: 'screenshots/salaries-1-day-rate-on-both-sides.png', fullPage: true })
   } finally {
     await ctx.ctx.close()
   }
