@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "note": "Third-party media the release package must carry. The package is built offline for a venue PC that has no internet, so every installer it needs is pinned here by exact size and SHA256. Nothing in this folder is committed: scripts/release/fetch-prereqs.sh downloads it, verifies it against this file, and fails the build on any mismatch.",
+  "items": [
+    {
+      "id": "sqlserver-2025-express-core",
+      "file": "SQLEXPR_x64_ENU.exe",
+      "product": "Microsoft SQL Server 2025 Express (engine only)",
+      "version": "17.0.1000.9",
+      "bytes": 748772024,
+      "sha256": "74aa90c11202a5524e769b9bc22531baef22d91e9b2d2e8c3cb99e89a65c5297",
+      "url": "https://download.microsoft.com/download/dea8c210-c44a-4a9d-9d80-0c81578860c5/ENU/SQLEXPR_x64_ENU.exe",
+      "signer": "Microsoft Corporation",
+      "requiredFor": "full",
+      "source": "Microsoft Download Center, SQL Server 2025 Express (id=108836); the core engine media is the file the SQL2025-SSEI-Expr.exe web installer downloads."
+    }
+  ]
+}
