@@ -146,19 +146,22 @@ echo "8/9 Installer and docs"
 cp "$ROOT"/deploy/installer/* "$OUT/installer/"
 cp "$ROOT/docs/deployment/INSTALL-GUIDE.md" "$ROOT/docs/deployment/CLEAN-MACHINE-TEST-CHECKLIST.md" "$ROOT/docs/deployment/CLIENT-SETUP-AR.md" "$OUT/docs/"
 cp "$ROOT/deploy/installer/README-FIRST.txt" "$OUT/README-FIRST.txt"
-echo "9/9 Prerequisite media (SQL Server Express)"
+echo "9/9 Prerequisite media (SQL Server Express and its license terms)"
 mkdir -p "$OUT/prereq"
 if [ "$PACKAGE_KIND" = "full" ]; then
   # Never package a file we cannot identify: the lock holds the exact size and SHA256 of every prerequisite, and this
   # check is what stops a corrupted or swapped Microsoft installer from reaching the owner's PC.
   bash "$ROOT/scripts/release/fetch-prereqs.sh" --check
+  # Copy exactly what the lock lists, whatever the extension: the installer and the license terms document that has to
+  # travel with it. Copying by extension would drop the document and leave a package that looks complete and is not
+  # distributable (11 Dec 2026).
   copied=0
-  for f in "$PREREQ_SRC"/*.exe "$PREREQ_SRC"/*.msi; do
-    [ -f "$f" ] || continue
-    cp -f "$f" "$OUT/prereq/"
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    cp -f "$PREREQ_SRC/$name" "$OUT/prereq/"
     copied=$((copied + 1))
-    echo "   $(basename "$f") ($(du -h "$f" | cut -f1))"
-  done
+    echo "   $name ($(du -h "$PREREQ_SRC/$name" | cut -f1))"
+  done < <(bash "$ROOT/scripts/release/fetch-prereqs.sh" --list)
   if [ "$copied" -eq 0 ]; then
     echo "FAIL: a full package must carry the SQL Server media, and $PREREQ_SRC has none."
     echo "      Run scripts/release/fetch-prereqs.sh to download and verify the pinned file."
@@ -193,11 +196,16 @@ if [ "$PACKAGE_KIND" = "full" ]; then
   VERIFY_DIR="$(mktemp -d)"
   unzip -q "$ROOT/dist/GHOST-Setup-$VERSION.zip" -d "$VERIFY_DIR"
   verify_frontend "$VERIFY_DIR/GHOST-Release-$VERSION/frontend" "frontend (inside the Setup zip)"
-  if [ ! -f "$VERIFY_DIR/GHOST-Release-$VERSION/prereq/SQLEXPR_x64_ENU.exe" ]; then
-    echo "FAIL: the Setup zip does not contain the SQL Server media."
-    rm -rf "$VERIFY_DIR"
-    exit 1
-  fi
+  # Every pinned file has to be in the finished archive, not just the biggest one: the terms document is what makes the
+  # package distributable at all.
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if [ ! -f "$VERIFY_DIR/GHOST-Release-$VERSION/prereq/$name" ]; then
+      echo "FAIL: the Setup zip does not contain prereq/$name."
+      rm -rf "$VERIFY_DIR"
+      exit 1
+    fi
+  done < <(bash "$ROOT/scripts/release/fetch-prereqs.sh" --list)
   rm -rf "$VERIFY_DIR"
   echo "Done: $ROOT/dist/GHOST-Setup-$VERSION.zip"
   # The same tree without the media is the update package. The build tree on disk is left in the update state; the two

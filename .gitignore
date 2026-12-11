@@ -42,4 +42,5 @@ e2e/playwright-report/
 # Pinned third-party media (714 MB) is fetched by scripts/release/fetch-prereqs.sh, never committed
 deploy/prereq/*.exe
 deploy/prereq/*.msi
+deploy/prereq/*.pdf
 deploy/prereq/*.part

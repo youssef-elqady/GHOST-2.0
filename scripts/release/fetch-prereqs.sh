@@ -9,6 +9,7 @@
 # Usage:
 #   scripts/release/fetch-prereqs.sh            # download what is missing, verify everything
 #   scripts/release/fetch-prereqs.sh --check    # verify only, never download (used before packaging)
+#   scripts/release/fetch-prereqs.sh --list     # print the file names the lock requires, one per line
 #   scripts/release/fetch-prereqs.sh --record   # re-pin: accept the hash of a deliberately replaced file
 #
 # The Microsoft Authenticode signature is checked on Windows in the release workflow, because that is where the
@@ -19,8 +20,8 @@ LOCK="${GHOST_PREREQ_LOCK:-$ROOT/deploy/prereq/prereq.lock.json}"
 DEST="${GHOST_PREREQ_DIR:-$ROOT/deploy/prereq}"
 MODE="${1:---fetch}"
 case "$MODE" in
-  --fetch|--check|--record) ;;
-  *) echo "Unknown option '$MODE'. Use --fetch, --check or --record." >&2; exit 2 ;;
+  --fetch|--check|--list|--record) ;;
+  *) echo "Unknown option '$MODE'. Use --fetch, --check, --list or --record." >&2; exit 2 ;;
 esac
 
 [ -f "$LOCK" ] || { echo "No lock file at $LOCK" >&2; exit 1; }
@@ -33,6 +34,13 @@ for item in lock["items"]:
 PY
 )"
 [ -n "$rows" ] || { echo "The lock file lists no items." >&2; exit 1; }
+
+# The package build copies exactly these names into the tree, whatever their extension: the installer and the license
+# terms document that has to travel with it.
+if [ "$MODE" = "--list" ]; then
+  printf '%s\n' "$rows" | cut -f1
+  exit 0
+fi
 
 failed=0
 while IFS=$'\t' read -r file url bytes sha; do

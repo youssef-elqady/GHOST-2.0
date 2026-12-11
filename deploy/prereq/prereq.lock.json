@@ -12,7 +12,20 @@
       "url": "https://download.microsoft.com/download/dea8c210-c44a-4a9d-9d80-0c81578860c5/ENU/SQLEXPR_x64_ENU.exe",
       "signer": "Microsoft Corporation",
       "requiredFor": "full",
-      "source": "Microsoft Download Center, SQL Server 2025 Express (id=108836); the core engine media is the file the SQL2025-SSEI-Expr.exe web installer downloads."
+      "source": "Microsoft Download Center, SQL Server 2025 Express (id=108836); the core engine media is the file the SQL2025-SSEI-Expr.exe web installer downloads.",
+      "kind": "installer"
+    },
+    {
+      "id": "sqlserver-2025-express-terms",
+      "kind": "document",
+      "file": "SQL_Server_2025_Express_License_Terms.pdf",
+      "product": "Microsoft SQL Server 2025 Developer, Express, Evaluation - license terms (English, retail)",
+      "version": "2025 retail, document dated 2025-12-05",
+      "bytes": 161487,
+      "sha256": "cdc4d4383aac19af0de20ec75e2f0c089ce7f5577f748116e52e2048dd6b76e2",
+      "url": "https://www.microsoft.com/content/dam/microsoft/usetm/documents/sql-server/sql-server-2025-developer%2C-express%2C-evaluation/retail/SQL_Server_2025_Developer_Express_and_Evaluation_Edition_English.pdf",
+      "requiredFor": "full",
+      "source": "Microsoft Use Terms (usetm) retail EULA for SQL Server 2025 Developer, Express and Evaluation. Section 2.b governs redistribution of Express; the Important Notice at the top is the automatic shared-component replacement. Served with a plain GET (no redirect, no consent wall); a HEAD request answers 403, so the fetcher must use GET."
     }
   ]
 }
