@@ -89,7 +89,7 @@ export async function seedAuditData(api: APIRequestContext): Promise<void> {
     const staff = users.items.find((u) => (u.roles ?? []).includes('Staff')) ?? users.items[0]
     const opened = await api.post(`${API}/api/business-days/${day.businessDayId}/shifts`, { headers: admin, data: { staffUserId: staff.id, openingCash: 1100 } })
     expect(opened.status(), 'open a shift for the receipts').toBeLessThan(300)
-    openShift = await opened.json() as { id: string }
+    openShift = { id: ((await opened.json()) as { shiftId: string }).shiftId }
   }
 
   const catalog = await (await api.get(`${API}/api/products?includeIngredients=true`, { headers: admin })).json() as { id: string; name: string }[]
