@@ -6,9 +6,10 @@ import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
-import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool } from '@/lib/ghost-api'
+import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, recordTreasuryCashIn, type ApiTreasuryPool } from '@/lib/ghost-api'
 import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
 import { AdminWithdrawalLabels } from '@/components/admin-withdrawal-labels'
+import { cashInValid, poolAfter, poolBreakdown } from '@/lib/treasury-cash-in'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -24,6 +25,64 @@ const dayEnd = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x
 const OUT_LABELS: Record<string, string> = { withdrawals: 'مسحوبات العاملين', expenses: 'مصروفات', supplierPayments: 'دفعات موردين', stockPurchases: 'مشتريات مخزون', refunds: 'مرتجعات' }
 const GRANULARITY_LABELS: { key: PeriodGranularity; label: string }[] = [{ key: 'month', label: 'شهري' }, { key: 'quarter', label: 'ربع سنوي' }, { key: 'half', label: 'نصف سنوي' }]
 
+
+/**
+ * Money the Admin brings into the treasury with no shift open (owner, 11 Dec 2026). The reason is from his fixed list
+ * and there is no free text: a debt he collected (1), or a refund the venue paid back (2), and a refund is recorded
+ * from the invoice it pays back, so this form takes a collected debt. The treasury before and after is the figure that
+ * matters, so it is the one shown large.
+ */
+function CashIntoTreasury({ token, m, onDone }: { token: string; m: (v: number) => string; onDone: () => void }) {
+  const [pool, setPool] = useState<ApiTreasuryPool | null>(null)
+  const [amount, setAmount] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [after, setAfter] = useState<number | null>(null)
+  const key = useRef(newIdempotencyKey())
+  const load = () => { getTreasuryPool(token).then(setPool, () => setPool(null)) }
+  useEffect(() => { load() }, [token])
+  const value = parseMoney(amount)
+  const valid = cashInValid(value)
+  const parts = poolBreakdown(pool)
+  const submit = async () => {
+    if (!valid || busy) return
+    setBusy(true); setMsg(null)
+    try {
+      const before = pool?.poolTotal ?? 0
+      await recordTreasuryCashIn(token, value, key.current)
+      key.current = newIdempotencyKey()
+      setAfter(poolAfter(before, value)); setAmount('')
+      setMsg({ ok: true, text: `اتسجل ${m(value)} في الخزنة.` })
+      load(); onDone()
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'تعذر تسجيل المبلغ.' }) }
+    finally { setBusy(false) }
+  }
+  return <section className="ui-card ui-card--padded" data-testid="treasury-cash-in">
+    <h2>فلوس داخلة الخزنة</h2>
+    <p className="subheading">لما تدخّل فلوس للمكان ومفيش شيفت مفتوح. السبب من القايمة بس، مفيش كتابة حرة.</p>
+    <div className="admin-figure">
+      <div className="admin-figure__main" data-testid="treasury-cash-in-pool"><p>الخزنة دلوقتي</p><strong>{m(pool?.poolTotal ?? 0)}</strong></div>
+      {after !== null && <div className="admin-figure__main admin-figure__after" data-testid="treasury-cash-in-after"><p>بعد الحركة</p><strong>{m(after)}</strong></div>}
+      <div className="admin-figure__aside">
+        <span className="subheading">الخزنة مكوّنة من</span>
+        <div><span>درج الشيفت المفتوح</span><strong>{m(parts.drawer)}</strong></div>
+        {parts.closedShifts > 0 && <div><span>شيفت مقفول لسه ما اتحصلش</span><strong>{m(parts.closedShifts)}</strong></div>}
+        <div><span>{parts.cashIns < 0 ? 'مرتجع مدفوع من الخزنة' : 'دخل الخزنة من غير شيفت'}</span><strong>{m(parts.cashIns)}</strong></div>
+      </div>
+    </div>
+    <div className="ov-collect ov-collect--narrow">
+      <div className="admin-figure__aside" data-testid="treasury-cash-in-reason">
+        <div><span>السبب</span><strong>تحصيل دين</strong></div>
+        <div><span>المصدر</span><strong>الخزنة، من غير شيفت</strong></div>
+      </div>
+      <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="treasury-cash-in-amount" /></label>
+      <span className="subheading">المرتجع مش من هنا: بيتسجل من الفاتورة نفسها.</span>
+      <button type="button" className="admin-primary-button" disabled={!valid || busy} onClick={() => void submit()} data-testid="treasury-cash-in-submit">{busy ? 'جارٍ التسجيل…' : 'سجّل في الخزنة'}</button>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="treasury-cash-in-msg">{msg.text}</p>}
+    </div>
+  </section>
+}
+
 /** What came into the drawers and what went out, per period, from the recorded shifts. Read only. */
 /** Taking the owner's money out of the drawer. This is what feeds the next opening balance: the drawer starts with what is left. */
 function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number) => string; onDone: () => void }) {
@@ -36,7 +95,7 @@ function CollectFromDrawer({ token, m, onDone }: { token: string; m: (v: number)
   const load = () => { getTreasuryPool(token).then(setPool, () => setPool(null)) }
   useEffect(() => { load() }, [token])
   const value = parseMoney(amount)
-  const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= (pool?.poolTotal ?? 0) && reason.trim().length > 0
+  const valid = cashInValid(value) && value <= (pool?.poolTotal ?? 0) && reason.trim().length > 0
   const submit = async () => {
     if (!valid || busy) return
     setBusy(true); setMsg(null)
@@ -95,6 +154,7 @@ export function AdminCollections({ token, digits, timezone }: Props) {
       <p className="subheading" data-testid="collections-shortage-note">العجز مش نقدية: بيتسجل دين على اللي فتح الشيفت، وبيتحصل بعدين. اللي في الدرج هو آخر عدّ ناقص اللي اتحصل منه بعد القفل، مش مجموع العدّات.{s.openCount > 0 ? ` في ${s.openCount} شيفت مفتوح الآن فيه ${m(s.openDrawers)} مش داخلة في المعدود.` : ''}</p>
       {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ.</p>}
       <CollectFromDrawer token={token} m={m} onDone={() => setReload((k) => k + 1)} />
+      <CashIntoTreasury token={token} m={m} onDone={() => setReload((k) => k + 1)} />
       <div className="record-table-wrap"><table className="record-table" data-testid="collections-lines" aria-label="ملخص التحصيل">
         <thead><tr><th scope="col">البند</th><th scope="col">المبلغ</th></tr></thead>
         <tbody>

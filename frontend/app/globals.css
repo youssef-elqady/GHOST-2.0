@@ -588,6 +588,15 @@ button {cursor:pointer}
 .admin-stat-icon svg { width:16px;height:16px; }
 .admin-stat-card>p { margin:13px 0 4px;color:var(--admin-muted);font-size:12px; }
 .admin-stat-card>strong { font-size:21px;font-weight:650;letter-spacing:-.025em; }
+/* One figure that matters with small ones beside it, not a row of equal cards (owner's design note, 11 Dec 2026). */
+.admin-figure { display:flex; align-items:flex-end; flex-wrap:wrap; gap:26px; margin:4px 0 14px; padding:16px 18px; border:1px solid var(--admin-line); border-radius:10px; background:var(--admin-surface); }
+.admin-figure__main { min-width:0; }
+.admin-figure__main p { margin:0 0 7px; color:var(--admin-muted); font-size:12px; }
+.admin-figure__main strong { display:block; font-size:34px; font-weight:650; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; }
+.admin-figure__after strong { color:var(--admin-green); }
+.admin-figure__aside { display:grid; gap:5px; padding-bottom:4px; }
+.admin-figure__aside div { display:flex; align-items:baseline; gap:8px; color:var(--admin-muted); font-size:12px; }
+.admin-figure__aside strong { color:var(--admin-text); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
 .admin-overview-grid { display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:12px;margin-bottom:12px; }
 .admin-table-card { min-width:0;padding:16px; }
 .admin-table-card .ui-card__header { display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:0 0 12px; }

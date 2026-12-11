@@ -9,6 +9,7 @@ import { Status, useLoad } from '@/components/admin-common'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getDebtPeople, getDebts } from '@/lib/api-debts'
 import { AdminManualDebts } from '@/components/admin-manual-debts'
+import { AdminPersonTakes } from '@/components/admin-person-takes'
 import { AdminCustomers } from '@/components/admin-customers'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
@@ -75,5 +76,6 @@ export function AdminDebts({ token, digits, timezone }: Props) {
 
     <AdminCustomers token={token} />
     <AdminManualDebts token={token} digits={digits} />
+    <AdminPersonTakes token={token} digits={digits} timezone={timezone} />
   </div>
 }
