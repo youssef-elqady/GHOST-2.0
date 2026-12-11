@@ -197,7 +197,16 @@ public sealed class BackupRestoreSqlServerTests : IAsyncLifetime
     {
         var master = MasterConnectionString(ScratchDb.ConnectionString);
         var dataPath = await ServerDataPathAsync(master, ScratchDb.ConnectionString);
-        var notBackup = Path.Combine(dataPath, $"GHOST_not_a_backup_{Guid.NewGuid():N}.bak");
+
+        // A real file with real garbage, in a folder the server can read. When the server is a container its data
+        // directory does not exist on the runner, so CI mounts one shared folder at the same absolute path on both sides
+        // and names it here. Without that setting the server's own data directory is used, which is where a local run
+        // shares its file system with the server.
+        var shareDirectory = Environment.GetEnvironmentVariable("GHOST_SQL_SHARE_DIR");
+        if (string.IsNullOrWhiteSpace(shareDirectory)) shareDirectory = dataPath;
+        Directory.CreateDirectory(shareDirectory);
+
+        var notBackup = Path.Combine(shareDirectory, $"GHOST_not_a_backup_{Guid.NewGuid():N}.bak");
         await File.WriteAllTextAsync(notBackup, "this is not a backup");
 
         try
@@ -205,7 +214,14 @@ public sealed class BackupRestoreSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var gateway = new SqlServerRestoreRehearsalGateway(db, TimeProvider.System);
 
-            await Assert.ThrowsAnyAsync<SqlException>(() => gateway.RehearseAsync(notBackup));
+            var failure = await Assert.ThrowsAnyAsync<SqlException>(() => gateway.RehearseAsync(notBackup));
+
+            // The server has to have READ the file. A server that could not open it (wrong mount, wrong permissions)
+            // would fail here too, and that would prove nothing about a bad backup, so it is not accepted as a pass.
+            Assert.DoesNotContain("Cannot open backup device", failure.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Operating system error 2", failure.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Operating system error 3", failure.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Operating system error 5", failure.Message, StringComparison.OrdinalIgnoreCase);
 
             Assert.Equal(0, await ScratchRestoreCountAsync(master));
         }

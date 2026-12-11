@@ -67,10 +67,17 @@ jobs:
           PW="Aa1!$(openssl rand -hex 16)"
           echo "::add-mask::$PW"
           echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          # One folder shared with the container at the SAME absolute path on both sides, so a test can hand the server
+          # a real file (a junk .bak) without writing into the server's own data directory, which does not exist on the
+          # runner. World-readable and world-traversable because the server runs as uid 10001 inside the container.
+          SHARE_DIR="$RUNNER_TEMP/ghost-sql-share"
+          rm -rf "$SHARE_DIR"; mkdir -p "$SHARE_DIR"; chmod 755 "$SHARE_DIR"
+          echo "GHOST_SQL_SHARE_DIR=$SHARE_DIR" >> "$GITHUB_ENV"
           # Bound to the runner loopback only: never exposed publicly.
           docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" \
+            -v "$SHARE_DIR:$SHARE_DIR" \
             -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
-          echo "Started container from $SQL_IMAGE"
+          echo "Started container from $SQL_IMAGE with $SHARE_DIR mounted at the same path"
 
       - name: Wait until SQL Server accepts real connections
         run: |
