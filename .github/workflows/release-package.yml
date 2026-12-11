@@ -2,11 +2,14 @@ name: Release package (Windows)
 
 # (rev 4: package rebuilt on the idempotency-key and shift-close fixes)
 
-# Builds the whole offline GHOST package in one artifact:
+# Builds the whole offline GHOST package:
 #   api (self-contained win-x64) + bootstrap + migration bundle +
 #   frontend (Next standalone + node.exe) + desktop app (Electron window) +
-#   installer scripts + docs + SHA256SUMS
-# Manual run only. Nothing is published and no database is touched.
+#   installer scripts + docs + SHA256SUMS + the SQL Server Express media
+# Two artifacts come out of the one build: GHOST-Setup (everything, for a fresh PC) and GHOST-Update (the same tree
+# without the 714 MB media, for a PC that already has GHOST and SQL Server). The venue PC has no internet, so the
+# package carries every installer it needs (owner, 11 Dec 2026).
+# Nothing is published and no database is touched.
 
 on:
   # Runs when anything that goes into the package changes on the work branch, and when
@@ -134,9 +137,53 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The venue PC has no internet, so SQL Server Express travels inside the package. It is 714 MB, so it is never
+  # committed: the lock file pins its exact size and SHA256, this job brings it in, and a file that does not match
+  # stops the build. The Windows job below proves the same file is signed by Microsoft.
+  prereq:
+    name: Prerequisite media (SQL Server Express)
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Fetch and verify the pinned media
+        run: bash scripts/release/fetch-prereqs.sh --fetch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghost-prereq
+          path: deploy/prereq/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  prereq-signature:
+    name: Prerequisite media is signed by Microsoft
+    needs: prereq
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-prereq
+          path: prereq
+      - name: Verify the Authenticode signature
+        shell: pwsh
+        run: |
+          # The hash proves the file is the one we pinned; this proves who made it. Both are needed before a Microsoft
+          # installer is put in front of the owner's PC.
+          $files = @(Get-ChildItem prereq -Filter *.exe -File)
+          if ($files.Count -eq 0) { throw 'No prerequisite media was downloaded.' }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name): signature status is $($sig.Status)" }
+            $subject = $sig.SignerCertificate.Subject
+            if ($subject -notlike '*Microsoft Corporation*') { throw "$($f.Name): signed by '$subject', not Microsoft Corporation" }
+            Write-Host "$($f.Name): valid signature, $subject"
+          }
+
   package:
     name: Release package
-    needs: [gate, desktop]
+    needs: [gate, desktop, prereq, prereq-signature]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -169,12 +216,29 @@ jobs:
           name: ghost-desktop-unpacked
           path: desktop/dist/win-unpacked
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-prereq
+          path: deploy/prereq
+
+      - name: The media is where the build expects it
+        run: |
+          # download-artifact keeps the file's own name but not always its folder: prove the path before a 10-minute
+          # build depends on it.
+          if [ ! -f deploy/prereq/SQLEXPR_x64_ENU.exe ]; then
+            echo "::error::SQLEXPR_x64_ENU.exe did not land in deploy/prereq"; ls -la deploy/prereq || true; exit 1
+          fi
+          bash scripts/release/fetch-prereqs.sh --check
+
       - name: Installer logic (no Windows needed)
         run: |
           # The installer decides whether an upgrade may go ahead and whether the copy actually landed. Both are pure
           # logic, and a package built over an installer that reports success over a tree it did not replace is worse
           # than a package that is late (owner, 5 Dec 2026).
-          for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck; do
+          # All of them, not three of eight: a test that never runs is a comment (11 Dec 2026).
+          for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck \
+                   Test-InstallerParameters Test-InstallerTasks Test-InstallerEnvironment \
+                   Test-InstallerMigrationEnv Test-RestoreGuard; do
             echo "== $t"
             pwsh -NoProfile -File "scripts/release/tests/$t.ps1"
           done
@@ -189,13 +253,23 @@ jobs:
       - name: Show the package
         run: |
           ls -lh dist/*.zip
-          unzip -l dist/GHOST-Release-*.zip | grep -E 'desktop/GHOST.exe|installer/Install-GHOST.cmd|frontend/server.js|api/GHOST.API.exe|migrations/ghost-migrate.exe' || true
-          # Which build this package is: the installer prints this and compares it against the tree it writes.
-          unzip -p dist/GHOST-Release-*.zip 'GHOST-Release-*/build-info.json'
+          for z in dist/GHOST-Setup-*.zip dist/GHOST-Update-*.zip; do
+            echo "== $z"
+            unzip -l "$z" | grep -E 'desktop/GHOST.exe|installer/Install-GHOST.cmd|frontend/server.js|api/GHOST.API.exe|migrations/ghost-migrate.exe' || true
+            # Which build this package is: the installer prints this and compares it against the tree it writes.
+            unzip -p "$z" 'GHOST-Release-*/build-info.json'
+          done
+          # The two packages differ in exactly one thing: the media.
+          unzip -l dist/GHOST-Setup-*.zip | grep -q 'prereq/SQLEXPR_x64_ENU.exe' || { echo "::error::the Setup package has no SQL Server media"; exit 1; }
+          if unzip -l dist/GHOST-Update-*.zip | grep -q 'prereq/SQLEXPR'; then echo "::error::the Update package carries the media it is meant to save"; exit 1; fi
+          setup=$(stat -c%s dist/GHOST-Setup-*.zip); update=$(stat -c%s dist/GHOST-Update-*.zip)
+          echo "Setup $((setup/1024/1024)) MB, Update $((update/1024/1024)) MB"
 
       - uses: actions/upload-artifact@v4
         with:
           name: GHOST-Release
-          path: dist/GHOST-Release-*.zip
+          path: |
+            dist/GHOST-Setup-*.zip
+            dist/GHOST-Update-*.zip
           if-no-files-found: error
           retention-days: 14

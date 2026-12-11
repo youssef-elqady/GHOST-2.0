@@ -21,3 +21,15 @@ https://github.com/PragmaticFlow/NBomber/blob/v4.1.0/LICENSE). NBomber 5.x and 6
 free for personal and academic use only and states that any use by or for an organisation needs a paid licence, so the
 version is pinned and never floated. The package is used by a test project only; no NBomber code is shipped in the
 release package.
+
+## Microsoft SQL Server 2025 Express (bundled installer media)
+
+The release package carries Microsoft's own `SQLEXPR_x64_ENU.exe` (SQL Server 2025 Express, engine only) in `prereq/`,
+because the venue PC has no internet and the database engine has to be installed from the package. The file is
+unmodified, is not committed to this repository, and is fetched at build time and verified against
+`deploy/prereq/prereq.lock.json` (exact byte count and SHA256) and against its Microsoft Authenticode signature.
+Microsoft distributes SQL Server Express free of charge and states that it is intended for redistribution by ISVs
+(Download Center, SQL Server 2025 Express). The licence terms travel with the installer and are accepted on the
+machine by the setup command (`/IACCEPTSQLSERVERLICENSETERMS`); GHOST does not modify, repackage or rebrand it.
+Express edition limits that apply to the venue database: one socket or four cores, a 1,410 MB buffer pool, and 50 GB
+per database.
