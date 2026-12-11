@@ -266,7 +266,10 @@ jobs:
           done
           # The two packages differ in exactly one thing: the media.
           unzip -l dist/GHOST-Setup-*.zip | grep -q 'prereq/SQLEXPR_x64_ENU.exe' || { echo "::error::the Setup package has no SQL Server media"; exit 1; }
-          if unzip -l dist/GHOST-Update-*.zip | grep -q 'prereq/SQLEXPR'; then echo "::error::the Update package carries the media it is meant to save"; exit 1; fi
+          # Anything at all under prereq/, not one file name: the requirement is about the folder, and the old grep named
+          # SQLEXPR because the lock held one file when it was written. A terms PDF that leaked into the Update would have
+          # passed it (11 Dec 2026).
+          if unzip -l dist/GHOST-Update-*.zip | grep -q 'prereq/'; then echo "::error::the Update package carries a prerequisite file it is meant to save"; exit 1; fi
           setup=$(stat -c%s dist/GHOST-Setup-*.zip); update=$(stat -c%s dist/GHOST-Update-*.zip)
           echo "Setup $((setup/1024/1024)) MB, Update $((update/1024/1024)) MB"
 
