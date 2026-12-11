@@ -177,7 +177,6 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure(
                 $"The venue already repaid {repaidPayable.SettledAmount:N2} of this expense, so reversing it would leave the payable below zero. Nothing was reversed.");
 
-
         // Owner, 8 Dec 2026: the supplier-payment reversal policy applies to expenses. Money that left the drawer comes
         // back into the drawer as its own cash movement, and there must be exactly one open drawer to take it, or the
         // whole reversal is refused before anything is written. An expense paid from the treasury left the drawer too -

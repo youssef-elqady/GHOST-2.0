@@ -126,6 +126,10 @@ public sealed class AdminPayablesHandler
         }
         catch (BusinessRuleValidationException exception)
         {
+            // The treasury already added the draw and its cash movement to this unit of work. The payable refused the
+            // repayment, so those rows are detached: nothing this request built may be written by a later save.
+            if (_unitOfWork is ITrackedChangeCleanup cleanup)
+                cleanup.DiscardAddedChanges();
             return Result<AdminPayableSettlementSnapshot>.Failure(exception.Message);
         }
 
