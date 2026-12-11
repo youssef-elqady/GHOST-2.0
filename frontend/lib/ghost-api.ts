@@ -393,9 +393,12 @@ export function getDeviceReport(token: string, from: string, to: string) { retur
 export type ApiSetting = { key: string; description: string; value: number; default: number; min: number; max: number; isDefault: boolean; updatedAt: string | null }
 export function listSettings(token: string) { return request<ApiSetting[]>('/api/settings', undefined, token) }
 export function updateSetting(token: string, key: string, value: string) { return request<ApiSetting>(`/api/settings/${key.split('/').map(enc).join('/')}`, { method: 'PUT', body: JSON.stringify({ value }) }, token) }
-export type ApiBackup = { id: string; type: string; status: string; filePath: string | null; sizeBytes: number | null; error: string | null; createdAt: string; verifiedAt: string | null; prunedAt: string | null; externalCopy: string | null }
+export type ApiBackup = { id: string; type: string; status: string; filePath: string | null; sizeBytes: number | null; error: string | null; createdAt: string; verifiedAt: string | null; prunedAt: string | null; externalCopy: string | null; backupDurationMs: number | null; verifyDurationMs: number | null }
+export type ApiRestoreRehearsal = { backupId: string; backupPath: string; targetDatabase: string; restoreMilliseconds: number; migrationCount: number; latestMigration: string | null; productRows: number; schemaMatchesLive: boolean; completedAt: string }
 export function listBackups(token: string) { return request<ApiBackup[]>('/api/backups', undefined, token) }
 export function runBackup(token: string) { return request<ApiBackup>('/api/backups', { method: 'POST' }, token) }
+/** Restores the newest verified backup into a throwaway database, proves it, and drops it. The venue database is only read. */
+export function rehearseRestore(token: string, backupId?: string) { return request<ApiRestoreRehearsal>(`/api/backups/rehearsal${backupId ? `?backupId=${encodeURIComponent(backupId)}` : ''}`, { method: 'POST' }, token) }
 export type ApiAlert = { type: string; severity: string; occurredAt: string; entityType: string; entityId: string; staffUserId: string | null; staffName: string | null; amount: number; threshold: number; detail: string | null }
 export function listAlerts(token: string) { return request<ApiAlert[]>('/api/alerts', undefined, token) }
 

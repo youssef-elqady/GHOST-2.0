@@ -186,6 +186,8 @@ builder.Services.AddScoped(sp =>
 });
 builder.Services.AddSingleton<GHOST.Application.Backup.IExternalDriveGuard, GHOST.Infrastructure.Persistence.ExternalDriveGuard>();
 builder.Services.AddScoped<GHOST.Application.Backup.BackupHandler>();
+builder.Services.AddScoped<GHOST.Application.Backup.IRestoreRehearsalGateway, GHOST.Infrastructure.Persistence.SqlServerRestoreRehearsalGateway>();
+builder.Services.AddScoped<GHOST.Application.Backup.RestoreRehearsalHandler>();
 builder.Services.AddHostedService<GHOST.API.Backup.ScheduledBackupService>();
 builder.Services.Configure<GHOST.API.Outage.OutageOptions>(
     builder.Configuration.GetSection(GHOST.API.Outage.OutageOptions.SectionName));

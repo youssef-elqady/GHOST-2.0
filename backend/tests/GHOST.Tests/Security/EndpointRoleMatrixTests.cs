@@ -24,7 +24,7 @@ public sealed class EndpointRoleMatrixTests
     private static readonly Dictionary<string, string> Expected = new()
     {
         ["AlertsController.Get"] = A,
-        ["BackupsController.List"] = A, ["BackupsController.Run"] = A,
+        ["BackupsController.List"] = A, ["BackupsController.Run"] = A, ["BackupsController.Rehearse"] = A,
         ["BusinessDaysController.OpenBusinessDay"] = A, ["BusinessDaysController.EnsureOpenBusinessDay"] = S, ["BusinessDaysController.CloseShift"] = S, ["BusinessDaysController.OpenShift"] = S,
         ["DevicesController.GetAll"] = S, ["DevicesController.Create"] = A, ["DevicesController.SeedDefaultDevices"] = A, ["DevicesController.UpdateRates"] = A,
         ["DevicesController.Rename"] = A, ["DevicesController.Deactivate"] = A, ["DevicesController.Activate"] = A, ["DevicesController.Delete"] = A,

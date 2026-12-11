@@ -1,6 +1,6 @@
 'use client'
 
-import { backupStatusLabel, backupTypeLabel } from '@/lib/labels'
+import { backupNoteLabel, backupStatusLabel, backupTypeLabel } from '@/lib/labels'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { type DigitMode } from '@/lib/admin-format'
-import { listBackups, listSettings, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
+import { listBackups, listSettings, rehearseRestore, runBackup, updateSetting, type ApiBackup, type ApiSetting } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
 import { RECEIPT_PROFILES, readReceiptProfile, readReceiptWatermark, saveReceiptProfile, saveReceiptWatermark, watermarkOn } from '@/lib/print-profile'
@@ -54,6 +54,8 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     setSaved(true)
   }
   const d = state.data
+  // Two separate numbers, because a slow backup and a slow check are two different problems.
+  const seconds = (ms: number | null) => (ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(1))
   return <div className="admin-page-content" data-testid="settings-page">
     <PageHeader title="الإعدادات" description="إعدادات النظام والنسخ الاحتياطي وتفضيلات العرض." />
     {error && <p role="alert" className="admin-login-error" data-testid="settings-error">{error}</p>}
@@ -71,8 +73,9 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
         })}</tbody></table></div>
       <h2>النسخ الاحتياطي</h2>
       <button type="button" data-testid="settings-backup-now" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
-      {d.backups.length === 0 ? <p data-testid="settings-backups-empty">لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="settings-backups-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
-        <tbody>{d.backups.map((b) => <tr key={b.id} data-testid="settings-backup-row"><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{b.error ?? b.externalCopy ?? ''}</td></tr>)}</tbody></table></div>}
+      <button type="button" data-testid="settings-backup-rehearse" disabled={busy} onClick={async () => { if (await confirm({ title: 'اختبار الاستعادة', message: 'هنستعيد آخر نسخة على قاعدة تجريبية، نتأكد إنها تفتح وبياناتها سليمة، وبعد كده نمسحها. قاعدة المكان مش هتتلمس.', confirmLabel: 'ابدأ الاختبار' })) void run(() => rehearseRestore(token), 'النسخة اترجعت على قاعدة تجريبية واتأكدت واتمسحت.') }}>اختبار الاستعادة</button>
+      {d.backups.length === 0 ? <p data-testid="settings-backups-empty">لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="settings-backups-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">استغرق النسخ (ث)</th><th scope="col">استغرق التحقق (ث)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
+        <tbody>{d.backups.map((b) => <tr key={b.id} data-testid="settings-backup-row"><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{seconds(b.backupDurationMs)}</td><td>{seconds(b.verifyDurationMs)}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{backupNoteLabel(b.error ?? b.externalCopy)}</td></tr>)}</tbody></table></div>}
     </>}
     <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
     <label><input type="checkbox" data-testid="settings-theme-dark" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}

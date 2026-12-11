@@ -138,6 +138,113 @@ public sealed class BackupRestoreSqlServerTests : IAsyncLifetime
         await Assert.ThrowsAnyAsync<SqlException>(() => gateway.VerifyAsync(missing));
     }
 
+    [ScratchFact]
+    public async Task SC_BK_03_the_rehearsal_restores_a_real_backup_proves_it_and_drops_the_copy()
+    {
+        var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var productId = await ScratchDb.SeedProductAsync(admin, price: 20m, stock: 6m);
+        var sale = await ScratchDb.CheckoutWithRetryAsync(new CheckoutCommand(
+            shiftId, staff, false, new[] { new SaleLineInput(productId, 1) }, null, null, "bk3-" + Guid.NewGuid()));
+        Assert.True(sale.IsSuccess, sale.Error);
+
+        var source = ScratchDb.ConnectionString;
+        var master = MasterConnectionString(source);
+        var dataPath = await ServerDataPathAsync(master, source);
+
+        // A real backup, written and verified by the product itself.
+        string backupFile;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var handler = new BackupHandler(
+                new BackupRepository(db), new SqlServerBackupGateway(db), new UnitOfWork(db), new AuditTrail(db),
+                TimeProvider.System, new BackupOptions(dataPath, 7), driveGuard: null, new SystemAuditTrail(db));
+            var backup = await handler.RunAsync(BackupType.Manual, admin);
+            Assert.True(backup.IsSuccess, backup.Error);
+            backupFile = backup.Value!.FilePath!;
+        }
+
+        var migrationsBefore = await MigrationsAsync(source);
+        var productsBefore = await ProductCountAsync(source);
+
+        RestoreRehearsalResult result;
+        await using (var db = ScratchDb.NewContext())
+        {
+            var gateway = new SqlServerRestoreRehearsalGateway(db, TimeProvider.System);
+            result = await gateway.RehearseAsync(backupFile);
+        }
+
+        // The copy is this database: same schema, same rows, opened and checked by the server.
+        Assert.StartsWith("GHOST_SCRATCH_RESTORE_", result.TargetDatabase);
+        Assert.Equal(migrationsBefore, result.MigrationCount);
+        Assert.NotNull(result.LatestMigration);
+        Assert.Equal(productsBefore, result.ProductRows);
+        Assert.True(result.RestoreDuration > TimeSpan.Zero, "the rehearsal must time the restore it ran");
+
+        // And it is gone: a rehearsal that leaves a copy behind is not a rehearsal.
+        Assert.True(result.DatabaseDropped, "the rehearsal must drop its own copy");
+        Assert.Null(await DatabaseIdAsync(master, result.TargetDatabase));
+        Assert.Equal(0, await ScratchRestoreCountAsync(master));
+
+        // The venue database was only read: its sale count and shift figures did not move.
+        await using (var live = ScratchDb.NewContext())
+        {
+            Assert.Equal(1, await live.Sales.CountAsync(s => s.ShiftId == shiftId));
+        }
+    }
+
+    [ScratchFact]
+    public async Task SC_BK_04_a_file_that_is_not_a_backup_fails_and_leaves_no_copy_behind()
+    {
+        var master = MasterConnectionString(ScratchDb.ConnectionString);
+        var dataPath = await ServerDataPathAsync(master, ScratchDb.ConnectionString);
+        var notBackup = Path.Combine(dataPath, $"GHOST_not_a_backup_{Guid.NewGuid():N}.bak");
+        await File.WriteAllTextAsync(notBackup, "this is not a backup");
+
+        try
+        {
+            await using var db = ScratchDb.NewContext();
+            var gateway = new SqlServerRestoreRehearsalGateway(db, TimeProvider.System);
+
+            await Assert.ThrowsAnyAsync<SqlException>(() => gateway.RehearseAsync(notBackup));
+
+            Assert.Equal(0, await ScratchRestoreCountAsync(master));
+        }
+        finally
+        {
+            File.Delete(notBackup);
+        }
+    }
+
+    private static async Task<string?> DatabaseIdAsync(string masterConnectionString, string name)
+    {
+        await using var connection = new SqlConnection(masterConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DB_ID(@name)";
+        command.Parameters.AddWithValue("@name", name);
+        var value = await command.ExecuteScalarAsync();
+        return value is null or DBNull ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Every database the rehearsal could have left behind, wherever it was created.</summary>
+    private static async Task<int> ScratchRestoreCountAsync(string masterConnectionString)
+    {
+        await using var connection = new SqlConnection(masterConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sys.databases WHERE name LIKE 'GHOST[_]SCRATCH[_]RESTORE[_]%'";
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<int> ProductCountAsync(string connectionString)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM dbo.Products";
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+    }
+
     private static GHOSTDbContext RestoredContext(string connectionString)
         => new(new DbContextOptionsBuilder<GHOSTDbContext>().UseSqlServer(connectionString).Options);
 
