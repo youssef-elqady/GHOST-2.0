@@ -91,7 +91,9 @@ public sealed class ExpenseQueries : IExpenseQueries
 
     public async Task<ConsumptionPage> GetConsumptionsAsync(DateTimeOffset from, DateTimeOffset to, Guid? staffUserId, CancellationToken cancellationToken = default)
     {
-        var query = _db.StaffConsumptions.AsNoTracking().Where(c => c.TakenAt >= from && c.TakenAt < to);
+        // Only staff takes: goods a named person who is not staff took are a debt on that person, not a staff charge
+        // (owner, 11 Dec 2026), so they never appear in the staff-consumption screen or its totals.
+        var query = _db.StaffConsumptions.AsNoTracking().Where(c => c.TakenAt >= from && c.TakenAt < to && c.StaffUserId != null);
         if (staffUserId is { } id)
             query = query.Where(c => c.StaffUserId == id);
 
@@ -100,7 +102,7 @@ public sealed class ExpenseQueries : IExpenseQueries
         // page understated a busy month by every take past the thousandth, and the total is what the owner charges.
         var total = await query.SumAsync(c => c.ReversalOfId == null ? c.Amount : -c.Amount, cancellationToken);
         var totalCost = await query.SumAsync(c => c.ReversalOfId == null ? c.Cost : -c.Cost, cancellationToken);
-        var staffIds = rows.Select(r => r.StaffUserId).Distinct().ToList();
+        var staffIds = rows.Where(r => r.StaffUserId is not null).Select(r => r.StaffUserId!.Value).Distinct().ToList();
         var productIds = rows.Select(r => r.ProductId).Distinct().ToList();
 
         var staff = await _db.Users.AsNoTracking().Where(u => staffIds.Contains(u.Id))
@@ -131,9 +133,10 @@ public sealed class ExpenseQueries : IExpenseQueries
     private async Task<IReadOnlyDictionary<Guid, (decimal Paid, decimal Advances)>> StaffMoneyAsync(
         DateTimeOffset fromAt, DateTimeOffset toAt, CancellationToken cancellationToken)
     {
+        // Staff only: a named person's take is a debt on them, never part of what a salary owes.
         var consumed = await _db.StaffConsumptions.AsNoTracking()
-            .Where(c => c.TakenAt >= fromAt && c.TakenAt < toAt)
-            .GroupBy(c => c.StaffUserId)
+            .Where(c => c.TakenAt >= fromAt && c.TakenAt < toAt && c.StaffUserId != null)
+            .GroupBy(c => c.StaffUserId!.Value)
             .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.ReversalOfId == null ? c.Amount : -c.Amount) })
             .ToListAsync(cancellationToken);
 

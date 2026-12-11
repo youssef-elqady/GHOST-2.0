@@ -53,7 +53,7 @@ public sealed class PeopleDebtRefundSqlServerTests : IAsyncLifetime
             var handler = new PeopleDebtPaymentHandler(
                 new PeopleDebtQueries(db),
                 new DebtsHandler(new DebtStore(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db)),
-                new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new CustomerStore(db), new WorkerStore(db)),
+                new ManualDebtsHandler(new ManualDebtRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new CustomerStore(db), new WorkerStore(db), new TreasuryRepository(db)),
                 new UnitOfWork(db));
             var people = await new PeopleDebtQueries(db).ListAsync(null);
             var person = Assert.Single(people.Where(p => p.Name == name));

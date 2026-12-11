@@ -75,6 +75,7 @@ public sealed class SaleHandler
     private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IWriteTransaction _tx;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
+    private readonly GHOST.Application.Cash.ITreasuryRepository? _treasury;
 
     public SaleHandler(
         ISaleRepository sales,
@@ -89,8 +90,10 @@ public sealed class SaleHandler
         GHOST.Application.Customers.ICustomerStore? customers = null,
         IWriteTransaction? writeTransaction = null,
         GHOST.Application.Catalog.ICatalogStore? catalog = null,
-        IStocktakeOpenGuard? stocktakeGuard = null)
+        IStocktakeOpenGuard? stocktakeGuard = null,
+        GHOST.Application.Cash.ITreasuryRepository? treasury = null)
     {
+        _treasury = treasury;
         _stocktake = stocktakeGuard;
         _catalog = catalog;
         _customers = customers;
@@ -724,25 +727,58 @@ public sealed class SaleHandler
         // has one till and one open shift). The Admin is recorded as the approver. A shift id sent by the client is
         // only a check; it can never choose a different shift.
         var openShifts = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
-        if (openShifts.Count == 0)
-            return Result<SaleDto>.Failure("A refund needs an open shift. Open a shift first.");
         if (openShifts.Count > 1)
         {
             // Unexpected state: never guess which shift the cash should leave from.
             if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, "More than one open shift.", cancellationToken);
             return Result<SaleDto>.Failure("More than one shift is open. Close the extra shift before refunding.");
         }
-        var shift = openShifts[0];
-        if (requestedShiftId is { } requested && requested != shift.Id)
+
+        Shift? shift = openShifts.Count == 1 ? openShifts[0] : null;
+        if (shift is not null && requestedShiftId is { } requested && requested != shift.Id)
             return Result<SaleDto>.Failure("That shift is not allowed for this refund. Refunds post to the shift that is open now.");
 
         // A cashier takes back only an immediate mistake: the rules are checked here, before anything changes.
         // Stock always goes back (the goods were never used); the cashier cannot choose otherwise.
         if (!actorIsAdmin)
         {
+            if (shift is null)
+                return Result<SaleDto>.Failure("A cashier's refund needs their open shift. Ask the Admin to refund it.");
             try { sale.EnsureStaffRefundAllowed(adminUserId, shift, GhostClock.UtcNow); }
             catch (BusinessRuleValidationException exception) { return Result<SaleDto>.Failure(exception.Message); }
             returnToStock = true;
+        }
+
+        // With no shift open the money still has to come from somewhere the venue really holds: the treasury (owner,
+        // 11 Dec 2026). It leaves as a treasury cash-in with the reason "مرتجع", so a refund no longer waits for a shift.
+        GHOST.Domain.Entities.TreasuryCashIn? treasuryCashIn = null;
+        if (shift is null && sale.PaidTotal > 0)
+        {
+            if (_treasury is null)
+                return Result<SaleDto>.Failure("A refund needs an open shift. Open a shift first.");
+
+            var closed = await _treasury.GetLatestClosedShiftCashAsync(cancellationToken);
+            var balances = await _treasury.GetCashInBalancesAsync(cancellationToken);
+            var pool = GHOST.Application.Cash.TreasuryPoolCalculator.Compute(Array.Empty<Shift>(), closed, balances);
+            if (sale.PaidTotal > pool.PoolTotal)
+                return Result<SaleDto>.Failure("The treasury does not hold enough cash for this refund. Open a shift first.");
+
+            try
+            {
+                treasuryCashIn = GHOST.Domain.Entities.TreasuryCashIn.Create(
+                    sale.PaidTotal,
+                    GHOST.Domain.Entities.TreasuryCashPurpose.Refund,
+                    adminUserId,
+                    sourceType: nameof(Sale),
+                    sourceId: sale.Id,
+                    idempotencyKey: $"refund:{sale.Id}");
+            }
+            catch (BusinessRuleValidationException exception)
+            {
+                return Result<SaleDto>.Failure(exception.Message);
+            }
+
+            await _treasury.AddCashInAsync(treasuryCashIn, cancellationToken);
         }
 
         var ids = sale.Items.Where(i => i.ProductId is not null).Select(i => i.ProductId!.Value).Distinct().ToList();
@@ -755,14 +791,14 @@ public sealed class SaleHandler
 
         try
         {
-            sale.RefundAll(adminUserId, reason, returnToStock, shift, products, madeProductIds);
+            sale.RefundAll(adminUserId, reason, returnToStock, shift, products, madeProductIds, treasuryCashIn?.Id);
 
             _audit.Record(
                 adminUserId,
                 actorIsAdmin ? "Sale.Refunded" : "Sale.RefundedByStaff",
                 "Sale",
                 sale.Id.ToString(),
-                JsonSerializer.Serialize(new { sale.InvoiceNumber, amount = sale.PaidTotal, returnToStock, reason, cashShiftId = shift.Id }));
+                JsonSerializer.Serialize(new { sale.InvoiceNumber, amount = sale.PaidTotal, returnToStock, reason, cashShiftId = shift?.Id, treasuryCashInId = treasuryCashIn?.Id }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<SaleDto>.Success(ToDto(sale));

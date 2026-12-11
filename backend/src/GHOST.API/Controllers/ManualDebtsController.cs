@@ -26,6 +26,17 @@ public sealed class ManualDebtsController : ControllerBase
     public sealed record SettleRequest(decimal? Amount, string? Note, string? IdempotencyKey);
     public sealed record ReverseRequest(string? Reason);
 
+    /// <summary>
+    /// Everything one person took, in one screen: each line with what it was, the day and the shift, and what was paid.
+    /// The owner's children are not staff, so this is their record (11 Dec 2026).
+    /// </summary>
+    [HttpGet("people/{customerId:guid}")]
+    public async Task<IActionResult> PersonDetail(Guid customerId, CancellationToken ct)
+    {
+        var result = await _handler.GetPersonDetailAsync(customerId, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] bool includeHidden, CancellationToken ct)
     {

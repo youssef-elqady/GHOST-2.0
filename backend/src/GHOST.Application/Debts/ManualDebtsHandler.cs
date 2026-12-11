@@ -20,11 +20,40 @@ public interface IManualDebtStore
     Task AddAsync(ManualDebt debt, CancellationToken cancellationToken = default);
     Task<ManualDebt?> FindByKeyAsync(string key, CancellationToken cancellationToken = default);
     Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>Every debt recorded on one person, newest first, for the by-name screen (owner, 11 Dec 2026).</summary>
+    Task<IReadOnlyList<ManualDebt>> ListForPersonAsync(Guid customerId, CancellationToken cancellationToken = default);
+
+    /// <summary>What was taken on each of these debts: the goods, with the shift they left on.</summary>
+    Task<IReadOnlyList<StaffConsumption>> ListConsumptionsAsync(IReadOnlyCollection<Guid> debtIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The drawer movements that paid for these debts, so a cash take shows the shift it left on.</summary>
+    Task<IReadOnlyList<CashTransaction>> ListCashMovementsAsync(IReadOnlyCollection<Guid> debtIds, CancellationToken cancellationToken = default);
 }
 
 public sealed record RecordManualDebtCommand(string DebtorName, Guid? CustomerId, Guid? WorkerId, decimal Amount, string? Reason, Guid ActorUserId, string? IdempotencyKey);
 public sealed record SettleManualDebtCommand(Guid DebtId, decimal Amount, Guid ActorUserId, string? Note, string? IdempotencyKey);
 public sealed record ManualDebtSnapshot(Guid Id, string DebtorName, decimal Amount, decimal SettledAmount, decimal Remaining, string Status);
+
+/// <summary>One thing a named person took, as the by-name screen shows it.</summary>
+public sealed record PersonTakeLine(
+    Guid DebtId,
+    string Reason,
+    decimal Amount,
+    decimal Paid,
+    decimal Remaining,
+    DateTimeOffset TakenAt,
+    string Status,
+    Guid? ShiftId,
+    IReadOnlyList<string> Items);
+
+public sealed record PersonTakesDetail(
+    Guid CustomerId,
+    string Name,
+    decimal Total,
+    decimal Paid,
+    decimal Remaining,
+    IReadOnlyList<PersonTakeLine> Lines);
 
 /// <summary>
 /// Debts on any person, recorded by the Admin. Recording moves no cash. Settlement is money IN to the
@@ -39,8 +68,16 @@ public sealed class ManualDebtsHandler
     private readonly IAuditTrail _audit;
     private readonly ICustomerStore _customers;
     private readonly IWorkerStore _workers;
+    private readonly GHOST.Application.Cash.ITreasuryRepository _treasury;
 
-    public ManualDebtsHandler(IManualDebtStore debts, IShiftRepository shifts, IUnitOfWork unitOfWork, IAuditTrail audit, ICustomerStore customers, IWorkerStore workers)
+    public ManualDebtsHandler(
+        IManualDebtStore debts,
+        IShiftRepository shifts,
+        IUnitOfWork unitOfWork,
+        IAuditTrail audit,
+        ICustomerStore customers,
+        IWorkerStore workers,
+        GHOST.Application.Cash.ITreasuryRepository treasury)
     {
         _debts = debts;
         _shifts = shifts;
@@ -48,6 +85,7 @@ public sealed class ManualDebtsHandler
         _audit = audit;
         _customers = customers;
         _workers = workers;
+        _treasury = treasury;
     }
 
     private static ManualDebtSnapshot Snapshot(ManualDebt d) =>
@@ -105,6 +143,32 @@ public sealed class ManualDebtsHandler
 
     public async Task<Result<ManualDebtSnapshot>> RecordAsync(RecordManualDebtCommand command, CancellationToken cancellationToken = default)
     {
+        var created = await CreateDebtAsync(command, cancellationToken);
+        if (!created.IsSuccess)
+            return Result<ManualDebtSnapshot>.Failure(created.Error);
+
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException exception)
+        {
+            // Two identical entries at the same instant: the other one took the key, so this one answers with that debt.
+            if (key is not null && await _debts.FindByKeyAsync(key, cancellationToken) is { } raced)
+                return Result<ManualDebtSnapshot>.Success(Snapshot(raced));
+            return Result<ManualDebtSnapshot>.Failure(exception.Message);
+        }
+
+        return Result<ManualDebtSnapshot>.Success(Snapshot(created.Value!));
+    }
+
+    /// <summary>
+    /// Records the debt without saving, so a caller can write the money or the goods it is charged to in the same
+    /// transaction (a child's take, 11 Dec 2026). The debt and what it paid for commit together or not at all.
+    /// </summary>
+    public async Task<Result<ManualDebt>> CreateDebtAsync(RecordManualDebtCommand command, CancellationToken cancellationToken = default)
+    {
         // Owner (4 Dec 2026): a debt belongs to a person, never to a name typed into a box. The person is picked from the
         // people already on the system, and a name that is not there yet becomes a new person - once, because the same
         // folded name is the same person. The debt carries the person's id, which is what makes everything one person owes
@@ -129,13 +193,13 @@ public sealed class ManualDebtsHandler
                 || !sameTypedName
                 || (command.CustomerId is { } customer && already.CustomerId != customer)
                 || (command.WorkerId is { } worker && already.WorkerId != worker))
-                return Result<ManualDebtSnapshot>.Failure("The idempotency key is already used for a different debt. Refresh and record this debt as a new one.");
-            return Result<ManualDebtSnapshot>.Success(Snapshot(already));
+                return Result<ManualDebt>.Failure("The idempotency key is already used for a different debt. Refresh and record this debt as a new one.");
+            return Result<ManualDebt>.Success(already);
         }
 
         var person = await ResolvePersonAsync(command, cancellationToken);
         if (!person.IsSuccess)
-            return Result<ManualDebtSnapshot>.Failure(person.Error);
+            return Result<ManualDebt>.Failure(person.Error);
 
         try
         {
@@ -143,19 +207,11 @@ public sealed class ManualDebtsHandler
             await _debts.AddAsync(debt, cancellationToken);
             _audit.Record(command.ActorUserId, "ManualDebt.Recorded", "ManualDebt", debt.Id.ToString(),
                 JsonSerializer.Serialize(new { debt.DebtorName, debt.Amount, debt.Reason, debt.CustomerId, debt.WorkerId }));
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result<ManualDebtSnapshot>.Success(Snapshot(debt));
+            return Result<ManualDebt>.Success(debt);
         }
         catch (BusinessRuleValidationException exception)
         {
-            return Result<ManualDebtSnapshot>.Failure(exception.Message);
-        }
-        catch (PersistenceConflictException exception)
-        {
-            // Two identical entries at the same instant: the other one took the key, so this one answers with that debt.
-            if (key is not null && await _debts.FindByKeyAsync(key, cancellationToken) is { } raced)
-                return Result<ManualDebtSnapshot>.Success(Snapshot(raced));
-            return Result<ManualDebtSnapshot>.Failure(exception.Message);
+            return Result<ManualDebt>.Failure(exception.Message);
         }
     }
 
@@ -177,18 +233,35 @@ public sealed class ManualDebtsHandler
         }
 
         var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
-        if (open.Count != 1)
-            return Result<ManualDebtSnapshot>.Failure("A debt payment goes into the drawer and needs exactly one open shift. Open a shift first.");
+        if (open.Count > 1)
+            return Result<ManualDebtSnapshot>.Failure("More than one shift is open. Close the extra shift first.");
 
-        var shift = open[0];
         try
         {
-            var settlement = debt.Settle(command.Amount, shift.Id, command.ActorUserId, command.Note, key);
-            shift.RecordCash(
-                CashTransactionType.DebtPayment, CashDirection.In, command.Amount, command.ActorUserId,
-                reason: $"سداد دين {debt.DebtorName}", category: "Debt",
-                sourceType: nameof(ManualDebtSettlement), sourceId: settlement.Id,
-                idempotencyKey: key is null ? null : $"manual-debt:{key}");
+            if (open.Count == 1)
+            {
+                var shift = open[0];
+                var settlement = debt.Settle(command.Amount, shift.Id, command.ActorUserId, command.Note, key);
+                shift.RecordCash(
+                    CashTransactionType.DebtPayment, CashDirection.In, command.Amount, command.ActorUserId,
+                    reason: $"سداد دين {debt.DebtorName}", category: "Debt",
+                    sourceType: nameof(ManualDebtSettlement), sourceId: settlement.Id,
+                    idempotencyKey: key is null ? null : $"manual-debt:{key}");
+            }
+            else
+            {
+                // No shift open: the money comes into the treasury instead of a drawer, with the reason "تحصيل دين"
+                // (owner, 11 Dec 2026). This is how the father settles what his children took after hours.
+                var cashIn = GHOST.Domain.Entities.TreasuryCashIn.Create(
+                    command.Amount,
+                    GHOST.Domain.Entities.TreasuryCashPurpose.DebtCollection,
+                    command.ActorUserId,
+                    sourceType: nameof(ManualDebt),
+                    sourceId: debt.Id,
+                    idempotencyKey: key is null ? null : $"debt:{key}");
+                await _treasury.AddCashInAsync(cashIn, cancellationToken);
+                debt.SettleFromTreasury(command.Amount, cashIn.Id, command.ActorUserId, command.Note, key);
+            }
 
             _audit.Record(command.ActorUserId, "ManualDebt.Settled", "ManualDebt", debt.Id.ToString(),
                 JsonSerializer.Serialize(new { debt.DebtorName, amount = command.Amount, remaining = debt.Remaining }));
@@ -226,6 +299,54 @@ public sealed class ManualDebtsHandler
         {
             return Result<ManualDebtSnapshot>.Failure(exception.Message);
         }
+    }
+
+    /// <summary>
+    /// Everything one named person took, in one screen: each line with what it was, the day and the shift, what it cost,
+    /// and what was paid (owner, 11 Dec 2026 - his children are not staff, so their record is a debt, not a salary).
+    /// </summary>
+    public async Task<Result<PersonTakesDetail>> GetPersonDetailAsync(Guid customerId, CancellationToken cancellationToken = default)
+    {
+        if (customerId == Guid.Empty)
+            return Result<PersonTakesDetail>.Failure("The person is required.");
+
+        var person = await _customers.GetAsync(customerId, cancellationToken);
+        if (person is null)
+            return Result<PersonTakesDetail>.Failure("The person was not found.");
+
+        var debts = await _debts.ListForPersonAsync(customerId, cancellationToken);
+        var debtIds = debts.Select(d => d.Id).ToList();
+        var consumptions = debtIds.Count == 0
+            ? Array.Empty<StaffConsumption>()
+            : (await _debts.ListConsumptionsAsync(debtIds, cancellationToken)).ToArray();
+        var cash = debtIds.Count == 0
+            ? Array.Empty<CashTransaction>()
+            : (await _debts.ListCashMovementsAsync(debtIds, cancellationToken)).ToArray();
+        var productNames = consumptions.Select(c => c.ProductId).Distinct().ToDictionary(id => id, id => id.ToString());
+
+        var lines = debts.Select(debt =>
+        {
+            var goods = consumptions.Where(c => c.ManualDebtId == debt.Id).ToList();
+            var shiftId = goods.Select(g => g.ShiftId).FirstOrDefault(id => id is not null)
+                          ?? cash.FirstOrDefault(c => c.SourceId == debt.Id)?.ShiftId;
+            var items = goods
+                .Select(g => $"{productNames.GetValueOrDefault(g.ProductId, string.Empty)} × {g.Quantity:N0} = {g.Amount:N2}")
+                .ToList();
+            return new PersonTakeLine(
+                debt.Id,
+                debt.Reason,
+                debt.Amount,
+                debt.SettledAmount,
+                debt.Remaining,
+                debt.CreatedAt,
+                debt.Status.ToString(),
+                shiftId,
+                items);
+        }).ToList();
+
+        var total = debts.Sum(d => d.Amount);
+        var paid = debts.Sum(d => d.SettledAmount);
+        return Result<PersonTakesDetail>.Success(new PersonTakesDetail(person.Id, person.Name, total, paid, total - paid, lines));
     }
 
     public async Task<Result<ManualDebtSnapshot>> HideAsync(Guid debtId, Guid actorId, CancellationToken cancellationToken = default)

@@ -92,7 +92,12 @@ public sealed class Refund
 {
     public Guid Id { get; private set; }
     public Guid SaleId { get; private set; }
-    public Guid ShiftId { get; private set; }
+
+    /// <summary>The open drawer the money went out of. Null when no shift was open and it came out of the treasury.</summary>
+    public Guid? ShiftId { get; private set; }
+
+    /// <summary>The treasury cash-in that paid it back when no shift was open (owner, 11 Dec 2026).</summary>
+    public Guid? CashInId { get; private set; }
     public decimal Amount { get; private set; }
     public string Reason { get; private set; } = string.Empty;
     public Guid ApprovedById { get; private set; }
@@ -103,11 +108,14 @@ public sealed class Refund
     {
     }
 
-    internal Refund(Guid saleId, Guid shiftId, decimal amount, string reason, Guid approvedById, bool returnedToStock)
+    internal Refund(Guid saleId, Guid? shiftId, Guid? cashInId, decimal amount, string reason, Guid approvedById, bool returnedToStock)
     {
+        if (shiftId is not null && cashInId is not null)
+            throw new BusinessRuleValidationException("A refund leaves through a shift or through the treasury, never both.");
         Id = Guid.NewGuid();
         SaleId = saleId;
         ShiftId = shiftId;
+        CashInId = cashInId;
         Amount = amount;
         Reason = reason;
         ApprovedById = approvedById;
@@ -401,14 +409,23 @@ public sealed record DiscountInput(
             throw new BusinessRuleValidationException("The 5 minute refund window has passed. Ask the Admin.");
     }
 
+    /// <summary>
+    /// Gives the money back and takes the goods back. The cash leaves the shift that is open now; when no shift is open it
+    /// leaves the venue's treasury instead, through the cash-in the caller already recorded (owner, 11 Dec 2026), so a
+    /// refund no longer waits for someone to open a shift.
+    /// </summary>
     public void RefundAll(
         Guid adminId,
         string reason,
         bool returnToStock,
-        Shift cashShift,
+        Shift? cashShift,
         IReadOnlyDictionary<Guid, Product> products,
-        IReadOnlySet<Guid>? madeProductIds = null)
+        IReadOnlySet<Guid>? madeProductIds = null,
+        Guid? treasuryCashInId = null)
     {
+        if (PaidTotal > 0 && (cashShift is null) == (treasuryCashInId is null))
+            throw new BusinessRuleValidationException("A refund leaves through the open shift or through the treasury, not both and not neither.");
+
         if (Status != SaleStatus.Paid)
             throw new BusinessRuleValidationException("Only a paid invoice can be refunded.");
 
@@ -416,7 +433,7 @@ public sealed record DiscountInput(
             throw new BusinessRuleValidationException("This invoice has debt payments recorded against it and cannot be refunded here. Settle it with the Admin manually.");
 
         // Cash is returned from the shift open NOW, not the invoice's own shift. Check before changing anything.
-        if (cashShift.Status != ShiftStatus.Open)
+        if (cashShift is not null && cashShift.Status != ShiftStatus.Open)
             throw new BusinessRuleValidationException("A refund needs an open shift. Open a shift first.");
 
         if (string.IsNullOrWhiteSpace(reason))
@@ -428,7 +445,7 @@ public sealed record DiscountInput(
 
         // Every refusal condition first (owner, 6 Dec 2026): the goods go back and the cash goes out together or not at all.
         // The drawer must be able to cover the refund before any stock moves, or a retry would restore the goods twice.
-        if (PaidTotal > 0)
+        if (PaidTotal > 0 && cashShift is not null)
             cashShift.EnsureCashCanBeRecorded(CashTransactionType.Refund, CashDirection.Out, PaidTotal, adminId, $"Refund of {InvoiceNumber}: {trimmed}", "Refund");
         if (returnToStock)
         {
@@ -461,14 +478,14 @@ public sealed record DiscountInput(
                     item.Quantity,
                     adminId,
                     $"Refund of {InvoiceNumber}: {trimmed}",
-                    shiftId: cashShift.Id,
+                    shiftId: cashShift?.Id,
                     unitCost: item.UnitCostSnapshot,
                     sourceType: nameof(Sale),
                     sourceId: Id);
             }
         }
 
-        if (PaidTotal > 0)
+        if (PaidTotal > 0 && cashShift is not null)
         {
             cashShift.RecordCash(
                 CashTransactionType.Refund,
@@ -482,7 +499,7 @@ public sealed record DiscountInput(
                 idempotencyKey: $"refund:{Id}");
         }
 
-        _refunds.Add(new Refund(Id, cashShift.Id, PaidTotal, trimmed, adminId, returnToStock));
+        _refunds.Add(new Refund(Id, cashShift?.Id, treasuryCashInId, PaidTotal, trimmed, adminId, returnToStock));
         Status = SaleStatus.Refunded;
         MarkAsUpdated();
     }

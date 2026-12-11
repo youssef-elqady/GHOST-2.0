@@ -222,13 +222,14 @@ public sealed class RefundApiAuthorizationTests : IClassFixture<RefundApiFactory
     }
 
     [Fact]
-    public async Task Refund_with_no_open_shift_is_refused()
+    public async Task Refund_with_no_open_shift_is_paid_from_the_treasury()
     {
+        // Owner, 11 Dec 2026: a refund no longer waits for a shift to be opened. With no drawer open the money leaves the
+        // treasury with the reason "مرتجع" (TreasuryCashIns, purpose 2), so the sale is refunded and the goods go back.
+        // When the treasury cannot cover it the refund is refused - covered by TreasuryCashInTests.RefundBiggerThanTheTreasury_IsRefused.
         var s = await SeedAsync(anyShiftOpen: false);
-        var before = await StateAsync(s);
         var response = await RefundAsync(s.SaleId, s.Admin.Token, new { reason = "no shift", returnToStock = true });
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(before, await StateAsync(s));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

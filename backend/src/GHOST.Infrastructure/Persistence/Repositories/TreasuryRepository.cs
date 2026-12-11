@@ -37,4 +37,33 @@ public sealed class TreasuryRepository : ITreasuryRepository
     public async Task<IReadOnlyList<TreasuryDraw>> ListDrawsAsync(CancellationToken cancellationToken = default)
         => await _db.Set<TreasuryDraw>().AsNoTracking().Include(d => d.Parts)
             .OrderByDescending(d => d.CreatedAt).Take(200).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TreasuryCashInBalance>> GetCashInBalancesAsync(CancellationToken cancellationToken = default)
+    {
+        var cashIns = await _db.Set<TreasuryCashIn>().AsNoTracking()
+            .Select(c => new { c.Id, c.Purpose, c.Amount, c.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        // What already left through an owner collection, per cash-in. A refund is never drawn: it has already gone out.
+        var drawn = await _db.Set<TreasuryDrawPart>().AsNoTracking()
+            .Where(p => p.CashInId != null)
+            .GroupBy(p => p.CashInId!.Value)
+            .Select(g => new { CashInId = g.Key, Amount = g.Sum(p => p.Amount) })
+            .ToListAsync(cancellationToken);
+        var drawnById = drawn.ToDictionary(x => x.CashInId, x => x.Amount);
+
+        return cashIns
+            .Select(c => new TreasuryCashInBalance(c.Id, c.Purpose, c.Amount, drawnById.GetValueOrDefault(c.Id), c.CreatedAt))
+            .ToList();
+    }
+
+    public async Task AddCashInAsync(TreasuryCashIn cashIn, CancellationToken cancellationToken = default)
+        => await _db.Set<TreasuryCashIn>().AddAsync(cashIn, cancellationToken);
+
+    public Task<TreasuryCashIn?> FindCashInByIdempotencyKeyAsync(string key, CancellationToken cancellationToken = default)
+        => _db.Set<TreasuryCashIn>().FirstOrDefaultAsync(c => c.IdempotencyKey == key, cancellationToken);
+
+    public async Task<IReadOnlyList<TreasuryCashIn>> ListCashInsAsync(CancellationToken cancellationToken = default)
+        => await _db.Set<TreasuryCashIn>().AsNoTracking()
+            .OrderByDescending(c => c.CreatedAt).Take(200).ToListAsync(cancellationToken);
 }

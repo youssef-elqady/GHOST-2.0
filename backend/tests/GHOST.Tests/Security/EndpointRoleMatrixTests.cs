@@ -54,8 +54,11 @@ public sealed class EndpointRoleMatrixTests
         ["ProductImagesController.List"] = S, ["ProductImagesController.Get"] = S, ["ProductImagesController.Put"] = A, ["ProductImagesController.Delete"] = A,
         ["SessionsController.Transfer"] = S, ["SessionsController.ChangePlayType"] = S, ["SessionsController.UpdateTimeLimit"] = S, ["SessionsController.Complete"] = S, ["SessionsController.Cancel"] = S,
         ["SettingsController.List"] = A, ["SettingsController.Update"] = A,
-        ["TreasuryController.Pool"] = A, ["TreasuryController.Collect"] = A,
+        ["TreasuryController.Pool"] = A, ["TreasuryController.Collect"] = A, ["TreasuryController.CashIn"] = A,
         ["ManualDebtsController.List"] = A, ["ManualDebtsController.Record"] = A, ["ManualDebtsController.Settle"] = A, ["ManualDebtsController.Reverse"] = A, ["ManualDebtsController.Hide"] = A,
+        // The owner's children are not staff and their record is the debt on their name (owner, 11 Dec 2026).
+        ["ManualDebtsController.PersonDetail"] = A,
+        ["PersonTakesController.Cash"] = A, ["PersonTakesController.Goods"] = A,
         ["ShiftCashController.AcknowledgeHandover"] = A, ["ShiftCashController.GetSummary"] = A,
         ["WithdrawalCategoriesController.List"] = S, ["WithdrawalCategoriesController.Create"] = A, ["WithdrawalCategoriesController.Rename"] = A, ["WithdrawalCategoriesController.SetActive"] = A,
         ["ReportsController.WithdrawalsByCategory"] = A,

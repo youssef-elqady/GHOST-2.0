@@ -67,16 +67,34 @@ public sealed class ManualDebt : BaseEntity
     /// <summary>Money in against this debt. Never above the remaining, only while the debt is open.</summary>
     public ManualDebtSettlement Settle(decimal amount, Guid shiftId, Guid collectedById, string? note, string? idempotencyKey)
     {
+        if (shiftId == Guid.Empty)
+            throw new BusinessRuleValidationException("The shift is required.");
+        return SettleCore(amount, shiftId, null, collectedById, note, idempotencyKey);
+    }
+
+    /// <summary>
+    /// Money in against this debt that did not go through a drawer: it came into the treasury (owner, 11 Dec 2026).
+    /// Used when no shift is open - the father settling what his children took, or any debt paid after hours.
+    /// </summary>
+    public ManualDebtSettlement SettleFromTreasury(decimal amount, Guid cashInId, Guid collectedById, string? note, string? idempotencyKey)
+    {
+        if (cashInId == Guid.Empty)
+            throw new BusinessRuleValidationException("The treasury cash-in is required.");
+        return SettleCore(amount, null, cashInId, collectedById, note, idempotencyKey);
+    }
+
+    private ManualDebtSettlement SettleCore(decimal amount, Guid? shiftId, Guid? cashInId, Guid collectedById, string? note, string? idempotencyKey)
+    {
         if (Status != ManualDebtStatus.Open)
             throw new BusinessRuleValidationException("This debt is not open for settlement.");
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
             throw new BusinessRuleValidationException("The amount must be greater than zero with at most two decimal places.");
         if (amount > Remaining)
             throw new BusinessRuleValidationException($"The amount is more than what is left on this debt ({Remaining:N2}).");
-        if (shiftId == Guid.Empty || collectedById == Guid.Empty)
-            throw new BusinessRuleValidationException("The shift and the acting user are required.");
+        if (collectedById == Guid.Empty)
+            throw new BusinessRuleValidationException("The acting user is required.");
 
-        var settlement = new ManualDebtSettlement(Id, amount, shiftId, collectedById, note, idempotencyKey);
+        var settlement = new ManualDebtSettlement(Id, amount, shiftId, cashInId, collectedById, note, idempotencyKey);
         _settlements.Add(settlement);
         SettledAmount += amount;
         if (Remaining == 0m) Status = ManualDebtStatus.Settled;
@@ -117,7 +135,13 @@ public sealed class ManualDebtSettlement
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid DebtId { get; private set; }
     public decimal Amount { get; private set; }
-    public Guid ShiftId { get; private set; }
+
+    /// <summary>The open drawer the money went into. Null when it came in through the treasury instead.</summary>
+    public Guid? ShiftId { get; private set; }
+
+    /// <summary>The treasury cash-in the money came in through, when no shift was open (owner, 11 Dec 2026).</summary>
+    public Guid? CashInId { get; private set; }
+
     public Guid CollectedById { get; private set; }
     public string? Note { get; private set; }
     public string? IdempotencyKey { get; private set; }
@@ -125,11 +149,15 @@ public sealed class ManualDebtSettlement
 
     private ManualDebtSettlement() { }
 
-    internal ManualDebtSettlement(Guid debtId, decimal amount, Guid shiftId, Guid collectedById, string? note, string? idempotencyKey)
+    internal ManualDebtSettlement(Guid debtId, decimal amount, Guid? shiftId, Guid? cashInId, Guid collectedById, string? note, string? idempotencyKey)
     {
+        if ((shiftId is null) == (cashInId is null))
+            throw new BusinessRuleValidationException("A settlement comes in through a shift or through the treasury, not both and not neither.");
+
         DebtId = debtId;
         Amount = amount;
         ShiftId = shiftId;
+        CashInId = cashInId;
         CollectedById = collectedById;
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (Note?.Length > MaxNoteLength)

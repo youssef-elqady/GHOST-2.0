@@ -105,13 +105,18 @@ public sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
 {
     public void Configure(EntityTypeBuilder<Refund> builder)
     {
-        builder.ToTable("Refunds");
+        builder.ToTable("Refunds", table =>
+            // The money left through the drawer, or through the treasury when no shift was open (11 Dec 2026).
+            table.HasCheckConstraint(
+                "CK_Refunds_Source",
+                "[ShiftId] IS NOT NULL OR [CashInId] IS NOT NULL"));
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Amount).HasColumnType("decimal(18,2)");
         builder.Property(x => x.Reason).IsRequired().HasMaxLength(Sale.MaxReasonLength);
         builder.Property(x => x.CreatedAt).HasColumnType("datetimeoffset(7)");
-        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TreasuryCashIn>().WithMany().HasForeignKey(x => x.CashInId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ApprovedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.SaleId).HasDatabaseName("IX_Refunds_SaleId");
     }

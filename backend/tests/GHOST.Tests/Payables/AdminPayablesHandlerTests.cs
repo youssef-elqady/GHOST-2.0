@@ -32,6 +32,14 @@ public sealed class AdminPayablesHandlerTests
 
     private sealed class Draws : ITreasuryRepository
     {
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>> GetCashInBalancesAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>>(System.Array.Empty<GHOST.Application.Cash.TreasuryCashInBalance>());
+        public Task AddCashInAsync(GHOST.Domain.Entities.TreasuryCashIn cashIn, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<GHOST.Domain.Entities.TreasuryCashIn?> FindCashInByIdempotencyKeyAsync(string key, CancellationToken ct = default)
+            => Task.FromResult<GHOST.Domain.Entities.TreasuryCashIn?>(null);
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryCashIn>> ListCashInsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryCashIn>>(System.Array.Empty<GHOST.Domain.Entities.TreasuryCashIn>());
+
         public readonly List<TreasuryDraw> Added = new();
         public Task<ClosedShiftCashSnapshot?> GetLatestClosedShiftCashAsync(CancellationToken ct = default) => Task.FromResult<ClosedShiftCashSnapshot?>(null);
         public Task AddDrawAsync(TreasuryDraw draw, CancellationToken ct = default) { Added.Add(draw); return Task.CompletedTask; }

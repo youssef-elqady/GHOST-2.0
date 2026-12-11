@@ -187,13 +187,15 @@ public sealed class ReportQueries : IReportQueries
             .ToListAsync(cancellationToken);
 
         // Staff consumption is a sale at the staff price: it adds revenue and its cost, never hiding the goods the shop gave away.
+        // Goods a named person who is not staff took are a debt on that person, not a staff charge, so they stay out of
+        // this list (owner, 11 Dec 2026); their cost still counts where it always did, in the product lines.
         var staff = await _db.StaffConsumptions.AsNoTracking()
-            .Where(c => c.TakenAt >= from && c.TakenAt < to)
+            .Where(c => c.TakenAt >= from && c.TakenAt < to && c.StaffUserId != null)
             .Select(c => new
             {
                 Amount = c.ReversalOfId == null ? c.Amount : -c.Amount,
                 Cost = c.ReversalOfId == null ? c.Cost : -c.Cost,
-                c.StaffUserId,
+                StaffUserId = c.StaffUserId!.Value,
                 c.ProductId,
                 Quantity = c.ReversalOfId == null ? c.Quantity : -c.Quantity
             })
@@ -546,8 +548,8 @@ public sealed class ReportQueries : IReportQueries
         // TreasuryRepository.GetLatestClosedShiftCashAsync applies to the pool.
         var shiftIds = shifts.Select(s => s.Id).ToList();
         var drawnAfterClose = await _db.Set<TreasuryDrawPart>().AsNoTracking()
-            .Where(part => shiftIds.Contains(part.ShiftId) && !part.ShiftWasOpen)
-            .GroupBy(part => part.ShiftId)
+            .Where(part => part.ShiftId != null && shiftIds.Contains(part.ShiftId!.Value) && !part.ShiftWasOpen)
+            .GroupBy(part => part.ShiftId!.Value)
             .Select(group => new { ShiftId = group.Key, Amount = group.Sum(part => part.Amount) })
             .ToListAsync(cancellationToken);
         var drawnByShift = drawnAfterClose.ToDictionary(x => x.ShiftId, x => x.Amount);

@@ -62,7 +62,7 @@ public interface IExpenseQueries
 public sealed record ConsumptionRow(
     Guid Id,
     DateTimeOffset TakenAt,
-    Guid StaffUserId,
+    Guid? StaffUserId,
     string StaffName,
     string ProductName,
     decimal Quantity,

@@ -26,4 +26,23 @@ public sealed class ManualDebtRepository : IManualDebtStore
 
     public Task<ManualDebtSettlement?> FindSettlementByKeyAsync(string key, CancellationToken cancellationToken = default)
         => _db.Set<ManualDebtSettlement>().FirstOrDefaultAsync(s => s.IdempotencyKey == key, cancellationToken);
+
+    public async Task<IReadOnlyList<ManualDebt>> ListForPersonAsync(Guid customerId, CancellationToken cancellationToken = default)
+        => await _db.Set<ManualDebt>().AsNoTracking()
+            .Where(d => d.CustomerId == customerId)
+            .OrderByDescending(d => d.CreatedAt).Take(500).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StaffConsumption>> ListConsumptionsAsync(IReadOnlyCollection<Guid> debtIds, CancellationToken cancellationToken = default)
+        => debtIds.Count == 0
+            ? Array.Empty<StaffConsumption>()
+            : await _db.StaffConsumptions.AsNoTracking()
+                .Where(c => c.ManualDebtId != null && debtIds.Contains(c.ManualDebtId!.Value) && c.ReversalOfId == null)
+                .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CashTransaction>> ListCashMovementsAsync(IReadOnlyCollection<Guid> debtIds, CancellationToken cancellationToken = default)
+        => debtIds.Count == 0
+            ? Array.Empty<CashTransaction>()
+            : await _db.CashTransactions.AsNoTracking()
+                .Where(t => t.SourceType == nameof(ManualDebt) && t.SourceId != null && debtIds.Contains(t.SourceId!.Value))
+                .ToListAsync(cancellationToken);
 }

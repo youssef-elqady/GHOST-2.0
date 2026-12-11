@@ -35,12 +35,20 @@ public sealed class TreasuryDrawPartConfiguration : IEntityTypeConfiguration<Tre
     public void Configure(EntityTypeBuilder<TreasuryDrawPart> builder)
     {
         builder.ToTable("TreasuryDrawParts", table =>
-            table.HasCheckConstraint("CK_TreasuryDrawParts_Amount", "[Amount] > 0"));
+        {
+            table.HasCheckConstraint("CK_TreasuryDrawParts_Amount", "[Amount] > 0");
+            // One source only: a shift's cash, or money that came into the treasury outside any drawer (11 Dec 2026).
+            table.HasCheckConstraint(
+                "CK_TreasuryDrawParts_Source",
+                "([ShiftId] IS NOT NULL AND [CashInId] IS NULL) OR ([ShiftId] IS NULL AND [CashInId] IS NOT NULL)");
+        });
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Amount).IsRequired().HasColumnType("decimal(18,2)");
-        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TreasuryCashIn>().WithMany().HasForeignKey(x => x.CashInId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.ShiftId).HasDatabaseName("IX_TreasuryDrawParts_ShiftId");
+        builder.HasIndex(x => x.CashInId).HasDatabaseName("IX_TreasuryDrawParts_CashInId");
     }
 }

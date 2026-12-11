@@ -41,7 +41,13 @@ public sealed class ManualDebtSettlementConfiguration : IEntityTypeConfiguration
     public void Configure(EntityTypeBuilder<ManualDebtSettlement> builder)
     {
         builder.ToTable("ManualDebtSettlements", table =>
-            table.HasCheckConstraint("CK_ManualDebtSettlements_Amount", "[Amount] > 0"));
+        {
+            table.HasCheckConstraint("CK_ManualDebtSettlements_Amount", "[Amount] > 0");
+            // The money came in through a shift's drawer or through the treasury, never both and never neither.
+            table.HasCheckConstraint(
+                "CK_ManualDebtSettlements_Source",
+                "([ShiftId] IS NOT NULL AND [CashInId] IS NULL) OR ([ShiftId] IS NULL AND [CashInId] IS NOT NULL)");
+        });
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
@@ -50,8 +56,10 @@ public sealed class ManualDebtSettlementConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.IdempotencyKey).HasMaxLength(64);
         builder.Property(x => x.CreatedAt).IsRequired();
 
-        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TreasuryCashIn>().WithMany().HasForeignKey(x => x.CashInId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.DebtId).HasDatabaseName("IX_ManualDebtSettlements_DebtId");
+        builder.HasIndex(x => x.CashInId).HasDatabaseName("IX_ManualDebtSettlements_CashInId");
         builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL")
             .HasDatabaseName("UX_ManualDebtSettlements_IdempotencyKey");
     }

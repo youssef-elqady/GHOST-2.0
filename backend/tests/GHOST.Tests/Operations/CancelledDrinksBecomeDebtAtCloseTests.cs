@@ -106,6 +106,13 @@ public sealed class CancelledDrinksBecomeDebtAtCloseTests
 
     private sealed class Debts : GHOST.Application.Debts.IManualDebtStore
     {
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.ManualDebt>> ListForPersonAsync(Guid customerId, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.ManualDebt>>(System.Array.Empty<GHOST.Domain.Entities.ManualDebt>());
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.StaffConsumption>> ListConsumptionsAsync(System.Collections.Generic.IReadOnlyCollection<Guid> debtIds, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.StaffConsumption>>(System.Array.Empty<GHOST.Domain.Entities.StaffConsumption>());
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.CashTransaction>> ListCashMovementsAsync(System.Collections.Generic.IReadOnlyCollection<Guid> debtIds, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.CashTransaction>>(System.Array.Empty<GHOST.Domain.Entities.CashTransaction>());
+
         public List<ManualDebt> Added { get; } = new();
         public Task<ManualDebt?> GetAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<ManualDebt?>(null);
         public Task<IReadOnlyList<ManualDebt>> ListAsync(bool includeHidden, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ManualDebt>>(Added);

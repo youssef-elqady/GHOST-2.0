@@ -32,6 +32,13 @@ public sealed class ManualDebtTests
 
     private sealed class Store : IManualDebtStore
     {
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.ManualDebt>> ListForPersonAsync(Guid customerId, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.ManualDebt>>(System.Array.Empty<GHOST.Domain.Entities.ManualDebt>());
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.StaffConsumption>> ListConsumptionsAsync(System.Collections.Generic.IReadOnlyCollection<Guid> debtIds, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.StaffConsumption>>(System.Array.Empty<GHOST.Domain.Entities.StaffConsumption>());
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.CashTransaction>> ListCashMovementsAsync(System.Collections.Generic.IReadOnlyCollection<Guid> debtIds, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.CashTransaction>>(System.Array.Empty<GHOST.Domain.Entities.CashTransaction>());
+
         public readonly List<ManualDebt> Debts = new();
         public Task<ManualDebt?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Debts.FirstOrDefault(d => d.Id == id));
         public Task<IReadOnlyList<ManualDebt>> ListAsync(bool includeHidden, CancellationToken ct = default)
@@ -88,12 +95,31 @@ public sealed class ManualDebtTests
         public Task<IReadOnlyDictionary<Guid, decimal>> ShiftMinutesByUserAsync(DateTimeOffset a, DateTimeOffset b, DateTimeOffset n, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
+    /// <summary>No treasury cash-ins in these tests: every settlement goes through a drawer.</summary>
+    private sealed class Draws : GHOST.Application.Cash.ITreasuryRepository
+    {
+        public Task<GHOST.Application.Cash.ClosedShiftCashSnapshot?> GetLatestClosedShiftCashAsync(CancellationToken ct = default)
+            => Task.FromResult<GHOST.Application.Cash.ClosedShiftCashSnapshot?>(null);
+        public Task AddDrawAsync(GHOST.Domain.Entities.TreasuryDraw draw, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<GHOST.Domain.Entities.TreasuryDraw?> FindDrawByIdempotencyKeyAsync(string key, CancellationToken ct = default)
+            => Task.FromResult<GHOST.Domain.Entities.TreasuryDraw?>(null);
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryDraw>> ListDrawsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryDraw>>(System.Array.Empty<GHOST.Domain.Entities.TreasuryDraw>());
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>> GetCashInBalancesAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>>(System.Array.Empty<GHOST.Application.Cash.TreasuryCashInBalance>());
+        public Task AddCashInAsync(GHOST.Domain.Entities.TreasuryCashIn cashIn, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<GHOST.Domain.Entities.TreasuryCashIn?> FindCashInByIdempotencyKeyAsync(string key, CancellationToken ct = default)
+            => Task.FromResult<GHOST.Domain.Entities.TreasuryCashIn?>(null);
+        public Task<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryCashIn>> ListCashInsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<GHOST.Domain.Entities.TreasuryCashIn>>(System.Array.Empty<GHOST.Domain.Entities.TreasuryCashIn>());
+    }
+
     private sealed record Parts(ManualDebtsHandler Handler, Store Store, Audit Audit, Customers People, Workers Workers);
 
     private static Parts Build(params Shift[] shifts)
     {
         var store = new Store(); var audit = new Audit(); var people = new Customers(); var workers = new Workers();
-        return new Parts(new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit, people, workers), store, audit, people, workers);
+        return new Parts(new ManualDebtsHandler(store, new Shifts(shifts), new Uow(), audit, people, workers, new Draws()), store, audit, people, workers);
     }
 
     private static (ManualDebtsHandler Handler, Store Store, Audit Audit) Sut(params Shift[] shifts)
@@ -251,13 +277,20 @@ public sealed class ManualDebtTests
     }
 
     [Fact]
-    public async Task Settle_NeedsExactlyOneOpenShift()
+    public async Task Settle_WithNoShift_ComesInThroughTheTreasury_AndTwoShiftsAreRefused()
     {
-        var (handler, _, _) = Sut();
+        // Owner, 11 Dec 2026: after hours a debt is paid into the treasury instead of a drawer, so a settlement no longer
+        // needs a shift open. Two open shifts are still refused, because the money would have two drawers to land in.
+        var (handler, store, _) = Sut();
         var created = (await handler.RecordAsync(new RecordManualDebtCommand("شخص", null, null, 100m, "سبب", Admin, null))).Value!;
-        Assert.False((await handler.SettleAsync(new SettleManualDebtCommand(created.Id, 50m, Admin, null, null))).IsSuccess);
+        var settled = await handler.SettleAsync(new SettleManualDebtCommand(created.Id, 50m, Admin, null, null));
+        Assert.True(settled.IsSuccess);
+        var debt = store.Debts.Single(d => d.Id == created.Id);
+        Assert.Equal(50m, debt.SettledAmount);
+        Assert.Null(debt.Settlements.Single().ShiftId);
+        Assert.NotNull(debt.Settlements.Single().CashInId);
 
-        var (handler2, store2, _) = Sut(OpenShift(0m), OpenShift(0m));
+        var (handler2, _, _) = Sut(OpenShift(0m), OpenShift(0m));
         var created2 = (await handler2.RecordAsync(new RecordManualDebtCommand("شخص", null, null, 100m, "سبب", Admin, null))).Value!;
         Assert.False((await handler2.SettleAsync(new SettleManualDebtCommand(created2.Id, 50m, Admin, null, null))).IsSuccess);
     }

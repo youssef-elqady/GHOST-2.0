@@ -13,6 +13,10 @@ public sealed class StaffConsumptionConfiguration : IEntityTypeConfiguration<Sta
         {
             table.HasCheckConstraint("CK_StaffConsumptions_Quantity", "[Quantity] > 0");
             table.HasCheckConstraint("CK_StaffConsumptions_Amount", "[Amount] >= 0");
+            // A take belongs to a staff account or to a named person's debt, never both and never neither (11 Dec 2026).
+            table.HasCheckConstraint(
+                "CK_StaffConsumptions_Person",
+                "([StaffUserId] IS NOT NULL AND [ManualDebtId] IS NULL) OR ([StaffUserId] IS NULL AND [ManualDebtId] IS NOT NULL)");
         });
 
         builder.HasKey(x => x.Id);
@@ -25,12 +29,14 @@ public sealed class StaffConsumptionConfiguration : IEntityTypeConfiguration<Sta
         builder.Property(x => x.Note).HasMaxLength(StaffConsumption.MaxNoteLength);
         builder.Property(x => x.IdempotencyKey).HasMaxLength(StaffConsumption.MaxIdempotencyKeyLength);
 
-        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StaffUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StaffUserId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ManualDebt>().WithMany().HasForeignKey(x => x.ManualDebtId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.StaffUserId, x.TakenAt });
+        builder.HasIndex(x => x.ManualDebtId).HasDatabaseName("IX_StaffConsumptions_ManualDebtId");
         builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
         builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL").HasDatabaseName("UX_StaffConsumptions_IdempotencyKey");
     }

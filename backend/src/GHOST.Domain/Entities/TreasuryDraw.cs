@@ -5,7 +5,8 @@ namespace GHOST.Domain.Entities;
 
 /// <summary>
 /// One owner collection from the venue's treasury. Immutable once written. Each part says which
-/// shift's cash it came from, so a closed shift's counted cash is never collected twice.
+/// shift's cash, or which treasury cash-in, it came from, so a closed shift's counted cash is never
+/// collected twice and money the Admin brought in can leave the treasury without inventing a drawer.
 /// </summary>
 public sealed class TreasuryDraw : BaseEntity
 {
@@ -53,13 +54,28 @@ public sealed class TreasuryDraw : BaseEntity
             throw new BusinessRuleValidationException("Collected amount must be greater than zero.");
         _parts.Add(new TreasuryDrawPart(Id, shiftId, amount, shiftWasOpen));
     }
+
+    /// <summary>A part taken out of money that came into the treasury outside any drawer (owner, 11 Dec 2026).</summary>
+    public void AddCashInPart(Guid cashInId, decimal amount)
+    {
+        if (cashInId == Guid.Empty)
+            throw new BusinessRuleValidationException("The treasury cash-in is required.");
+        if (amount <= 0)
+            throw new BusinessRuleValidationException("Collected amount must be greater than zero.");
+        _parts.Add(new TreasuryDrawPart(Id, cashInId, amount));
+    }
 }
 
+/// <summary>
+/// One piece of a collection: either a shift's cash (a drawer that was open, or a closed shift's counted cash) or a
+/// treasury cash-in. Exactly one of the two is set, and the database enforces it.
+/// </summary>
 public sealed class TreasuryDrawPart
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid DrawId { get; private set; }
-    public Guid ShiftId { get; private set; }
+    public Guid? ShiftId { get; private set; }
+    public Guid? CashInId { get; private set; }
     public decimal Amount { get; private set; }
     public bool ShiftWasOpen { get; private set; }
 
@@ -71,5 +87,13 @@ public sealed class TreasuryDrawPart
         ShiftId = shiftId;
         Amount = amount;
         ShiftWasOpen = shiftWasOpen;
+    }
+
+    internal TreasuryDrawPart(Guid drawId, Guid cashInId, decimal amount)
+    {
+        DrawId = drawId;
+        CashInId = cashInId;
+        Amount = amount;
+        ShiftWasOpen = false;
     }
 }

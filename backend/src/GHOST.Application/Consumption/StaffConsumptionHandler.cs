@@ -19,9 +19,22 @@ public sealed record RecordConsumptionCommand(
 
 public sealed record ReverseConsumptionCommand(Guid ActorUserId, Guid ConsumptionId, string? Reason);
 
+/// <summary>
+/// Goods taken by a named person who is not staff (the owner's children, 11 Dec 2026). The amount is charged to the debt
+/// recorded on that person, at the shelf price - there is no staff price for them.
+/// </summary>
+public sealed record RecordPersonConsumptionCommand(
+    Guid ActorUserId,
+    Guid ManualDebtId,
+    Guid ProductId,
+    decimal Quantity,
+    DateTimeOffset? TakenAt,
+    string? Note,
+    string? IdempotencyKey = null);
+
 public sealed record ConsumptionSnapshot(
     Guid Id,
-    Guid StaffUserId,
+    Guid? StaffUserId,
     Guid ProductId,
     decimal Quantity,
     decimal UnitPrice,
@@ -190,6 +203,130 @@ public sealed class StaffConsumptionHandler
 
         _audit?.Record(command.ActorUserId, "StaffConsumption.Recorded", "StaffConsumption", entry.Id.ToString(),
             System.Text.Json.JsonSerializer.Serialize(new { entry.StaffUserId, entry.ProductId, entry.Quantity, entry.Amount }));
+        await _ledger.AddConsumptionAsync(entry, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _tx.CommitAsync(cancellationToken);
+
+        return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
+            entry.Id, entry.StaffUserId, entry.ProductId, entry.Quantity, entry.UnitPrice, entry.Amount, entry.Cost, product.StockQuantity));
+    }
+
+    /// <summary>
+    /// Records goods a named person who is not staff took (the owner's children, 11 Dec 2026). It keeps exactly the stock
+    /// rules of <see cref="RecordLockedAsync"/> - a recipe deducts its ingredients, a made drink's own row is not a balance,
+    /// a product that does not track stock moves nothing, and the shop's cost is kept so profit stays honest - and charges
+    /// the shelf price to the debt on that person. A change to those rules must land in both methods.
+    /// </summary>
+    public async Task<Result<ConsumptionSnapshot>> RecordForPersonAsync(RecordPersonConsumptionCommand command, CancellationToken cancellationToken = default)
+    {
+        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+            return Result<ConsumptionSnapshot>.Failure(IStocktakeOpenGuard.Message);
+        if (command.ManualDebtId == Guid.Empty)
+            return Result<ConsumptionSnapshot>.Failure("The record this take is charged to is required.");
+
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            return await RecordForPersonLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ConsumptionSnapshot>> RecordForPersonLockedAsync(RecordPersonConsumptionCommand command, CancellationToken cancellationToken)
+    {
+        var recipes = _catalog is null ? Array.Empty<RecipeLine>() : (IReadOnlyList<RecipeLine>)await _catalog.GetApprovedRecipesAsync(new[] { command.ProductId }, cancellationToken);
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyList<RecipeLine>>> loadRecipes =
+            _catalog is null
+                ? (_, _) => Task.FromResult<IReadOnlyList<RecipeLine>>(Array.Empty<RecipeLine>())
+                : (productIds, ct) => _catalog.GetApprovedRecipesAsync(productIds, ct);
+        var perServing = recipes.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : (await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [command.ProductId] = 1m }, loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        var takeLeaves = recipes.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : (await RecipeExpansion.ToIngredientsAsync(new Dictionary<Guid, decimal> { [command.ProductId] = command.Quantity }, loadRecipes, cancellationToken)).ToDictionary(pair => pair.Key, pair => pair.Value);
+        await _tx.LockProductsAsync(perServing.Keys.Concat(takeLeaves.Keys).Append(command.ProductId).Distinct().ToList(), cancellationToken);
+
+        var product = await _products.GetAsync(command.ProductId, cancellationToken);
+        if (product is null)
+            return Result<ConsumptionSnapshot>.Failure("Product not found.");
+
+        var already = string.IsNullOrWhiteSpace(command.IdempotencyKey)
+            ? null
+            : await _ledger.GetConsumptionByKeyAsync(command.IdempotencyKey, cancellationToken);
+        if (already is not null)
+            return Result<ConsumptionSnapshot>.Success(new ConsumptionSnapshot(
+                already.Id, already.StaffUserId, already.ProductId, already.Quantity, already.UnitPrice, already.Amount, already.Cost, product.StockQuantity));
+
+        // The shift is recorded for the detail view (day, time, shift), never to move cash: goods are not cash.
+        var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
+        var shiftId = open.Count == 1 ? open[0].Id : (Guid?)null;
+
+        StaffConsumption entry;
+        try
+        {
+            var price = product.SalePrice;
+            if (price <= 0)
+                return Result<ConsumptionSnapshot>.Failure("This product has no price, so it cannot be charged. Ask the Admin to set its price.");
+
+            var ingredientIds = perServing.Keys.Concat(takeLeaves.Keys).Distinct().ToList();
+            var ingredients = ingredientIds.Count == 0 ? new Dictionary<Guid, Product>() : (await _products.GetManyAsync(ingredientIds, cancellationToken)).ToDictionary(p => p.Id);
+            var unitCost = perServing.Count == 0
+                ? product.AvgCost
+                : decimal.Round(perServing.Sum(leaf => LeafCost(leaf, ingredients)), 4, MidpointRounding.AwayFromZero);
+
+            static decimal LeafCost(KeyValuePair<Guid, decimal> leaf, Dictionary<Guid, Product> byId)
+            {
+                byId.TryGetValue(leaf.Key, out var ing);
+                return ing is null ? 0m : leaf.Value * ing.AvgCost;
+            }
+
+            entry = StaffConsumption.RecordForPerson(
+                command.ManualDebtId,
+                product.Id,
+                command.Quantity,
+                price,
+                unitCost,
+                command.TakenAt ?? GhostClock.UtcNow,
+                command.ActorUserId,
+                shiftId,
+                command.Note,
+                command.IdempotencyKey);
+
+            if (product.TrackStock && recipes.Count == 0)
+                product.ApplyMovement(
+                    StockMovementType.StaffConsumption,
+                    command.Quantity,
+                    command.ActorUserId,
+                    "شيل للولد",
+                    shiftId: shiftId,
+                    sourceType: nameof(StaffConsumption),
+                    sourceId: entry.Id);
+
+            foreach (var leaf in takeLeaves)
+            {
+                var ingredientId = leaf.Key;
+                var quantity = leaf.Value;
+                if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
+                    continue;
+                if (!ingredient.IsIngredient && !ingredient.IsSellable)
+                    continue;
+                if (!ingredient.IsIngredient && ingredient.TrackStock && ingredient.StockQuantity < quantity)
+                    throw new BusinessRuleValidationException(
+                        $"Insufficient stock for '{ingredient.Name}'. Available: {ingredient.StockQuantity:N3}; needed by the recipe: {quantity:N3}. Add stock, then retry.");
+                ingredient.ConsumeForRecipe(quantity, command.ActorUserId, "شيل للولد", shiftId, nameof(StaffConsumption), entry.Id);
+            }
+        }
+        catch (BusinessRuleValidationException ex)
+        {
+            return Result<ConsumptionSnapshot>.Failure(ex.Message);
+        }
+
+        _audit?.Record(command.ActorUserId, "StaffConsumption.PersonRecorded", "StaffConsumption", entry.Id.ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new { entry.ManualDebtId, entry.ProductId, entry.Quantity, entry.Amount }));
         await _ledger.AddConsumptionAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         await _tx.CommitAsync(cancellationToken);
