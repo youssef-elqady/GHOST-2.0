@@ -20,9 +20,20 @@ not a tick: the CI run, the file, or the screenshot it points at.
 - [ ] **The Microsoft license terms are in the package** (`prereq\SQL_Server_2025_Express_License_Terms.pdf`), pinned
       in the lock like the media. A package without them is not distributable, whatever else is green.
 - [ ] `THIRD_PARTY_NOTICES.md` is in the package root.
+- [ ] **Proposed test, not yet written** (owner's decision pending: a tenth installer test, or a check in the package
+      job). What it would assert, so the requirement stops living in two shell lines inside a job: the Setup zip contains
+      exactly the files the lock lists, the Update zip contains nothing at all under `prereq/`, and a lock entry missing
+      from either side fails the build. The two lines that guard this today are the Setup loop in `build-release.sh` and
+      the Update grep in `release-package.yml`; nothing fails on its own if either is edited away.
 - [ ] Real sizes of both artifacts recorded from the run. The estimates (~1.13 GB Setup, ~419 MB Update) are not
       acceptable in a release note.
 - [ ] SHA256 of both zips recorded.
+
+## Known limits of the pipeline
+
+- The prerequisite media artifact is kept 3 days and the release artifact 14. A re-run of the package job from a commit
+  older than three days finds the media gone and stops at "The media is where the build expects it". Re-fetch the media
+  or re-run from a fresh head rather than reading that failure as a product fault.
 
 ## The installer on a clean Windows 11 machine
 
