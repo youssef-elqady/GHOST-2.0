@@ -69,6 +69,7 @@ public sealed class ManualDebtsHandler
     private readonly ICustomerStore _customers;
     private readonly IWorkerStore _workers;
     private readonly GHOST.Application.Cash.ITreasuryRepository _treasury;
+    private readonly IProductRepository? _products;
 
     public ManualDebtsHandler(
         IManualDebtStore debts,
@@ -77,7 +78,8 @@ public sealed class ManualDebtsHandler
         IAuditTrail audit,
         ICustomerStore customers,
         IWorkerStore workers,
-        GHOST.Application.Cash.ITreasuryRepository treasury)
+        GHOST.Application.Cash.ITreasuryRepository treasury,
+        IProductRepository? products = null)
     {
         _debts = debts;
         _shifts = shifts;
@@ -86,6 +88,7 @@ public sealed class ManualDebtsHandler
         _customers = customers;
         _workers = workers;
         _treasury = treasury;
+        _products = products;
     }
 
     private static ManualDebtSnapshot Snapshot(ManualDebt d) =>
@@ -322,7 +325,13 @@ public sealed class ManualDebtsHandler
         var cash = debtIds.Count == 0
             ? Array.Empty<CashTransaction>()
             : (await _debts.ListCashMovementsAsync(debtIds, cancellationToken)).ToArray();
-        var productNames = consumptions.Select(c => c.ProductId).Distinct().ToDictionary(id => id, id => id.ToString());
+        // The goods line has to name what was taken, not the product's id: the Admin reads this screen (11 Dec 2026).
+        var takenIds = consumptions.Select(c => c.ProductId).Distinct().ToList();
+        var productNames = _products is null || takenIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await _products.GetManyAsync(takenIds, cancellationToken)).ToDictionary(p => p.Id, p => p.Name);
+
+        string NameOf(Guid productId) => productNames.TryGetValue(productId, out var name) ? name : "صنف محذوف";
 
         var lines = debts.Select(debt =>
         {
@@ -330,7 +339,7 @@ public sealed class ManualDebtsHandler
             var shiftId = goods.Select(g => g.ShiftId).FirstOrDefault(id => id is not null)
                           ?? cash.FirstOrDefault(c => c.SourceId == debt.Id)?.ShiftId;
             var items = goods
-                .Select(g => $"{productNames.GetValueOrDefault(g.ProductId, string.Empty)} × {g.Quantity:N0} = {g.Amount:N2}")
+                .Select(g => $"{NameOf(g.ProductId)} × {g.Quantity:N0} = {g.Amount:N2}")
                 .ToList();
             return new PersonTakeLine(
                 debt.Id,
