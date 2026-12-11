@@ -4,16 +4,15 @@
 STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) but the install, restart, power-cut and restore steps must pass the clean-machine checklist (CLEAN-MACHINE-TEST-CHECKLIST.md) before GHOST is used for real work.
 
 ## Before you start
-- Windows 10 or 11, 64-bit, 5 GB free, administrator rights. Edge or Chrome is only needed if the package has no desktop app (the package now installs GHOST as a Windows app and opens it directly).
-- The GHOST release folder (copied to the PC; do not move files out of it).
-- If the PC has no SQL Server: the Microsoft SQL Server Express installer (SQLEXPR_x64_ENU.exe), copied into the `prereq` folder of the release. No internet is needed on the PC after that.
+- Windows 11, 64-bit, 10 GB free, administrator rights (INSTALL-CONTRACT.md is the authority on this). Edge or Chrome is only needed if the package has no desktop app (the package now installs GHOST as a Windows app and opens it directly).
+- The GHOST release folder (copied to the PC; do not move files out of it). The package carries Microsoft's SQL Server Express installer and its license terms, so nothing is downloaded on the PC.
 - Optional: the external backup drive.
 
 ## Install
 1. (Optional, once) Plug in the external drive. Double click `installer\Prepare-BackupDrive.cmd`, type the drive letter. Write down the printed ExternalDriveId (it looks like `<marker>@<volume serial>`). The drive is recognised by the marker plus the volume serial, not by its letter; a copied marker file on another drive is refused.
 2. Right click `installer\Install-GHOST.cmd`, choose Run as administrator.
    - With a backup drive: open PowerShell as administrator in the `installer` folder and run `.\Install-GHOST.ps1 -ExternalBackupDir E:\GhostBackups -ExternalDriveId <id>`.
-3. The installer checks the PC, verifies the files, installs SQL Server Express if needed (10 to 20 minutes), then asks you to type `CREATE GHOST` to make a NEW empty database. If a database named GHOST already exists it stops and changes nothing.
+3. The installer checks the PC and verifies the files. If the PC has no SQL Server it shows the Microsoft SQL Server Express license terms that travel in the package (type `O` to open them) and will not install anything until you type `ACCEPT`; the install takes 10 to 20 minutes. It then asks you to type `CREATE GHOST` to make a NEW empty database. If a database named GHOST already exists it stops and changes nothing.
 4. When it says the API is READY, answer `y` to create the first Admin account and follow the prompts (it asks you to type a confirmation phrase and a password).
 5. Two icons on the Desktop: **GHOST Staff** and **GHOST Admin**. Each opens its own screen, and both can be open at once on the one PC (one window per screen, one shared backend and database, the two logins stay separate). The GHOST icon in the Start Menu, and the shortcut that starts with Windows, open the picker: it asks which screen to open and then opens that screen. Nothing opens a screen on its own.
 

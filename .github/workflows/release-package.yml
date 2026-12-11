@@ -238,7 +238,7 @@ jobs:
           # All of them, not three of eight: a test that never runs is a comment (11 Dec 2026).
           for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck \
                    Test-InstallerParameters Test-InstallerTasks Test-InstallerEnvironment \
-                   Test-InstallerMigrationEnv Test-RestoreGuard; do
+                   Test-InstallerMigrationEnv Test-InstallerAcceptance Test-RestoreGuard; do
             echo "== $t"
             pwsh -NoProfile -File "scripts/release/tests/$t.ps1"
           done

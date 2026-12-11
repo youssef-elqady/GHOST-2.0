@@ -165,13 +165,60 @@ function Get-GhostBuildInfo([string]$PackageDir) {
       $builtAt = ''
       if ($j.builtAt -is [datetime]) { $builtAt = $j.builtAt.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
       elseif ($j.builtAt) { $builtAt = [string]$j.builtAt }
-      if ($j.commit) { return [pscustomobject]@{ Commit = [string]$j.commit; BuiltAt = $builtAt; Version = [string]$j.version } }
+      if ($j.commit) { return [pscustomobject]@{ Commit = [string]$j.commit; BuiltAt = $builtAt; Version = [string]$j.version; Prereq = @($j.prereq) } }
     } catch { }
   }
   $name = Split-Path -Leaf $PackageDir
   $short = ''
   if ($name -match '-([0-9a-fA-F]{7,40})$') { $short = $Matches[1] }
-  return [pscustomobject]@{ Commit = $short; BuiltAt = ''; Version = $name }
+  return [pscustomobject]@{ Commit = $short; BuiltAt = ''; Version = $name; Prereq = @() }
+}
+
+# The license terms that have to be accepted before this installer runs Microsoft's SQL Server setup. The terms travel
+# in the package beside the media and build-info.json lists them, so the owner on an offline PC can read what he is
+# accepting instead of the installer passing /IACCEPTSQLSERVERLICENSETERMS behind his back (owner, 11 Dec 2026).
+# Pure on purpose: the prompt in step 2/9 is the only part that talks to a person, which is what lets the decision be
+# tested without Windows (scripts\release\tests\Test-InstallerAcceptance.ps1).
+function Get-SqlAcceptanceDocument([string]$PackageDir, $Manifest) {
+  $result = [pscustomobject]@{ Path = ''; Sha256 = ''; Bytes = 0; Product = ''; Listed = $false; Problem = '' }
+  $prereqDir = Join-Path $PackageDir 'prereq'
+  $listed = @()
+  if ($Manifest -and $Manifest.Prereq) { $listed = @($Manifest.Prereq | Where-Object { $_ -and ([string]$_.file) -like '*.pdf' }) }
+  $doc = $listed | Select-Object -First 1
+  if (-not $doc) {
+    # A package built before the terms travelled with it has no entry in the manifest. The document on disk is still
+    # better than nothing, and it is what the person will read, so it is used and the fact that it was not listed is
+    # kept in Listed = $false.
+    $onDisk = @(Get-ChildItem -LiteralPath $prereqDir -Filter '*.pdf' -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($onDisk.Count -eq 0) {
+      $result.Problem = 'The package carries no SQL Server license terms document (prereq\*.pdf), so the terms cannot be shown before SQL Server is installed. Nothing was changed.'
+      return $result
+    }
+    $result.Path = $onDisk[0].FullName
+    $result.Bytes = $onDisk[0].Length
+    $result.Sha256 = (Get-FileHash -LiteralPath $onDisk[0].FullName -Algorithm SHA256).Hash.ToLower()
+    return $result
+  }
+  $result.Listed = $true
+  $result.Product = [string]$doc.product
+  $path = Join-Path $prereqDir ([string]$doc.file)
+  if (-not (Test-Path -LiteralPath $path)) {
+    $result.Problem = "build-info.json lists $($doc.file) as a prerequisite, but that file is not in the package. Nothing was changed."
+    return $result
+  }
+  $result.Path = $path
+  $result.Bytes = (Get-Item -LiteralPath $path).Length
+  $result.Sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()
+  if ($doc.sha256 -and $result.Sha256 -ne ([string]$doc.sha256).ToLower()) {
+    $result.Problem = "$($doc.file) is not the document this package was built with (sha256 $($result.Sha256), expected $($doc.sha256)). Nothing was changed."
+  }
+  return $result
+}
+
+# The answer that counts as accepting Microsoft's terms. Spelled out and case-sensitive on purpose: Enter, "y" and a
+# stray keypress all mean "not accepted", so the install cannot go ahead on a reflex.
+function Test-SqlAcceptanceAnswer([string]$Answer) {
+  return ($Answer -ceq 'ACCEPT')
 }
 
 # Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
@@ -303,7 +350,22 @@ function Merge-ServiceEnvironment {
   }
   if (-not $SqlInstance) {
     $setup = Get-ChildItem -LiteralPath (Join-Path $pkg 'prereq') -Filter 'SQLEXPR*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $setup) { Fail 'No SQL Server found and no SQLEXPR*.exe in the prereq folder. Put the SQL Server Express installer (downloaded from Microsoft) in the prereq folder and run again.' }
+    if (-not $setup) { Fail 'No SQL Server found and no SQLEXPR*.exe in the prereq folder. Use the GHOST-Setup package, which carries the SQL Server Express installer, or put that file in the prereq folder and run again.' }
+    # On this offline PC this screen is the only place the owner can read what he is accepting, so nothing is installed
+    # until he says so. A missing or wrong document stops the install rather than being accepted silently.
+    $terms = Get-SqlAcceptanceDocument -PackageDir $pkg -Manifest $build
+    if ($terms.Problem) { Fail $terms.Problem }
+    Write-Host ''
+    Write-Host 'SQL Server 2025 Express is Microsoft software. Its license terms travel in this package:' -ForegroundColor Yellow
+    Write-Host ("  {0}" -f $terms.Path) -ForegroundColor Yellow
+    Write-Host ("  sha256 {0} ({1} bytes)" -f $terms.Sha256, $terms.Bytes) -ForegroundColor DarkGray
+    $open = Read-Host 'Type O and press Enter to open the terms now, or press Enter to go on'
+    if ($open -match '^(o|open)$') { try { Start-Process -FilePath $terms.Path } catch { Write-Host ("Could not open it here ({0}). Open that file from the package folder." -f $_.Exception.Message) -ForegroundColor Yellow } }
+    Write-Host ''
+    Write-Host 'Installing SQL Server means accepting those terms for it.' -ForegroundColor Yellow
+    $accept = Read-Host 'Type ACCEPT and press Enter to accept them and install SQL Server, or press Enter alone to stop'
+    if (-not (Test-SqlAcceptanceAnswer $accept)) { Fail 'The license terms were not accepted, so SQL Server was not installed and nothing was changed.' }
+    Write-Host ("License terms accepted: {0}, sha256 {1}, at {2}." -f (Split-Path -Leaf $terms.Path), $terms.Sha256, (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -ForegroundColor Green
     Write-Host "Installing SQL Server Express from $($setup.Name). This takes 10-20 minutes..."
     $SqlInstance = 'GHOSTSQL'
     # Local only: no TCP, no named pipes (shared memory). Administrators and the GHOST service account get access.
