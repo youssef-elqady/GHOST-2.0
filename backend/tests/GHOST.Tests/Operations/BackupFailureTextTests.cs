@@ -37,6 +37,16 @@ public sealed class BackupFailureTextTests
     }
 
     [Fact]
+    public void A_backup_file_that_is_no_longer_on_disk_is_not_reported_as_a_folder_problem()
+    {
+        var text = BackupFailureText.Describe(new InvalidOperationException(
+            "Cannot open backup device 'C:\\GHOST\\backups\\GHOST_20261211.bak'. Operating system error 2(The system cannot find the file specified.)."));
+
+        Assert.StartsWith(BackupFailureText.File, text);
+        Assert.Contains("no longer on disk", text);
+    }
+
+    [Fact]
     public void A_permission_failure_wrapped_in_another_exception_is_still_named()
     {
         var text = BackupFailureText.Describe(new InvalidOperationException(

@@ -42,6 +42,12 @@ public static class BackupFailureText
         if (Contains(text, "RESTORE DATABASE permission denied") || Contains(text, "RESTORE permission denied"))
             return Permission + "RESTORE DATABASE — " + detail;
 
+        // A file that is gone is not a folder problem: telling the admin to fix folder permissions would send him to the
+        // wrong place, so the missing file is named before the folder is blamed.
+        if (Contains(text, "Operating system error 2") || Contains(text, "The system cannot find the file")
+            || Contains(text, "Could not find file"))
+            return File + " The backup file is no longer on disk — " + detail;
+
         // The login can start a backup but not write where it was told to: a folder or service-account problem, which the
         // admin fixes in Windows, not in GHOST.
         if (Contains(text, "Cannot open backup device") || Contains(text, "Operating system error 5")
