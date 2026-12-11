@@ -153,7 +153,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ghost-prereq
-          path: deploy/prereq/*.exe
+          # Everything the lock pins, not just the installer: 0004 added the license terms to the lock, and this glob
+          # was written when the lock held one .exe, so the artifact was narrower than the lock and the package job's
+          # check failed on a file that never arrived (11 Dec 2026).
+          path: |
+            deploy/prereq/*.exe
+            deploy/prereq/*.pdf
           if-no-files-found: error
           retention-days: 3
 
