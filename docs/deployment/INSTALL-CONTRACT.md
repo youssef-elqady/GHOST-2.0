@@ -77,6 +77,17 @@ gets replaced, what else on that machine depends on those files, and a verified 
 before anything runs. A machine with no SQL Server has none of that risk and installs normally, which is the path the
 venue PC is on.
 
+The installer does not guess. It lists every SQL Server instance it can see with its edition, version, service state
+and whether that instance already holds the GHOST database, and then decides: `GHOSTSQL` itself is reused; the one
+instance that already holds GHOST is reused (this is an upgrade); no SQL Server at all installs `GHOSTSQL`; anything
+else stops, printing what it found and why, with the machine untouched. An instance it cannot read stops it too, since
+an unreadable instance is not evidence of a safe one. A PC with no SQL Server sees none of this: no extra screen, no
+extra question, no extra step.
+
+One consequence, said plainly: **a PC that already runs SQL Server cannot be used to rehearse a fresh install**, the
+developer's own laptop included. Upgrading an existing GHOST installation on such a PC still works, because nothing new
+is installed there; it is the first install that stops.
+
 ## Redistribution and acceptance
 
 Microsoft's terms for Express (section 2.b) allow distributing the object code inside programs we develop, on

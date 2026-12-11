@@ -221,6 +221,81 @@ function Test-SqlAcceptanceAnswer([string]$Answer) {
   return ($Answer -ceq 'ACCEPT')
 }
 
+# What is actually on the PC, for the decision below: the edition and version of each instance, and whether it already
+# holds the GHOST database. A connection that fails is reported as unreadable, never as safe.
+function Get-SqlInstanceFacts([string]$Instance, [string]$ServiceStatus, [string]$DatabaseName) {
+  $server = if ($Instance -eq 'MSSQLSERVER') { '(local)' } else { "(local)\$Instance" }
+  $facts = [pscustomobject]@{ Instance = $Instance; Server = $server; ServiceStatus = $ServiceStatus; Edition = ''; Version = ''; HasGhostDatabase = $false; Reachable = $false; Problem = '' }
+  try {
+    $cn = New-Object System.Data.SqlClient.SqlConnection "Server=$server;Database=master;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"
+    $cn.Open()
+    try {
+      $cmd = $cn.CreateCommand(); $cmd.CommandTimeout = 20
+      $cmd.CommandText = "SELECT CAST(SERVERPROPERTY('Edition') AS nvarchar(200)), CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)), (SELECT COUNT(*) FROM sys.databases WHERE name = N'$DatabaseName')"
+      $rdr = $cmd.ExecuteReader()
+      if ($rdr.Read()) {
+        $facts.Edition = [string]$rdr.GetValue(0)
+        $facts.Version = [string]$rdr.GetValue(1)
+        $facts.HasGhostDatabase = ([int]$rdr.GetValue(2) -gt 0)
+        $facts.Reachable = $true
+      }
+      $rdr.Close()
+    } finally { $cn.Close() }
+  } catch { $facts.Problem = $_.Exception.Message }
+  return $facts
+}
+
+# The decision the contract's case matrix describes, as a pure function so it can be proven without a SQL Server
+# (scripts\release\tests\Test-InstallerPreflightSql.ps1).
+#   Install     - no SQL Server on the PC at all: install GHOSTSQL from the package
+#   UseExisting - GHOSTSQL itself, or the one instance that already holds the GHOST database
+#   Stop        - anything else, with the reason the caller prints
+function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string]$InstalledInstance = 'GHOSTSQL', [string]$DatabaseName = 'GHOST') {
+  $list = @($Instances | Where-Object { $_ })
+  $byName = @{}
+  foreach ($i in $list) { $byName[[string]$i.Instance] = $i }
+  $ours = $null
+  if ($byName.ContainsKey($InstalledInstance)) { $ours = $byName[$InstalledInstance] }
+
+  if ($RequestedInstance) {
+    if ($RequestedInstance -eq $InstalledInstance) {
+      if (-not $ours) {
+        return [pscustomobject]@{ Action = 'Install'; Instance = $InstalledInstance; Reason = "No SQL Server on this PC, so GHOST installs its own instance ($InstalledInstance)." }
+      }
+    } elseif (-not $byName.ContainsKey($RequestedInstance)) {
+      return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "-SqlInstance '$RequestedInstance' is not installed on this PC. Nothing was changed." }
+    } else {
+      return [pscustomobject]@{ Action = 'Stop'; Instance = $RequestedInstance; Reason = "-SqlInstance '$RequestedInstance' names a SQL Server that GHOST did not install. Installing SQL Server 2025 beside it would replace shared files in that edition, so nothing was changed. See the reason below." }
+    }
+  }
+
+  if ($ours) {
+    if (-not $ours.Reachable) {
+      return [pscustomobject]@{ Action = 'Stop'; Instance = $InstalledInstance; Reason = "The instance GHOST installs ($InstalledInstance) exists but cannot be read: $($ours.Problem). Nothing was changed." }
+    }
+    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $InstalledInstance; Reason = "$InstalledInstance is the instance GHOST installs, so it is used and nothing new is installed." }
+  }
+
+  if ($list.Count -eq 0) {
+    return [pscustomobject]@{ Action = 'Install'; Instance = $InstalledInstance; Reason = "No SQL Server on this PC, so GHOST installs its own instance ($InstalledInstance)." }
+  }
+
+  $holdsGhost = @($list | Where-Object { $_.HasGhostDatabase })
+  if ($holdsGhost.Count -eq 1 -and $holdsGhost[0].Reachable) {
+    return [pscustomobject]@{ Action = 'UseExisting'; Instance = $holdsGhost[0].Instance; Reason = "The database '$DatabaseName' already exists on instance '$($holdsGhost[0].Instance)', so that instance is used and no second one is created." }
+  }
+  if ($holdsGhost.Count -gt 1) {
+    return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "More than one SQL Server on this PC holds a database named '$DatabaseName', so it is not clear which one is GHOST's. Nothing was changed." }
+  }
+  $unreadable = @($list | Where-Object { -not $_.Reachable })
+  if ($unreadable.Count -gt 0) {
+    $names = ($unreadable | ForEach-Object { "$($_.Instance) ($($_.Problem))" }) -join '; '
+    return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "A SQL Server on this PC cannot be read: $names. Whether installing SQL Server 2025 beside it is safe cannot be shown, so nothing was changed." }
+  }
+  $names = ($list | ForEach-Object { $_.Instance }) -join ', '
+  return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "This PC already runs SQL Server ($names), and GHOST did not install it. Microsoft's terms for SQL Server 2025 say that installing it beside an earlier supported edition replaces shared files in that edition, that this cannot be switched off, and that installing it is consent to those changes in every copy of SQL Server on the machine. Nothing was changed. A reviewed plan is needed first: which instance, what gets replaced, what else on this PC depends on those files, and a verified backup of the other instance taken before anything runs." }
+}
+
 # Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
 # route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
 # every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
@@ -343,12 +418,27 @@ function Merge-ServiceEnvironment {
   }
 
   Step '2/9 SQL Server'
-  $instances = @(Get-Service -Name 'MSSQLSERVER','MSSQL$*' -ErrorAction SilentlyContinue)
-  if (-not $SqlInstance) {
-    if ($instances.Count -eq 1) { $SqlInstance = if ($instances[0].Name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { $instances[0].Name -replace '^MSSQL\$','' } }
-    elseif ($instances.Count -gt 1) { Write-Host ($instances | ForEach-Object Name | Out-String); Fail 'More than one SQL Server found. Re-run with -SqlInstance <name>.' }
+  # A PC that already runs SQL Server is not safe to install 2025 on: the terms say the installer replaces shared files
+  # in the earlier edition, that this cannot be switched off, and that installing is consent across every copy on the
+  # machine. So the answer comes from what is actually on the PC, is printed with its evidence, and the machine is left
+  # alone unless the instance is ours (owner, 11 Dec 2026). A PC with no SQL Server sees none of this.
+  $found = @()
+  foreach ($svc in @(Get-Service -Name 'MSSQLSERVER','MSSQL$*' -ErrorAction SilentlyContinue)) {
+    $name = if ($svc.Name -eq 'MSSQLSERVER') { 'MSSQLSERVER' } else { $svc.Name -replace '^MSSQL\$','' }
+    $found += Get-SqlInstanceFacts -Instance $name -ServiceStatus ([string]$svc.Status) -DatabaseName $DatabaseName
   }
-  if (-not $SqlInstance) {
+  $decision = Get-SqlInstanceDecision -Instances $found -RequestedInstance $SqlInstance -DatabaseName $DatabaseName
+  if ($found.Count -gt 0) {
+    Write-Host 'SQL Server on this PC:' -ForegroundColor DarkGray
+    foreach ($i in $found) {
+      $state = if (-not $i.Reachable) { "not readable: $($i.Problem)" } elseif ($i.HasGhostDatabase) { "holds $DatabaseName" } else { 'no GHOST database' }
+      Write-Host ("  {0,-14} {1,-44} {2,-12} {3,-10} {4}" -f $i.Instance, $i.Edition, $i.Version, $i.ServiceStatus, $state) -ForegroundColor DarkGray
+    }
+  }
+  if ($decision.Action -eq 'Stop') { Fail $decision.Reason }
+  Write-Host $decision.Reason -ForegroundColor DarkGray
+  $SqlInstance = $decision.Instance
+  if ($decision.Action -eq 'Install') {
     $setup = Get-ChildItem -LiteralPath (Join-Path $pkg 'prereq') -Filter 'SQLEXPR*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $setup) { Fail 'No SQL Server found and no SQLEXPR*.exe in the prereq folder. Use the GHOST-Setup package, which carries the SQL Server Express installer, or put that file in the prereq folder and run again.' }
     # On this offline PC this screen is the only place the owner can read what he is accepting, so nothing is installed

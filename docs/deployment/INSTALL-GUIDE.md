@@ -7,6 +7,10 @@ STATUS: NOT TESTED on a real Windows PC. The package builds (see release notes) 
 - Windows 11, 64-bit, 10 GB free, administrator rights (INSTALL-CONTRACT.md is the authority on this). Edge or Chrome is only needed if the package has no desktop app (the package now installs GHOST as a Windows app and opens it directly).
 - The GHOST release folder (copied to the PC; do not move files out of it). The package carries Microsoft's SQL Server Express installer and its license terms, so nothing is downloaded on the PC.
 - Optional: the external backup drive.
+- The PC must not already run SQL Server. If it does (any edition, installed by someone else), the installer stops and
+  changes nothing, because Microsoft's SQL Server 2025 installer replaces shared files in the earlier edition and that
+  cannot be switched off. A PC that already runs GHOST on an older SQL Server still upgrades normally; it is the first
+  install there that stops.
 
 ## Install
 1. (Optional, once) Plug in the external drive. Double click `installer\Prepare-BackupDrive.cmd`, type the drive letter. Write down the printed ExternalDriveId (it looks like `<marker>@<volume serial>`). The drive is recognised by the marker plus the volume serial, not by its letter; a copied marker file on another drive is refused.
