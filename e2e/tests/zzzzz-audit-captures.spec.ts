@@ -40,20 +40,33 @@ test('audit captures: products, inventory and devices at five widths', async ({ 
         await page.screenshot({ path: `${file}-full.png`, fullPage: true })
         const m = await page.evaluate(() => {
           const doc = document.documentElement
-          const rows = document.querySelectorAll('.calm-device-row, .admin-data-table tbody tr')
-          const first = rows[0] as HTMLElement | undefined
-          const toolbar = document.querySelector('.admin-table-tools, .admin-filter-bar') as HTMLElement | null
+          const rows = Array.from(document.querySelectorAll('.calm-device-row, .admin-data-table tbody tr')) as HTMLElement[]
+          const first = rows[0]
+          // Every row, not just the first: a row that carries a second badge wraps its button onto a second line and is
+          // taller, and measuring only row one reported a calm 78 on a screen that had wrapped rows further down
+          // (owner's audit, 12 Dec 2026).
+          const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height))
+          const firstHeight = first ? Math.round(first.getBoundingClientRect().height) : null
+          // The filter bar above the rows is not one class across the screens: products uses .section-tabs, others use
+          // role=tablist or .admin-table-tools. Report which selector matched, so a null says "no bar here" rather than
+          // "wrong selector".
+          const TOOLBARS = ['.section-tabs', '[role="tablist"]', '.admin-table-tools', '.admin-tabs', '.admin-filter-bar']
+          const toolbarSelector = TOOLBARS.find((sel) => document.querySelector(sel)) ?? null
+          const toolbar = toolbarSelector ? (document.querySelector(toolbarSelector) as HTMLElement) : null
           return {
             rows: rows.length,
             firstRowTop: first ? Math.round(first.getBoundingClientRect().top) : null,
-            firstRowHeight: first ? Math.round(first.getBoundingClientRect().height) : null,
+            firstRowHeight: firstHeight,
+            tallestRowHeight: heights.length ? Math.max(...heights) : null,
+            rowsTallerThanFirst: firstHeight === null ? 0 : heights.filter((h) => h > firstHeight).length,
             toolbarHeight: toolbar ? Math.round(toolbar.getBoundingClientRect().height) : null,
+            toolbarSelector,
             scrollWidth: doc.scrollWidth,
             clientWidth: doc.clientWidth,
             scrollHeight: doc.scrollHeight,
           }
         })
-        console.log(`[audit] ${screen.slug} ${vp.name} rows=${m.rows} firstRowTop=${m.firstRowTop} firstRowHeight=${m.firstRowHeight} toolbarHeight=${m.toolbarHeight} scrollW=${m.scrollWidth} clientW=${m.clientWidth} scrollH=${m.scrollHeight}`)
+        console.log(`[audit] ${screen.slug} ${vp.name} rows=${m.rows} firstRowTop=${m.firstRowTop} firstRowHeight=${m.firstRowHeight} tallestRowHeight=${m.tallestRowHeight} rowsTallerThanFirst=${m.rowsTallerThanFirst} toolbarHeight=${m.toolbarHeight} toolbarSelector=${m.toolbarSelector} scrollW=${m.scrollWidth} clientW=${m.clientWidth} scrollH=${m.scrollHeight}`)
       }
     }
     expect(problems, 'no script error and no failing request on the three screens').toEqual([])
