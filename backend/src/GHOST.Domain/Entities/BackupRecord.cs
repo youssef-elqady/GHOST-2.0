@@ -41,6 +41,12 @@ public sealed class BackupRecord
     /// <summary>Set when the retention policy removed the file.</summary>
     public DateTimeOffset? PrunedAt { get; private set; }
 
+    /// <summary>How long BACKUP DATABASE itself took. Measured on its own so a slow copy or a slow verify never hides it.</summary>
+    public int? BackupDurationMs { get; private set; }
+
+    /// <summary>How long RESTORE VERIFYONLY took. Null when the backup never reached verification.</summary>
+    public int? VerifyDurationMs { get; private set; }
+
     /// <summary>Set when a verified copy reached the external drive.</summary>
     public DateTimeOffset? ExternalCopiedAt { get; private set; }
 
@@ -61,7 +67,8 @@ public sealed class BackupRecord
     }
 
     public static BackupRecord Succeeded(
-        BackupType type, string filePath, long? sizeBytes, Guid? requestedById, DateTimeOffset createdAt, DateTimeOffset verifiedAt)
+        BackupType type, string filePath, long? sizeBytes, Guid? requestedById, DateTimeOffset createdAt, DateTimeOffset verifiedAt,
+        int? backupDurationMs = null, int? verifyDurationMs = null)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -71,11 +78,14 @@ public sealed class BackupRecord
             SizeBytes = sizeBytes,
             RequestedById = requestedById,
             CreatedAt = createdAt,
-            VerifiedAt = verifiedAt
+            VerifiedAt = verifiedAt,
+            BackupDurationMs = backupDurationMs,
+            VerifyDurationMs = verifyDurationMs
         };
 
     public static BackupRecord Failed(
-        BackupType type, string? filePath, string error, Guid? requestedById, DateTimeOffset createdAt)
+        BackupType type, string? filePath, string error, Guid? requestedById, DateTimeOffset createdAt,
+        int? backupDurationMs = null)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -84,7 +94,8 @@ public sealed class BackupRecord
             FilePath = filePath,
             Error = error.Length > MaxErrorLength ? error[..MaxErrorLength] : error,
             RequestedById = requestedById,
-            CreatedAt = createdAt
+            CreatedAt = createdAt,
+            BackupDurationMs = backupDurationMs
         };
 
     public void MarkPruned(DateTimeOffset now) => PrunedAt = now;

@@ -201,6 +201,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("BackupDurationMs")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -236,6 +239,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("VerifiedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("VerifyDurationMs")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

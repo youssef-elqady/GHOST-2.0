@@ -1,3 +1,5 @@
+import { backupNoteLabel } from './labels.ts'
+
 /** Arabic text for the rules the server reports in English. Matched by start of message; the server text itself is never shown. */
 const RULES: [RegExp, string][] = [
   [/^An opening balance needs a real cost per unit/, 'الرصيد الافتتاحي محتاج تكلفة حقيقية للوحدة: التكلفة دي هي اللي بتخلي قيمة المخزون صح.'],
@@ -310,6 +312,8 @@ const RULES: [RegExp, string][] = [
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null
+  // Backups and restores report a code first, so the screen can name the permission or the folder that needs fixing.
+  if (/^(Backup failed: )?(BACKUP_PERMISSION|BACKUP_FOLDER|BACKUP_FILE|RESTORE_TARGET|SAME_VOLUME):/.test(message)) return backupNoteLabel(message)
   const drawerHolds = /^The drawer holds ([\d.]+) now/.exec(message)
   if (drawerHolds) return `الدرج فيه ${drawerHolds[1]} ج.م دلوقتي. افتح بنفس المبلغ.`
   const drawerLess = /^The drawer holds less than that: ([\d.]+)/.exec(message)

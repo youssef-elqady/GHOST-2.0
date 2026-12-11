@@ -9,7 +9,7 @@ const AUDIT: Record<string, string> = {
   'Authentication.RefreshFamilyRevoked': 'إنهاء جلسات الدخول', 'Authentication.RefreshRejected': 'رفض تجديد الدخول', 'Authentication.RefreshReplayDetected': 'محاولة إعادة استخدام دخول قديم', 'Authentication.RefreshBusy': 'تعارض مؤقت في تجديد الجلسة',
   'Authentication.RefreshSucceeded': 'تجديد الدخول', 'Authentication.SessionsRevoked': 'إنهاء كل جلسات الدخول', 'Authentication.LoginDenied': 'رفض تسجيل الدخول',
   'Authentication.LoginDenied.InactiveAccount': 'رفض الدخول: الحساب موقوف', 'Authentication.LoginDenied.LockedOut': 'رفض الدخول: الحساب مقفل مؤقتًا',
-  'Backup.Created': 'نسخة احتياطية', 'Backup.ExternalCopyFailed': 'فشل نسخ النسخة الاحتياطية للخارج', 'Backup.Failed': 'فشل النسخ الاحتياطي',
+  'Backup.Created': 'نسخة احتياطية', 'Backup.ExternalCopyFailed': 'فشل نسخ النسخة الاحتياطية للخارج', 'Backup.Failed': 'فشل النسخ الاحتياطي', 'Backup.RehearsalSucceeded': 'اختبار استعادة ناجح', 'Backup.RehearsalFailed': 'اختبار استعادة فشل',
   'Product.BarcodeGenerated': 'إنشاء باركود', 'Product.Created': 'إضافة منتج', 'Product.Disabled': 'تعطيل منتج', 'Product.Enabled': 'تفعيل منتج', 'Product.ImageRemoved': 'حذف صورة منتج', 'Product.ImageSet': 'حفظ صورة منتج', 'Product.PriceSet': 'تغيير سعر منتج', 'Product.StaffPriceSet': 'تغيير سعر الستاف', 'Product.TrackStockEnabled': 'تفعيل تتبع مخزون منتج', 'Product.TrackStockDisabled': 'إيقاف تتبع مخزون منتج', 'Product.StockThresholdSet': 'ضبط حد تحذير المخزون',
   'Sale.RefundedByStaff': 'مرتجع من الكاشير', 'Sale.CheckoutRejected': 'رفض عملية بيع', 'Sale.InvoiceNumberUnused': 'رقم فاتورة غير مستخدم', 'Sale.Paid': 'فاتورة مدفوعة', 'Sale.PaidWithDiscount': 'فاتورة مدفوعة بخصم', 'Sale.Printed': 'طباعة فاتورة', 'Sale.RefundRejected': 'رفض استرجاع', 'Sale.Refunded': 'استرجاع فاتورة', 'Sale.Reprinted': 'إعادة طباعة فاتورة',
   'Session.Cancelled': 'إلغاء جلسة', 'Session.ClosedAtTimeLimit': 'إغلاق جلسة عند نهاية وقتها', 'Session.Completed': 'إنهاء جلسة', 'Session.ItemAdded': 'إضافة منتج لجلسة', 'Session.ItemRemoved': 'حذف منتج من جلسة', 'Session.CarriedDrinksCharged': 'تحصيل مشروبات جلسة ملغية', 'Session.OutageApprovalRejected': 'رفض مراجعة انقطاع', 'Session.OutageApproved': 'اعتماد مراجعة انقطاع',
@@ -88,3 +88,21 @@ const BACKUP_TYPE: Record<string, string> = { Manual: 'يدوية', Scheduled: '
 const BACKUP_STATUS: Record<string, string> = { Succeeded: 'نجحت', Failed: 'فشلت' }
 export const backupTypeLabel = (t: string) => BACKUP_TYPE[t] ?? t
 export const backupStatusLabel = (s: string) => BACKUP_STATUS[s] ?? s
+
+/**
+ * The note column and the failure toast, in the admin's words. The server sends a code it can be matched on, then its own
+ * English; the English is never shown. A permission failure names the permission, because that is the thing to fix.
+ */
+export function backupNoteLabel(note: string | null | undefined): string {
+  if (!note) return ''
+  const text = note.replace(/^Failed: /, '').replace(/^Backup failed: /, '')
+  if (text.startsWith('BACKUP_PERMISSION:BACKUP DATABASE')) return 'النسخة مش بتتعمل: حساب GHOST على SQL Server مالوش صلاحية BACKUP DATABASE. الأدمن بتاع السيرفر يدّيه الصلاحية دي، وبعد كده جرّب تاني.'
+  if (text.startsWith('BACKUP_PERMISSION:BACKUP LOG')) return 'نسخ سجل المعاملات مش شغال: الحساب مالوش صلاحية BACKUP LOG.'
+  if (text.startsWith('BACKUP_PERMISSION:CREATE DATABASE')) return 'اختبار الاستعادة محتاج صلاحية إنشاء قاعدة بيانات: الحساب مالوش صلاحية CREATE DATABASE على السيرفر. دي الصلاحية اللي ناقصة، والأدمن يدّيها وبعد كده جرّب تاني.'
+  if (text.startsWith('BACKUP_PERMISSION:RESTORE')) return 'الاستعادة محتاجة صلاحية RESTORE DATABASE للحساب اللي GHOST شغال بيه. الأدمن يدّي الصلاحية دي.'
+  if (text.startsWith('BACKUP_FOLDER:')) return 'SQL Server مش قادر يكتب في مجلد النسخ الاحتياطي: صلاحية المجلد للحساب اللي السيرفر شغال بيه. اختار مجلد تاني أو صلّح الصلاحية.'
+  if (text.startsWith('BACKUP_FILE:')) return 'الملف ده مش نسخة سليمة: تالف أو ناقص أو مش نسخة GHOST. اعمل نسخة جديدة قبل ما تعتمد عليه.'
+  if (text.startsWith('RESTORE_TARGET:')) return 'اختبار الاستعادة ما اتمش: ' + text.slice('RESTORE_TARGET:'.length).trim()
+  if (text.startsWith('SAME_VOLUME:')) return 'النسخة الخارجية على نفس الهارد بتاع مجلد النسخ، فمش هتحميك لو الهارد باظ. وصّل هارد تاني واختاره.'
+  return text
+}

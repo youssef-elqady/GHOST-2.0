@@ -60,7 +60,9 @@ public sealed record BackupDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? VerifiedAt,
     DateTimeOffset? PrunedAt,
-    string? ExternalCopy = null);
+    string? ExternalCopy = null,
+    int? BackupDurationMs = null,
+    int? VerifyDurationMs = null);
 
 /// <summary>
 /// Backup with verification and retention (SRS FR-81). A backup only counts as succeeded after
@@ -126,11 +128,17 @@ public sealed class BackupHandler
             var filePath = Path.Combine(_options.Directory, fileName);
 
             BackupRecord record;
+            // The two halves are timed on their own: a backup that takes seconds and a verification that takes minutes
+            // are two different problems for the venue, and one number for both would hide whichever is slow.
+            var backupStarted = _time.GetTimestamp();
             try
             {
                 var written = await _gateway.BackupAsync(filePath, cancellationToken);
+                var backupDuration = _time.GetElapsedTime(backupStarted);
+                var verifyStarted = _time.GetTimestamp();
                 await _gateway.VerifyAsync(filePath, cancellationToken);
-                record = BackupRecord.Succeeded(type, filePath, written.SizeBytes, actorUserId, now, _time.GetUtcNow());
+                record = BackupRecord.Succeeded(type, filePath, written.SizeBytes, actorUserId, now, _time.GetUtcNow(),
+                    Milliseconds(backupDuration), Milliseconds(_time.GetElapsedTime(verifyStarted)));
             }
             catch (OperationCanceledException)
             {
@@ -143,7 +151,8 @@ public sealed class BackupHandler
             {
                 // A failed or unverifiable file is never kept as a usable backup.
                 _gateway.TryDelete(filePath);
-                record = BackupRecord.Failed(type, filePath, exception.Message, actorUserId, now);
+                record = BackupRecord.Failed(type, filePath, BackupFailureText.Describe(exception), actorUserId, now,
+                    Milliseconds(_time.GetElapsedTime(backupStarted)));
             }
 
             await _records.AddAsync(record, cancellationToken);
@@ -231,7 +240,10 @@ public sealed class BackupHandler
         }
     }
 
+    private static int Milliseconds(TimeSpan elapsed)
+        => elapsed <= TimeSpan.Zero ? 0 : (int)Math.Round(elapsed.TotalMilliseconds);
+
     private static BackupDto ToDto(BackupRecord r) => new(
         r.Id, r.Type.ToString(), r.Status.ToString(), r.FilePath, r.SizeBytes, r.Error,
-        r.CreatedAt, r.VerifiedAt, r.PrunedAt);
+        r.CreatedAt, r.VerifiedAt, r.PrunedAt, BackupDurationMs: r.BackupDurationMs, VerifyDurationMs: r.VerifyDurationMs);
 }
