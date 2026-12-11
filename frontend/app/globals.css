@@ -1438,6 +1438,7 @@ to{background-position:-200% 0}}
 .worker-head {display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .worker-balance b {font-size:20px;color:#15803d}
 .worker-balance.is-negative b {color:#b91c1c}
+.worker-figures dd.is-negative {color:#b91c1c}
 .worker-figures {display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .worker-edit {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .worker-edit input {min-height:34px;width:160px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit}

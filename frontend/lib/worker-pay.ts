@@ -13,9 +13,18 @@ const round2 = (value: number) => Math.round(value * 100) / 100
 
 export type SalaryHandover = { handover: number; after: number }
 
+/**
+ * What the month still owes on the full-salary basis: المرتب − المدفوع − السلف (owner, 11 Dec 2026: "اللي يظهر في الكارت
+ * مرتبه كامل اللي يحدده الادمن مخصوم منه اللي سحبه"). Negative means he took more than the salary, and the card says so
+ * instead of showing a number that cannot be paid. Nothing is carried to another month.
+ */
+export function salaryLeft(input: { monthlyAmount: number; paid: number; advances: number }): number {
+  return round2(input.monthlyAmount - input.paid - input.advances)
+}
+
 export function fullSalaryHandover(input: { monthlyAmount: number; paid: number; advances: number }): SalaryHandover {
   const { monthlyAmount, paid, advances } = input
-  const handover = Math.max(0, round2(monthlyAmount - paid - advances))
+  const handover = Math.max(0, salaryLeft(input))
   const after = round2(monthlyAmount - (paid + handover) - advances)
   return { handover, after }
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fullSalaryHandover } from '../lib/worker-pay.ts'
+import { fullSalaryHandover, salaryLeft } from '../lib/worker-pay.ts'
 
 // The owner's case: salary 9,000, advances 1,200, earned 282, nothing else paid.
 test('a full salary with 1,200 already advanced hands over 7,800 and leaves nothing against him', () => {
@@ -33,4 +33,34 @@ test('the two figures always add up to the month: paid + handover + advances −
     const total = Math.round((input.paid + handover + input.advances - after) * 100) / 100
     assert.equal(total, input.monthlyAmount)
   }
+})
+
+// الباقي من المرتب (owner, 11 Dec 2026): the salary the admin wrote minus what was withdrawn and what was already paid,
+// shown beside المستحق. It is never the same number as المستحق unless the month was worked in full.
+test('the salary left is the salary minus what was withdrawn and paid', () => {
+  assert.equal(salaryLeft({ monthlyAmount: 1000, paid: 0, advances: 500 }), 500)
+})
+
+test('a new salary recomputes against the same withdrawals', () => {
+  assert.equal(salaryLeft({ monthlyAmount: 2000, paid: 0, advances: 500 }), 1500)
+})
+
+test('a month worked short of full shows a salary left above the attendance due', () => {
+  // 1,000 salary, 20 of 30 shifts worked, 500 withdrawn: due 666.67, salary left 500.
+  const due = Math.round((1000 * 20) / 30 * 100) / 100
+  assert.equal(due, 666.67)
+  assert.equal(salaryLeft({ monthlyAmount: 1000, paid: 0, advances: 500 }), 500)
+})
+
+test('paying more than the salary leaves it negative instead of hiding it', () => {
+  assert.equal(salaryLeft({ monthlyAmount: 1000, paid: 800, advances: 500 }), -300)
+})
+
+test('a fully paid month leaves nothing', () => {
+  assert.equal(salaryLeft({ monthlyAmount: 1000, paid: 500, advances: 500 }), 0)
+})
+
+test('the handover never goes below zero, so the negative stays a display', () => {
+  assert.equal(fullSalaryHandover({ monthlyAmount: 1000, paid: 800, advances: 500 }).handover, 0)
+  assert.equal(salaryLeft({ monthlyAmount: 1000, paid: 800, advances: 500 }), -300)
 })

@@ -14,7 +14,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
-import { fullSalaryHandover } from '@/lib/worker-pay'
+import { fullSalaryHandover, salaryLeft } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { endWorkerDayRate, setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
@@ -178,6 +178,11 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       const dayRateFigure = daily ? (w.dayRate ?? 0) : (w.monthlySalary == null ? 0 : Math.round((w.monthlySalary / 30) * 100) / 100)
       const fullSalary = daily ? null : w.monthlySalary
       const gap = fullSalary == null ? null : Math.round((w.earned - fullSalary) * 100) / 100
+      // الباقي من المرتب: the salary the admin wrote minus what was withdrawn and what was already paid (owner, 11 Dec
+      // 2026). It is a second figure beside المستحق, not a replacement: one is what the work was worth, the other is what
+      // the month still owes on the salary. Only where a salary ledger exists, because paid and سلف are only known there.
+      const salaryRow = !daily && w.linkedUserId ? salaryOf(w.linkedUserId) : null
+      const leftOfSalary = salaryRow ? salaryLeft({ monthlyAmount: salaryRow.monthlyAmount, paid: salaryRow.paid, advances: salaryRow.advances }) : null
       return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
       <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
@@ -185,11 +190,13 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}{w.shiftsFromCashier && w.hoursOpen > 0 ? <small className="worker-hours">{w.hoursOpen} ساعة عمل</small> : null}</dd></div>
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
+        {leftOfSalary !== null && <div><dt>الباقي من المرتب</dt><dd className={`admin-mono${leftOfSalary < 0 ? ' is-negative' : ''}`} data-testid="worker-salary-left">{leftOfSalary < 0 ? <>عليه <span className="admin-mono">{m(Math.abs(leftOfSalary))}</span> (سلفة)</> : <>له <span className="admin-mono">{m(leftOfSalary)}</span></>}</dd></div>}
         <div><dt>المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-full-salary">{fullSalary === null ? 'باليومية' : m(fullSalary)}</dd></div>
         {/* No sign characters: in RTL a minus reads as a typo, so the label carries the direction and the amount stays positive. */}
         <div><dt>الفرق عن المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : m(Math.abs(gap))}</dd></div>
       </dl>
       <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b></p>
+      {salaryRow && salaryRow.paid > 0 && <p className="worker-pay-note" data-testid="worker-paid-note">اتدفع من المرتب <b className="admin-mono">{m(salaryRow.paid)}</b></p>}
       {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
         // Two figures and nothing else: what leaves the treasury, and what the salary ledger records against him after it.
         const pay = fullSalaryHandover({ monthlyAmount: salaryOf(w.linkedUserId)!.monthlyAmount, paid: salaryOf(w.linkedUserId)!.paid, advances: salaryOf(w.linkedUserId)!.advances })
