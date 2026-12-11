@@ -31,9 +31,11 @@ never guesses from a file name.
 
 1. **Operating system.** Windows 11 proceeds. Windows 10 stops unless `-AllowUnsupportedWindows`. Home warns and is
    recorded; Pro is normal.
-2. **Which SQL Server.** An instance that already hosts a GHOST database wins. Then `-SqlInstance`. Then
-   `-UseExistingInstance`. Otherwise install `GHOSTSQL` from the bundled media. Never create a second instance beside
-   one that already holds GHOST.
+2. **Which SQL Server.** `GHOSTSQL` (the instance this product installs) if it exists. Otherwise the instance that
+   already hosts a GHOST database. Otherwise: if the machine has no SQL Server at all, install `GHOSTSQL` from the
+   bundled media; if the machine already has any SQL Server that GHOST did not install, **stop** and require a reviewed
+   plan (see "SQL Server already on the machine"). `-UseExistingInstance` is withdrawn: reusing a machine's own
+   instance is now a reviewed plan, not a switch.
 3. **Package kind.** Media present means full. An update package on a machine with no SQL Server refuses and names the
    setup package instead of half installing.
 4. **Accounts.** SQL engine as `NT Service\MSSQL$GHOSTSQL`; API as `NT SERVICE\GHOSTAPI`; frontend task as
@@ -47,11 +49,12 @@ never guesses from a file name.
 | The PC | What happens |
 | --- | --- |
 | No SQL Server | Install `GHOSTSQL` from the media (10-20 minutes), then the database |
-| SQL Server, no GHOST database | Install `GHOSTSQL` and use it; `-UseExistingInstance` reuses the machine's instance and is logged as non-standard |
+| `GHOSTSQL` already exists (installed by GHOST) | Use it; this is the normal upgrade path |
+| Any SQL Server GHOST did not install, no GHOST database | **Stop.** A reviewed plan is required first: the bundled 2025 media replaces shared files in the earlier edition automatically (see below) |
 | SQL Server with a GHOST database | Use that instance, never fork a second one |
-| More than one instance, one hosts GHOST | Use it |
-| More than one instance, none hosts GHOST | Install `GHOSTSQL` |
-| Instance older than SQL Server 2016 | Refuse to use it, offer `GHOSTSQL` alongside |
+| More than one instance, one of them `GHOSTSQL` | Use `GHOSTSQL` |
+| More than one instance, none is `GHOSTSQL` | **Stop.** Reviewed plan |
+| Instance older than SQL Server 2016 | **Stop.** Reviewed plan; installing 2025 beside it would replace its shared components |
 | Instance installed but stopped | Start it; if it will not start, stop before changing anything and say why |
 | Current user is not sysadmin on the instance | Stop before any change and print the SQL to run as the real admin |
 | Second install over an existing install | Refresh files and services, keep secrets, data and backups, keep the old program folder as `app.prev` |
@@ -60,6 +63,40 @@ never guesses from a file name.
 
 The database is never touched by an upgrade except by migrations, which are additive and gated on approval. Uninstall
 never removes the instance or its data.
+
+## SQL Server already on the machine
+
+Microsoft's SQL Server 2025 terms carry an Important Notice: installing 2025 on a server or device that runs a
+supported earlier edition automatically updates and replaces certain files or features inside that edition, the
+behaviour cannot be switched off, removing the replaced files may break the earlier edition and the originals may not
+be recoverable, and installing on such a device is consent to those updates in every copy of SQL Server on it.
+
+A separate `GHOSTSQL` instance is therefore **not** zero impact on a machine that already runs SQL Server. The
+installer stops when it finds any SQL Server it did not install and asks for a reviewed plan: which instance, what
+gets replaced, what else on that machine depends on those files, and a verified backup of the other instance taken
+before anything runs. A machine with no SQL Server has none of that risk and installs normally, which is the path the
+venue PC is on.
+
+## Redistribution and acceptance
+
+Microsoft's terms for Express (section 2.b) allow distributing the object code inside programs we develop, on
+conditions: the setup travels only as part of our setup program and unmodified; our programs add significant primary
+functionality; distributors and external end users must agree to terms that protect the software at least as much as
+Microsoft's; our programs carry a valid copyright notice; and we indemnify Microsoft.
+
+Where each piece lives in the package:
+
+| Requirement | Where it lives |
+| --- | --- |
+| The media, unmodified | `prereq\SQLEXPR_x64_ENU.exe`, hash-pinned in `deploy/prereq/prereq.lock.json`, Authenticode-checked on Windows CI |
+| The applicable terms, readable offline | `prereq\SQL_Server_2025_Express_License_Terms.pdf`, the exact Microsoft document, pinned and checked the same way |
+| The notice | `THIRD_PARTY_NOTICES.md` in the package root |
+| Acceptance before a silent install | The installer prints where the terms are, says that continuing accepts them, and requires an explicit confirmation before it runs setup with `/IACCEPTSQLSERVERLICENSETERMS`. Nothing is accepted silently on the owner's behalf |
+| Terms the owner accepts at handover | A GHOST licence document carrying the protective terms, the copyright notice and the Microsoft indemnity. **It does not exist yet** |
+
+Not applicable: the hosting section (GHOST is not a hosting service) and the Developer-edition restrictions (GHOST
+ships Express; the CI container runs Developer for tests only). The CI signature check proves who made the file; it
+says nothing about acceptance, which is the installer's job.
 
 ## The database
 
@@ -91,5 +128,9 @@ version in the lock, run `fetch-prereqs.sh --record`, review the new hash in the
 
 ## Not in the tree yet
 
-Steps 2 to 4 of this change (the preflight check script, the SQL install path and the service-account change) are not
-written yet. This page is the reference they must match.
+Steps 2 to 4 of this change are not written yet, and this page is the reference they must match:
+
+- the preflight check script, including the stop on any SQL Server GHOST did not install;
+- the SQL install path, including the acceptance prompt and the terms file in the package and in the lock;
+- the service-account change (API as `NT SERVICE\GHOSTAPI`, frontend as `LocalService`);
+- the GHOST licence document the owner accepts at handover (the owner's decision, not the installer's).
