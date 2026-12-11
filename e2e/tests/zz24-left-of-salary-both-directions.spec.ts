@@ -21,8 +21,21 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
   const month = businessDate.slice(0, 7)
   const stamp = Date.now().toString().slice(-6)
 
-  const makeWorker = async (name: string, monthlySalary: number) => {
-    const made = await request.post(`${API}/api/workers`, { headers: admin, data: { name } })
+  // The row only renders for a person tied to a staff account: admin-workers.tsx builds it as
+  // `!daily && w.linkedUserId ? salaryOf(w.linkedUserId) : null`, so a person created by name alone can never show it.
+  // Each person here gets their own fresh staff account, made through the same endpoint the admin screen uses, so the
+  // spec does not take the account the consistency spec later links for its own salary check.
+  const makeStaffUser = async (userName: string) => {
+    const made = await request.post(`${API}/api/users/staff`, {
+      headers: admin,
+      data: { userName, fullName: `حساب ${userName}`, initialPassword: pw }
+    })
+    expect(made.status(), `create the staff account ${userName}: ${await made.text()}`).toBeLessThan(300)
+    return (await made.json()).id as string
+  }
+
+  const makeWorker = async (name: string, monthlySalary: number, linkedUserId: string) => {
+    const made = await request.post(`${API}/api/workers`, { headers: admin, data: { name, linkedUserId } })
     expect(made.status(), `create ${name}: ${await made.text()}`).toBeLessThan(300)
     const id = (await made.json()).id as string
     const wage = await request.put(`${API}/api/workers/${id}/wage`, { headers: admin, data: { monthlySalary, effectiveFrom: `${month}-01` } })
@@ -33,7 +46,7 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
   // Direction one: a full salary with nothing taken, so the month still owes him all of it. 900 keeps the figure under a
   // thousand, so the assertion does not depend on how the screen groups digits.
   const owedName = `مرتب كامل ${stamp}`
-  await makeWorker(owedName, 900)
+  await makeWorker(owedName, 900, await makeStaffUser(`e2e_sal_owed_${stamp}`))
 
   // Direction two: what he took is bigger than what he earned, so the card must read "عليه ... (سلفة)". The advance comes
   // out of the open drawer, and the product only lets the person whose shift is open record it: "a withdrawal comes out of
@@ -42,13 +55,16 @@ test('the card shows what is left of the salary, owed and overdrawn, with nothin
   // earlier specs left in it, and the salary is set from the advance so the shortfall is exactly 300.
   const shift = await (await request.get(`${API}/api/shifts/current`, { headers: staff })).json() as { id: string }
   const drawer = await (await request.get(`${API}/api/shifts/${shift.id}/cash`, { headers: admin })).json() as { expectedCash: number }
-  const advanceAmount = Math.min(Math.floor(drawer.expectedCash), 900)
+  // A hundred stays in the drawer: the specs that run after this one record small expenses and withdrawals of their own
+  // (seven for the staff expense, eleven and thirteen for the withdrawals screen), and an advance that emptied the drawer
+  // is what turned the staff-expense spec red on ee7e701.
+  const advanceAmount = Math.min(Math.floor(drawer.expectedCash) - 100, 900)
   expect(advanceAmount, 'the drawer needs at least 2 in it to record an advance, and this spec cannot fund it').toBeGreaterThan(1)
   const overSalary = advanceAmount > 301 ? advanceAmount - 300 : 1
   const shortfall = overSalary - advanceAmount
 
   const overName = `سلفة ${stamp}`
-  const overId = await makeWorker(overName, overSalary)
+  const overId = await makeWorker(overName, overSalary, await makeStaffUser(`e2e_sal_over_${stamp}`))
   const advance = await request.post(`${API}/api/worker-withdrawals`, {
     headers: staff,
     data: { workerId: overId, amount: advanceAmount, note: 'سلفة', idempotencyKey: `advance-${stamp}` }
