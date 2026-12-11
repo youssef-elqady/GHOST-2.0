@@ -6,7 +6,7 @@ import { GhostBackdrop } from '@/components/ghost-backdrop'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { ListChecks, Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamepad2, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Receipt, Settings, ShieldCheck, Sun, TrendingUp, Truck, Users, Wallet, X } from 'lucide-react'
+import { ListChecks, Activity, BarChart3, Boxes, CalendarClock, ChevronLeft, FileText, Gamepad2, HandCoins, LayoutDashboard, LogOut, Menu, Moon, Package, PanelRightClose, PanelRightOpen, Receipt, Settings, ShieldCheck, Sun, TrendingUp, Truck, Users, Wallet, X } from 'lucide-react'
 import { redirectAllowed } from '@/lib/redirect-guard'
 import { useAdminAuth } from '@/lib/admin-auth'
 import type { DigitMode } from '@/lib/admin-format'
@@ -36,6 +36,7 @@ const items = [
   { key: 'tasks', label: 'المهام', icon: ListChecks },
   { key: 'profit', label: 'الأرباح', icon: TrendingUp },
   { key: 'expenses', label: 'المصروفات', icon: Receipt },
+  { key: 'payables', label: 'مستحقاتي', icon: HandCoins },
   { key: 'reports', label: 'التقارير', icon: FileText },
   { key: 'audit-logs', label: 'سجل التدقيق', icon: ShieldCheck },
   { key: 'users-roles', label: 'المستخدمون والصلاحيات', icon: Users },
@@ -44,7 +45,7 @@ const items = [
 const groups: { id: string; label: string; keys: string[] }[] = [
   { id: 'ops', label: 'التشغيل', keys: ['sessions', 'devices', 'sales', 'debts', 'special-prices'] },
   { id: 'stock', label: 'المنتجات والمخزون', keys: ['products', 'ingredients', 'catalog', 'inventory', 'suppliers'] },
-  { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'collections', 'profit', 'expenses', 'reports', 'analytics'] },
+  { id: 'money', label: 'المالية والتقارير', keys: ['shifts', 'cash-reconciliation', 'collections', 'profit', 'expenses', 'payables', 'reports', 'analytics'] },
   { id: 'people', label: 'الأفراد', keys: ['employees', 'workers', 'attendance', 'tasks', 'users-roles'] },
   { id: 'system', label: 'النظام', keys: ['audit-logs', 'settings'] },
 ]
@@ -54,7 +55,7 @@ const roleLabel = (roles?: string[] | null) => (roles && roles.length ? roles.ma
 
 const itemByKey = Object.fromEntries(items.map((i) => [i.key, i]))
 const adminTabPages = items.map((i) => ({ href: i.key === 'overview' ? '/admin' : `/admin/${i.key}`, label: i.label }))
-const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
+const titles: Record<string, string> = { overview: 'لوحة الإدارة', analytics: 'التحليلات', sessions: 'الجلسات', devices: 'الأجهزة', products: 'المنتجات', catalog: 'الأقسام والخامات', ingredients: 'الخامات', inventory: 'المخزون', suppliers: 'الموردون', sales: 'المبيعات والفواتير', debts: 'الديون', 'special-prices': 'الأسعار الخاصة', workers: 'العاملون والمسحوبات', employees: 'الموظفون', shifts: 'الشيفتات', 'cash-reconciliation': 'مطابقة الخزينة', collections: 'التحصيل', attendance: 'الحضور وساعات العمل', tasks: 'المهام', profit: 'الأرباح', expenses: 'المصروفات', payables: 'مستحقاتي', reports: 'التقارير', 'audit-logs': 'سجل التدقيق', 'users-roles': 'المستخدمون والصلاحيات', settings: 'الإعدادات' }
 
 type AdminPreferences = { dark: boolean; digits: DigitMode; timezone: string }
 

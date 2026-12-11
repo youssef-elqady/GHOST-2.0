@@ -161,7 +161,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
           </label>
           <label>مصدر الدفع
             <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as MoneySource })}>
-              <option value="Outside">من برة (جيب المالك / بنك)</option>
+              <option value="Outside">من برة (جيب صاحب المكان / بنك) — بيتسجل مستحق ليك</option>
               <option value="Drawer">من درج الشيفت المفتوح</option>
               <option value="Treasury">من الخزنة المحصّلة</option>
             </select>

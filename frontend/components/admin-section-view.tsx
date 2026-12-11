@@ -24,6 +24,7 @@ import { AdminSupplierDetail, AdminSuppliers } from '@/components/admin-supplier
 import { AdminProfit } from '@/components/admin-profit'
 import { AdminCollections } from '@/components/admin-collections'
 import { AdminExpenses } from '@/components/admin-expenses'
+import { AdminPayables } from '@/components/admin-payables'
 import { slugToSupplierName } from '@/lib/api-suppliers'
 import { AdminSaleDetail, AdminSaleList } from '@/components/admin-sales'
 import { AdminSettings } from '@/components/admin-settings'
@@ -70,6 +71,7 @@ export function AdminSectionView(props: SectionProps) {
     case 'collections': return <AdminCollections {...common} />
     case 'profit': return <AdminProfit {...common} />
     case 'expenses': return <AdminExpenses {...common} />
+    case 'payables': return <AdminPayables {...common} />
     case 'reports': return <AdminReports {...common} />
     case 'employees': return <AdminEmployees {...common} />
     case 'analytics': return <AdminAnalytics {...common} />
