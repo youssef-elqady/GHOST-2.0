@@ -38,7 +38,7 @@ public sealed class ShiftCloseBackupTrigger
             var result = await handler.RunAsync(BackupType.ShiftClose, actorUserId);
             if (!result.IsSuccess)
                 _logger.LogError("Shift-close backup failed: {Error}", result.Error);
-            else if (result.Value!.ExternalCopy is { } copy && copy != "Copied")
+            else if (result.Value!.ExternalCopy is { } copy && copy != GHOST.Application.Backup.BackupHandler.ExternalCopyDone)
                 _logger.LogError("Shift-close backup external copy problem: {Copy}", copy);
         }
         catch (Exception exception)

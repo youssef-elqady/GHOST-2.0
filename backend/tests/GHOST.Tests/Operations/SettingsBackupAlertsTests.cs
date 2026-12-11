@@ -204,7 +204,7 @@ public sealed class SettingsBackupAlertsTests
         var result = await BackupWithExternal(new FakeBackups(), gateway).RunAsync(BackupType.ShiftClose, Admin);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Copied", result.Value!.ExternalCopy);
+        Assert.Equal(GHOST.Application.Backup.BackupHandler.ExternalCopyDone, result.Value!.ExternalCopy);
         Assert.Contains("/usb keep 7", Assert.Single(gateway.Copied));
     }
 

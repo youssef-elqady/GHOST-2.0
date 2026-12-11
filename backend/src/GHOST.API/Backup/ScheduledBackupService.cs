@@ -84,7 +84,7 @@ public sealed class ScheduledBackupService : BackgroundService
                 var result = await handler.RunAsync(BackupType.Scheduled, null, stoppingToken);
                 if (!result.IsSuccess)
                     _logger.LogError("Scheduled backup failed: {Error}", result.Error);
-                else if (result.Value!.ExternalCopy is { } copy && copy != "Copied")
+                else if (result.Value!.ExternalCopy is { } copy && copy != GHOST.Application.Backup.BackupHandler.ExternalCopyDone)
                     _logger.LogError("Scheduled backup external copy problem: {Copy}", copy);
             }
             catch (OperationCanceledException)

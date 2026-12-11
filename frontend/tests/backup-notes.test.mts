@@ -46,3 +46,9 @@ test('the failure toast goes through the same Arabic text as the note column', (
   assert.match(translateServerMessage('BACKUP_PERMISSION:CREATE DATABASE — denied') ?? '', /CREATE DATABASE/)
   assert.equal(translateServerMessage('Something else entirely'), null)
 })
+
+test('a landed external copy reads in Arabic, never as the English word Copied', () => {
+  const text = backupNoteLabel('COPIED')
+  assert.match(text, /نسخة خارجية/)
+  assert.doesNotMatch(text, /Copied/)
+})

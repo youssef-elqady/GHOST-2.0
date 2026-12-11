@@ -103,6 +103,7 @@ export function backupNoteLabel(note: string | null | undefined): string {
   if (text.startsWith('BACKUP_FOLDER:')) return 'SQL Server مش قادر يكتب في مجلد النسخ الاحتياطي: صلاحية المجلد للحساب اللي السيرفر شغال بيه. اختار مجلد تاني أو صلّح الصلاحية.'
   if (text.startsWith('BACKUP_FILE:')) return 'الملف ده مش نسخة سليمة: تالف أو ناقص أو مش نسخة GHOST. اعمل نسخة جديدة قبل ما تعتمد عليه.'
   if (text.startsWith('RESTORE_TARGET:')) return 'اختبار الاستعادة ما اتمش: ' + text.slice('RESTORE_TARGET:'.length).trim()
+  if (text === 'COPIED') return 'اتعملت نسخة خارجية على الهارد التاني.'
   if (text.startsWith('SAME_VOLUME:')) return 'النسخة الخارجية على نفس الهارد بتاع مجلد النسخ، فمش هتحميك لو الهارد باظ. وصّل هارد تاني واختاره.'
   return text
 }

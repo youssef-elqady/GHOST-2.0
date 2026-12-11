@@ -72,6 +72,12 @@ public sealed record BackupDto(
 /// </summary>
 public sealed class BackupHandler
 {
+
+    /// <summary>
+    /// Machine token for a landed external copy. The note column used to print the English word "Copied" straight to the
+    /// admin; the UI turns this token into Arabic in frontend/lib/labels.ts, like every other note code (11 Dec 2026).
+    /// </summary>
+    public const string ExternalCopyDone = "COPIED";
     /// <summary>How long a backup waits for the one already running before it gives up and says so.</summary>
     public static readonly TimeSpan DefaultWaitForRunningBackup = TimeSpan.FromMinutes(5);
 
@@ -181,7 +187,7 @@ public sealed class BackupHandler
                         externalDirectory, externalMarker, _options.ExternalDriveId, _options.Directory);
                     failure ??= await _gateway.CopyToExternalAsync(
                         record.FilePath, externalDirectory, Math.Max(_options.RetentionCount, 1), cancellationToken);
-                    externalCopy = failure is null ? "Copied" : "Failed: " + failure;
+                    externalCopy = failure is null ? ExternalCopyDone : "Failed: " + failure;
                     if (failure is null)
                         record.MarkExternalCopied(_time.GetUtcNow());
                     else
