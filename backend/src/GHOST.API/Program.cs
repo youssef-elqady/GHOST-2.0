@@ -126,6 +126,9 @@ builder.Services.AddScoped<GHOST.Application.Cash.WithdrawalCategoriesHandler>()
 builder.Services.AddScoped<ShiftCashHandler>();
 builder.Services.AddScoped<GHOST.Application.Suppliers.SupplierPaymentsHandler>();
 builder.Services.AddScoped<GHOST.Application.Expenses.ExpensesHandler>();
+builder.Services.AddScoped<GHOST.Application.Payables.IAdminPayableStore, GHOST.Infrastructure.Persistence.Repositories.AdminPayableStore>();
+builder.Services.AddScoped<GHOST.Application.Payables.AdminPayablesHandler>();
+builder.Services.AddScoped<GHOST.Application.Payables.IAdminPayableQueries, GHOST.Infrastructure.Persistence.AdminPayableQueries>();
 builder.Services.AddScoped<GHOST.Application.Debts.DebtsHandler>();
 builder.Services.AddScoped<GHOST.Application.Debts.IDebtStore, GHOST.Infrastructure.Persistence.Repositories.DebtStore>();
 builder.Services.AddScoped<GHOST.Application.Debts.IPeopleDebtQueries, GHOST.Infrastructure.Persistence.PeopleDebtQueries>();

@@ -26,6 +26,116 @@ namespace GHOST.Infrastructure.Persistence.Migrations
 
             modelBuilder.HasSequence("InvoiceNumbers");
 
+            modelBuilder.Entity("GHOST.Domain.Entities.AdminPayable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ExpenseEntryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("IncurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("SettledAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("ExpenseEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AdminPayables_ExpenseEntryId")
+                        .HasFilter("[ExpenseEntryId] IS NOT NULL");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AdminPayables_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("IncurredAt");
+
+                    b.ToTable("AdminPayables", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AdminPayables_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_AdminPayables_Settled", "[SettledAmount] >= 0 AND [SettledAmount] <= [Amount]");
+                        });
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.AdminPayableSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("CashTransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("DrawId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PayableId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashTransactionId");
+
+                    b.HasIndex("DrawId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AdminPayableSettlements_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("PayableId")
+                        .HasDatabaseName("IX_AdminPayableSettlements_PayableId");
+
+                    b.ToTable("AdminPayableSettlements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AdminPayableSettlements_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_AdminPayableSettlements_Cash", "([CashTransactionId] IS NOT NULL AND [DrawId] IS NULL) OR ([CashTransactionId] IS NULL AND [DrawId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2827,6 +2937,39 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.AdminPayable", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Domain.Entities.ExpenseEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.AdminPayableSettlement", b =>
+                {
+                    b.HasOne("GHOST.Domain.Entities.CashTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("CashTransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHOST.Domain.Entities.TreasuryDraw", null)
+                        .WithMany()
+                        .HasForeignKey("DrawId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHOST.Domain.Entities.AdminPayable", null)
+                        .WithMany("Settlements")
+                        .HasForeignKey("PayableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.AuditLog", b =>
                 {
                     b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
@@ -3550,6 +3693,11 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.AdminPayable", b =>
+                {
+                    b.Navigation("Settlements");
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.BusinessDay", b =>

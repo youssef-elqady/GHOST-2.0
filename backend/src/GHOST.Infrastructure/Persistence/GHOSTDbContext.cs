@@ -39,6 +39,8 @@ public sealed class GHOSTDbContext
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
     public DbSet<ExpenseEntry> ExpenseEntries => Set<ExpenseEntry>();
+    public DbSet<AdminPayable> AdminPayables => Set<AdminPayable>();
+    public DbSet<AdminPayableSettlement> AdminPayableSettlements => Set<AdminPayableSettlement>();
     public DbSet<StaffSalaryTerm> StaffSalaryTerms => Set<StaffSalaryTerm>();
     public DbSet<StaffConsumption> StaffConsumptions => Set<StaffConsumption>();
     public DbSet<StaffTask> StaffTasks => Set<StaffTask>();

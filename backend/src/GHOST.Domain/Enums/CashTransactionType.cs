@@ -20,5 +20,8 @@ public enum CashTransactionType
     DebtPayment = 12,
 
     /// <summary>The owner took cash out of the venue's treasury. Out only, reason required.</summary>
-    OwnerCollection = 13
+    OwnerCollection = 13,
+
+    /// <summary>The venue paid the admin back for an expense he paid from his own pocket (design 3, 11 Dec 2026).</summary>
+    AdminPayableRepayment = 14
 }

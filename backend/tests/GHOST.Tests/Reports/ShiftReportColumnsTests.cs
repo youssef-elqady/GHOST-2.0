@@ -84,4 +84,34 @@ public sealed class ShiftReportColumnsTests
         Assert.Equal(1025m, row.ExpectedCash);
         Assert.Equal(row.ExpectedCash, row.OpeningCash + row.Adjustments);
     }
+
+    /// <summary>
+    /// Repaying the admin out of the drawer (design 3, 11 Dec 2026) takes cash out like any other settlement, so the
+    /// report has to account for it: without it the columns would show 300 more than the drawer actually holds.
+    /// Hand numbers: opening 1000, a cash sale of 60, and 300 paid back to the admin = 760 expected.
+    /// </summary>
+    [Fact]
+    public async Task A_repayment_to_the_admin_rebuilds_the_expected_cash()
+    {
+        await using var db = NewDb();
+        var shift = new BusinessDay(new DateOnly(2026, 12, 11)).OpenShift(Staff, 1000m);
+
+        shift.RecordCash(CashTransactionType.SaleCash, CashDirection.In, 60m, Staff, reason: "فاتورة");
+        shift.RecordCash(CashTransactionType.AdminPayableRepayment, CashDirection.Out, 300m, Admin,
+            reason: "ردّ مستحق: إيجار", category: "مستحقات الأدمن", beneficiaryUserId: Admin,
+            sourceType: nameof(AdminPayable), sourceId: Guid.NewGuid());
+
+        db.Shifts.Add(shift);
+        await db.SaveChangesAsync();
+
+        var rows = await new ReportQueries(db).GetShiftReportAsync(
+            DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1));
+        var row = Assert.Single(rows);
+
+        Assert.Equal(760m, row.ExpectedCash);
+        Assert.Equal(-300m, row.Adjustments);
+        var columns = row.OpeningCash + row.SalesCash + row.DebtPayments - row.Expenses - row.Withdrawals
+                      - row.StockPurchases - row.Refunds - row.SupplierPayments - row.OwnerCollections + row.Adjustments;
+        Assert.Equal(row.ExpectedCash, columns);
+    }
 }

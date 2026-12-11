@@ -1,5 +1,6 @@
 using GHOST.Application.Abstractions.Persistence;
 using GHOST.Application.Expenses;
+using GHOST.Application.Payables;
 using GHOST.Application.Suppliers;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -35,6 +36,20 @@ public sealed class MoneyHandlersTests
         public Task<bool> ConsumptionAlreadyReversedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
+    /// <summary>The payables store the expense handler writes an outside expense's payable into (design 3).</summary>
+    private sealed class Payables : IAdminPayableStore
+    {
+        public readonly List<AdminPayable> Added = new();
+        public readonly List<AdminPayableSettlement> Settlements = new();
+        public Task AddAsync(AdminPayable p, CancellationToken ct = default) { Added.Add(p); return Task.CompletedTask; }
+        public Task<AdminPayable?> GetAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Added.FirstOrDefault(p => p.Id == id));
+        public Task<AdminPayable?> ForExpenseAsync(Guid expenseEntryId, CancellationToken ct = default)
+            => Task.FromResult(Added.FirstOrDefault(p => p.ExpenseEntryId == expenseEntryId));
+        public Task<AdminPayableSettlement?> SettlementByKeyAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(Settlements.FirstOrDefault(s => s.IdempotencyKey == key));
+        public Task<bool> ExpenseReversedAsync(Guid expenseEntryId, CancellationToken ct = default) => Task.FromResult(false);
+    }
+
     private sealed class Shifts(params Shift[] open) : IShiftRepository
     {
         public Task<Shift?> GetWithCashAsync(Guid id, CancellationToken ct = default) => Task.FromResult(open.FirstOrDefault(s => s.Id == id));
@@ -66,7 +81,7 @@ public sealed class MoneyHandlersTests
     {
         var shift = OpenShift(100m);
         var ledger = new Ledger();
-        var handler = new ExpensesHandler(ledger, new Shifts(shift), new Uow(), new NoAudit());
+        var handler = new ExpensesHandler(ledger, new Shifts(shift), new Uow(), new NoAudit(), new Payables());
 
         var recorded = await handler.RecordAsync(new RecordExpenseEntryCommand(Admin, "مستلزمات", 30m, DateTimeOffset.UtcNow, MoneySource.Drawer, null, null, "k1"));
         Assert.True(recorded.IsSuccess, recorded.Error);
@@ -85,7 +100,7 @@ public sealed class MoneyHandlersTests
     public async Task OutsideExpense_DoesNotTouchTheDrawer()
     {
         var shift = OpenShift(100m);
-        var handler = new ExpensesHandler(new Ledger(), new Shifts(shift), new Uow(), new NoAudit());
+        var handler = new ExpensesHandler(new Ledger(), new Shifts(shift), new Uow(), new NoAudit(), new Payables());
 
         var recorded = await handler.RecordAsync(new RecordExpenseEntryCommand(Admin, "إيجار", 500m, DateTimeOffset.UtcNow, MoneySource.Outside, null, null, "k2"));
 
@@ -99,7 +114,7 @@ public sealed class MoneyHandlersTests
     [InlineData("إيجار", true)]     // rent cannot be tied to a staff member
     public async Task StaffMember_IsRequiredForSalaryAndAdvance_AndRefusedForOtherCategories(string category, bool withStaff)
     {
-        var handler = new ExpensesHandler(new Ledger(), new Shifts(OpenShift(100m)), new Uow(), new NoAudit());
+        var handler = new ExpensesHandler(new Ledger(), new Shifts(OpenShift(100m)), new Uow(), new NoAudit(), new Payables());
         var result = await handler.RecordAsync(new RecordExpenseEntryCommand(Admin, category, 10m, DateTimeOffset.UtcNow, MoneySource.Outside, withStaff ? Guid.NewGuid() : null, null, "kc" + category));
         Assert.False(result.IsSuccess);
     }
@@ -107,7 +122,7 @@ public sealed class MoneyHandlersTests
     [Fact]
     public async Task DrawerExpense_WithNoOpenShift_IsRefused()
     {
-        var handler = new ExpensesHandler(new Ledger(), new Shifts(), new Uow(), new NoAudit());
+        var handler = new ExpensesHandler(new Ledger(), new Shifts(), new Uow(), new NoAudit(), new Payables());
 
         var result = await handler.RecordAsync(new RecordExpenseEntryCommand(Admin, "مستلزمات", 30m, DateTimeOffset.UtcNow, MoneySource.Drawer, null, null, "k3"));
 
@@ -212,7 +227,7 @@ public sealed class MoneyHandlersTests
         var expense = ExpenseEntry.Record("مستلزمات", 30m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin,
             shiftId: closed.Id, cashTransactionId: Guid.NewGuid());
         ledger.Expenses.Add(expense);
-        var handler = new ExpensesHandler(ledger, new Shifts(open, closed), new Uow(), new NoAudit());
+        var handler = new ExpensesHandler(ledger, new Shifts(open, closed), new Uow(), new NoAudit(), new Payables());
 
         var reversed = await handler.ReverseAsync(new ReverseExpenseEntryCommand(Admin, expense.Id, "خطأ في المبلغ"));
 

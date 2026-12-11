@@ -596,9 +596,12 @@ public sealed class ReportQueries : IReportQueries
             Sum(s.CashTransactions, CashTransactionType.SupplierPayment),
             Sum(s.CashTransactions, CashTransactionType.DebtPayment),
             Sum(s.CashTransactions, CashTransactionType.OwnerCollection),
-            // Every other adjustment (a reversed supplier payment, a hand correction): the expense reversals already
-            // sit in the Expense column above.
-            s.CashTransactions.Where(t => t.Type == CashTransactionType.Adjustment).Sum(t => t.SignedAmount) - ExpenseReversed(s),
+            // Every other adjustment (a reversed supplier payment, a hand correction), plus the repayments of what the
+            // venue owed the admin: the expense reversals already sit in the Expense column above, and a repayment of a
+            // payable has no column of its own, so without it here the columns would no longer rebuild the expected cash.
+            s.CashTransactions.Where(t => t.Type == CashTransactionType.Adjustment).Sum(t => t.SignedAmount)
+                + s.CashTransactions.Where(t => t.Type == CashTransactionType.AdminPayableRepayment).Sum(t => t.SignedAmount)
+                - ExpenseReversed(s),
             drawnByShift.GetValueOrDefault(s.Id))).ToList();
     }
 

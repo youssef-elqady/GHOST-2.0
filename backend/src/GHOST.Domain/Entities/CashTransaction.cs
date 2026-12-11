@@ -33,7 +33,8 @@ public sealed class CashTransaction
         CashTransactionType.Refund,
         CashTransactionType.Adjustment,
         CashTransactionType.SupplierPayment,
-        CashTransactionType.OwnerCollection
+        CashTransactionType.OwnerCollection,
+        CashTransactionType.AdminPayableRepayment
     ];
 
     private static readonly CashTransactionType[] ReasonRequiredTypes =
@@ -45,7 +46,8 @@ public sealed class CashTransaction
         CashTransactionType.StockPurchaseReversal,
         CashTransactionType.SupplierPayment,
         CashTransactionType.DebtPayment,
-        CashTransactionType.OwnerCollection
+        CashTransactionType.OwnerCollection,
+        CashTransactionType.AdminPayableRepayment
     ];
 
     public Guid Id { get; private set; }

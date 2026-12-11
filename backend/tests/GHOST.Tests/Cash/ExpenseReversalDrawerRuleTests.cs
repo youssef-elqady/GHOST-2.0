@@ -26,7 +26,7 @@ public sealed class ExpenseReversalDrawerRuleTests
         => new(new DbContextOptionsBuilder<GHOSTDbContext>().UseInMemoryDatabase(name ?? Guid.NewGuid().ToString("N")).Options);
 
     private static ExpensesHandler HandlerFor(GHOSTDbContext db, GHOST.Application.Abstractions.Persistence.IUnitOfWork? unitOfWork = null)
-        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db), treasury: null);
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), treasury: null);
 
     /// <summary>A unit of work that loses a race: it runs a hook first, then reports the persistence conflict.</summary>
     private sealed class LosingUnitOfWork(Action beforeConflict) : GHOST.Application.Abstractions.Persistence.IUnitOfWork

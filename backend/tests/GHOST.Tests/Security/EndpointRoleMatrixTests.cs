@@ -67,6 +67,8 @@ public sealed class EndpointRoleMatrixTests
         ["SupplierPaymentsController.Record"] = A, ["SupplierPaymentsController.Reverse"] = A,
         ["ExpensesController.List"] = A, ["ExpensesController.Categories"] = A,
         ["ExpensesController.Record"] = A, ["ExpensesController.Reverse"] = A,
+        // What the venue owes the admin for money his own pocket paid (design 3, 11 Dec 2026): his own money, so admin only.
+        ["AdminPayablesController.List"] = A, ["AdminPayablesController.Settle"] = A,
         ["SalariesController.List"] = A, ["SalariesController.Set"] = A,
         ["StaffTasksController.Create"] = A, ["StaffTasksController.List"] = S, ["StaffTasksController.Done"] = S, ["StaffTasksController.Cancel"] = A,
         ["StaffConsumptionsController.List"] = S, ["StaffConsumptionsController.Record"] = S, ["StaffConsumptionsController.Reverse"] = A,

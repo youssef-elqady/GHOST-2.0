@@ -1,4 +1,5 @@
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Payables;
 using GHOST.Application.Common.Result;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
@@ -41,11 +42,13 @@ public sealed class ExpensesHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail _audit;
     private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
+    private readonly IAdminPayableStore _payables;
 
     // The audit trail is required, not optional: a reversal that silently wrote no audit row left the record with no
     // trace of who gave the money back, and nothing failed. The compiler now refuses a handler built without one.
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, GHOST.Application.Cash.TreasuryHandler? treasury = null)
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, IAdminPayableStore payables, GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
+        _payables = payables;
         _ledger = ledger;
         _shifts = shifts;
         _unitOfWork = unitOfWork;
@@ -124,6 +127,21 @@ public sealed class ExpensesHandler
                 cashId = movement.Id;
                 entry.AttachCashTransaction(movement.Id);
             }
+            else if (entry.Source == MoneySource.Outside)
+            {
+                // The venue owes him what his own pocket paid (design 3, 11 Dec 2026). The expense and the payable are
+                // written in one save, so an expense paid from outside the drawer can never exist with no record of who
+                // is owed for it - the reason it was paid for is the note he typed, or the heading when he typed none.
+                await _payables.AddAsync(
+                    AdminPayable.Create(
+                        entry.Amount,
+                        string.IsNullOrWhiteSpace(entry.Note) ? entry.Category : entry.Note!,
+                        entry.PaidAt,
+                        command.ActorUserId,
+                        entry.Id,
+                        $"expense:{entry.Id}"),
+                    cancellationToken);
+            }
         }
         catch (BusinessRuleValidationException ex)
         {
@@ -150,6 +168,15 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure("A reversal cannot itself be reversed.");
         if (await _ledger.ExpenseAlreadyReversedAsync(original.Id, cancellationToken))
             return Result<ExpenseEntrySnapshot>.Failure("This expense is already reversed.");
+
+        // Reversing the expense takes the cost off the venue, so the payable it created goes with it - but only while
+        // nothing has been repaid. Money already back in his hand cannot be un-paid by reversing the expense, and a
+        // payable below zero would be a debt the venue invented, so the whole reversal is refused and writes nothing.
+        if (original.Source == MoneySource.Outside
+            && await _payables.ForExpenseAsync(original.Id, cancellationToken) is { SettledAmount: > 0 } repaidPayable)
+            return Result<ExpenseEntrySnapshot>.Failure(
+                $"The venue already repaid {repaidPayable.SettledAmount:N2} of this expense, so reversing it would leave the payable below zero. Nothing was reversed.");
+
 
         // Owner, 8 Dec 2026: the supplier-payment reversal policy applies to expenses. Money that left the drawer comes
         // back into the drawer as its own cash movement, and there must be exactly one open drawer to take it, or the

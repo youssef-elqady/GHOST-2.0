@@ -27,7 +27,7 @@ public sealed class ExpenseReversalPolicySqlServerTests : IAsyncLifetime
         => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
 
     private static ExpensesHandler ExpensesFor(GHOSTDbContext db)
-        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), TreasuryFor(db));
 
     private static Task<decimal> DrawerAsync(GHOSTDbContext db, Guid shiftId)
         => new ShiftRepository(db).GetWithCashAsync(shiftId).ContinueWith(t => t.Result!.ExpectedCash);
