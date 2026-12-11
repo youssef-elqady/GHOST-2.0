@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test'
+import { adminPage, API, openShiftWithDrawer, pw, settle } from './support/helpers'
+
+// Owner, 11 Dec 2026: the worker card has to say what is left of the salary, and say it in both directions - "له" when the
+// month still owes him money and "عليه ... (سلفة)" when he has taken more than he earned. The two runs before this one
+// photographed the card with the row hidden behind a success toast, and with a day-rate person whose row does not compute
+// at all, so this spec seeds both directions from one run and dismisses the notices before the shutter.
+
+const H = { 'X-GHOST-Request': '1' }
+
+test('the card shows what is left of the salary, owed and overdrawn, with nothing covering it', async ({ browser, request }) => {
+  test.setTimeout(240_000)
+  const login = async (u: string) => (await (await request.post(`${API}/api/auth/login`, { data: { username: u, password: pw }, headers: H })).json()).accessToken as string
+  const admin = { Authorization: `Bearer ${await login('e2e_admin')}`, ...H }
+  const staff = { Authorization: `Bearer ${await login('e2e_staff')}`, ...H }
+
+  await request.post(`${API}/api/business-days`, { data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: admin })
+  await openShiftWithDrawer(request, staff, admin)
+
+  const businessDate = (await (await request.get(`${API}/api/business-days/current`, { headers: staff })).json()).businessDate as string
+  const month = businessDate.slice(0, 7)
+  const stamp = Date.now().toString().slice(-6)
+
+  const makeWorker = async (name: string, monthlySalary: number) => {
+    const made = await request.post(`${API}/api/workers`, { headers: admin, data: { name } })
+    expect(made.status(), `create ${name}: ${await made.text()}`).toBeLessThan(300)
+    const id = (await made.json()).id as string
+    const wage = await request.put(`${API}/api/workers/${id}/wage`, { headers: admin, data: { monthlySalary, effectiveFrom: `${month}-01` } })
+    expect(wage.status(), `set the wage of ${name}: ${await wage.text()}`).toBeLessThan(300)
+    return id
+  }
+
+  // Direction one: a full salary with nothing taken, so the month still owes him all of it.
+  const owedName = `مرتب كامل ${stamp}`
+  await makeWorker(owedName, 3000)
+
+  // Direction two: a small salary with a bigger advance taken out of the drawer, so he owes the venue.
+  const overName = `سلفة ${stamp}`
+  const overId = await makeWorker(overName, 500)
+  const advance = await request.post(`${API}/api/worker-withdrawals`, {
+    headers: admin,
+    data: { workerId: overId, amount: 800, note: 'سلفة', idempotencyKey: `advance-${stamp}` }
+  })
+  expect(advance.status(), `record the advance: ${await advance.text()}`).toBeLessThan(300)
+
+  // The ledger the card reads, checked before the screen so a wrong figure is not blamed on the rendering.
+  const salaries = await (await request.get(`${API}/api/salaries?month=${month}`, { headers: admin })).json() as {
+    items: { workerId: string | null; name: string; monthlyAmount: number; due: number; paid: number; advances: number; remaining: number }[]
+  }
+  const owedRow = salaries.items.find((row) => row.workerId && row.name === owedName)
+  const overRow = salaries.items.find((row) => row.workerId && row.name === overName)
+  expect(owedRow, 'the salaried person has a row').toBeTruthy()
+  expect(overRow, 'the person with the advance has a row').toBeTruthy()
+  expect(owedRow!.monthlyAmount - owedRow!.paid - owedRow!.advances, 'what is left for the salaried person').toBe(3000)
+  expect(overRow!.monthlyAmount - overRow!.paid - overRow!.advances, 'what the person with the advance owes').toBe(-300)
+
+  const ctx = await adminPage(browser)
+  try {
+    await ctx.page.goto('/admin/workers')
+    await settle(ctx.page)
+
+    // Both cards, opened: the row lives inside the expanded card.
+    for (const name of [owedName, overName]) {
+      const card = ctx.page.getByTestId('worker-card').filter({ hasText: name })
+      await expect(card, `${name} has a card`).toBeVisible({ timeout: 20_000 })
+      await card.getByRole('button').first().click()
+      await expect(card.getByTestId('worker-salary-left'), `${name} shows what is left of the salary`).toBeVisible({ timeout: 10_000 })
+    }
+
+    const owedCard = ctx.page.getByTestId('worker-card').filter({ hasText: owedName })
+    const overCard = ctx.page.getByTestId('worker-card').filter({ hasText: overName })
+    await expect(owedCard.getByTestId('worker-salary-left')).toContainText('له')
+    await expect(owedCard.getByTestId('worker-salary-left')).toContainText('3,000')
+    await expect(overCard.getByTestId('worker-salary-left')).toContainText('عليه')
+    await expect(overCard.getByTestId('worker-salary-left')).toContainText('300')
+    await expect(overCard.getByTestId('worker-salary-left')).toContainText('سلفة')
+
+    // The notices that covered the row in the earlier photographs. Each one closes on its own button, and the region is
+    // empty before the shutter, so what the image shows is the card and nothing on top of it.
+    const toasts = ctx.page.getByTestId('toast')
+    for (let i = 0; i < 10 && (await toasts.count()) > 0; i++) {
+      await toasts.first().getByRole('button').click().catch(() => undefined)
+    }
+    await expect(toasts, 'nothing is covering the card when the picture is taken').toHaveCount(0, { timeout: 15_000 })
+
+    await ctx.page.screenshot({ path: 'screenshots/payroll-left-of-salary-both-directions.png', fullPage: true })
+  } finally {
+    await ctx.ctx.close()
+  }
+})
