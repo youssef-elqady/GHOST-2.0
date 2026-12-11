@@ -221,7 +221,7 @@ public sealed class SettingsBackupAlertsTests
 
     private sealed class RejectingGuard : IExternalDriveGuard
     {
-        public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId) => "wrong drive";
+        public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId, string? backupDirectory = null) => "wrong drive";
     }
 
     [Fact]

@@ -19,7 +19,9 @@ public sealed record BackupOptions(
 /// </summary>
 public interface IExternalDriveGuard
 {
-    string? Check(string externalDirectory, string? markerPath, string? expectedDriveId);
+    /// <param name="backupDirectory">The folder the backups are written to. A copy that lands on the same volume is not
+    /// a second copy of anything, so the guard refuses it when this is given.</param>
+    string? Check(string externalDirectory, string? markerPath, string? expectedDriveId, string? backupDirectory = null);
 
     /// <summary>
     /// When the drive letter changed but the drive identity (marker id and volume serial) matches, returns the
@@ -175,7 +177,8 @@ public sealed class BackupHandler
                     var (externalDirectory, externalMarker) = _driveGuard?.Relocate(
                         _options.ExternalDirectory, _options.ExternalDriveMarker, _options.ExternalDriveId)
                         ?? (_options.ExternalDirectory, _options.ExternalDriveMarker);
-                    var failure = _driveGuard?.Check(externalDirectory, externalMarker, _options.ExternalDriveId);
+                    var failure = _driveGuard?.Check(
+                        externalDirectory, externalMarker, _options.ExternalDriveId, _options.Directory);
                     failure ??= await _gateway.CopyToExternalAsync(
                         record.FilePath, externalDirectory, Math.Max(_options.RetentionCount, 1), cancellationToken);
                     externalCopy = failure is null ? "Copied" : "Failed: " + failure;

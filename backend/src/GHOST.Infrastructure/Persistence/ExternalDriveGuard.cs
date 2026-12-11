@@ -83,13 +83,19 @@ public sealed class ExternalDriveGuard : IExternalDriveGuard
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
-    public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId)
+    public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId, string? backupDirectory = null)
     {
         try
         {
             var root = Path.GetPathRoot(Path.GetFullPath(externalDirectory));
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
                 return $"External drive {root} is not connected.";
+
+            // A copy on the same disk is not a second copy: if that disk fails, both are gone. The check comes before the
+            // drive identity because it is the cheaper mistake to catch, and it is refused rather than only reported.
+            if (!string.IsNullOrWhiteSpace(backupDirectory) && IsSameVolume(externalDirectory, backupDirectory, _volumeSerial))
+                return "SAME_VOLUME: The external copy is on the same drive as the backup folder ("
+                       + Path.GetPathRoot(Path.GetFullPath(backupDirectory)) + "), so it does not survive that drive failing.";
 
             if (!string.IsNullOrWhiteSpace(expectedDriveId))
             {
@@ -121,4 +127,45 @@ public sealed class ExternalDriveGuard : IExternalDriveGuard
             return "The external drive is not writable: " + exception.Message;
         }
     }
+
+    /// <summary>
+    /// True when both folders live on the same volume. The volume serial decides when it can be read; otherwise the roots
+    /// are compared, and only when they look like Windows roots, so a machine without volume information (and a test on a
+    /// single unix root) never refuses a legitimate destination by accident.
+    /// </summary>
+    public static bool IsSameVolume(string externalDirectory, string backupDirectory, Func<string, string?>? volumeSerial = null)
+    {
+        try
+        {
+            return SameVolume(
+                Path.GetPathRoot(Path.GetFullPath(externalDirectory)),
+                Path.GetPathRoot(Path.GetFullPath(backupDirectory)),
+                volumeSerial);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The same question asked about two roots, which is what a machine and a test can both answer.</summary>
+    public static bool SameVolume(string? externalRoot, string? backupRoot, Func<string, string?>? volumeSerial = null)
+    {
+        if (string.IsNullOrEmpty(externalRoot) || string.IsNullOrEmpty(backupRoot)) return false;
+
+        if (volumeSerial is not null)
+        {
+            var externalSerial = volumeSerial(externalRoot);
+            var backupSerial = volumeSerial(backupRoot);
+            if (externalSerial is not null && backupSerial is not null)
+                return string.Equals(externalSerial, backupSerial, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return IsWindowsRoot(externalRoot) && string.Equals(externalRoot, backupRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A drive-letter root (C:\) or a share root (\\server\share\), never the unix root.</summary>
+    private static bool IsWindowsRoot(string root)
+        => (root.Length == 3 && root[1] == ':' && (root[2] == '\\' || root[2] == '/'))
+           || root.StartsWith("\\\\", StringComparison.Ordinal);
 }

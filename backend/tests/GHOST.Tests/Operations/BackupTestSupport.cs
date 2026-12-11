@@ -335,7 +335,7 @@ internal sealed class FakeDriveGuard : IExternalDriveGuard
     /// <summary>When set, the drive check refuses the copy with this reason.</summary>
     public string? Reason { get; set; }
 
-    public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId) => Reason;
+    public string? Check(string externalDirectory, string? markerPath, string? expectedDriveId, string? backupDirectory = null) => Reason;
 }
 
 internal sealed class ThrowingScopeFactory : IServiceScopeFactory
