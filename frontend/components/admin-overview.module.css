@@ -1,0 +1,18 @@
+/* Overview: one primary figure, and amounts that line up. Presentation only, no markup and no behaviour.
+   Every colour is an existing token; the one colour change is a raw #fff that made the selected period
+   unreadable in the dark theme. */
+
+/* The drawer figure is the one number the page is built around, so it takes two tracks and a bigger size,
+   and the four supporting figures sit beside it instead of competing with it. */
+.screen .ov-stats { grid-template-columns: repeat(6, minmax(170px, 1fr)); }
+.screen .ov-stats > :first-child { grid-column: span 2; }
+.screen .ov-stats > :first-child .ov-stat-value { font-size: 40px; }
+
+/* Amounts in a column line up: the stat figures, the panel amounts and the chart total. */
+.screen .ov-stat-value,
+.screen .ov-panel li b,
+.screen .ov-chart-total strong { font-variant-numeric: tabular-nums; }
+
+/* The selected period was #fff with the theme's foreground on it: in the dark theme that is near-white text on
+   white. The card token is the surface it was meant to be. */
+.screen .ov-seg button.is-on { background: var(--card); }

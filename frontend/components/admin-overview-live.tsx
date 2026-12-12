@@ -14,6 +14,7 @@ import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, get
 import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { formatDayMonth, formatMonth, VENUE_TZ } from '@/lib/dates'
+import styles from '@/components/admin-overview.module.css'
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
@@ -103,7 +104,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
   const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
 
-  return <div className="admin-page-content ov">
+  return <div className={`admin-page-content ov ${styles.screen}`}>
     <PageHeader eyebrow={me ? greetingText(me) : 'أهلاً بإدارة GHOST'} title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
     <div className="page-freshness" role="status"><span className={state.error ? 'is-stale' : ''}>{state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span><button type="button" className="admin-secondary-button" disabled={state.refreshing} onClick={state.refresh}>تحديث الآن</button></div>
     <Status loading={state.loading} error={state.error} skeleton="stats" />
