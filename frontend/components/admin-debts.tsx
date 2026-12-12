@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
+import styles from '@/components/admin-row-list.module.css'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
 import { getDebtPeople, getDebts } from '@/lib/api-debts'
 import { AdminManualDebts } from '@/components/admin-manual-debts'
@@ -29,7 +30,7 @@ export function AdminDebts({ token, digits, timezone }: Props) {
 
   const peopleTotal = (people.data ?? []).reduce((sum, p) => sum + p.remaining, 0)
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title="الديون" description="لكل شخص إجمالي واحد يجمع كل ما عليه، وتحته بيان بكل مصدر. سداد الشخص يخصم من أقدم مصدر أولًا، ويدخل في درج الشيفت المفتوح." />
 
     <div className="admin-tabs no-print" role="tablist" aria-label="عرض الديون">
@@ -51,12 +52,15 @@ export function AdminDebts({ token, digits, timezone }: Props) {
           <div className="admin-stat-card ui-card"><p>إجمالي المستحق على الأشخاص</p><strong className="admin-mono" data-testid="people-debt-total">{m(peopleTotal)}</strong></div>
           <div className="admin-stat-card ui-card"><p>عدد الأشخاص المدينين</p><strong className="admin-mono">{people.data.length}</strong></div>
         </div>
-        {people.data.length === 0 ? <Empty title="لا توجد ديون على أحد" description="تظهر هنا الفواتير التي دُفع جزء منها، والديون المكتوبة يدويًا." /> : people.data.map((p) => <div key={p.key} className="calm-device-row" data-testid="person-debt-row">
-          <strong>{p.name} <span className="calm-device-rate">· {p.sources.length === 1 ? 'مصدر واحد' : `${p.sources.length} مصادر`}</span></strong>
-          <span className="admin-mono" data-testid="person-row-remaining"><strong>{m(p.remaining)}</strong></span>
-          <span className="calm-device-rate admin-mono">من <span data-testid="person-row-total">{m(p.total)}</span></span>
-          <Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(p.key)}`}>تفاصيل وسداد</Link>
+        {people.data.length === 0 ? <Empty title="لا توجد ديون على أحد" description="تظهر هنا الفواتير التي دُفع جزء منها، والديون المكتوبة يدويًا." /> : <div className={styles.list}>
+        <div className={styles.head}><span>الاسم</span><span>المتبقي</span><span>الإجمالي</span><span /></div>
+        {people.data.map((p) => <div key={p.key} className={`calm-device-row ${styles.row}`} data-testid="person-debt-row">
+          <strong className={styles.name}>{p.name} <span className="calm-device-rate">· {p.sources.length === 1 ? 'مصدر واحد' : `${p.sources.length} مصادر`}</span></strong>
+          <span className={`admin-mono ${styles.num}`} data-testid="person-row-remaining"><strong>{m(p.remaining)}</strong></span>
+          <span className={`calm-device-rate admin-mono ${styles.num}`}>من <span data-testid="person-row-total">{m(p.total)}</span></span>
+<span className={styles.action}><Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(p.key)}`}>تفاصيل وسداد</Link></span>
         </div>)}
+      </div>}
       </>}
     </> : <>
       <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
@@ -65,12 +69,15 @@ export function AdminDebts({ token, digits, timezone }: Props) {
           <div className="admin-stat-card ui-card"><p>إجمالي المستحق على العملاء</p><strong className="admin-mono" data-testid="debt-total">{m(list.data.totalOutstanding)}</strong></div>
           <div className="admin-stat-card ui-card"><p>عدد الديون المفتوحة</p><strong className="admin-mono">{list.data.openCount}</strong></div>
         </div>
-        {list.data.items.length === 0 ? <Empty title="لا توجد ديون مسجلة" description="تظهر هنا الفواتير التي دُفع جزء منها فقط." /> : list.data.items.map((x) => <div key={x.saleId} className="calm-device-row" data-testid="debt-row">
-          <strong>{x.customerName} <span className="calm-device-rate">· <bdi>{x.invoiceNumber}</bdi></span></strong>
-          <span className="admin-mono"><strong>{m(x.remaining)}</strong></span>
-          <Badge tone={x.status === 'Settled' ? 'success' : 'warning'}>{statusLabel[x.status] ?? x.status}</Badge>
-          <Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(`sale:${x.saleId}`)}`}>تفاصيل وسداد</Link>
+        {list.data.items.length === 0 ? <Empty title="لا توجد ديون مسجلة" description="تظهر هنا الفواتير التي دُفع جزء منها فقط." /> : <div className={styles.list}>
+        <div className={styles.head}><span>العميل والفاتورة</span><span>المتبقي</span><span>الحالة</span><span /></div>
+        {list.data.items.map((x) => <div key={x.saleId} className={`calm-device-row ${styles.row}`} data-testid="debt-row">
+          <strong className={styles.name}>{x.customerName} <span className="calm-device-rate">· <bdi>{x.invoiceNumber}</bdi></span></strong>
+          <span className={`admin-mono ${styles.num}`}><strong>{m(x.remaining)}</strong></span>
+<span className={styles.statusCell}><Badge tone={x.status === 'Settled' ? 'success' : 'warning'}>{statusLabel[x.status] ?? x.status}</Badge></span>
+<span className={styles.action}><Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(`sale:${x.saleId}`)}`}>تفاصيل وسداد</Link></span>
         </div>)}
+      </div>}
       </>}
     </>}
 
