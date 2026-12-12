@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
-import { adminPage, API, pageReady, pw } from './support/helpers'
+import { adminPage, API, pageReady, pw, staffPage } from './support/helpers'
 import { seedAuditData } from './support/audit-seed'
 
 // The owner's frontend audit (11 Dec 2026): every screen in the admin app, photographed at 1920x1080 and 1280x720,
@@ -21,6 +21,9 @@ const VIEWPORT = { width: 1920, height: 1080 }
 type Screen = { route: string; slug: string; idFrom?: 'sale' | 'session' | 'shift' | 'device' | 'supplier' | 'debt' | 'employee' }
 
 const SCREENS: Screen[] = [
+  // The staff POS screen, at '/', is not under /admin and it is not an admin screen: it needs the staff session, so it
+  // is captured with staffPage below rather than in the admin loop (owner, 12 Dec 2026).
+  { route: '/', slug: 'pos' },
   { route: '/admin', slug: 'overview' },
   { route: '/admin/analytics', slug: 'analytics' },
   { route: '/admin/sessions', slug: 'sessions' },
@@ -99,8 +102,24 @@ test('audit captures: every admin screen at two widths', async ({ browser, reque
   page.on('pageerror', (e) => problems.push(`script: ${e.message}`))
   page.on('response', (r) => { if (r.status() >= 500 && r.url().includes('/api/')) problems.push(`${r.status()} ${new URL(r.url()).pathname}`) })
   mkdirSync('screenshots', { recursive: true })
+
+  // The POS first, in its own staff session: an admin cookie on '/' lands on /admin, so the admin context would have
+  // photographed the overview twice and called the second one POS.
+  {
+    const staff = await staffPage(browser)
+    try {
+      await staff.page.setViewportSize(VIEWPORT)
+      await staff.page.goto('/')
+      await pageReady(staff.page)
+      await staff.page.screenshot({ path: 'screenshots/audit-pos.png' })
+      const rows = await staff.page.evaluate(() => document.querySelectorAll('.calm-device-row, .pos-tile, .admin-data-table tbody tr').length)
+      console.log(`[audit] pos rows=${rows}`)
+      if (rows === 0) empty.push('pos')
+    } finally { await staff.ctx.close() }
+  }
   try {
     for (const screen of SCREENS) {
+      if (screen.slug === 'pos') continue // captured above with the staff session
       let route = screen.route
       if (screen.idFrom) {
         const id = ids[screen.idFrom]
