@@ -288,6 +288,15 @@ public sealed class ExpenseQueries : IExpenseQueries
             .Select(w => (decimal?)w.MonthlySalary)
             .FirstOrDefault();
 
+        // Owner, 12 Dec 2026: the day-rate account is separate from the monthly one. The one thing still open is what the
+        // days before a day rate started are worth in the same month; one setting answers it and the default keeps today's
+        // behaviour, so his answer flips the figure without touching this code.
+        var rawPayBeforeRate = await _db.SystemSettings.AsNoTracking()
+            .Where(x => x.Key == GHOST.Application.Settings.SettingsCatalog.PayDaysBeforeDayRate)
+            .Select(x => x.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+        var payDaysBeforeRate = rawPayBeforeRate is null || !decimal.TryParse(rawPayBeforeRate, out var parsedFlag) || parsedFlag != 0m;
+
         // One person's month when any day of it is on a day rate: the attended days at the rate in force on each, plus what
         // the days before the first rate earned. Null when the month is not a day-rate month for that card.
         (decimal Monthly, decimal Due)? DayRateMonth(GHOST.Domain.Entities.Worker card)
@@ -296,9 +305,16 @@ public sealed class ExpenseQueries : IExpenseQueries
             var dayEarned = GHOST.Domain.Common.WorkerPay.EarnedByAttendance(rates, present, card.Id);
             var salaryEarned = 0m;
             decimal? salaryMonthly = null;
-            if (GHOST.Domain.Common.WorkerPay.FirstDayRateFrom(rates, card.Id) is { } started && started > from)
+            if (payDaysBeforeRate && GHOST.Domain.Common.WorkerPay.FirstDayRateFrom(rates, card.Id) is { } started && started > from)
             {
-                salaryMonthly = WageOn(card.Id, started.AddDays(-1));
+                // A cashier's salary is usually set on the salaries page, not on the worker card, so the card wage alone
+                // answered null and the days before the rate earned nothing. Read the month row and the term too.
+                salaryMonthly = WageOn(card.Id, started.AddDays(-1))
+                    ?? (card.LinkedUserId is { } onTheSalaryPage
+                        ? (approvedMonths.TryGetValue(onTheSalaryPage, out var approvedForTheMonth)
+                            ? approvedForTheMonth
+                            : terms.FirstOrDefault(t => t.StaffUserId == onTheSalaryPage)?.MonthlyAmount)
+                        : null);
                 if (salaryMonthly is { } monthly)
                 {
                     if (card.LinkedUserId is { } account)
@@ -329,7 +345,8 @@ public sealed class ExpenseQueries : IExpenseQueries
             var card = cards.FirstOrDefault(w => w.LinkedUserId == s.Id);
             // The approved amount: the month's own row first, then the standing salary term, then the wage on the person's
             // worker card, which is where the workers page sets it (owner, 12 Dec 2026: the month figure is the approved one).
-            var monthly = approvedMonths.TryGetValue(s.Id, out var approvedForMonth)
+            var hasMonthRow = approvedMonths.TryGetValue(s.Id, out var approvedForMonth);
+            var monthly = hasMonthRow
                 ? approvedForMonth
                 : terms.FirstOrDefault(t => t.StaffUserId == s.Id)?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
             var took = money.TryGetValue(s.Id, out var found) ? found : (Paid: 0m, Advances: 0m);
@@ -337,6 +354,10 @@ public sealed class ExpenseQueries : IExpenseQueries
             // worker card. The workers page reads the same rows, so the two screens cannot disagree about a month.
             var advances = took.Advances + onTheCard.GetValueOrDefault(s.Id);
             var byDay = card is null ? null : DayRateMonth(card);
+            // A day-rate month has no monthly figure of its own: what the day rate pays for the days worked IS the approved
+            // amount, unless the admin set a month row of his own. That keeps a day-rate person from showing a monthly
+            // salary they are no longer paid on.
+            if (byDay is { } dayRateMonth && !hasMonthRow) monthly = dayRateMonth.Due;
             var due = byDay?.Due
                 ?? GHOST.Domain.Common.WorkerPay.Earned(monthly, GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id)));
             // Remaining is the approved amount minus what was paid minus the deductions (owner, 12 Dec 2026). The due is
@@ -364,7 +385,9 @@ public sealed class ExpenseQueries : IExpenseQueries
             decimal due;
             if (byDay is { } day)
             {
-                monthly = day.Monthly;
+                // The day rate is the agreement for a day-rate month, so what it pays for the days worked is the approved
+                // amount (owner, 12 Dec 2026). A helper has no month row: nobody sets one for a person with no account.
+                monthly = day.Due;
                 due = day.Due;
             }
             else
