@@ -103,7 +103,7 @@ export function AdminProducts({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد منتجات" description="غيّر البحث أو أضف منتجًا جديدًا." />}
     {items.length > 0 && <SectionTabs products={items} value={sectionFilter} onChange={setSectionFilter} />}
-    <div>{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <article key={p.id} className="calm-device-row">
+    <div className="calm-device-list">{items.filter((p) => sectionFilter === 'all' || sectionOf(p.category, p.name) === sectionFilter).map((p) => <article key={p.id} className="calm-device-row">
       <strong>{p.name}</strong><Badge tone={p.status === 'Disabled' ? 'danger' : p.status !== 'Active' ? 'warning' : 'success'}>{productStatus(p.status)}</Badge>
       {p.trackStock && p.stockQuantity < p.minStock && <Badge tone="danger" data-testid="low-stock-badge">قليل في المخزون</Badge>}
       {/* Owner's rule 1 (6 Dec 2026): a product with no price is never shown as 0 ج.م. A raw material has no price at all. */}

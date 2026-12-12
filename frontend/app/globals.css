@@ -1369,6 +1369,14 @@ to{transform:none;opacity:1}}
 .error-details pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:180px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:8px}
 .calm-device-row {display:grid;grid-template-columns:minmax(120px,1fr) 150px 170px auto;align-items:center;gap:20px;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0}
 .calm-device-row>strong {font-size:16px}
+/* A product row keeps one line however many badges the product carries. The row is a four-column grid, so a product
+   with a second badge (قليل في المخزون) had five children and the fifth wrapped onto a new line, pushing تفاصيل and the
+   price with it (owner's audit, 12 Dec 2026). Scoped to the products list so no other screen's rows change. */
+.calm-device-list .calm-device-row {display:flex;flex-wrap:nowrap;align-items:center;gap:16px}
+.calm-device-list .calm-device-row>strong {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calm-device-list .calm-device-row>.calm-device-rate {flex:0 0 auto;white-space:nowrap;margin-inline-start:auto}
+.calm-device-list .calm-device-row>button {flex:0 0 auto}
+.calm-device-list .calm-device-row>.ui-badge {flex:0 0 auto;white-space:nowrap}
 .calm-device-rate {font-variant-numeric:tabular-nums;color:var(--muted)}
 .calm-device-fields {display:grid;gap:18px}
 .calm-device-fields label {display:grid;gap:8px}
@@ -2050,6 +2058,9 @@ html.dark :is(.primary-button,.add-product-button,.ui-button--primary,.admin-v2 
 /* Workers screen: attendance, the day sheet and the add form sit side by side, each sized to its own content. */
 .workers-top { display: grid; grid-template-columns: minmax(320px, max-content) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
 .workers-top > * { margin: 0; }
+/* The add-person card shares the row with the attendance panel and is as tall as it. Its rows were stretched to fill
+   that height, so the title sat at the top and the form at the bottom of a mostly empty card. Pack them at the top. */
+.workers-top .worker-add { align-content: start; }
 .admin-page-content .workers-top .worker-add { max-width: none; }
 @media (max-width:1024px) {.workers-top { grid-template-columns: minmax(0, 1fr); } }
 /* One column for the balance across every person, so the amounts line up instead of each sitting wherever the name ends. */
