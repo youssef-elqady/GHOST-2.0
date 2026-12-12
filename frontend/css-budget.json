@@ -5,9 +5,9 @@
   "distinctPadding": 137,
   "distinctRadius": 19,
   "distinctFontSize": 26,
-  "distinctBreakpoints": 12,
-  "smallTextUses": 169,
+  "distinctBreakpoints": 3,
+  "smallTextUses": 0,
   "important": 37,
-  "inlineStyles": 82,
-  "undefinedClasses": 24
+  "inlineStyles": 41,
+  "undefinedClasses": 0
 }
