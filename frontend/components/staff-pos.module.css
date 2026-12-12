@@ -1,0 +1,27 @@
+/* POS: money alignment and hierarchy. Presentation only. Nothing here touches the cart's geometry, because
+   e2e/tests/zzzt-pos-cart-layout.spec.ts asserts the .pos-cart width, the .pos-cart-lines height and scrolling,
+   and that .pos-pay never scrolls on its own. Colours are existing tokens from app/globals.css. */
+
+/* Every amount sits in a column of amounts: tabular figures, so 25 and 250 line up instead of drifting. */
+.screen .pos-line-total,
+.screen .pos-carried-total,
+.screen .pos-total b,
+.screen .pos-card .pos-foot strong,
+.screen .pos-qty b,
+.screen .pos-change p { font-variant-numeric: tabular-nums; }
+
+/* One edge for the cart's amount column, so the totals stack down the cart. */
+.screen .pos-line-total,
+.screen .pos-carried-total { min-width: 76px; text-align: end; }
+
+/* The total is the last number the cashier reads and the one that must not be misread. */
+.screen .pos-total { align-items: baseline; }
+.screen .pos-total b { font-size: 22px; letter-spacing: -.01em; }
+
+/* On a tile the price is the figure that matters; the stock level is secondary and loses its filled pill.
+   The colour stays for the one state that has to shout: nothing left. */
+.screen .pos-card .pos-stock { padding: 0; background: transparent; color: var(--muted); font-size: 12px; }
+.screen .pos-card .pos-stock.is-zero { color: var(--red); font-weight: 600; }
+
+/* The change block's helper text used a raw hex that sits below AA on the page ground; the muted token passes. */
+.screen .pos-change small { color: var(--muted); }

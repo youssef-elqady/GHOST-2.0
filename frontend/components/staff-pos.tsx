@@ -21,6 +21,7 @@ import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, touchCheckoutKey } f
 import { confirmBlockedReason } from '@/lib/confirm-gate'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary, listCarriedDrinks, type ApiCarriedDrink } from '@/lib/ghost-api'
 import { formatClock, VENUE_TZ } from '@/lib/dates'
+import styles from '@/components/staff-pos.module.css'
 
 
 /** Cash POS. The cart total here is a preview: the server recomputes prices, stock and totals at checkout. */
@@ -397,7 +398,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
     return () => { window.clearTimeout(timer); el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure) }
   }, [lines.length, runningId, sessionItems.length])
 
-  return <div className="inner-page pos-page">
+  return <div className={`inner-page pos-page ${styles.screen}`}>
     <div className="page-heading compact"><div><p className="eyebrow">الطلبات والمنتجات</p><h1>نقطة البيع</h1><p className="subheading">بيع نقدي. السعر والمخزون والإجمالي يحسبها النظام عند الدفع.</p></div></div>
     {!shiftId && <div className="notice-bar" role="alert"><div className="notice-icon"><CupSoda size={17} /></div><div><strong>لا يوجد شيفت مفتوح</strong><p>افتح شيفتك من شاشة شيفتي قبل البيع.</p></div></div>}
     {error && <div className="notice-bar notice-bar--error" role="alert"><div className="notice-icon"><TriangleAlert size={17} /></div><div><strong>تعذر الإكمال</strong><p>{error}</p></div></div>}
