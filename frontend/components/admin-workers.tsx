@@ -185,7 +185,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     </div>
     <div className={`worker-list-head no-print ${styles.listHead}`}>
       <h3>أرصدة الشهر</h3>
-      {salaries.data?.items && salaries.data.items.length > 0 && <span className="worker-list-total" data-testid="salary-remaining-total">المرتبات الشهرية <b className="admin-mono">{m(salaries.data.totalMonthly)}</b> · المستحق عن العمل <b className="admin-mono" data-testid="salary-due-total">{m(salaries.data.totalDue)}</b> · متبقي المستحق <b className="admin-mono">{m(salaries.data.totalRemaining)}</b></span>}
+      {salaries.data?.items && salaries.data.items.length > 0 && <span className="worker-list-total" data-testid="salary-remaining-total">المرتبات الشهرية <b className="admin-mono">{m(salaries.data.totalMonthly)}</b> · المستحق عن العمل (بيان) <b className="admin-mono" data-testid="salary-due-total">{m(salaries.data.totalDue)}</b> · الباقي من المراتب المعتمدة <b className="admin-mono">{m(salaries.data.totalRemaining)}</b></span>}
       <div className={styles.listHeadEnd}><MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} /></div>
     </div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}

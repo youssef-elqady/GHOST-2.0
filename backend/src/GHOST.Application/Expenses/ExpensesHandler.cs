@@ -21,7 +21,7 @@ public sealed record RecordExpenseEntryCommand(
 
 public sealed record ReverseExpenseEntryCommand(Guid ActorUserId, Guid ExpenseId, string? Reason);
 
-public sealed record SetSalaryCommand(Guid ActorUserId, Guid StaffUserId, decimal MonthlyAmount, DateOnly EffectiveFrom);
+public sealed record SetSalaryCommand(Guid ActorUserId, Guid StaffUserId, decimal MonthlyAmount, DateOnly EffectiveFrom, DateOnly? Month = null);
 
 public sealed record ExpenseEntrySnapshot(
     Guid ExpenseId,
@@ -282,6 +282,36 @@ public sealed class ExpensesHandler
     {
         if (!await _ledger.StaffExistsAsync(command.StaffUserId, cancellationToken))
             return Result<Guid>.Failure("Staff member not found.");
+
+        // Owner, 12 Dec 2026: the approved amount is a per-month figure the admin sets. When a month is named the row for
+        // that month is written (or corrected) and the standing salary term is left alone, so one month cannot rewrite
+        // the months around it.
+        if (command.Month is { } month)
+        {
+            try
+            {
+                var existing = await _ledger.SalaryMonthAsync(command.StaffUserId, month, cancellationToken);
+                if (existing is not null)
+                {
+                    var before = existing.Change(command.MonthlyAmount);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    _audit.Record(command.ActorUserId, "Salary.MonthChanged", "StaffSalaryMonth", existing.Id.ToString(),
+                        System.Text.Json.JsonSerializer.Serialize(new { month = month.ToString("yyyy-MM-dd"), before, after = command.MonthlyAmount }));
+                    return Result<Guid>.Success(existing.Id);
+                }
+
+                var row = StaffSalaryMonth.Set(command.StaffUserId, month, command.MonthlyAmount, command.ActorUserId);
+                await _ledger.AddSalaryMonthAsync(row, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                _audit.Record(command.ActorUserId, "Salary.MonthSet", "StaffSalaryMonth", row.Id.ToString(),
+                    System.Text.Json.JsonSerializer.Serialize(new { month = month.ToString("yyyy-MM-dd"), approved = command.MonthlyAmount }));
+                return Result<Guid>.Success(row.Id);
+            }
+            catch (BusinessRuleValidationException ex)
+            {
+                return Result<Guid>.Failure(ex.Message);
+            }
+        }
 
         StaffSalaryTerm term;
         try

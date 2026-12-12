@@ -31,6 +31,8 @@ public sealed class MoneyHandlersTests
         public Task<bool> StaffExistsAsync(Guid id, CancellationToken ct = default) => Task.FromResult(true);
         public Task<StaffSalaryTerm?> LatestSalaryTermAsync(Guid id, CancellationToken ct = default) => Task.FromResult<StaffSalaryTerm?>(null);
         public Task AddSalaryTermAsync(StaffSalaryTerm t, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<StaffSalaryMonth?> SalaryMonthAsync(Guid id, DateOnly month, CancellationToken ct = default) => Task.FromResult<StaffSalaryMonth?>(null);
+        public Task AddSalaryMonthAsync(StaffSalaryMonth m, CancellationToken ct = default) => Task.CompletedTask;
         public Task AddConsumptionAsync(StaffConsumption c, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<StaffConsumption?> GetConsumptionAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> ConsumptionAlreadyReversedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();

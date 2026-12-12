@@ -33,14 +33,16 @@ export type SalaryRow = {
   /** The worker card the row came from, when there is one. */
   workerId: string | null
   name: string
-  /** The salary the person is on, shown as it is. */
+  /** The approved amount for the month: the month's own row, then the standing salary, then the card wage. */
   monthlyAmount: number
-  /** What they have actually earned in the worked part of the month (salary / 30 x shifts worked). */
+  /** What the work and attendance actually earned. A control figure: it never decides what is owed. */
   due: number
   paid: number
   advances: number
-  /** due - paid - advances. Never the full month minus them. */
+  /** monthlyAmount - paid - advances. Never the due minus them (owner, 12 Dec 2026). */
   remaining: number
+  /** How much the payments and deductions went past the approved amount. Paid on purpose, never a debt. */
+  overPaid: number
 }
 
 export type SalaryPage = {

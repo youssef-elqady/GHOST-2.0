@@ -23,9 +23,12 @@ public sealed record ExpensePage(
 
 /// <summary>What one staff member is owed this month and what has already been paid or advanced.</summary>
 /// <summary>
-/// One person's month. MonthlyAmount is the salary they are on, shown as it is. Due is what they have actually earned in the
-/// worked part of the month (owner, 7 Dec 2026: "المستحق هو المبلغ المستحق عن فترة العمل، مش المرتب الشهري كامل"), and
-/// Remaining is Due minus what was paid minus the deductions - never the full month minus them.
+/// One person's month, with the three figures kept apart (owner, 12 Dec 2026):
+/// MonthlyAmount is the approved amount for the month - the month's own row first, then the standing salary term, then the
+/// wage on the worker card. Due is what the work and attendance actually earned, and it is a control figure: it never
+/// decides what is owed. Remaining is the approved amount minus what was paid minus the deductions, never the due minus
+/// them (that was the 7 Dec rule and the owner replaced it on 12 Dec). OverPaid is how much the payments and deductions
+/// went past the approved amount, and it is money paid on purpose, never a debt.
 /// </summary>
 public sealed record SalaryRow(
     Guid? StaffUserId,
@@ -35,7 +38,8 @@ public sealed record SalaryRow(
     decimal Due,
     decimal Paid,
     decimal Advances,
-    decimal Remaining);
+    decimal Remaining,
+    decimal OverPaid = 0m);
 
 public sealed record SalaryPage(DateOnly From, DateOnly To, IReadOnlyList<SalaryRow> Items, decimal TotalMonthly, decimal TotalDue, decimal TotalPaid, decimal TotalRemaining);
 

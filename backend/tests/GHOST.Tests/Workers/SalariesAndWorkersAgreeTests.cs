@@ -11,12 +11,16 @@ using Microsoft.EntityFrameworkCore;
 namespace GHOST.Tests.Workers;
 
 /// <summary>
-/// One person, one month, two screens. The salaries page subtracted the salary and advance entries from a monthly amount
-/// that was never set (-5,030 remaining), while the workers page only knew about withdrawals on the worker card and said
-/// 0. The rule is one: remaining = earned - everything the person took this month, and both screens read that money
-/// from the same rows.
+/// One person, one month, two screens. Both screens read the same money rows - the salary entries, the advances, the
+/// staff takes and the drawer advances - so neither can miss a payment the other counted.
 ///
-/// Hand numbers: no salary set, 5,030 paid as مرتبات. Both screens must answer -5,030.
+/// The two screens answer different questions on purpose (owner, 12 Dec 2026): the salaries page reports the remaining
+/// of the APPROVED amount, and the worker card reports the balance of what the work EARNED. They agree only when the
+/// approved amount and the earned amount are the same figure, and this file now states that instead of asserting the two
+/// are always equal.
+///
+/// Hand numbers: no salary set, 5,030 paid as مرتبات. Both screens answer -5,030, because the approved amount is 0 and
+/// the earned amount is 0. With 3,000 approved and a half month worked they differ: 2,500 against 1,000.
 /// </summary>
 public sealed class SalariesAndWorkersAgreeTests
 {
@@ -51,7 +55,7 @@ public sealed class SalariesAndWorkersAgreeTests
             new ExpenseQueries(db));
 
     [Fact]
-    public async Task The_two_screens_report_the_same_remaining_for_the_same_person_and_month()
+    public async Task With_no_salary_set_both_screens_report_the_same_money_taken()
     {
         var (db, staff) = await WorldAsync(5030m);
         await using var _ = db;
@@ -62,6 +66,33 @@ public sealed class SalariesAndWorkersAgreeTests
         Assert.Equal(-5030m, salary.Remaining);
         Assert.Equal(-5030m, worker.Balance);
         Assert.Equal(salary.Remaining, worker.Balance);
+    }
+
+    [Fact]
+    public async Task The_two_screens_report_different_figures_on_purpose_when_the_month_is_half_worked()
+    {
+        // The approved amount is 3,000 and one 12-hour shift earns 3,000 / 30 = 100. The salaries page reports what the
+        // month still owes on the approved amount (2,500); the card reports what the work itself earned less what was
+        // taken (100 - 500 = -400). This is the assertion the owner approved rewriting (12 Dec 2026): the two screens are
+        // no longer required to print the same number, only to read the same rows.
+        var (db, staff) = await WorldAsync(500m);
+        await using var _ = db;
+        db.StaffSalaryTerms.Add(StaffSalaryTerm.Set(staff, 3000m, Month, Admin));
+        var businessDay = new BusinessDay(new DateOnly(2026, 12, 2));
+        var shift = businessDay.OpenShift(staff, 0m);
+        db.BusinessDays.Add(businessDay);
+        db.Shifts.Add(shift);
+        var openedAt = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.FromHours(2));
+        db.Entry(shift).Property(nameof(Shift.OpenedAt)).CurrentValue = openedAt;
+        db.Entry(shift).Property(nameof(Shift.ClosedAt)).CurrentValue = openedAt.AddHours(12);
+        await db.SaveChangesAsync();
+
+        var salary = (await new ExpenseQueries(db).GetSalariesAsync(Month)).Items.Single(r => r.StaffUserId == staff);
+        var worker = (await Workers(db).BalancesAsync("2026-12", Now)).Value!.Single(r => r.LinkedUserId == staff);
+
+        Assert.Equal(2500m, salary.Remaining);  // 3,000 approved - 500 paid
+        Assert.Equal(-400m, worker.Balance);    // 100 earned (one 12-hour shift) - 500 taken
+        Assert.NotEqual(salary.Remaining, worker.Balance);
     }
 
     [Fact]

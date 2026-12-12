@@ -33,6 +33,11 @@ public interface IMoneyLedgerRepository
 
     Task AddSalaryTermAsync(StaffSalaryTerm term, CancellationToken cancellationToken = default);
 
+    /// <summary>The amount the admin approved for this person and month, or null when he has not set one.</summary>
+    Task<StaffSalaryMonth?> SalaryMonthAsync(Guid staffUserId, DateOnly month, CancellationToken cancellationToken = default);
+
+    Task AddSalaryMonthAsync(StaffSalaryMonth month, CancellationToken cancellationToken = default);
+
     Task AddConsumptionAsync(StaffConsumption consumption, CancellationToken cancellationToken = default);
 
     Task<StaffConsumption?> GetConsumptionAsync(Guid consumptionId, CancellationToken cancellationToken = default);

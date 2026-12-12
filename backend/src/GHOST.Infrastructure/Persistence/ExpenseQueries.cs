@@ -236,6 +236,11 @@ public sealed class ExpenseQueries : IExpenseQueries
             .OrderByDescending(t => t.EffectiveFrom)
             .ToListAsync(cancellationToken);
 
+        // The approved amount for this month, per person. It wins over the standing term and over the card wage below.
+        var approvedMonths = await _db.StaffSalaryMonths.AsNoTracking()
+            .Where(m => m.Month == from)
+            .ToDictionaryAsync(m => m.StaffUserId, m => m.ApprovedAmount, cancellationToken);
+
         var money = await StaffMoneyAsync(fromAt, toAt, cancellationToken);
         var onTheCard = await WithdrawalsOnTheWorkerCardAsync(fromAt, toAt, cancellationToken);
         var cardWage = await WorkerCardWageByStaffUserAsync(lastDay, cancellationToken);
@@ -315,8 +320,11 @@ public sealed class ExpenseQueries : IExpenseQueries
         foreach (var s in staff)
         {
             var card = cards.FirstOrDefault(w => w.LinkedUserId == s.Id);
-            // No salary term: use the wage on the person's worker card, which is where the workers page sets it.
-            var monthly = terms.FirstOrDefault(t => t.StaffUserId == s.Id)?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
+            // The approved amount: the month's own row first, then the standing salary term, then the wage on the person's
+            // worker card, which is where the workers page sets it (owner, 12 Dec 2026: the month figure is the approved one).
+            var monthly = approvedMonths.TryGetValue(s.Id, out var approvedForMonth)
+                ? approvedForMonth
+                : terms.FirstOrDefault(t => t.StaffUserId == s.Id)?.MonthlyAmount ?? cardWage.GetValueOrDefault(s.Id);
             var took = money.TryGetValue(s.Id, out var found) ? found : (Paid: 0m, Advances: 0m);
             // What the person took: advances, goods at the staff price, drawer advances, and anything signed off on their
             // worker card. The workers page reads the same rows, so the two screens cannot disagree about a month.
@@ -324,15 +332,19 @@ public sealed class ExpenseQueries : IExpenseQueries
             var byDay = card is null ? null : DayRateMonth(card);
             var due = byDay?.Due
                 ?? GHOST.Domain.Common.WorkerPay.Earned(monthly, GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id)));
+            // Remaining is the approved amount minus what was paid minus the deductions (owner, 12 Dec 2026). The due is
+            // shown beside it as the work's own figure and never decides the money.
+            var takenTotal = took.Paid + advances;
             items.Add(new SalaryRow(
                 s.Id,
                 card?.Id,
                 s.FullName ?? s.UserName ?? string.Empty,
-                byDay?.Monthly ?? monthly,
+                monthly,
                 due,
                 took.Paid,
                 advances,
-                decimal.Round(due - took.Paid - advances, 2, MidpointRounding.AwayFromZero)));
+                decimal.Round(monthly - takenTotal, 2, MidpointRounding.AwayFromZero),
+                decimal.Round(Math.Max(0m, takenTotal - monthly), 2, MidpointRounding.AwayFromZero)));
         }
 
         // A person on the cards with no staff account of their own earns on this page the same way the workers page pays
@@ -363,7 +375,8 @@ public sealed class ExpenseQueries : IExpenseQueries
                 due,
                 0m,
                 advances,
-                decimal.Round(due - advances, 2, MidpointRounding.AwayFromZero)));
+                decimal.Round(monthly - advances, 2, MidpointRounding.AwayFromZero),
+                decimal.Round(Math.Max(0m, advances - monthly), 2, MidpointRounding.AwayFromZero)));
         }
 
         items = items.OrderBy(r => r.Name).ToList();

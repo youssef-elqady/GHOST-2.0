@@ -26,7 +26,9 @@ public sealed class SalariesController : ControllerBase
 
     /// <summary>A monthly salary, and the date it starts from. Both are optional to the binder, so the endpoint can say
     /// which one a body left out instead of recording a salary of zero.</summary>
-    public sealed record SetSalaryRequest(decimal? MonthlyAmount, DateOnly? EffectiveFrom);
+    /// <summary>A month as yyyy-MM for the approved amount of that month. When it is given the amount belongs to that
+    /// month alone; when it is left out the standing salary term is written, exactly as before.</summary>
+    public sealed record SetSalaryRequest(decimal? MonthlyAmount, DateOnly? EffectiveFrom, string? Month);
 
     /// <summary>A month as yyyy-MM; today's month when omitted.</summary>
     [HttpGet]
@@ -58,8 +60,16 @@ public sealed class SalariesController : ControllerBase
         if (request.MonthlyAmount is not { } monthly)
             return RequestField.Missing("monthlyAmount");
 
+        DateOnly? month = null;
+        if (!string.IsNullOrWhiteSpace(request.Month))
+        {
+            if (!DateOnly.TryParseExact(request.Month.Trim() + "-01", "yyyy-MM-dd", out var parsedMonth))
+                return BadRequest(new { error = "The month must be written as yyyy-MM." });
+            month = parsedMonth;
+        }
+
         var result = await _handler.SetSalaryAsync(
-            new SetSalaryCommand(actorId, staffUserId, monthly, request.EffectiveFrom ?? GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow)),
+            new SetSalaryCommand(actorId, staffUserId, monthly, request.EffectiveFrom ?? GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow), month),
             cancellationToken);
 
         return result.IsSuccess ? Ok(new { id = result.Value }) : BadRequest(new { error = result.Error });
