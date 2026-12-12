@@ -1,0 +1,8 @@
+/* Invoices list: the two pieces this screen adds to the shared row list. Presentation only. */
+
+/* A muted single-line cell: the date and the cashier are secondary to the amount beside them. */
+.muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Six facts per row, so the invoice list sets its own column template. */
+.colsInvoice { --row-cols: 130px 200px minmax(0, 1fr) 140px 130px 92px; }

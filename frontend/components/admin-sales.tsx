@@ -16,6 +16,8 @@ import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode }
 import { InvoiceSheet } from '@/components/invoice-sheet'
 import { type ApiSaleGaming, getSale, getSaleMovieAmount, listSalesPage, listUsers, printInvoice, type ApiSale } from '@/lib/ghost-api'
 import { pageCount } from '@/lib/pagination'
+import styles from '@/components/admin-row-list.module.css'
+import sales from '@/components/admin-sales.module.css'
 
 const statusLabel = (s: string) => s === 'Paid' ? 'مدفوعة' : s === 'Refunded' ? 'مستردة' : s === 'Voided' ? 'ملغاة' : s === 'Draft' ? 'مسودة' : '—'
 const PAGE = 50
@@ -48,7 +50,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
   const items = state.data?.items ?? []
   const total = state.data?.total ?? 0
   const pages = pageCount(total, PAGE, items.length)
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen} ${sales.colsInvoice}`}>
     <PageHeader title="المبيعات والفواتير" description="ابحث عن فاتورة، راجع المدفوع والمرتجع، وافتح التفاصيل للطباعة." />
     <section className="ui-card ui-card--padded sales-filter-card" aria-label="البحث في الفواتير"><form className="admin-table-tools" onSubmit={(e) => { e.preventDefault(); setPage(1); setSearch(typed.trim()) }}>
       <label>رقم الفاتورة <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="ابحث برقم الفاتورة" aria-label="بحث برقم الفاتورة" /></label>
@@ -58,12 +60,17 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     </form></section>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <Empty title="لا توجد فواتير مطابقة" description="جرّب رقم فاتورة آخر أو غيّر الفترة والحالة. الفواتير الجديدة تظهر هنا بعد إتمام البيع." />}
-    {items.length > 0 && <section aria-label="الفواتير">{items.map((sale) => <article className="calm-device-row" key={sale.id}>
-      <strong><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
-      <Badge tone={sale.status === 'Paid' ? 'success' : sale.status === 'Refunded' || sale.status === 'Voided' ? 'danger' : 'warning'}>{statusLabel(sale.status)}</Badge>
-      <span className="calm-device-rate">{formatCurrency(sale.total, digits)}</span>
-      <Button variant="secondary" size="sm" onClick={() => setSelected(sale)}>تفاصيل</Button>
-    </article>)}</section>}
+    {items.length > 0 && <section aria-label="الفواتير" className={styles.list}>
+      <div className={styles.head}><span>الفاتورة</span><span>الوقت</span><span>الكاشير</span><span>الحالة</span><span>الإجمالي</span><span /></div>
+      {items.map((sale) => <article className={`calm-device-row ${styles.row}`} key={sale.id}>
+        <strong className={styles.name}><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
+        <span className={sales.muted}>{when(sale.createdAt, timezone)}</span>
+        <span className={sales.muted}>{(sale.createdById && staff.data?.[sale.createdById]) || '—'}</span>
+        <span className={styles.statusCell}><Badge tone={sale.status === 'Paid' ? 'success' : sale.status === 'Refunded' || sale.status === 'Voided' ? 'danger' : 'warning'}>{statusLabel(sale.status)}</Badge></span>
+        <span className={styles.num}>{formatCurrency(sale.total, digits)}</span>
+        <span className={styles.action}><Button variant="secondary" size="sm" onClick={() => setSelected(sale)}>تفاصيل</Button></span>
+      </article>)}
+    </section>}
     {selected && <Drawer title={`فاتورة ${formatDigits(selected.invoiceNumber, digits)}`} onClose={() => setSelected(null)}>
       <dl className="calm-detail-list">
         <div><dt>الحالة</dt><dd>{statusLabel(selected.status)}</dd></div>
