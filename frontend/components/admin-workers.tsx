@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { PageHeader } from '@/components/ui/page-header'
 import { MonthField } from '@/components/date-field'
 import { formatClock, formatDayTime } from '@/lib/dates'
@@ -37,6 +38,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [dayRate, setDayRate] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
+  const [advance, setAdvance] = useState<Record<string, string>>({})
+  const [advanceNote, setAdvanceNote] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
   const [newUser, setNewUser] = useState('')
   const [otherOpen, setOtherOpen] = useState(false)
@@ -132,6 +135,24 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     })
   }
 
+  // Owner, 12 Dec 2026: the advance is recorded from this page. It is the same expense the salaries ledger already counts
+  // (category سلف tied to the staff member), so متبقي المرتب drops here with no second rule and no new endpoint.
+  async function payAdvance(w: WorkerBalance) {
+    const v = parseMoney(advance[w.workerId] ?? '')
+    if (!Number.isFinite(v) || v <= 0) { setError('اكتب مبلغ سلفة صحيح أكبر من صفر.'); return }
+    const note = (advanceNote[w.workerId] ?? '').trim()
+    if (!(await confirm({
+      title: 'تسجيل سلفة',
+      confirmLabel: 'تسجيل',
+      message: `تخرج ${m(v)} من الخزينة سلفة لـ ${w.name}، وتتخصم من متبقي مرتب ${month}.`,
+    }))) return
+    await run(w.workerId + 'a', `اتسجلت سلفة ${m(v)} لـ ${w.name}`, async () => {
+      await recordExpense(token, { category: 'سلف', amount: v, paidAt: new Date().toISOString(), source: 'Treasury', staffUserId: w.linkedUserId, note: note || `سلفة ${month}` })
+      setAdvance((d) => { const n = { ...d }; delete n[w.workerId]; return n })
+      setAdvanceNote((d) => { const n = { ...d }; delete n[w.workerId]; return n })
+    })
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -140,8 +161,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   }
 
   return <div className={`admin-page-content ${styles.screen}`}>
-    <PageHeader title="العاملون والمسحوبات" description="مرتب كل شخص في الشهر المختار، وما سحبه، والباقي له أو عليه." />
-    <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
+    <PageHeader title="العاملون" description="ساعات كل شخص في الشهر المختار ومرتبه، وما سحبه، والباقي له أو عليه." />
+    <p className="subheading" data-testid="worker-attendance-source">ساعات العمل بتتسجل من الشيفتات، والمرتب بيتحسب عليها. اللي على يومية بتتسجل أيامه وتتصحح من كارت «حضور يوم» اللي تحت.</p>
     <div className="workers-top">
     <AdminAttendanceDay token={token} digits={digits} timezone={timezone} />
     <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addEmployee() }}>
@@ -175,6 +196,9 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       const daily = !w.shiftsFromCashier && w.dayRate != null
       // Figures only, in the order he reads them: days worked, the day rate, what those days are worth, the full salary,
       // then the difference between the two. No equation and no caption explaining the arithmetic.
+      // Owner, 12 Dec 2026: the first figure is hours for someone paid monthly, not a count of shifts. The shift count
+      // stays beside it as a small second figure, because the salary rule counts shifts.
+      const hoursFigure = w.shiftsFromCashier ? w.hoursOpen : null
       const daysWorked = daily ? (w.daysPresent ?? 0) : w.shifts
       const dayRateFigure = daily ? (w.dayRate ?? 0) : (w.monthlySalary == null ? 0 : Math.round((w.monthlySalary / 30) * 100) / 100)
       const fullSalary = daily ? null : w.monthlySalary
@@ -188,7 +212,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       <button type="button" className={`worker-head ${styles.head}`} aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${styles.balance} ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className={`calm-detail-list worker-figures ${styles.figures}`} data-testid="worker-figures">
-        <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}{w.shiftsFromCashier && w.hoursOpen > 0 ? <small className="worker-hours">{w.hoursOpen} ساعة عمل</small> : null}</dd></div>
+        <div><dt>{hoursFigure === null ? 'أيام العمل' : 'ساعات العمل'}</dt><dd className="admin-mono" data-testid="worker-days">{hoursFigure === null ? daysWorked : hoursFigure}{hoursFigure !== null && w.shifts > 0 ? <small className="worker-hours">{w.shifts} شيفت</small> : null}</dd></div>
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
         {leftOfSalary !== null && <div><dt>الباقي من المرتب</dt><dd className={`admin-mono${leftOfSalary < 0 ? ' is-negative' : ''}`} data-testid="worker-salary-left">{leftOfSalary < 0 ? <>عليه <span className="admin-mono">{m(Math.abs(leftOfSalary))}</span> (سلفة)</> : <>له <span className="admin-mono">{m(leftOfSalary)}</span></>}</dd></div>}
@@ -196,18 +220,29 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         {/* No sign characters: in RTL a minus reads as a typo, so the label carries the direction and the amount stays positive. */}
         <div><dt>الفرق عن المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : m(Math.abs(gap))}</dd></div>
       </dl>
+      {/* The attendance page stays its own screen (owner, 12 Dec 2026) and this is the way in from the person's card. It
+          opens already filtered on him where he has a staff account, which is the only case the page can filter by. */}
+      <p className="worker-pay-note" data-testid="worker-attendance-link">
+        <Link href={w.linkedUserId ? `/admin/attendance?staff=${encodeURIComponent(w.linkedUserId)}` : '/admin/attendance'}>الحضور وساعات العمل</Link>
+      </p>
       <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b></p>
       {salaryRow && salaryRow.paid > 0 && <p className="worker-pay-note" data-testid="worker-paid-note">اتدفع من المرتب <b className="admin-mono">{m(salaryRow.paid)}</b></p>}
-      {!daily && fullSalary !== null && gap !== null && gap < 0 && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
+      {!daily && fullSalary !== null && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
         // Two figures and nothing else: what leaves the treasury, and what the salary ledger records against him after it.
         const pay = fullSalaryHandover({ monthlyAmount: salaryOf(w.linkedUserId)!.monthlyAmount, paid: salaryOf(w.linkedUserId)!.paid, advances: salaryOf(w.linkedUserId)!.advances })
         if (pay.handover <= 0) return null
         return <div className="worker-pay-full">
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>
           <p className="worker-pay-note" data-testid="pay-full-consequence">يخرج من الخزينة <b className="admin-mono">{m(pay.handover)}</b>. يتسجل عليه بعد الصرف <b className="admin-mono">{m(pay.after)}</b>.</p>
-          <p className="worker-pay-note" data-testid="pay-full-basis">الفرق {m(Math.abs(gap))} فوق هو فرق أيام العمل عن المرتب الكامل، مش دين على العامل في دفتر المرتبات.</p>
+          {gap !== null && gap < 0 && <p className="worker-pay-note" data-testid="pay-full-basis">الفرق {m(Math.abs(gap))} فوق هو فرق أيام العمل عن المرتب الكامل، مش دين على العامل في دفتر المرتبات.</p>}
         </div>
       })()}
+      {w.linkedUserId && <div className={styles.advance} data-testid="worker-advance">
+        <span className={styles.advanceLabel}>سلفة</span>
+        <input className={styles.advanceAmount} inputMode="decimal" dir="ltr" placeholder="مبلغ السلفة" value={advance[w.workerId] ?? ''} onChange={(e) => setAdvance((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`مبلغ سلفة ${w.name}`} />
+        <input className={styles.advanceNote} placeholder="سبب السلفة (اختياري)" maxLength={200} value={advanceNote[w.workerId] ?? ''} onChange={(e) => setAdvanceNote((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`سبب سلفة ${w.name}`} />
+        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'a' || !(advance[w.workerId] ?? '').trim()} onClick={() => void payAdvance(w)}>تسجيل سلفة</Button>
+      </div>}
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
       {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className={`record-table ${styles.entries}`} aria-label="سحوبات الشهر">
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>

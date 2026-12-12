@@ -6,6 +6,7 @@ import { answerAttendance, getAttendanceDay, moveAttendance, type WorkerAttendan
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { translateServerMessage } from '@/lib/server-messages'
 import { Status, useLoad } from '@/components/admin-common'
+import { adminDayCardVisible } from '@/lib/attendance-card'
 
 /**
  * The admin's own attendance day (review P1-3). The card staff see drops a person as soon as they are recorded حاضر or
@@ -47,6 +48,11 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
 
   const money = (v: number) => formatCurrency(v, digits)
   const statusLabel = (status: string) => status === 'Present' ? 'حاضر' : status === 'Absent' ? 'مجاش' : 'لسه ما اتسجلش'
+
+  // Owner, 12 Dec 2026: the card is for the people paid by the day, and a venue with none of them shows no card instead
+  // of an empty one. Cashiers never reach this table: their attendance is the shifts they opened.
+  // A failed load keeps the panel so the error is visible; only a loaded day with nobody on a day rate hides it.
+  if (!list.loading && data && !adminDayCardVisible(data)) return null
 
   return <section className="panel" data-testid="admin-attendance-day" aria-label="حضور يوم">
     <div className="panel-heading"><div><h2>حضور يوم</h2><p className="subheading">اختار اليوم وشوف اللي اتسجل. حاضر يتحسب بيوميته، ومجاش بيتسجل ومش بينقص منه حاجة.</p></div></div>

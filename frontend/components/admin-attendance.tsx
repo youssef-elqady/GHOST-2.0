@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
 import { Status, useLoad, when } from '@/components/admin-common'
@@ -132,6 +132,15 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
   const [tab, setTab] = useState<Tab>('timeline')
   const [page, setPage] = useState(1)
   const [openRow, setOpenRow] = useState<string | null>(null)
+
+  // The workers page links here per person (/admin/attendance?staff=<userId>), so the page opens already filtered on him.
+  // One sync from the address bar on arrival, not a render-time derivation: the server has no window to read, and a value
+  // that differs between the two renders would be a hydration mismatch.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('staff')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of the URL, the rule's cascade does not apply
+    if (wanted) setStaffUserId(wanted)
+  }, [])
 
   const monthDays = Number(todayInZone(timezone).slice(8, 10))
   const range = useMemo(() => rangeFor(day, days, timezone), [day, days, timezone])

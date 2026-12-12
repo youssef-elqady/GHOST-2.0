@@ -8,3 +8,11 @@ export type AttendanceCardDay = { available: boolean; rows: readonly unknown[] }
 export function attendanceCardVisible(data: AttendanceCardDay | null | undefined): boolean {
   return !!data && data.available && data.rows.length > 0
 }
+
+/**
+ * The admin's own card on the workers page (owner, 12 Dec 2026): it lists the people paid by the day, so it shows for the
+ * day he picked whatever the hour, and disappears when nobody is on a day rate. Cashiers never reach it.
+ */
+export function adminDayCardVisible(data: AttendanceCardDay | null | undefined): boolean {
+  return !!data && data.rows.length > 0
+}

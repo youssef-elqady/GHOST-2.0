@@ -21,7 +21,7 @@ export const ADMIN_SCREENS: Screen[] = [
   { id: 'admin:sales', area: 'admin', route: '/admin/sales', name: 'المبيعات والفواتير' },
   { id: 'admin:debts', area: 'admin', route: '/admin/debts', name: 'الديون' },
   { id: 'admin:special-prices', area: 'admin', route: '/admin/special-prices', name: 'الأسعار الخاصة' },
-  { id: 'admin:workers', area: 'admin', route: '/admin/workers', name: 'العاملون والمسحوبات' },
+  { id: 'admin:workers', area: 'admin', route: '/admin/workers', name: 'العاملون' },
   { id: 'admin:employees', area: 'admin', route: '/admin/employees', name: 'الموظفون' },
   { id: 'admin:shifts', area: 'admin', route: '/admin/shifts', name: 'الشيفتات' },
   { id: 'admin:cash-reconciliation', area: 'admin', route: '/admin/cash-reconciliation', name: 'مطابقة الخزينة' },
