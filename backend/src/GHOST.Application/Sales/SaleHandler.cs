@@ -313,12 +313,32 @@ public sealed class SaleHandler
         CheckoutCommand command,
         CancellationToken cancellationToken)
     {
-        // One explicit transaction for the whole checkout. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
+        // Owner, 12 Dec 2026: do not keep the transaction open for work that has nothing to do with saving. The setting
+        // read and the customer read take no locks and are not part of the write, so they happen BEFORE the transaction
+        // opens. Only the work that must be consistent with the write runs inside it.
+        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin
+            && await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) != 1m)
+            return Result<SaleDto>.Failure("Only an Admin can apply a discount.");
+
+        // The beneficiary / debtor is a person from the customers list. Prices are never taken from the request: a special
+        // price is read from the admin's list on the server, and only when the cashier ticked the box and named the person.
+        string? customerName = command.CustomerName;
+        if (command.SpecialPrice && command.CustomerId is null)
+            return Result<SaleDto>.Failure("A special price needs the beneficiary's name.");
+        if (command.CustomerId is { } pickedId)
+        {
+            var person = _customers is null ? null : await _customers.GetAsync(pickedId, cancellationToken);
+            if (person is null)
+                return Result<SaleDto>.Failure("The customer was not found.");
+            customerName = person.Name;
+        }
+
+        // One explicit transaction for the write. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
         // It is rolled back on every exit that did not commit. A deadlock (1205) is retried by the caller around this WHOLE method.
         await _tx.BeginAsync(cancellationToken);
         try
         {
-            return await CheckoutLockedAsync(command, cancellationToken);
+            return await CheckoutLockedAsync(command, customerName, cancellationToken);
         }
         finally
         {
@@ -328,6 +348,7 @@ public sealed class SaleHandler
 
     private async Task<Result<SaleDto>> CheckoutLockedAsync(
         CheckoutCommand command,
+        string? customerName,
         CancellationToken cancellationToken)
     {
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
@@ -347,25 +368,10 @@ public sealed class SaleHandler
             }
         }
 
-        if (command.Discount is { Type: not DiscountType.None } && !command.ActorIsAdmin
-            && await ReadSettingAsync(SettingsCatalog.AllowStaffDiscount, cancellationToken) != 1m)
-            return Result<SaleDto>.Failure("Only an Admin can apply a discount.");
-
-        // The beneficiary / debtor is a person from the customers list. Prices are never taken from the request: a special
-        // price is read from the admin's list on the server, and only when the cashier ticked the box and named the person.
-        string? customerName = command.CustomerName;
-        if (command.SpecialPrice && command.CustomerId is null)
-            return Result<SaleDto>.Failure("A special price needs the beneficiary's name.");
-        if (command.CustomerId is { } pickedId)
-        {
-            var person = _customers is null ? null : await _customers.GetAsync(pickedId, cancellationToken);
-            if (person is null)
-                return Result<SaleDto>.Failure("The customer was not found.");
-            customerName = person.Name;
-        }
-
         await _tx.LockShiftAsync(command.ShiftId, cancellationToken);
-        var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
+        // The shift row alone: the drawer's balance lives on the row (ExpectedCash), so loading its whole cash ledger under
+        // the lock was reading more than the write needs, and the read grows with the length of the shift.
+        var shift = await _shifts.GetAsync(command.ShiftId, cancellationToken);
         if (shift is null)
             return Result<SaleDto>.Failure("Shift was not found.");
 

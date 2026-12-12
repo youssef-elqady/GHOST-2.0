@@ -26,6 +26,16 @@ public sealed class DeadlockProtocolTests
     }
 
     [Fact]
+    public void The_wait_grows_between_attempts_instead_of_being_one_flat_delay()
+    {
+        // Owner, 12 Dec 2026: a short, GRADUATED delay. 100 ms before the second attempt, 300 ms before the third, plus the
+        // jitter the caller supplies. Raising a timeout is not part of this and never will be.
+        Assert.Equal(101, DeadlockRetry.DelayFor(1, 1));
+        Assert.Equal(301, DeadlockRetry.DelayFor(2, 1));
+        Assert.True(DeadlockRetry.DelayFor(2, 0) > DeadlockRetry.DelayFor(1, 0));
+    }
+
+    [Fact]
     public async Task A_deadlock_wrapped_in_DbUpdateException_is_retried()
     {
         var attempts = 0;

@@ -416,13 +416,17 @@ public sealed class SaleHandlerIdempotencyTests
     }
 
     [Fact]
-    public async Task A_refused_checkout_is_rolled_back_never_committed()
+    public async Task A_refused_checkout_never_commits_and_opens_no_transaction_at_all()
     {
+        // Owner, 12 Dec 2026: work that has nothing to do with saving must not hold a transaction open. The discount
+        // permission is read before the transaction opens, so a refusal now happens with no transaction at all - a
+        // stronger promise than the rollback this test used to assert.
         var w = new World();
         var result = await w.Handler.CheckoutCashAsync(w.Command("lock-4", new DiscountRequest(DiscountType.Fixed, 1m, "x"), admin: false));
         Assert.False(result.IsSuccess);
+        Assert.Equal("Only an Admin can apply a discount.", result.Error);
+        Assert.Empty(w.Tx.Calls);
         Assert.DoesNotContain("commit", w.Tx.Calls);
-        Assert.Equal("rollback", w.Tx.Calls[^1]);
     }
 
     [Fact]
