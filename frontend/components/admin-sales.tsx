@@ -64,8 +64,8 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
       <div className={styles.head}><span>الفاتورة</span><span>الوقت</span><span>الكاشير</span><span>الحالة</span><span>الإجمالي</span><span /></div>
       {items.map((sale) => <article className={`calm-device-row ${styles.row}`} key={sale.id}>
         <strong className={styles.name}><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
-        <span className={sales.muted}>{when(sale.createdAt, timezone)}</span>
-        <span className={sales.muted}>{(sale.createdById && staff.data?.[sale.createdById]) || '—'}</span>
+        <span className={sales.muted} title={when(sale.createdAt, timezone)}>{when(sale.createdAt, timezone)}</span>
+        <span className={sales.muted} title={(sale.createdById && staff.data?.[sale.createdById]) || '—'}>{(sale.createdById && staff.data?.[sale.createdById]) || '—'}</span>
         <span className={styles.statusCell}><Badge tone={sale.status === 'Paid' ? 'success' : sale.status === 'Refunded' || sale.status === 'Voided' ? 'danger' : 'warning'}>{statusLabel(sale.status)}</Badge></span>
         <span className={styles.num}>{formatCurrency(sale.total, digits)}</span>
         <span className={styles.action}><Button variant="secondary" size="sm" onClick={() => setSelected(sale)}>تفاصيل</Button></span>

@@ -53,9 +53,9 @@ function Uses({ token, digits, timezone }: Props) {
         <div className={row.head}><span>المستفيد</span><span>الفاتورة</span><span>الوقت</span><span>الكاشير</span><span>الإجمالي</span></div>
         {rows.map((x) => <div key={x.saleId} className={row.row} data-testid="special-row">
           <span className={row.name}>{x.customerName}</span>
-          <span className={`${row.num} ${styles.muted}`}><bdi>{x.invoiceNumber}</bdi></span>
-          <span className={`${row.num} ${styles.muted}`}>{when(x.at, timezone)}</span>
-          <span className={`${row.num} ${styles.muted}`}>{x.cashierName ?? '—'}</span>
+          <span className={`${row.num} ${styles.muted}`} title={x.invoiceNumber}><bdi>{x.invoiceNumber}</bdi></span>
+          <span className={`${row.num} ${styles.muted}`} title={when(x.at, timezone)}>{when(x.at, timezone)}</span>
+          <span className={`${row.num} ${styles.muted}`} title={x.cashierName ?? '—'}>{x.cashierName ?? '—'}</span>
           <span className={row.num}>{m(x.total)} <span className={styles.diff}>(الفرق {m(x.difference)})</span></span>
         </div>)}
       </div>}

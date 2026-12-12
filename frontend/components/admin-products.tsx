@@ -239,7 +239,7 @@ export function AdminInventory({ token, digits, timezone }: Props) {
       {visible.map((r) => <article key={r.id} className={`calm-device-row ${styles.row}`}>
         <span className={inv.muted}>{when(r.createdAt, timezone)}</span>
         <strong className={styles.name} title={r.supplierName ?? undefined}>{r.supplierName ?? 'مورد غير مسجل'}</strong>
-        <span className={inv.muted}><bdi>{r.invoiceReference ?? '—'}</bdi></span>
+        <span className={inv.muted} title={r.invoiceReference ?? '—'}><bdi>{r.invoiceReference ?? '—'}</bdi></span>
         <span className={styles.num}>{formatDigits(String(r.items.length), digits)}</span>
         <span className={styles.num}>{formatCurrency(r.totalCost, digits)}</span>
         <span className={styles.statusCell}><Badge tone={r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}>{receiptStatus(r.status)}</Badge></span>

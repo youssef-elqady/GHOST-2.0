@@ -66,11 +66,6 @@ function rateCell(device: ApiDevice) {
     .map(([label, playType]) => { const value = rateOf(device, playType); return `${label} ${value === undefined ? '—' : rateFormat.format(value)}` })
     .join(' · ')
 }
-/** The current rate, so an empty field still shows what is saved (audit D-06). */
-function ratePlaceholder(device: ApiDevice, playType: 'single' | 'multi' | 'movie') {
-  const value = rateOf(device, playType)
-  return value === undefined ? 'غير محدد' : rateFormat.format(value)
-}
 /** Arabic plural forms for the counts the owner reads (audit D-04). */
 function deviceCountLabel(count: number) {
   if (count === 0) return 'لا أجهزة'
@@ -248,9 +243,9 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         <Badge tone={deviceStatusTone(device.status, device.isActive)} dot>{deviceStatusLabel(device.status, device.isActive)}</Badge>
         {error && <div role="alert" className="calm-danger">{error}<ErrorDetails text={errorDetails} /></div>}
         <div className="calm-device-fields">
-        <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-single" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} placeholder={ratePlaceholder(device, 'single')} /></label>
-        <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-multi" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} placeholder={ratePlaceholder(device, 'multi')} /></label>
-        <label>سعر ساعة الفيلم (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-movie" value={draft.Movie} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Movie: event.target.value } }))} placeholder={ratePlaceholder(device, 'movie')} /></label>
+        <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-single" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} /></label>
+        <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-multi" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} /></label>
+        <label>سعر ساعة الفيلم (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-movie" value={draft.Movie} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Movie: event.target.value } }))} /></label>
         <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
         <Button data-testid="device-rate-save" onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Save aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>
         </div>

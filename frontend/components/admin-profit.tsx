@@ -177,7 +177,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
       </div>
 
-      <section className="admin-table-card ui-card" data-testid="profit-by-activity">
+      <details className="admin-table-card ui-card" data-testid="profit-by-activity" open>
         <summary className={styles.toggle}><h2 className={styles.toggleTitle}>الربح حسب النشاط، شهر بشهر</h2></summary>
         <p className="subheading">إيراد كل نشاط وتكلفته المباشرة وهامشه. الألعاب بتتقسم حسب النوع من وقت الجلسة المحاسب عليها، ومجموعها يساوي إيراد الألعاب بالظبط. تخصيص الكهرباء والإنترنت على الأنشطة لسه مش متبني.</p>
         {activityMonths.length === 0 ? <p>لا توجد مبيعات في هذه الفترة.</p> : activityMonths.map(([month, list]) => (
@@ -193,7 +193,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             </table></div>
           </div>
         ))}
-      </section>
+      </details>
 
       <h2>المصروفات حسب البند</h2>
       {d.profit.expensesByCategory.length === 0

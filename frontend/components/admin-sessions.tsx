@@ -42,7 +42,7 @@ export function AdminSessionList({ token, digits, timezone }: Props) {
     {items.length > 0 && <div className={`calm-session-list ${styles.list}`}>
       <div className={styles.head}><span>الجهاز أو وقت البدء</span><span>الحالة</span><span>الفاتورة أو المدة</span><span /></div>
       {items.map((session) => <article className={`calm-device-row ${styles.row}`} key={session.id}>
-        <strong className={styles.name}>{session.currentDeviceId ? names.get(session.currentDeviceId) ?? 'جهاز محذوف' : `جلسة ${when(session.startedAt, timezone)}`}</strong>
+        <strong className={styles.name} title={session.currentDeviceId ? names.get(session.currentDeviceId) ?? 'جهاز محذوف' : `جلسة ${when(session.startedAt, timezone)}`}>{session.currentDeviceId ? names.get(session.currentDeviceId) ?? 'جهاز محذوف' : `جلسة ${when(session.startedAt, timezone)}`}</strong>
         <span className={styles.statusCell}><Badge tone={session.isVoided || session.status === 'Cancelled' ? 'danger' : session.needsReview || !['Active', 'Completed'].includes(session.status) ? 'warning' : 'success'}>{session.isVoided ? 'ملغاة إداريًا' : session.needsReview ? 'بانتظار اعتماد المدير' : statusLabel(session.status)}</Badge></span>
         <span className={styles.num}>{session.invoiceTotal != null ? formatCurrency(session.invoiceTotal, digits) : session.endedAt ? durationLabel(secondsBetween(session.startedAt, session.endedAt), digits) : session.status === 'Active' ? 'جارية' : '—'}</span>
         <span className={styles.action}><Button variant="secondary" size="sm" onClick={() => setSelected(session)}>تفاصيل</Button></span>

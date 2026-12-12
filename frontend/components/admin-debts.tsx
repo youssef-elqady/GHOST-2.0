@@ -55,7 +55,7 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         {people.data.length === 0 ? <Empty title="لا توجد ديون على أحد" description="تظهر هنا الفواتير التي دُفع جزء منها، والديون المكتوبة يدويًا." /> : <div className={styles.list}>
         <div className={styles.head}><span>الاسم</span><span>المتبقي</span><span>الإجمالي</span><span /></div>
         {people.data.map((p) => <div key={p.key} className={`calm-device-row ${styles.row}`} data-testid="person-debt-row">
-          <strong className={styles.name}>{p.name} <span className="calm-device-rate">· {p.sources.length === 1 ? 'مصدر واحد' : `${p.sources.length} مصادر`}</span></strong>
+          <strong className={styles.name} title={p.name}>{p.name} <span className="calm-device-rate">· {p.sources.length === 1 ? 'مصدر واحد' : `${p.sources.length} مصادر`}</span></strong>
           <span className={`admin-mono ${styles.num}`} data-testid="person-row-remaining"><strong>{m(p.remaining)}</strong></span>
           <span className={`calm-device-rate admin-mono ${styles.num}`}>من <span data-testid="person-row-total">{m(p.total)}</span></span>
 <span className={styles.action}><Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(p.key)}`}>تفاصيل وسداد</Link></span>
@@ -72,7 +72,7 @@ export function AdminDebts({ token, digits, timezone }: Props) {
         {list.data.items.length === 0 ? <Empty title="لا توجد ديون مسجلة" description="تظهر هنا الفواتير التي دُفع جزء منها فقط." /> : <div className={styles.list}>
         <div className={styles.head}><span>العميل والفاتورة</span><span>المتبقي</span><span>الحالة</span><span /></div>
         {list.data.items.map((x) => <div key={x.saleId} className={`calm-device-row ${styles.row}`} data-testid="debt-row">
-          <strong className={styles.name}>{x.customerName} <span className="calm-device-rate">· <bdi>{x.invoiceNumber}</bdi></span></strong>
+          <strong className={styles.name} title={x.customerName}>{x.customerName} <span className="calm-device-rate">· <bdi>{x.invoiceNumber}</bdi></span></strong>
           <span className={`admin-mono ${styles.num}`}><strong>{m(x.remaining)}</strong></span>
 <span className={styles.statusCell}><Badge tone={x.status === 'Settled' ? 'success' : 'warning'}>{statusLabel[x.status] ?? x.status}</Badge></span>
 <span className={styles.action}><Link className="ui-button ui-button--secondary ui-button--sm" href={`/admin/debts/${encodeURIComponent(`sale:${x.saleId}`)}`}>تفاصيل وسداد</Link></span>
