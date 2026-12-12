@@ -151,29 +151,6 @@ public sealed class WorkerAttendanceTests
         Assert.Equal(2500m, row.Earned);
     }
 
-    [Fact]
-    public async Task A_rate_that_ends_mid_month_still_pays_the_days_it_covered()
-    {
-        // The month stays a day-rate month while any of its days is on a rate, so ending it on the 15th cannot wipe the
-        // days already attended: the 3rd is paid, the 20th is not. The monthly salary covers a whole month, so it starts
-        // with the next one.
-        var store = new Store();
-        var attendance = new Attendance();
-        var worker = Worker.Create("محمود صبري", Admin);
-        store.Workers.Add(worker);
-        var rate = WorkerDayRate.Set(worker.Id, 70m, Day1, Admin);
-        rate.End(Day1.AddDays(14), Admin);
-        attendance.Rates.Add(rate);
-        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, Day1.AddDays(2), WorkerAttendanceStatus.Present, Cashier, null));
-        attendance.Rows.Add(WorkerAttendance.Record(worker.Id, Day1.AddDays(19), WorkerAttendanceStatus.Present, Cashier, null));
-
-        var handler = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
-        var row = (await handler.BalancesAsync("2026-12", GhostNow(Day1.AddDays(20)))).Value!.Single(r => r.WorkerId == worker.Id);
-
-        Assert.Equal(70m, row.DayRate);
-        Assert.Equal(70m, row.DayEarned);
-    }
-
     private sealed class Attendance : IAttendanceStore
     {
         public List<WorkerDayRate> Rates { get; } = new();
@@ -308,8 +285,10 @@ public sealed class WorkerAttendanceTests
     }
 
     [Fact]
-    public async Task Absent_is_recorded_adds_nothing_and_never_deducts()
+    public async Task Absent_is_recorded_and_adds_nothing_to_the_month()
     {
+        // Owner, 12 Dec 2026: there is no day-rate payroll path. Attendance is the record of who came; money moves on the
+        // approved monthly amount. An absent day is recorded and changes no money either way.
         var (handler, attendance, store, days, worker) = Build();
         await handler.SetDayRateAsync(worker.Id, 70m, Day1.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1));
         await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(Day1));
@@ -321,10 +300,10 @@ public sealed class WorkerAttendanceTests
 
         var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
         var row = (await balances.BalancesAsync("2026-12", GhostNow(absentDay))).Value!.Single(r => r.WorkerId == worker.Id);
-        Assert.Equal(70m, row.Earned); // the absent day added nothing
-        Assert.Equal(70m, row.Balance); // and took nothing away
-        Assert.Equal(1m, row.DaysPresent);
-        Assert.Equal(70m, row.DayRate);
+        Assert.Equal(0m, row.Earned);   // no monthly salary on the card, so nothing is earned by attendance alone
+        Assert.Equal(0m, row.Balance);
+        Assert.Equal(1m, row.DaysPresent);   // the record keeps the one present day
+        Assert.Equal(70m, row.DayRate);      // the day rate is still readable as a reference for the calculator
     }
 
     [Fact]
@@ -470,59 +449,6 @@ public sealed class WorkerAttendanceTests
         var adminView = (await handler.DayForAdminAsync(Day1.ToString("yyyy-MM-dd"), GhostNow(Day1))).Value!;
         Assert.Single(adminView.Rows);
         Assert.Equal("Present", adminView.Rows[0].Status);
-    }
-
-    [Fact]
-    public async Task A_monthly_wage_keeps_the_salary_for_the_days_before_a_day_rate_starts()
-    {
-        // Review P1-2. A helper on a monthly salary who is put on a day rate in the middle of the month used to lose that
-        // month's salary entirely: the balance switched to the day rate and the salary part vanished. The salary is paid for
-        // the days before the first rate (the admin's own day count for a helper), the day rate from that day on.
-        var (handler, attendance, store, days, worker) = Build();
-        var monthStart = new DateOnly(2026, 12, 1);
-        var today = AttendanceHandler.CalendarDay(GhostNow(Day1));
-        store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
-        store.DaysEntered = 10m; // a count the admin typed before the day rate existed
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, today.ToString("yyyy-MM-dd"), Admin, GhostNow(Day1))).IsSuccess);
-        Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", null), Cashier, false, GhostNow(today))).IsSuccess);
-
-        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
-        var row = (await balances.BalancesAsync("2026-12", GhostNow(today))).Value!.Single(r => r.WorkerId == worker.Id);
-
-        Assert.Equal(3000m, row.SalaryMonthly);
-        // The salary covers only the days before the switch (review P1-4): the rate starts on 4 Dec, so 3 days of the
-        // month belong to the salary however many days were typed into the month box.
-        Assert.Equal(300m, row.SalaryEarned); // 3000 x 3 / 30
-        Assert.Equal(70m, row.DayEarned);
-        Assert.Equal(370m, row.Earned);
-    }
-
-    [Fact]
-    public async Task The_month_days_count_cannot_pay_the_day_rate_days_twice()
-    {
-        // Review P1-4. Wage 3000, the admin fills 30 days for December, a 70 rate starts on the 15th and 10 days are attended.
-        // The month box used to pay all 30 days of salary on top of the 10 attended days: 3000 + 700 = 3700 for December.
-        // The salary can only cover the 14 calendar days before the switch: 1400 + 700 = 2100.
-        var (handler, attendance, store, days, worker) = Build();
-        var monthStart = new DateOnly(2026, 12, 1);
-        var switchDay = new DateOnly(2026, 12, 15);
-        store.Wage = WorkerWage.Set(worker.Id, 3000m, monthStart, Admin);
-        store.DaysEntered = 30m;
-        Assert.True((await handler.SetDayRateAsync(worker.Id, 70m, switchDay.ToString("yyyy-MM-dd"), Admin, GhostNow(switchDay))).IsSuccess);
-        for (var offset = 0; offset < 10; offset++)
-        {
-            // Each of those days had its own open day and its own shift; one shift records one day.
-            var day = switchDay.AddDays(offset);
-            days.Open = OpenDay(day);
-            Assert.True((await handler.AnswerAsync(new AnswerAttendanceCommand(worker.Id, "Present", day.ToString("yyyy-MM-dd")), Cashier, false, GhostNow(day))).IsSuccess);
-        }
-
-        var balances = new WorkersHandler(store, new FakeShiftRepository(), new Uow(), new Audit(), attendance, new NoExpenses());
-        var row = (await balances.BalancesAsync("2026-12", GhostNow(switchDay.AddDays(9)))).Value!.Single(r => r.WorkerId == worker.Id);
-
-        Assert.Equal(1400m, row.SalaryEarned); // 3000 x 14 / 30, only the days before the rate started
-        Assert.Equal(700m, row.DayEarned);     // 10 days x 70
-        Assert.Equal(2100m, row.Earned);
     }
 
     [Fact]

@@ -302,56 +302,11 @@ public sealed class WorkersHandler
         var rows = new List<WorkerBalanceDto>();
         foreach (var w in await _workers.ListActiveAsync(cancellationToken))
         {
-            // A rate that ends during the month still pays the days it covered (owner, 7 Dec 2026: a day rate can end), so
-            // the month stays a day-rate month while any of its days is on a rate, and the card shows the last of them.
-            var monthRates = dayRates
-                .Where(r => r.WorkerId == w.Id && r.EffectiveFrom <= next.AddDays(-1) && (r.EndsOn is null || r.EndsOn >= first))
-                .OrderBy(r => r.EffectiveFrom)
-                .ToArray();
-            var dayRate = monthRates.Length == 0
-                ? (decimal?)null
-                : WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1)) ?? monthRates[^1].DailyRate;
-            if (dayRate is { } rate)
-            {
-                var hisDays = present.Where(a => a.WorkerId == w.Id).ToArray();
-                var dayEarned = WorkerPay.EarnedByAttendance(dayRates, hisDays, w.Id);
-                // A day rate that started in the middle of the month does not erase the salary the person earned before it:
-                // the salary part is paid for the days up to the day before the first rate, the day rate from that day on.
-                var firstRate = WorkerPay.FirstDayRateFrom(dayRates, w.Id);
-                var salaryEarned = 0m;
-                decimal? salaryMonthly = null;
-                if (firstRate is { } started && started > first)
-                {
-                    var wageBeforeRate = await _workers.GetWageInForceAsync(w.Id, started.AddDays(-1), cancellationToken);
-                    salaryMonthly = wageBeforeRate?.MonthlySalary;
-                    if (salaryMonthly is { } monthly)
-                    {
-                        if (w.LinkedUserId is { } account)
-                        {
-                            // A cashier earns by open hours, so only the hours before the switch belong to the salary.
-                            var upto = new DateTimeOffset(started.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(started.ToDateTime(TimeOnly.MinValue)));
-                            var beforeMinutes = (await _workers.ShiftMinutesByUserAsync(from, upto, now, cancellationToken)).GetValueOrDefault(account);
-                            salaryEarned = WorkerPay.Earned(monthly, WorkerPay.Shifts(beforeMinutes));
-                        }
-                        else
-                        {
-                            // A helper's days are the admin's own count for the month, but the salary can only cover the days
-                            // before the switch (review P1-4): a count that includes the day-rate days used to pay those days
-                            // twice (wage 3000, 30 days, rate 70 from the 15th, 10 attended days answered 3700 for December).
-                            var daysBeforeSwitch = started.DayNumber - first.DayNumber;
-                            salaryEarned = WorkerPay.Earned(monthly, Math.Min(days.GetValueOrDefault(w.Id), daysBeforeSwitch));
-                        }
-                    }
-                }
-                var earnedByDay = decimal.Round(salaryEarned + dayEarned, 2, MidpointRounding.AwayFromZero);
-                var takenByDay = withdrawn.GetValueOrDefault(w.Id)
-                    + (w.LinkedUserId is { } dayUser ? staffTaken.GetValueOrDefault(dayUser) : 0m);
-                var dayAccount = w.LinkedUserId is { } linkedDayAccount ? openSince.GetValueOrDefault(linkedDayAccount) : null;
-                rows.Add(new WorkerBalanceDto(w.Id, w.Name, salaryMonthly, 0m, hisDays.Length, false, earnedByDay, takenByDay, earnedByDay - takenByDay,
-                    w.LinkedUserId is not null, rate, hisDays.Length, salaryEarned, dayEarned, salaryMonthly,
-                    dayAccount is not null, dayAccount, w.LinkedUserId));
-                continue;
-            }
+            // One payroll path (owner, 12 Dec 2026: there is no day rate for an employee at all, a monthly salary the admin
+            // sets is enough). The day rate is a calculator on the card - a reference the admin multiplies by 30 to reach a
+            // monthly figure - so it never decides what is earned here.
+            var referenceRate = WorkerPay.RateOn(dayRates, w.Id, next.AddDays(-1));
+            var hisDays = present.Count(a => a.WorkerId == w.Id);
             // ASSUMPTION: the salary in force on the last day of the month applies to the whole month.
             var wage = await _workers.GetWageInForceAsync(w.Id, next.AddDays(-1), cancellationToken);
             decimal? cardSalary = wage?.MonthlySalary;
@@ -366,6 +321,7 @@ public sealed class WorkersHandler
                 + (w.LinkedUserId is { } linkedUser ? staffTaken.GetValueOrDefault(linkedUser) : 0m);
             var cashierOpenSince = w.LinkedUserId is { } linkedAccount ? openSince.GetValueOrDefault(linkedAccount) : null;
             rows.Add(new WorkerBalanceDto(w.Id, w.Name, cardSalary, WorkerPay.Hours(mins), shifts, fromCashier, earned, taken, earned - taken, fromCashier,
+                DayRate: referenceRate, DaysPresent: hisDays,
                 HasOpenShift: cashierOpenSince is not null, OpenShiftStartedAt: cashierOpenSince, LinkedUserId: w.LinkedUserId));
         }
         return Result<IReadOnlyList<WorkerBalanceDto>>.Success(rows);

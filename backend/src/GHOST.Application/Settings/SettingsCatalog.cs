@@ -35,13 +35,6 @@ public static class SettingsCatalog
 
     public const string AllowStaffDiscount = "Sales:AllowStaffDiscount";
 
-    /// <summary>
-    /// Whether the days of a month that fall before a day rate started are paid on the monthly salary formula. Owner,
-    /// 12 Dec 2026: the day-rate person's account is separate from the monthly one, and he has not yet answered what
-    /// happens to those days. The default keeps today's behaviour (they are paid); one setting value flips it.
-    /// </summary>
-    public const string PayDaysBeforeDayRate = "Salary:PayDaysBeforeDayRate";
-
     private static readonly SettingDefinition[] Definitions =
     [
         new(CancelWindowSeconds, SettingKind.Integer, 0, 3600, 120,
@@ -65,9 +58,7 @@ public static class SettingsCatalog
         new(AllowZeroTotalInvoice, SettingKind.Integer, 0, 1, 0,
             "1 lets an Admin discount an invoice down to a zero total. 0 (default) refuses it."),
         new(AllowStaffDiscount, SettingKind.Integer, 0, 1, 0,
-            "1 lets Staff apply a discount, up to the same caps as an Admin. 0 (default) keeps discounts Admin-only."),
-        new(PayDaysBeforeDayRate, SettingKind.Integer, 0, 1, 1,
-            "1 pays the days before a day rate started in the same month on the monthly salary formula. 0 pays nothing for them: a day-rate month is day-rate only.")
+            "1 lets Staff apply a discount, up to the same caps as an Admin. 0 (default) keeps discounts Admin-only.")
     ];
 
     public static IReadOnlyList<SettingDefinition> All => Definitions;
