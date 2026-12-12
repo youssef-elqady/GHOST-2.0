@@ -18,7 +18,15 @@ public enum TreasuryCashPurpose
     /// It sits in this table because it is the same kind of movement (cash at the treasury level, no drawer), and its
     /// sign comes from the purpose so the pool is computed one way and cannot disagree with itself.
     /// </summary>
-    Refund = 2
+    Refund = 2,
+
+    /// <summary>
+    /// Money returned to the treasury when a supplier payment is reversed (owner, 12 Dec 2026: the reversal returns the
+    /// amount to the source it was paid from). It increases the treasury, and it exists so a return that cannot go back
+    /// into a drawer - the drawer was closed, or the money never came out of a drawer - is still recorded with a name
+    /// instead of being posted into whichever drawer happens to be open.
+    /// </summary>
+    SupplierPaymentReversal = 3
 }
 
 /// <summary>

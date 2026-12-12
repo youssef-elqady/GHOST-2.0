@@ -57,6 +57,17 @@ public sealed class TreasuryRepository : ITreasuryRepository
             .ToList();
     }
 
+    public async Task<IReadOnlyList<(Guid ShiftId, decimal Amount)>> CashOutByShiftForSourceAsync(
+        string sourceType, Guid sourceId, CancellationToken cancellationToken = default)
+        => (await _db.CashTransactions.AsNoTracking()
+                .Where(c => c.SourceType == sourceType && c.SourceId == sourceId
+                            && c.Direction == CashDirection.Out && c.ShiftId != null)
+                .GroupBy(c => c.ShiftId)
+                .Select(g => new { ShiftId = g.Key, Amount = g.Sum(c => c.Amount) })
+                .ToListAsync(cancellationToken))
+            .Select(x => (x.ShiftId, x.Amount))
+            .ToList();
+
     public async Task AddCashInAsync(TreasuryCashIn cashIn, CancellationToken cancellationToken = default)
         => await _db.Set<TreasuryCashIn>().AddAsync(cashIn, cancellationToken);
 

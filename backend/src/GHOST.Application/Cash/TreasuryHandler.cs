@@ -30,6 +30,16 @@ public interface ITreasuryRepository
     Task<TreasuryCashIn?> FindCashInByIdempotencyKeyAsync(string key, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TreasuryCashIn>> ListCashInsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The drawer movements a business payment produced, per shift. The reversal of that payment returns each part to the
+    /// drawer it left from (owner, 12 Dec 2026), and this is how it finds them without guessing. The default answers
+    /// "no drawer movement known", so a store that does not track them still compiles and the caller falls back to the
+    /// shift on the payment itself.
+    /// </summary>
+    Task<IReadOnlyList<(Guid ShiftId, decimal Amount)>> CashOutByShiftForSourceAsync(
+        string sourceType, Guid sourceId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<(Guid ShiftId, decimal Amount)>>(Array.Empty<(Guid, decimal)>());
 }
 
 public sealed record UncollectedClosedShift(Guid ShiftId, decimal ActualCash, decimal AlreadyCollected, decimal Uncollected);

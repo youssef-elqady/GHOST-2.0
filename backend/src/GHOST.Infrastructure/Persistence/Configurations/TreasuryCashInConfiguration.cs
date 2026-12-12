@@ -13,7 +13,7 @@ public sealed class TreasuryCashInConfiguration : IEntityTypeConfiguration<Treas
         {
             table.HasCheckConstraint("CK_TreasuryCashIns_Amount", "[Amount] > 0");
             // The owner's list (11 Dec 2026): a debt collected, or a refund. Nothing else enters the treasury.
-            table.HasCheckConstraint("CK_TreasuryCashIns_Purpose", "[Purpose] IN (1, 2)");
+            table.HasCheckConstraint("CK_TreasuryCashIns_Purpose", "[Purpose] IN (1, 2, 3)");
             // What the money is attached to is both parts or neither, never half a link.
             table.HasCheckConstraint(
                 "CK_TreasuryCashIns_Source",

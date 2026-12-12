@@ -70,6 +70,25 @@ public sealed class MoneyHandlersTests
     }
 
     /// <summary>The audit trail is required by the handler; these tests are about cash, so this one records nothing.</summary>
+    /// <summary>The drawer movements a payment produced, and the returns recorded at the treasury level.</summary>
+    private sealed class FakeTreasuryRepository : GHOST.Application.Cash.ITreasuryRepository
+    {
+        public Dictionary<(string, Guid), IReadOnlyList<(Guid ShiftId, decimal Amount)>> Parts { get; } = new();
+        public List<TreasuryCashIn> CashIns { get; } = new();
+
+        public Task<IReadOnlyList<(Guid ShiftId, decimal Amount)>> CashOutByShiftForSourceAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken = default)
+            => Task.FromResult(Parts.TryGetValue((sourceType, sourceId), out var parts) ? parts : Array.Empty<(Guid, decimal)>());
+
+        public Task AddCashInAsync(TreasuryCashIn cashIn, CancellationToken cancellationToken = default) { CashIns.Add(cashIn); return Task.CompletedTask; }
+        public Task AddDrawAsync(TreasuryDraw draw, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<TreasuryDraw?> FindDrawByIdempotencyKeyAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<TreasuryDraw?>(null);
+        public Task<IReadOnlyList<TreasuryDraw>> ListDrawsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<TreasuryDraw>>(Array.Empty<TreasuryDraw>());
+        public Task<IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>> GetCashInBalancesAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<GHOST.Application.Cash.TreasuryCashInBalance>>(Array.Empty<GHOST.Application.Cash.TreasuryCashInBalance>());
+        public Task<TreasuryCashIn?> FindCashInByIdempotencyKeyAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<TreasuryCashIn?>(null);
+        public Task<IReadOnlyList<TreasuryCashIn>> ListCashInsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<TreasuryCashIn>>(Array.Empty<TreasuryCashIn>());
+        public Task<GHOST.Application.Cash.ClosedShiftCashSnapshot?> GetLatestClosedShiftCashAsync(CancellationToken cancellationToken = default) => Task.FromResult<GHOST.Application.Cash.ClosedShiftCashSnapshot?>(null);
+    }
+
     private sealed class NoAudit : GHOST.Application.Abstractions.Auditing.IAuditTrail
     {
         public void Record(Guid actorUserId, string action, string entityType, string entityId, string? newValuesJson = null) { }
@@ -177,44 +196,53 @@ public sealed class MoneyHandlersTests
         Assert.False(result.IsSuccess);
     }
 
-    /// <summary>0011: a treasury settlement leaves the drawer at payment time, so its reversal has to come back into the
-    /// open drawer as an Adjustment In. Before this, the reversal returned the supplier's balance and left the cash where
-    /// the settlement put it, so the drawer never saw the money again.</summary>
+    /// <summary>
+    /// Owner, 12 Dec 2026: the reversal returns each part of the payment to the source it left from. A 40 payment that
+    /// took 25 out of a drawer and 15 out of the treasury's other cash comes back as 25 into that drawer and a 15 return
+    /// to the treasury - never the whole 40 into whichever drawer happens to be open.
+    /// </summary>
     [Fact]
-    public async Task TreasuryPayment_ReversalPutsTheCashBackInTheDrawer()
+    public async Task TreasuryPayment_ReversalReturnsEachPartToTheSourceItLeftFrom()
     {
         var shift = OpenShift(100m);
         var ledger = new Ledger();
         var payment = SupplierPayment.Record(Supplier, 40m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin);
         ledger.Payments.Add(payment);
-        var handler = new SupplierPaymentsHandler(ledger, new Shifts(shift), new Uow());
+        var treasury = new FakeTreasuryRepository();
+        treasury.Parts[(nameof(SupplierPayment), payment.Id)] = new[] { (shift.Id, 25m) };
+        var handler = new SupplierPaymentsHandler(ledger, new Shifts(shift), new Uow(), null, null, treasury);
 
         var reversed = await handler.ReverseAsync(new ReverseSupplierPaymentCommand(Admin, payment.Id, null));
 
         Assert.True(reversed.IsSuccess, reversed.Error);
-        Assert.Equal(140m, shift.ExpectedCash);
-        Assert.NotNull(reversed.Value!.CashTransactionId);
-        // The opening balance is a cash row too, so the assertion is on the reversal's own row: 40 back in, nothing else.
-        var cash = Assert.Single(shift.CashTransactions, c => c.Amount == 40m);
+        Assert.Equal(125m, shift.ExpectedCash);          // only the drawer's own 25 came back
+        var cash = Assert.Single(shift.CashTransactions, c => c.Amount == 25m);
         Assert.Equal(CashDirection.In, cash.Direction);
+        var returned = Assert.Single(treasury.CashIns);
+        Assert.Equal(15m, returned.Amount);              // the rest went back to the treasury, with its own purpose
+        Assert.Equal(TreasuryCashPurpose.SupplierPaymentReversal, returned.Purpose);
     }
 
-    /// <summary>With no single open shift the reversal has nowhere to put the cash, so it is refused and nothing is
-    /// written: no reversal row, no half-returned payment.</summary>
+    /// <summary>A part that left a drawer which has since closed cannot go back into any drawer: it returns to the
+    /// treasury under its own purpose, and nothing is refused and nothing is half-written.</summary>
     [Fact]
-    public async Task TreasuryPayment_ReversalWithNoSingleOpenShift_IsRefused()
+    public async Task TreasuryPayment_ReversalWithNoOpenDrawer_ReturnsToTheTreasury()
     {
+        var closed = new BusinessDay(DateOnly.FromDateTime(DateTime.UtcNow)).OpenShift(Guid.NewGuid(), 0m);
+        closed.Close(0m, "E2E: closed before the reversal");
         var ledger = new Ledger();
         var payment = SupplierPayment.Record(Supplier, 40m, DateTimeOffset.UtcNow, MoneySource.Treasury, Admin);
         ledger.Payments.Add(payment);
-        var handler = new SupplierPaymentsHandler(ledger, new Shifts(), new Uow());
+        var treasury = new FakeTreasuryRepository();
+        treasury.Parts[(nameof(SupplierPayment), payment.Id)] = new[] { (closed.Id, 40m) };
+        var handler = new SupplierPaymentsHandler(ledger, new Shifts(closed), new Uow(), null, null, treasury);
 
         var reversed = await handler.ReverseAsync(new ReverseSupplierPaymentCommand(Admin, payment.Id, null));
 
-        Assert.False(reversed.IsSuccess);
-        Assert.Contains("no single open shift", reversed.Error);
-        Assert.Single(ledger.Payments);
-        Assert.DoesNotContain(ledger.Payments, p => p.IsReversal);
+        Assert.True(reversed.IsSuccess, reversed.Error);
+        var returned = Assert.Single(treasury.CashIns);
+        Assert.Equal(40m, returned.Amount);
+        Assert.Contains(ledger.Payments, p => p.IsReversal);   // the reversal row exists
     }
 
     /// <summary>The expense side of the same rule: a treasury expense that rode the closed shift's remainder is returned
