@@ -5,11 +5,16 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 
+import { MAX_TABS, nextTabs, tabAfterClose, type AdminTab } from '@/lib/admin-tabs-state'
+
 /** One open admin page. Tabs are the admin's own: staff screens never render this bar. */
-export type AdminTab = { href: string; label: string }
+export type { AdminTab }
 
 const STORAGE_KEY = 'ghost-admin-tabs'
-const MAX_TABS = 10
+/** The tab a plain navigation replaces: the page he is on becomes the page he asked for, in the same place. */
+const ACTIVE_KEY = 'ghost-admin-tabs-active'
+/** Set by the + menu only, and read once: this page opens as an extra tab instead of taking the active one's place. */
+const NEW_KEY = 'ghost-admin-tabs-new'
 
 function readTabs(): AdminTab[] {
   try {
@@ -33,10 +38,29 @@ function writeTabs(tabs: AdminTab[]) {
   }
 }
 
+function readMark(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeMark(key: string, value: string | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, value)
+  } catch {
+    /* same: the marks are an optimisation, the strip still works without them */
+  }
+}
+
 /**
- * The admin's open pages. Every admin page he opens stays as a tab while the app runs, he can switch between them and
- * close them, and a new tab can be opened for any admin page from the + menu. Youssef, 4 Dec 2026: tabs inside the app,
- * admin only.
+ * The admin's open pages. Tabs inside the app, admin only (Youssef, 4 Dec 2026).
+ *
+ * Owner (12 Dec 2026): a page opens in the tab he is already on, and a new tab appears only when he presses + and picks
+ * the page himself. So a plain navigation rewrites the active tab instead of appending one, and the + menu is the only
+ * thing that grows the strip. A page that is already open in another tab is switched to, never opened twice.
  */
 export function AdminTabs({ current, label, pages }: { current: string; label: string; pages: AdminTab[] }) {
   const router = useRouter()
@@ -48,12 +72,12 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
 
   useEffect(() => {
     const stored = readTabs()
-    const known = stored.find((t) => t.href === current)
-    const next = known
-      ? stored.map((t) => (t.href === current ? { href: current, label } : t))
-      : [...stored, { href: current, label }].slice(-MAX_TABS)
+    const wanted = readMark(NEW_KEY)
+    writeMark(NEW_KEY, null) // one navigation can use the mark, whether it matched or not
+    const next = nextTabs({ stored, current, label, opened: wanted === current, active: readMark(ACTIVE_KEY) })
     setTabs(next)
     writeTabs(next)
+    writeMark(ACTIVE_KEY, current)
     setReady(true)
   }, [current, label])
 
@@ -94,12 +118,12 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
   }, [tabs.length, current])
 
   function close(href: string) {
-    const next = tabs.filter((t) => t.href !== href)
+    const { tabs: next, fallback } = tabAfterClose(tabs, href)
     setTabs(next)
     writeTabs(next)
     if (href !== current) return
-    const fallback = next[next.length - 1]
-    router.push(fallback ? fallback.href : '/admin')
+    writeMark(ACTIVE_KEY, fallback)
+    router.push(fallback ?? '/admin')
   }
 
   if (!ready) return null
@@ -113,7 +137,11 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     <div className="admin-tabbar-new">
       <button type="button" className="admin-icon-button" aria-label="فتح صفحة في تبويب جديد" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Plus size={16} /></button>
       {menu && <div className="admin-tab-menu" role="menu" aria-label="اختر صفحة">
-        {pages.map((p) => <Link key={p.href} href={p.href} role="menuitem" prefetch={false} onClick={() => setMenu(false)}>{p.label}</Link>)}
+        {pages.map((p) => <Link key={p.href} href={p.href} role="menuitem" prefetch={false} onClick={() => {
+          // The one way to add a tab. A page already open is switched to by the effect above, not opened twice.
+          if (p.href !== current) writeMark(NEW_KEY, p.href)
+          setMenu(false)
+        }}>{p.label}</Link>)}
       </div>}
     </div>
   </div>
