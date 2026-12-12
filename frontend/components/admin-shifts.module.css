@@ -1,0 +1,6 @@
+/* Shifts and cash reconciliation: the two things this screen needs beyond the shared row rules.
+   Presentation only, tokens only. */
+
+.caption { text-align: end; padding: var(--space-3) var(--space-4); font-weight: 600; }
+.ok { color: var(--green); }
+.bad { color: var(--red); }

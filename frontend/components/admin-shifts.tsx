@@ -14,6 +14,8 @@ import { getAttendanceShifts } from '@/lib/api-attendance'
 import { formatDuration, hoursByStaff, shiftMs, type ShiftSpan } from '@/lib/work-hours'
 import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged, type ApiShift } from '@/lib/ghost-api'
 import { pageCount } from '@/lib/pagination'
+import styles from '@/components/admin-shifts.module.css'
+import list from '@/components/admin-row-list.module.css'
 
 const PAGE_SIZE = 25
 /** Start of a calendar day (YYYY-MM-DD) on the venue's clock, not the browser's. */
@@ -71,14 +73,14 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
       </div>
     </div>}
     {mode === 'shifts' && staffHours.length > 0 && <div className="admin-table-scroll" data-testid="staff-hours"><table className="admin-data-table">
-      <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>ساعات العمل لكل موظف في الفترة المحددة</caption>
+      <caption className={styles.caption}>ساعات العمل لكل موظف في الفترة المحددة</caption>
       <thead><tr><th scope="col">الموظف</th><th scope="col">عدد الشيفتات</th><th scope="col">إجمالي ساعات العمل</th></tr></thead>
       <tbody>{staffHours.map((h) => <tr key={h.staffUserId}><td>{h.staffName}</td><td className="admin-mono">{formatDigits(String(h.shifts), digits)}</td><td className="admin-mono" data-testid="staff-hours-total">{<bdi dir="rtl">{formatDigits(formatDuration(h.ms), digits)}</bdi>}{h.hasOpenShift && <small> (تشمل شيفتًا جاريًا حتى الآن)</small>}</td></tr>)}</tbody>
     </table></div>}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && items.length === 0 && <p>لا توجد شيفتات مطابقة.</p>}
     {items.length > 0 && <div className="admin-table-scroll admin-table-scroll--spaced"><table className="admin-data-table">
-      <caption style={{ textAlign: 'right', padding: '10px 14px', fontWeight: 600 }}>الشيفتات في الفترة المحددة</caption>
+      <caption className={styles.caption}>الشيفتات في الفترة المحددة</caption>
       <thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">الحالة</th>{mode === 'shifts' && <th scope="col">مدة العمل</th>}<th scope="col">نقدية الفتح</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th><th scope="col">المطابقة</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>
@@ -86,11 +88,11 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
         <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
-        <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b style={{ color: r.ok ? 'var(--emerald, #1f7a5a)' : 'var(--red-text, #b42318)' }}>{r.label}</b> : '—' })()}</td>
+        <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b className={r.ok ? styles.ok : styles.bad}>{r.label}</b> : '—' })()}</td>
         <td><Link prefetch={false} href={`/admin/shifts/${s.id}`}>التفاصيل</Link></td>
       </tr>)}</tbody>
     </table></div>}
-    {state.data && <nav aria-label="الصفحات"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
+    {state.data && <nav aria-label="الصفحات" className={list.pager}><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>السابق</button> <span>{formatDigits(`${page} / ${pages}`, digits)}</span> <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>التالي</button></nav>}
   </div>
 }
 
