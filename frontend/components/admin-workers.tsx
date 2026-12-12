@@ -38,6 +38,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [dayRate, setDayRate] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
+  const [paid, setPaid] = useState<Record<string, string>>({})
   const [advance, setAdvance] = useState<Record<string, string>>({})
   const [advanceNote, setAdvanceNote] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
@@ -153,6 +154,40 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     })
   }
 
+  // Owner, 12 Dec 2026: the admin sets the paid amount himself, and paying past what is left of the approved amount is
+  // allowed after he confirms a warning. The payment stays an ordinary salary expense: no advance and no debt is made
+  // from the difference. The salary month is sent as its own field, so the real paid date stays the real date.
+  async function paySalary(w: WorkerBalance) {
+    const v = parseMoney(paid[w.workerId] ?? '')
+    if (!Number.isFinite(v) || v <= 0) { setError('اكتب مبلغ صرف صحيح أكبر من صفر.'); return }
+    const sal = salaryOf(w.linkedUserId)
+    const left = sal ? sal.remaining : null
+    const overBy = left === null ? 0 : Math.round((v - left) * 100) / 100
+    const warning = `المرتب المعتمد لشهر ${month} هو ${sal ? m(sal.monthlyAmount) : '—'} ج.م، والمتبقي منه ${left === null ? '—' : m(left)} ج.م. المبلغ اللي كتبته ${m(v)} ج.م، يعني زيادة ${m(overBy)} ج.م. لو أكدت، هيتسجل صرف عادي من الخزينة باسم ${w.name}، ومش هيتحول سلفة ولا دين عليه.`
+    if (left !== null && v > left) {
+      if (!(await confirm({ title: 'المبلغ أكبر من المرتب المعتمد', confirmLabel: 'أكد الصرف', message: warning }))) return
+    } else if (!(await confirm({ title: 'تسجيل صرف', confirmLabel: 'صرف', message: `يخرج من الخزينة ${m(v)} لـ ${w.name}، ويتحسب على مرتب ${month}.` }))) return
+
+    const record = (acknowledged: boolean) => recordExpense(token, {
+      category: 'مرتبات', amount: v, paidAt: new Date().toISOString(), source: 'Treasury',
+      staffUserId: w.linkedUserId, note: `مرتب ${month}`, salaryMonth: month,
+      overApprovedAcknowledged: acknowledged,
+    })
+
+    await run(w.workerId + 's', `تم صرف ${m(v)} لـ ${w.name}`, async () => {
+      try {
+        await record(left !== null && v > left)
+      } catch (e) {
+        // The row on screen may be behind another payment: the server refuses with a code and the truth, and the admin
+        // confirms the warning here before the same amount is sent again with his confirmation.
+        if ((e as { code?: string }).code !== 'SalaryOverApproved') throw e
+        if (!(await confirm({ title: 'المبلغ أكبر من المرتب المعتمد', confirmLabel: 'أكد الصرف', message: warning }))) return
+        await record(true)
+      }
+      setPaid((d) => { const n = { ...d }; delete n[w.workerId]; return n })
+    })
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -237,6 +272,11 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           {gap !== null && gap < 0 && <p className="worker-pay-note" data-testid="pay-full-basis">الفرق {m(Math.abs(gap))} فوق هو فرق أيام العمل عن المرتب الكامل، مش دين على العامل في دفتر المرتبات.</p>}
         </div>
       })()}
+      {w.linkedUserId && <div className={styles.advance} data-testid="worker-pay">
+        <span className={styles.advanceLabel}>صرف</span>
+        <input className={styles.advanceAmount} inputMode="decimal" dir="ltr" placeholder="المبلغ المدفوع" value={paid[w.workerId] ?? ''} onChange={(e) => setPaid((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المبلغ المدفوع لـ ${w.name}`} />
+        <Button size="sm" variant="secondary" disabled={busy === w.workerId + 's' || !(paid[w.workerId] ?? '').trim()} onClick={() => void paySalary(w)}>تسجيل صرف</Button>
+      </div>}
       {w.linkedUserId && <div className={styles.advance} data-testid="worker-advance">
         <span className={styles.advanceLabel}>سلفة</span>
         <input className={styles.advanceAmount} inputMode="decimal" dir="ltr" placeholder="مبلغ السلفة" value={advance[w.workerId] ?? ''} onChange={(e) => setAdvance((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`مبلغ سلفة ${w.name}`} />

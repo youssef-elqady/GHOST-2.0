@@ -17,7 +17,20 @@ public sealed record RecordExpenseEntryCommand(
     Guid? StaffUserId,
     string? Note,
     string? IdempotencyKey,
-    int CoveredMonths = 1);
+    int CoveredMonths = 1,
+    bool OverApprovedAcknowledged = false,
+    DateOnly? SalaryMonth = null);
+
+/// <summary>
+/// The payroll policy (owner, 12 Dec 2026): paying more than what is left of the approved amount is allowed, but only after
+/// the admin confirms a warning. The server cannot see the dialog, so the flag is his confirmation and the audit row names
+/// him; without the flag the payment is refused and nothing is written.
+/// </summary>
+public static class SalaryPayPolicy
+{
+    public const string OverApprovedMessage =
+        "The amount is more than what is left of the approved salary. Confirm the warning to record it anyway.";
+}
 
 public sealed record ReverseExpenseEntryCommand(Guid ActorUserId, Guid ExpenseId, string? Reason);
 
@@ -46,8 +59,11 @@ public sealed class ExpensesHandler
 
     // The audit trail is required, not optional: a reversal that silently wrote no audit row left the record with no
     // trace of who gave the money back, and nothing failed. The compiler now refuses a handler built without one.
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, IAdminPayableStore payables, GHOST.Application.Cash.TreasuryHandler? treasury = null)
+    private readonly IExpenseQueries? _queries;
+
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, IAdminPayableStore payables, GHOST.Application.Cash.TreasuryHandler? treasury = null, IExpenseQueries? queries = null)
     {
+        _queries = queries;
         _payables = payables;
         _ledger = ledger;
         _shifts = shifts;
@@ -66,6 +82,18 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure("A salary or an advance needs a staff member.");
         if (!staffCategory && command.StaffUserId is not null)
             return Result<ExpenseEntrySnapshot>.Failure("Only a salary or an advance can be tied to a staff member.");
+
+        // Owner, 12 Dec 2026: the admin may pay more than what is left of the approved amount, but the screen warns him
+        // first and the payment is recorded only after he confirms. Refused here before anything is written, and the
+        // refusal carries no numbers of its own: the screen already has the row it shows.
+        if (category == "مرتبات" && command.StaffUserId is { } paidTo && _queries is not null && !command.OverApprovedAcknowledged)
+        {
+            var salaryMonth = command.SalaryMonth ?? new DateOnly(command.PaidAt.Year, command.PaidAt.Month, 1);
+            var page = await _queries.GetSalariesAsync(salaryMonth, cancellationToken);
+            var row = page.Items.FirstOrDefault(item => item.StaffUserId == paidTo);
+            if (row is not null && command.Amount > row.Remaining)
+                return Result<ExpenseEntrySnapshot>.Failure(SalaryPayPolicy.OverApprovedMessage);
+        }
 
         Shift? shift = null;
         if (command.Source == MoneySource.Drawer)
@@ -94,7 +122,8 @@ public sealed class ExpensesHandler
                 staffUserId: command.StaffUserId,
                 note: command.Note,
                 idempotencyKey: command.IdempotencyKey,
-                coveredMonths: command.CoveredMonths);
+                coveredMonths: command.CoveredMonths,
+                salaryMonth: category == "مرتبات" ? command.SalaryMonth : null);
 
             if (entry.Source == MoneySource.Treasury)
             {
@@ -150,6 +179,17 @@ public sealed class ExpensesHandler
 
         _audit.Record(command.ActorUserId, "Expense.Recorded", "ExpenseEntry", entry.Id.ToString(),
             System.Text.Json.JsonSerializer.Serialize(new { entry.Category, entry.Amount, source = entry.Source.ToString(), entry.ShiftId, entry.StaffUserId }));
+        // The confirmation the admin gave is part of the record: who confirmed paying past the approved amount, and by how
+        // much. It is an audit row only - the payment itself stays an ordinary salary expense, never a debt or an advance.
+        if (category == "مرتبات" && command.OverApprovedAcknowledged)
+            _audit.Record(command.ActorUserId, "Salary.OverApprovedPaid", "ExpenseEntry", entry.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    entry.Amount,
+                    salaryMonth = entry.SalaryMonth?.ToString("yyyy-MM-dd"),
+                    entry.StaffUserId,
+                    confirmed = true
+                }));
         await _ledger.AddExpenseAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

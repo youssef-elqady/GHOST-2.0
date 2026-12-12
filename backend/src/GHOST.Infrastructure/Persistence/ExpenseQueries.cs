@@ -149,8 +149,15 @@ public sealed class ExpenseQueries : IExpenseQueries
             .Select(g => new { StaffUserId = g.Key, Amount = g.Sum(c => c.Amount) })
             .ToListAsync(cancellationToken);
 
+        // A salary payment belongs to the month it settles (owner, 12 Dec 2026: he pays after the work), and keeps the real
+        // date it was paid on. Every other entry, and every advance, belongs to the month it was paid in.
+        // The venue's month, not the UTC month: fromAt is the UTC instant the venue's first day began, which is the last
+        // day of the month before it in UTC.
+        var venueDay = GHOST.Application.Common.VenueClock.Today(fromAt);
+        var month = new DateOnly(venueDay.Year, venueDay.Month, 1);
         var entries = await _db.ExpenseEntries.AsNoTracking()
-            .Where(e => e.StaffUserId != null && e.PaidAt >= fromAt && e.PaidAt < toAt)
+            .Where(e => e.StaffUserId != null
+                        && (e.SalaryMonth == month || (e.SalaryMonth == null && e.PaidAt >= fromAt && e.PaidAt < toAt)))
             .Select(e => new { e.StaffUserId, e.Category, e.Amount, IsReversal = e.ReversalOfId != null })
             .ToListAsync(cancellationToken);
 

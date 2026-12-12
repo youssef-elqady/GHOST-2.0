@@ -44,6 +44,13 @@ public sealed class ExpenseEntry : BaseEntity
     /// <summary>How many months this bill covers (electricity, internet). 1 = a one-off. Used only for the approximate spread view; never changes cash or invoices.</summary>
     public int CoveredMonths { get; private set; } = 1;
 
+    /// <summary>
+    /// The salary month this payment settles, as its first day; null for every expense that is not a salary payment. The
+    /// owner pays after the work (12 Dec 2026), so a payment is counted against the month it settles and the row keeps the
+    /// real date and time it was paid in <see cref="PaidAt"/>. The two are never the same field and neither is faked.
+    /// </summary>
+    public DateOnly? SalaryMonth { get; private set; }
+
     private ExpenseEntry()
     {
     }
@@ -61,7 +68,8 @@ public sealed class ExpenseEntry : BaseEntity
         Guid? cashTransactionId = null,
         string? note = null,
         string? idempotencyKey = null,
-        int coveredMonths = 1)
+        int coveredMonths = 1,
+        DateOnly? salaryMonth = null)
     {
         var heading = (category ?? string.Empty).Trim();
         if (heading.Length == 0)
@@ -82,6 +90,8 @@ public sealed class ExpenseEntry : BaseEntity
             throw new BusinessRuleValidationException($"Idempotency key cannot exceed {MaxIdempotencyKeyLength} characters.");
         if (coveredMonths < 1 || coveredMonths > 36)
             throw new BusinessRuleValidationException("Covered months must be between 1 and 36.");
+        if (salaryMonth is { } settles && settles.Day != 1)
+            throw new BusinessRuleValidationException("The salary month must be the first day of a month.");
 
         return new ExpenseEntry
         {
@@ -95,7 +105,8 @@ public sealed class ExpenseEntry : BaseEntity
             Note = trimmedNote,
             CreatedById = createdById,
             IdempotencyKey = key,
-            CoveredMonths = coveredMonths
+            CoveredMonths = coveredMonths,
+            SalaryMonth = salaryMonth
         };
     }
 

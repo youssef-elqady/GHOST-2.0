@@ -67,7 +67,19 @@ export function getExpenseCategories(token: string) {
 
 export function recordExpense(
   token: string,
-  input: { category: string; amount: number; paidAt: string; source: MoneySource; staffUserId?: string | null; note?: string | null; coveredMonths?: number },
+  input: {
+    category: string
+    amount: number
+    paidAt: string
+    source: MoneySource
+    staffUserId?: string | null
+    note?: string | null
+    coveredMonths?: number
+    /** The salary month this payment settles (yyyy-MM), kept apart from the real paid date. */
+    salaryMonth?: string | null
+    /** The admin saw the warning and confirmed paying past what is left of the approved amount. */
+    overApprovedAcknowledged?: boolean
+  },
 ) {
   return withAttemptKey('expense', input, (key) => apiRequest<{ expenseId: string; category: string; amount: number; source: string; shiftId: string | null; cashTransactionId: string | null }>(
     '/api/expenses',

@@ -31,6 +31,10 @@ public sealed class ExpenseEntryConfiguration : IEntityTypeConfiguration<Expense
 
         builder.HasIndex(x => x.PaidAt);
         builder.HasIndex(x => new { x.StaffUserId, x.PaidAt });
+        // The salary month a payment settles, so the month's row is found without walking the year (owner, 12 Dec 2026).
+        builder.HasIndex(x => new { x.StaffUserId, x.SalaryMonth })
+            .HasFilter("[SalaryMonth] IS NOT NULL")
+            .HasDatabaseName("IX_ExpenseEntries_StaffUserId_SalaryMonth");
         builder.HasIndex(x => new { x.CreatedById, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
         builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
     }

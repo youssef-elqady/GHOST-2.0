@@ -37,9 +37,17 @@ public sealed class ExpensesController : ControllerBase
         Guid? StaffUserId,
         string? Note,
         string? IdempotencyKey,
-        int CoveredMonths = 1);
+        int CoveredMonths = 1,
+        bool? OverApprovedAcknowledged = null,
+        string? SalaryMonth = null);
 
     public sealed record ReverseExpenseRequest(string? Reason);
+
+    /// <summary>The salary month a payment settles, as yyyy-MM. Null when the caller left it out.</summary>
+    private static DateOnly? SalaryMonthOf(string? month)
+        => string.IsNullOrWhiteSpace(month) || !DateOnly.TryParseExact(month.Trim() + "-01", "yyyy-MM-dd", out var parsed)
+            ? null
+            : parsed;
 
     [HttpGet]
     public async Task<IActionResult> List(
@@ -82,12 +90,18 @@ public sealed class ExpensesController : ControllerBase
                 request.StaffUserId,
                 request.Note,
                 request.IdempotencyKey,
-                request.CoveredMonths),
+                request.CoveredMonths,
+                request.OverApprovedAcknowledged == true,
+                SalaryMonthOf(request.SalaryMonth)),
             cancellationToken);
 
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : BadRequest(new { error = result.Error });
+        if (result.IsSuccess)
+            return StatusCode(StatusCodes.Status201Created, result.Value);
+        // A caller that skipped the confirmation gets a code it can act on, not just a sentence: the screen opens the
+        // warning with the numbers it already holds and resends with the flag.
+        if (result.Error == SalaryPayPolicy.OverApprovedMessage)
+            return BadRequest(new { error = result.Error, code = "SalaryOverApproved" });
+        return BadRequest(new { error = result.Error });
     }
 
     [HttpPost("{id:guid}/reverse")]
