@@ -39,9 +39,13 @@ public sealed record SalaryRow(
     decimal Paid,
     decimal Advances,
     decimal Remaining,
-    decimal OverPaid = 0m);
+    decimal OverPaid = 0m,
+    decimal Days = 0m);
 
 public sealed record SalaryPage(DateOnly From, DateOnly To, IReadOnlyList<SalaryRow> Items, decimal TotalMonthly, decimal TotalDue, decimal TotalPaid, decimal TotalRemaining);
+
+/// <summary>One line of the salary record: a month, the days worked in it, and what was approved, paid and still owed.</summary>
+public sealed record SalaryRecordRow(DateOnly Month, decimal Days, decimal Approved, decimal Paid, decimal Remaining);
 
 public interface IExpenseQueries
 {
@@ -51,6 +55,12 @@ public interface IExpenseQueries
     Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default);
 
     Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The salary record of one person, newest month first: one line per month with its own days, approved amount, what
+    /// was paid and what is left. Nothing is carried from one month into another - each line is read from that month only.
+    /// </summary>
+    Task<IReadOnlyList<SalaryRecordRow>> GetSalaryRecordAsync(Guid staffUserId, DateOnly uptoMonth, int months, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// What each staff member took in the window: salary entries, advances, goods at the staff price and drawer

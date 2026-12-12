@@ -183,6 +183,9 @@ internal sealed class FakeExpenses : IExpenseQueries
             rows.Sum(r => r.Due), rows.Sum(r => r.Paid), rows.Sum(r => r.Remaining)));
     }
 
+    public Task<IReadOnlyList<SalaryRecordRow>> GetSalaryRecordAsync(Guid staffUserId, DateOnly uptoMonth, int months, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<SalaryRecordRow>>(Array.Empty<SalaryRecordRow>());
+
     public Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>(Taken));
 

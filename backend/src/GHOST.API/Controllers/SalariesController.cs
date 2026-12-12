@@ -46,6 +46,25 @@ public sealed class SalariesController : ControllerBase
         return Ok(await _queries.GetSalariesAsync(wanted, cancellationToken));
     }
 
+    /// <summary>The record of one person's months, newest first: month, days, approved, paid, remaining.</summary>
+    [HttpGet("record")]
+    public async Task<IActionResult> Record([FromQuery] Guid staffUserId, [FromQuery] string? upto, [FromQuery] int? months, CancellationToken cancellationToken)
+    {
+        if (staffUserId == Guid.Empty)
+            return RequestField.Missing("staffUserId");
+
+        var today = GHOST.Application.Common.VenueClock.Today(GHOST.Domain.Common.GhostClock.UtcNow);
+        var last = today;
+        if (!string.IsNullOrWhiteSpace(upto))
+        {
+            if (!DateOnly.TryParseExact(upto.Trim() + "-01", "yyyy-MM-dd", out var parsed))
+                return BadRequest(new { error = "The month must be written as yyyy-MM." });
+            last = parsed;
+        }
+
+        return Ok(await _queries.GetSalaryRecordAsync(staffUserId, last, months ?? 6, cancellationToken));
+    }
+
     [HttpPut("{staffUserId:guid}")]
     public async Task<IActionResult> Set(Guid staffUserId, [FromBody] SetSalaryRequest? request, CancellationToken cancellationToken)
     {

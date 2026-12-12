@@ -28,3 +28,15 @@ export function fullSalaryHandover(input: { monthlyAmount: number; paid: number;
   const after = round2(monthlyAmount - (paid + handover) - advances)
   return { handover, after }
 }
+
+/**
+ * The day rate is only a calculator (owner, 12 Dec 2026: "there is no day rate for an employee at all... if the day is
+ * 200 it tells him the month is 6000"). It multiplies by the same 30 days the monthly formula uses
+ * (WorkerPay.MonthDays on the server), and it never multiplies by attendance: the monthly figure is not a function of the
+ * days that happened to be worked.
+ */
+export const PAY_MONTH_DAYS = 30
+
+export function suggestedMonthly(dayRate: number): number {
+  return round2(dayRate * PAY_MONTH_DAYS)
+}

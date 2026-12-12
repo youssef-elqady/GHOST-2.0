@@ -17,6 +17,9 @@ internal sealed class NoExpenses : IExpenseQueries
     public Task<SalaryPage> GetSalariesAsync(DateOnly month, CancellationToken cancellationToken = default)
         => Task.FromResult(new SalaryPage(month, month.AddMonths(1), Array.Empty<SalaryRow>(), 0m, 0m, 0m, 0m));
 
+    public Task<IReadOnlyList<SalaryRecordRow>> GetSalaryRecordAsync(Guid staffUserId, DateOnly uptoMonth, int months, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<SalaryRecordRow>>(Array.Empty<SalaryRecordRow>());
+
     public Task<IReadOnlyDictionary<Guid, decimal>> TakenByStaffUserAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
 

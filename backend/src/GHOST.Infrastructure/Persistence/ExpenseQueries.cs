@@ -313,7 +313,8 @@ public sealed class ExpenseQueries : IExpenseQueries
                 took.Paid,
                 advances,
                 decimal.Round(monthly - takenTotal, 2, MidpointRounding.AwayFromZero),
-                decimal.Round(Math.Max(0m, takenTotal - monthly), 2, MidpointRounding.AwayFromZero)));
+                decimal.Round(Math.Max(0m, takenTotal - monthly), 2, MidpointRounding.AwayFromZero),
+                GHOST.Domain.Common.WorkerPay.Shifts(minutesByStaffUser.GetValueOrDefault(s.Id))));
         }
 
         // A person on the cards with no staff account of their own earns on this page the same way the workers page pays
@@ -336,10 +337,33 @@ public sealed class ExpenseQueries : IExpenseQueries
                 0m,
                 advances,
                 decimal.Round(monthly - advances, 2, MidpointRounding.AwayFromZero),
-                decimal.Round(Math.Max(0m, advances - monthly), 2, MidpointRounding.AwayFromZero)));
+                decimal.Round(Math.Max(0m, advances - monthly), 2, MidpointRounding.AwayFromZero),
+                daysEntered.GetValueOrDefault(card.Id)));
         }
 
         items = items.OrderBy(r => r.Name).ToList();
         return new SalaryPage(from, to, items, items.Sum(i => i.MonthlyAmount), items.Sum(i => i.Due), items.Sum(i => i.Paid), items.Sum(i => i.Remaining));
+    }
+
+    public async Task<IReadOnlyList<SalaryRecordRow>> GetSalaryRecordAsync(Guid staffUserId, DateOnly uptoMonth, int months, CancellationToken cancellationToken = default)
+    {
+        // One line per month, each read from that month alone (owner, 12 Dec 2026: old months stay a record and nothing
+        // piles up on the card). Bounded so a caller cannot ask for the whole history.
+        var take = Math.Clamp(months, 1, 36);
+        var first = new DateOnly(uptoMonth.Year, uptoMonth.Month, 1);
+        var rows = new List<SalaryRecordRow>();
+        for (var index = 0; index < take; index++)
+        {
+            var month = first.AddMonths(-index);
+            var page = await GetSalariesAsync(month, cancellationToken);
+            var row = page.Items.FirstOrDefault(item => item.StaffUserId == staffUserId);
+            if (row is null)
+            {
+                rows.Add(new SalaryRecordRow(month, 0m, 0m, 0m, 0m));
+                continue;
+            }
+            rows.Add(new SalaryRecordRow(month, row.Days, row.MonthlyAmount, row.Paid, row.Remaining));
+        }
+        return rows;
     }
 }

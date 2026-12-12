@@ -92,14 +92,20 @@ export function reverseExpense(token: string, id: string, reason: string) {
   return apiRequest<unknown>(`/api/expenses/${encodeURIComponent(id)}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }, token)
 }
 
+/** One line per month of one person's salary record, newest first. Nothing is carried between months. */
+export type SalaryRecordRow = { month: string; days: number; approved: number; paid: number; remaining: number }
+export function getSalaryRecord(token: string, staffUserId: string, upto: string, months = 6) {
+  return apiRequest<SalaryRecordRow[]>(`/api/salaries/record?staffUserId=${encodeURIComponent(staffUserId)}&upto=${encodeURIComponent(upto)}&months=${months}`, undefined, token)
+}
+
 export function getSalaries(token: string, month: string) {
   return apiRequest<SalaryPage>(`/api/salaries?month=${encodeURIComponent(month)}`, undefined, token)
 }
 
-export function setSalary(token: string, staffUserId: string, monthlyAmount: number, effectiveFrom: string) {
+export function setSalary(token: string, staffUserId: string, monthlyAmount: number, effectiveFrom: string, month?: string) {
   return apiRequest<{ id: string }>(
     `/api/salaries/${encodeURIComponent(staffUserId)}`,
-    { method: 'PUT', body: JSON.stringify({ monthlyAmount, effectiveFrom }) },
+    { method: 'PUT', body: JSON.stringify({ monthlyAmount, effectiveFrom, month: month ?? null }) },
     token,
   )
 }

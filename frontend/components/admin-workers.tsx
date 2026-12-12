@@ -15,12 +15,11 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
-import { fullSalaryHandover, salaryLeft } from '@/lib/worker-pay'
+import { fullSalaryHandover, salaryLeft, suggestedMonthly } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
-import { endWorkerDayRate, setWorkerDayRate } from '@/lib/api-worker-attendance'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
-import { getSalaries } from '@/lib/api-expenses'
+import { getSalaries, getSalaryRecord, setSalary, type SalaryRecordRow } from '@/lib/api-expenses'
 import { foldName } from '@/lib/customer-search'
 import { useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -35,10 +34,12 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   const [month, setMonth] = useState(() => todayYmd(timezone).slice(0, 7))
   const [tick, setTick] = useState(0)
   const [wage, setWage] = useState<Record<string, string>>({})
-  const [dayRate, setDayRate] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [days, setDays] = useState<Record<string, string>>({})
   const [paid, setPaid] = useState<Record<string, string>>({})
+  const [approved, setApproved] = useState<Record<string, string>>({})
+  const [calcRate, setCalcRate] = useState<Record<string, string>>({})
+  const [record, setRecord] = useState<{ workerId: string; rows: SalaryRecordRow[] } | null>(null)
   const [advance, setAdvance] = useState<Record<string, string>>({})
   const [advanceNote, setAdvanceNote] = useState<Record<string, string>>({})
   const [newName, setNewName] = useState('')
@@ -100,23 +101,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     void run(id + 'n', 'اتحفظ الاسم الجديد.', async () => { await renameWorker(token, id, name); setNames((d) => { const n = { ...d }; delete n[id]; return n }) })
   }
 
-  function saveDayRate(id: string, name: string) {
-    const v = parseMoney(dayRate[id] ?? '')
-    if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return }
-    void run(id + 'r', `يومية ${name} بقت ${m(v)} من النهاردة`, async () => { await setWorkerDayRate(token, id, { dailyRate: v, effectiveFrom: todayYmd(timezone) }); setDayRate((d) => { const n = { ...d }; delete n[id]; return n }) })
-  }
-
   // Owner, 7 Dec 2026: a day rate with no end stood for every day after it, so a salary set afterwards was never paid.
   // Ending it keeps every day already earned and lets the monthly salary take over from the next month.
-  async function endDayRate(id: string, name: string) {
-    if (!(await confirm({
-      title: 'إنهاء اليومية',
-      confirmLabel: 'إنهاء',
-      message: `اليومية بتتوقف من النهاردة لـ ${name}. الأيام اللي فاتت بتفضل زي ما هي، والمرتب الشهري يشتغل من الشهر الجاي.`,
-    }))) return
-    void run(id + 'e', `اتقفلت يومية ${name}.`, async () => { await endWorkerDayRate(token, id, { endsOn: todayYmd(timezone) }) })
-  }
-
   // Paying the full month even though fewer days were worked: the difference stays against him and comes off next month,
   // which is the recorded rule. The dialog states that before anything is recorded.
   async function payFullSalary(w: WorkerBalance) {
@@ -188,6 +174,28 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     })
   }
 
+  function saveApproved(w: WorkerBalance) {
+    const v = parseMoney(approved[w.workerId] ?? '')
+    if (!Number.isFinite(v) || v < 0) { setError('اكتب مبلغًا معتمدًا صحيحًا.'); return }
+    if (!w.linkedUserId) return
+    void run(w.workerId + 'ap', `المعتمد لشهر ${month} بقى ${m(v)}`, async () => {
+      await setSalary(token, w.linkedUserId!, v, todayYmd(timezone), month)
+      setApproved((d) => { const n = { ...d }; delete n[w.workerId]; return n })
+    })
+  }
+
+  // سجل المرتبات: الشهور السابقة سطر لكل شهر (الشهر، الأيام، المعتمد، اتدفع، الباقي)، والكارت يفضل على الشهر الحالي.
+  async function openRecord(w: WorkerBalance) {
+    if (!w.linkedUserId) return
+    if (record?.workerId === w.workerId) { setRecord(null); return }
+    try {
+      const rows = await getSalaryRecord(token, w.linkedUserId, month, 12)
+      setRecord({ workerId: w.workerId, rows })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'تعذر تحميل سجل المرتبات.')
+    }
+  }
+
   function saveDays(id: string, name: string) {
     const raw = (days[id] ?? '').trim()
     const v = Number(raw)
@@ -226,32 +234,25 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
     {list.data && (list.data.length === 0 ? <Empty title="لا يوجد أشخاص" description="أضف الاسم من النموذج أعلاه." /> : list.data.map((w) => {
-      // One person is paid one way: monthly (salary ÷ 30 × shifts) or daily (day rate × days present). The mode says which,
-      // and the other way reads as not applicable instead of looking like data nobody entered.
-      const daily = !w.shiftsFromCashier && w.dayRate != null
-      // Figures only, in the order he reads them: days worked, the day rate, what those days are worth, the full salary,
-      // then the difference between the two. No equation and no caption explaining the arithmetic.
-      // Owner, 12 Dec 2026: the first figure is hours for someone paid monthly, not a count of shifts. The shift count
-      // stays beside it as a small second figure, because the salary rule counts shifts.
+      // One payroll path (owner, 12 Dec 2026): a monthly salary the admin sets. The card shows the work as a record, the
+      // due as a control figure, and the money on the approved amount. A day rate is only a calculator further down.
       const hoursFigure = w.shiftsFromCashier ? w.hoursOpen : null
-      const daysWorked = daily ? (w.daysPresent ?? 0) : w.shifts
-      const dayRateFigure = daily ? (w.dayRate ?? 0) : (w.monthlySalary == null ? 0 : Math.round((w.monthlySalary / 30) * 100) / 100)
-      const fullSalary = daily ? null : w.monthlySalary
+      const daysWorked = w.shiftsFromCashier ? w.shifts : (w.daysPresent ?? 0)
+      const fullSalary = w.monthlySalary
       const gap = fullSalary == null ? null : Math.round((w.earned - fullSalary) * 100) / 100
-      // الباقي من المرتب: the salary the admin wrote minus what was withdrawn and what was already paid (owner, 11 Dec
-      // 2026). It is a second figure beside المستحق, not a replacement: one is what the work was worth, the other is what
-      // the month still owes on the salary. Only where a salary ledger exists, because paid and سلف are only known there.
-      const salaryRow = !daily && w.linkedUserId ? salaryOf(w.linkedUserId) : null
+      const salaryRow = w.linkedUserId ? salaryOf(w.linkedUserId) : null
       const leftOfSalary = salaryRow ? salaryLeft({ monthlyAmount: salaryRow.monthlyAmount, paid: salaryRow.paid, advances: salaryRow.advances }) : null
       return <div key={w.workerId} className={`worker-card ui-card ${styles.card}`} data-testid="worker-card">
       <button type="button" className={`worker-head ${styles.head}`} aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${styles.balance} ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
       <dl className={`calm-detail-list worker-figures ${styles.figures}`} data-testid="worker-figures">
         <div><dt>{hoursFigure === null ? 'أيام العمل' : 'ساعات العمل'}</dt><dd className="admin-mono" data-testid="worker-days">{hoursFigure === null ? daysWorked : hoursFigure}{hoursFigure !== null && w.shifts > 0 ? <small className="worker-hours">{w.shifts} شيفت</small> : null}</dd></div>
-        <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
-        <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
+        <div><dt>المستحق (بيان)</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
+        {salaryRow && <div><dt>المعتمد</dt><dd className="admin-mono" data-testid="worker-approved">{m(salaryRow.monthlyAmount)}</dd></div>}
+        {salaryRow && <div><dt>اتدفع</dt><dd className="admin-mono" data-testid="worker-paid">{m(salaryRow.paid)}</dd></div>}
+        {salaryRow && salaryRow.overPaid > 0 && <div><dt>زيادة مدفوعة</dt><dd className="admin-mono" data-testid="worker-over-paid">{m(salaryRow.overPaid)}</dd></div>}
         {leftOfSalary !== null && <div><dt>الباقي من المرتب</dt><dd className={`admin-mono${leftOfSalary < 0 ? ' is-negative' : ''}`} data-testid="worker-salary-left">{leftOfSalary < 0 ? <>عليه <span className="admin-mono">{m(Math.abs(leftOfSalary))}</span> (سلفة)</> : <>له <span className="admin-mono">{m(leftOfSalary)}</span></>}</dd></div>}
-        <div><dt>المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-full-salary">{fullSalary === null ? 'باليومية' : m(fullSalary)}</dd></div>
+        <div><dt>المرتب الشهري</dt><dd className="admin-mono" data-testid="worker-full-salary">{fullSalary === null ? '—' : m(fullSalary)}</dd></div>
         {/* No sign characters: in RTL a minus reads as a typo, so the label carries the direction and the amount stays positive. */}
         <div><dt>الفرق عن المرتب الكامل</dt><dd className="admin-mono" data-testid="worker-gap">{gap === null ? '—' : m(Math.abs(gap))}</dd></div>
       </dl>
@@ -259,10 +260,23 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           opens already filtered on him where he has a staff account, which is the only case the page can filter by. */}
       <p className="worker-pay-note" data-testid="worker-attendance-link">
         <Link href={w.linkedUserId ? `/admin/attendance?staff=${encodeURIComponent(w.linkedUserId)}` : '/admin/attendance'}>الحضور وساعات العمل</Link>
+        {w.linkedUserId && <Button size="sm" variant="secondary" data-testid="worker-salary-record-open" onClick={() => void openRecord(w)}>سجل المرتبات</Button>}
       </p>
+      {w.linkedUserId && record?.workerId === w.workerId && <div className="record-table-wrap" data-testid="worker-salary-record">
+        <table className={`record-table ${styles.entries}`} aria-label="سجل المرتبات">
+          <thead><tr><th scope="col">الشهر</th><th scope="col">الأيام</th><th scope="col">المعتمد</th><th scope="col">اتدفع</th><th scope="col">الباقي</th></tr></thead>
+          <tbody>{record.rows.map((r) => <tr key={r.month} data-testid={`salary-record-${r.month}`}>
+            <td>{r.month}</td>
+            <td className="admin-mono">{r.days}</td>
+            <td className="admin-mono">{m(r.approved)}</td>
+            <td className="admin-mono">{m(r.paid)}</td>
+            <td className={`admin-mono${r.remaining < 0 ? ' is-negative' : ''}`}>{m(r.remaining)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
       <p className="worker-pay-note" data-testid="worker-withdrawn-note">المسحوب هذا الشهر <b className="admin-mono">{m(w.withdrawn)}</b></p>
       {salaryRow && salaryRow.paid > 0 && <p className="worker-pay-note" data-testid="worker-paid-note">اتدفع من المرتب <b className="admin-mono">{m(salaryRow.paid)}</b></p>}
-      {!daily && fullSalary !== null && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
+      {fullSalary !== null && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
         // Two figures and nothing else: what leaves the treasury, and what the salary ledger records against him after it.
         const pay = fullSalaryHandover({ monthlyAmount: salaryOf(w.linkedUserId)!.monthlyAmount, paid: salaryOf(w.linkedUserId)!.paid, advances: salaryOf(w.linkedUserId)!.advances })
         if (pay.handover <= 0) return null
@@ -300,14 +314,19 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
         </div>
-        <div className={`worker-edit-group ${styles.editGroup}`}>
-          <span className="worker-edit-label">اليومية</span>
-          <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
-          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
-          {w.dayRate != null && (
-            <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'e'} onClick={() => endDayRate(w.workerId, w.name)}>إنهاء اليومية</Button>
-          )}
+        <div className={`worker-edit-group ${styles.editGroup}`} data-testid="worker-calculator">
+          <span className="worker-edit-label">حاسبة اليومية</span>
+          <input inputMode="decimal" dir="ltr" placeholder="اليومية" value={calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '')} onChange={(e) => setCalcRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
+          <span className="worker-pay-note" data-testid="worker-calculator-suggestion">
+            الشهر = {m(parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '0')) || 0)} × 30 = <b className="admin-mono">{m(suggestedMonthly(parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '0')) || 0))}</b>
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => { const v = parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '')); if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return } setApproved((d) => ({ ...d, [w.workerId]: String(suggestedMonthly(v)) })) }}>استخدم الرقم</Button>
         </div>
+        {w.linkedUserId && <div className={`worker-edit-group ${styles.editGroup}`} data-testid="worker-approved-editor">
+          <span className="worker-edit-label">المبلغ المعتمد لشهر {month}</span>
+          <input inputMode="decimal" dir="ltr" placeholder="المبلغ المعتمد" value={approved[w.workerId] ?? ''} onChange={(e) => setApproved((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المبلغ المعتمد لـ ${w.name}`} />
+          <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'ap' || !(approved[w.workerId] ?? '').trim()} onClick={() => saveApproved(w)}>حفظ المعتمد</Button>
+        </div>}
         {!w.shiftsFromCashier && (w.dayRate == null
           ? <div className="worker-edit-group">
               <span className="worker-edit-label">أيام العمل</span>
