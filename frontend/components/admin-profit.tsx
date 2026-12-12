@@ -171,18 +171,18 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             <tr><td>هامش صافي الربح</td><td className="admin-mono">{percentText(s.netMarginPercent)}</td><td>صافي الربح ÷ صافي الإيراد</td></tr>
           </tbody>
         </table>
-        <div data-testid="profit-debt" style={{ marginTop: 8, opacity: 0.85 }}>
+        <div data-testid="profit-debt" className={styles.debtNote}>
           ديون على العملاء: <strong className="admin-mono">{m(s.outstandingDebt)}</strong> — خارج الإيراد، ومش محسوبة في الربح لحد ما تتحصل.
         </div></div>
         <p className="subheading">إيراد الألعاب {m(s.gamingRevenue)} · إيراد المنتجات {m(s.productRevenue)} · الخصومات {m(s.discounts)}. المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة فقط: ليست مصروفًا يخصم من الربح.</p>
       </div>
 
-      <details className="admin-table-card ui-card" data-testid="profit-by-activity">
-        <summary style={{ cursor: 'pointer' }}><h2 style={{ display: 'inline' }}>الربح حسب النشاط، شهر بشهر</h2></summary>
+      <section className="admin-table-card ui-card" data-testid="profit-by-activity">
+        <summary className={styles.toggle}><h2 className={styles.toggleTitle}>الربح حسب النشاط، شهر بشهر</h2></summary>
         <p className="subheading">إيراد كل نشاط وتكلفته المباشرة وهامشه. الألعاب بتتقسم حسب النوع من وقت الجلسة المحاسب عليها، ومجموعها يساوي إيراد الألعاب بالظبط. تخصيص الكهرباء والإنترنت على الأنشطة لسه مش متبني.</p>
         {activityMonths.length === 0 ? <p>لا توجد مبيعات في هذه الفترة.</p> : activityMonths.map(([month, list]) => (
           <div key={month}>
-            <h3 className="subheading" style={{ marginTop: 10 }}>شهر {month}</h3>
+            <h3 className={`subheading ${styles.monthHeading}`}>شهر {month}</h3>
             <div className="admin-table-scroll"><table className="admin-data-table">
               <thead><tr><th scope="col">النشاط</th><th scope="col">الإيراد</th><th scope="col">التكلفة المباشرة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
               <tbody>{list.map((r) => <tr key={r.activity}>
@@ -193,7 +193,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
             </table></div>
           </div>
         ))}
-      </details>
+      </section>
 
       <h2>المصروفات حسب البند</h2>
       {d.profit.expensesByCategory.length === 0
@@ -228,14 +228,14 @@ export function AdminProfit({ token, digits, timezone }: Props) {
       </table></div>}
 
       <div className={styles.cards}>
-        <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
+        <div className={`admin-table-card ui-card ${styles.noTop}`}>
           <h2><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h2>
-          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+          {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{best.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
-        <div className="admin-table-card ui-card" style={{ marginTop: 0 }}>
+        <div className={`admin-table-card ui-card ${styles.noTop}`}>
           <h2><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h2>
           {worst.length > 0 && worst.every((r) => r.cost === 0) && <p className={styles.empty} data-testid="no-cost-note">منتجات بلا تكلفة شراء مسجلة هامشها 100٪ دائمًا. سجّل التوريد بتكلفته ليظهر الترتيب الحقيقي.</p>}
-          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div style={{ marginTop: 10 }}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+          {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{worst.map((r) => <div key={r.productId} className={styles.row}><span className={styles.name}>{r.name}</span><span className={styles.value}>{percentText(r.marginPercent)} · {m(r.profit)}{r.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
         </div>
       </div>
 
@@ -247,6 +247,10 @@ export function AdminProfit({ token, digits, timezone }: Props) {
           <td className="admin-mono">{m(r.revenue)}</td><td className="admin-mono">{m(r.cost)}</td><td className="admin-mono">{m(r.profit)}</td><td className="admin-mono">{percentText(r.marginPercent)}</td>
         </tr>)}</tbody>
       </table></div>}
+      <div className={styles.hero} data-testid="profit-net-hero">
+        <span className={styles.heroLabel}>{`صافي الربح للفترة ${from || ''}${from || to ? ' ← ' : ''}${to || ''}`}</span>
+        <strong className={styles.heroValue}>{m(s.netProfit)}</strong>
+      </div>
       <p className="subheading">الهامش محسوب على الفواتير غير المرتجعة، وبتكلفة الوحدة المحفوظة وقت البيع، فلا يتغير رقم قديم إذا تغيرت تكلفة الشراء اليوم.</p>
     </>}
   </div>

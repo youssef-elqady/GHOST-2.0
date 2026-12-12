@@ -1,7 +1,24 @@
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
-.card { min-width: 0; overflow: hidden; }
-.row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--admin-line); font-size: 11px; }
+/* Profit screen: the margin lists, and the one line the page ends on. Presentation only.
+   Tokens only: spacing and type come from app/tokens.css, colour from app/globals.css. */
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-12); }
 .row:last-child { border-bottom: 0; }
-.name { color: var(--admin-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.value { color: var(--admin-muted); font-family: ui-monospace, monospace; white-space: nowrap; }
-.empty { color: var(--admin-muted); font-size: 11px; padding: 10px 2px; }
+.name { color: var(--foreground); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.value { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty { color: var(--muted); font-size: var(--fs-12); padding: var(--space-2) 0; }
+
+/* Replaces the inline styles this file used to carry. */
+.marginList { margin-top: var(--space-3); }
+.noTop { margin-top: 0; }
+.toggle { cursor: pointer; }
+.toggleTitle { display: inline; }
+.monthHeading { margin-top: var(--space-3); }
+.debtNote { margin-top: var(--space-2); opacity: .85; }
+
+/* The line the page ends on: one figure, the whole venue's net profit for the period. */
+.hero { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+  margin-top: var(--space-5); padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+.heroLabel { font-size: var(--fs-13); color: var(--muted); }
+.heroValue { font-size: var(--fs-28); font-weight: 700; font-variant-numeric: tabular-nums; }
