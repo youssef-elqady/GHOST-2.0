@@ -1,0 +1,15 @@
+/* Tasks (المهام) — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css. */
+
+.card + .card { margin-top: var(--space-4); }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.head h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.head span { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+
+.form { margin-top: var(--space-2); }
+.actions { display: flex; justify-content: flex-end; margin-top: var(--space-3); }
+.tools { margin: var(--space-4) 0 var(--space-3); }
+
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.late.late { color: var(--red); }
+.details { display: block; margin-top: var(--space-1); color: var(--muted); font-size: var(--fs-12); }

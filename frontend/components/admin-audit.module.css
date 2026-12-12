@@ -1,0 +1,11 @@
+/* Audit log (سجل التدقيق) — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css. */
+
+.tools { margin-bottom: var(--space-3); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The old/new values panel: a recorded payload, so it keeps its own line breaks and reads left to right. */
+.values { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-12); }
+
+.pager { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--fs-12); color: var(--muted); }
+.pager button { min-height: var(--control-h-sm); }

@@ -1,0 +1,16 @@
+/* Settings (الإعدادات) — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css.
+   Every group on this long page is one card, so the reader always knows where a block starts and ends. */
+
+.section { margin-top: var(--space-4); }
+.title.title { margin: 0 0 var(--space-3); font-size: var(--fs-14); font-weight: 600; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+
+/* A checkbox label reads as one line; the page-wide label rule stacks it, so this one is restored. */
+.check.check { flex-direction: row; align-items: center; gap: var(--space-2); min-width: 0; }
+
+.note { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--fs-12); line-height: 1.8; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.credit { margin-top: var(--space-3); }

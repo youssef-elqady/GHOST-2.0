@@ -1,0 +1,68 @@
+/* Catalog (الأقسام والخامات) — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css.
+   No value here is new, no behaviour lives in this file, and nothing overrides the shared list look in
+   admin-row-list.module.css except the two column templates each tab needs. */
+
+.panel { margin-top: var(--space-4); }
+
+/* Column templates. The shared module sets --row-cols on .screen; a list sets its own here, which is
+   closer to the header row and the rows, so inheritance picks it up without a specificity fight. */
+.colsCategory { --row-cols: minmax(0, 1fr) 104px 96px 24px; }
+.colsIngredient { --row-cols: minmax(0, 1fr) 110px 128px minmax(150px, auto); }
+.colsRecipeLine { --row-cols: minmax(0, 1fr) 150px 110px auto; }
+.colsCostLine { --row-cols: minmax(0, 1fr) minmax(0, 1.2fr) 110px; }
+
+/* A row that is also the control that opens it: same look as the shared row, plus the two things a
+   <button> does not inherit from a <div>. */
+.rowButton.rowButton {
+  width: 100%;
+  font: inherit;
+  font-size: var(--fs-13);
+  text-align: start;
+  cursor: pointer;
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--admin-bg);
+}
+
+.formCard {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.field { display: grid; gap: var(--space-1); min-width: 0; font-size: var(--fs-12); color: var(--muted); }
+.fieldLabel { font-size: var(--fs-12); color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.actions select { min-width: 0; max-width: 100%; }
+
+/* Icon picker: one row of small square choices, the chosen one carrying the active ring the POS tiles use. */
+.iconPicker { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.iconTile { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; }
+.iconTile.iconTile { min-height: var(--control-h-sm); }
+
+.priceInput { width: 96px; }
+.qtyInput { width: 110px; }
+
+.num { font-variant-numeric: tabular-nums; }
+.neg { color: var(--red); }
+.costLine { font-size: var(--fs-13); color: var(--muted); }
+
+/* The recipe cost line: three figures that must be read against each other. */
+.costSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--fs-13); }
+.costSummary b { font-variant-numeric: tabular-nums; }
+
+.prepField { display: grid; gap: var(--space-1); margin-top: var(--space-3); }
+.prepField textarea { width: 100%; }
+
+.stackTop { margin-top: var(--space-3); }
+.card { margin-top: var(--space-4); }

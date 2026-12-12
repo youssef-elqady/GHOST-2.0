@@ -1,0 +1,23 @@
+/* Reports and Analytics — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css.
+   The only pixel values here are chart box heights: a chart needs an explicit height and no token covers one. */
+
+.bar { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.range { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+/* Every section is one card in one column, so the page reads top to bottom with the same rhythm throughout.
+   One spacing rule (.section) serves both screens: Reports stacks its cards directly, Analytics wraps them. */
+.sections { min-width: 0; }
+.section { margin-top: var(--space-4); min-width: 0; }
+.section h2 { margin-top: 0; }
+
+.chart { height: 260px; }
+.chartTall { height: 300px; }
+
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+
+.swatch { display: inline-block; width: var(--space-3); height: var(--space-3); margin-inline-end: var(--space-2); }
+.swatchGames { background: var(--brand-green); }
+.swatchProducts { background: var(--brand-gold); }

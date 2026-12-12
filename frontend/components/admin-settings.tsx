@@ -14,6 +14,7 @@ import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
 import { RECEIPT_PROFILES, readReceiptProfile, readReceiptWatermark, saveReceiptProfile, saveReceiptWatermark, watermarkOn } from '@/lib/print-profile'
 import { useReceiptPageSize } from '@/lib/print-page'
 import { settingLabel } from '@/lib/setting-labels'
+import styles from '@/components/admin-settings.module.css'
 
 type Props = {
   token: string; digits: DigitMode; timezone: string; dark: boolean
@@ -62,7 +63,8 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     {error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
-      <h2>إعدادات النظام</h2>
+      <section className={`ui-card ui-card--padded ${styles.section}`}>
+      <h2 className={styles.title}>إعدادات النظام</h2>
       <div className="admin-table-scroll"><table className="admin-data-table admin-settings-table" data-testid="settings-table"><thead><tr><th scope="col">الإعداد</th><th scope="col">الوصف</th><th scope="col">القيمة</th><th scope="col">الحدود</th><th scope="col"><span className="sr-only">إجراءات</span></th></tr></thead>
         <tbody>{d.settings.map((s) => {
           const value = edits[s.key] ?? String(s.value)
@@ -71,18 +73,28 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
             <td>{s.min} – {s.max} (الافتراضي {s.default})</td>
             <td><button type="button" data-testid={`settings-save-${s.key}`} disabled={busy || value === String(s.value) || value.trim() === ''} onClick={async () => { if (await confirm({ title: 'تغيير إعداد', message: `تغيير ${settingLabel(s.key)[0]} إلى ${value}؟`, confirmLabel: 'حفظ التغيير' })) void run(() => updateSetting(token, s.key, value.trim()), 'تم حفظ الإعداد.').then((ok) => { if (ok) setEdits((x) => { const n = { ...x }; delete n[s.key]; return n }) }) }}>حفظ</button></td></tr>
         })}</tbody></table></div>
-      <h2>النسخ الاحتياطي</h2>
+      </section>
+      <section className={`ui-card ui-card--padded ${styles.section}`}>
+      <h2 className={styles.title}>النسخ الاحتياطي</h2>
+      <div className={styles.actions}>
       <button type="button" data-testid="settings-backup-now" disabled={busy} onClick={async () => { if (await confirm({ title: 'نسخة احتياطية', message: 'تشغيل نسخة احتياطية الآن؟ تشمل التحقق من النسخة.', confirmLabel: 'ابدأ النسخة' })) void run(() => runBackup(token), 'تم إنشاء النسخة الاحتياطية.') }}>نسخة احتياطية الآن</button>
       <button type="button" data-testid="settings-backup-rehearse" disabled={busy} onClick={async () => { if (await confirm({ title: 'اختبار الاستعادة', message: 'هنستعيد آخر نسخة على قاعدة تجريبية، نتأكد إنها تفتح وبياناتها سليمة، وبعد كده نمسحها. قاعدة المكان مش هتتلمس.', confirmLabel: 'ابدأ الاختبار' })) void run(() => rehearseRestore(token), 'النسخة اترجعت على قاعدة تجريبية واتأكدت واتمسحت.') }}>اختبار الاستعادة</button>
+      </div>
       {d.backups.length === 0 ? <p data-testid="settings-backups-empty">لا توجد نسخ احتياطية بعد.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="settings-backups-table"><thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الحالة</th><th scope="col">الحجم (بايت)</th><th scope="col">استغرق النسخ (ث)</th><th scope="col">استغرق التحقق (ث)</th><th scope="col">تم التحقق</th><th scope="col">ملاحظة</th></tr></thead>
         <tbody>{d.backups.map((b) => <tr key={b.id} data-testid="settings-backup-row"><td>{when(b.createdAt, timezone)}</td><td>{backupTypeLabel(b.type)}</td><td>{backupStatusLabel(b.status)}</td><td>{b.sizeBytes ?? '—'}</td><td>{seconds(b.backupDurationMs)}</td><td>{seconds(b.verifyDurationMs)}</td><td>{b.verifiedAt ? when(b.verifiedAt, timezone) : '—'}</td><td>{backupNoteLabel(b.error ?? b.externalCopy)}</td></tr>)}</tbody></table></div>}
+      </section>
     </>}
-    <h2>تفضيلات العرض (هذا المتصفح فقط)</h2>
-    <label><input type="checkbox" data-testid="settings-theme-dark" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>{' '}
-    <label>عرض الأرقام <select data-testid="settings-digits" value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>{' '}
-    <span>المنطقة الزمنية: القاهرة (توقيت مصر)</span>{' '}
-    <button type="button" data-testid="settings-preferences-save" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}
-    <h2>طابعة الإيصالات (هذا الجهاز فقط)</h2>
+    <section className={`ui-card ui-card--padded ${styles.section}`}>
+    <h2 className={styles.title}>تفضيلات العرض (هذا المتصفح فقط)</h2>
+    <div className={styles.row}>
+      <label className={`${styles.check} ${styles.check}`}><input type="checkbox" data-testid="settings-theme-dark" checked={dark} onChange={(e) => { onThemeChanged(e.target.checked) }} /> المظهر الداكن</label>
+      <label>عرض الأرقام <select data-testid="settings-digits" value={nextDigits} onChange={(e) => { setNextDigits(e.target.value as DigitMode); setSaved(false) }}><option value="western">أرقام إنجليزية · 123</option><option value="arabic">أرقام عربية · ١٢٣</option></select></label>
+      <span>المنطقة الزمنية: القاهرة (توقيت مصر)</span>
+      <span className={styles.actions}><button type="button" data-testid="settings-preferences-save" onClick={savePreferences}>حفظ التفضيلات</button>{saved && <span role="status"> تم الحفظ.</span>}</span>
+    </div>
+    </section>
+    <section className={`ui-card ui-card--padded ${styles.section}`}>
+    <h2 className={styles.title}>طابعة الإيصالات (هذا الجهاز فقط)</h2>
     <p>جرّب كل شكل على الطابعة الحقيقية واطبع إيصالًا تجريبيًا، وبعدين اختر الشكل اللي طلع أحسن. الإيصال التجريبي أرقامه ثابتة ولا يمس أي بيع أو خزينة.</p>
     <label>شكل الإيصال
       <select value={receiptProfile.id} onChange={(e) => setReceiptProfile(saveReceiptProfile(e.target.value))} aria-label="شكل الإيصال" data-testid="settings-receipt-profile">
@@ -99,10 +111,13 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     }}>طباعة إيصال تجريبي</button>
     <p>الشكل المختار: {receiptProfile.label} · عرض الطباعة {receiptProfile.widthMm} مم · حجم الخط {receiptProfile.fontPt} · مسافة القطع {receiptProfile.feedMm} مم · العلامة المائية {watermarkOn(receiptProfile, receiptWatermark) ? 'مطبوعة' : 'مطفأة'}</p>
     <ReceiptTestSheet />
-    <h2>عن البرنامج</h2>
+    </section>
+    <section className={`ui-card ui-card--padded ${styles.section}`}>
+    <h2 className={styles.title}>عن البرنامج</h2>
     <div className="admin-login-credit">
       <span>تصميم وتطوير</span>
       <strong>يوسف القاضي</strong>
     </div>
+    </section>
   </div>
 }

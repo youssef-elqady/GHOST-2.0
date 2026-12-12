@@ -13,6 +13,9 @@ import { rawErrorDetails } from '@/lib/error-details'
 import { useConfirm } from '@/components/confirm-dialog'
 import { listUsers } from '@/lib/ghost-api'
 import { TASK_STATUS_AR, cancelTask, createTask, dueLabel, listTasks, type TaskStatus } from '@/lib/api-tasks'
+import { Badge } from '@/components/ui/badge'
+import { Empty } from '@/components/ui/empty'
+import styles from '@/components/admin-tasks.module.css'
 
 type Props = { token: string; timezone: string }
 
@@ -58,9 +61,9 @@ export function AdminTasks({ token, timezone }: Props) {
       {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}><div>{message.text}<ErrorDetails text={message.details} /></div></Alert>}
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
-      <div className="admin-table-card ui-card">
-        <h3>مهمة جديدة</h3>
-        <div className="form-grid">
+      <div className={`ui-card ui-card--padded ${styles.card}`}>
+        <div className={styles.head}><h3>مهمة جديدة</h3><span>{d?.staff.length ?? 0} موظف</span></div>
+        <div className={`form-grid ${styles.form}`}>
           <label>الموظف
             <select value={form.staffUserId} onChange={(e) => setForm({ ...form, staffUserId: e.target.value })} data-testid="task-staff">
               <option value="">اختر الموظف</option>
@@ -77,10 +80,10 @@ export function AdminTasks({ token, timezone }: Props) {
             <input value={form.details} maxLength={1000} onChange={(e) => setForm({ ...form, details: e.target.value })} />
           </label>
         </div>
-        <button type="button" className="admin-primary-button" onClick={submit} disabled={busy} style={{ marginTop: 10 }} data-testid="task-create"><Plus size={14} aria-hidden="true" /> تكليف بالمهمة</button>
+        <div className={styles.actions}><button type="button" className="admin-primary-button" onClick={submit} disabled={busy} data-testid="task-create"><Plus size={14} aria-hidden="true" /> تكليف بالمهمة</button></div>
       </div>
 
-      <div className="admin-table-tools" style={{ marginTop: 12 }}>
+      <div className={`admin-table-tools ${styles.tools}`}>
         <label className="admin-filter">الحالة
           <select value={filter} onChange={(e) => setFilter(e.target.value as TaskStatus | '')}>
             <option value="Open">المفتوحة</option>
@@ -92,7 +95,7 @@ export function AdminTasks({ token, timezone }: Props) {
       </div>
 
       {state.loading && <p>جارٍ التحميل…</p>}
-      {!state.loading && (d?.tasks.length ?? 0) === 0 ? <p>لا توجد مهام في هذه القائمة.</p> : (
+      {!state.loading && (d?.tasks.length ?? 0) === 0 ? <Empty title="لا توجد مهام في هذه القائمة." /> : (
         <div className="admin-table-scroll">
           <table className="admin-data-table" data-testid="task-rows">
             <thead><tr><th scope="col">المهمة</th><th scope="col">الموظف</th><th scope="col">اليوم المطلوب</th><th scope="col">الحالة</th>{showNote && <th scope="col">ملاحظة الموظف</th>}<th scope="col" /></tr></thead>
@@ -100,10 +103,10 @@ export function AdminTasks({ token, timezone }: Props) {
               {d?.tasks.map((t) => {
                 const due = t.status === 'Open' ? dueLabel(t.dueDate) : null
                 return <tr key={t.id}>
-                  <td><strong>{t.title}</strong>{t.details && <><br /><small>{t.details}</small></>}</td>
+                  <td><strong>{t.title}</strong>{t.details && <small className={styles.details}>{t.details}</small>}</td>
                   <td>{t.assignedToName}</td>
-                  <td style={due?.late ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{due ? due.text : t.dueDate ? formatDay(dayInstant(t.dueDate.slice(0, 10)), VENUE_TZ) : '—'}</td>
-                  <td data-testid="task-status">{TASK_STATUS_AR[t.status]}</td>
+                  <td className={`${styles.num} ${due?.late ? styles.late : ''}`}>{due ? due.text : t.dueDate ? formatDay(dayInstant(t.dueDate.slice(0, 10)), VENUE_TZ) : '—'}</td>
+                  <td data-testid="task-status"><Badge tone={t.status === 'Done' ? 'success' : t.status === 'Cancelled' ? 'neutral' : 'info'} dot>{TASK_STATUS_AR[t.status]}</Badge></td>
                   {showNote && <td>{t.doneNote ?? '—'}</td>}
                   <td>{t.status === 'Open' && <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => cancel(t.id, t.title)}>إلغاء</button>}</td>
                 </tr>

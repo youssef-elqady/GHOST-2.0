@@ -15,6 +15,7 @@ import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getSh
 import Link from 'next/link'
 import { sessionCancelReasonLabel } from '@/lib/labels'
 import styles from '@/components/admin-employees.module.css'
+import reportStyles from '@/components/admin-reports.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -33,7 +34,7 @@ function useRange(timezone: string, digits: DigitMode) {
   const [from, setFrom] = useState(() => venueDay(new Date(Date.now() - 6 * 86_400_000), timezone))
   const [to, setTo] = useState(() => venueDay(new Date(), timezone))
   const valid = !!from && !!to && to >= from
-  const picker = <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} className="no-print report-bar">
+  const picker = <div className={`no-print ${reportStyles.range}`}>
     <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
     <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
     {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
@@ -42,7 +43,7 @@ function useRange(timezone: string, digits: DigitMode) {
 }
 
 function Actions({ onCsv }: { onCsv: () => void }) {
-  return <div className="no-print report-bar"><button type="button" onClick={onCsv}>تصدير Excel (CSV)</button>{' '}<button type="button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
+  return <div className={`no-print ${reportStyles.actions}`}><button type="button" onClick={onCsv}>تصدير Excel (CSV)</button>{' '}<button type="button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
 }
 
 /** Reports: dashboard totals, daily revenue, shifts, employees, devices. All from GET /api/reports/*. */
@@ -70,7 +71,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
           ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${sessionCancelReasonLabel(x.reason)}`, toMoney2(x.amount)] as (string | number)[]),
         ]))
       }} />
-      <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الفترة</h2>
+      <section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>ملخص الفترة</h2>
       <dl className="report-summary">
         <div><dt>عدد الفواتير</dt><dd>{formatDigits(String(d.dash.invoiceCount), digits)}</dd></div>
         <div><dt>إجمالي الإيراد</dt><dd className="admin-mono">{m(d.dash.grossRevenue)}</dd></div>
@@ -85,22 +86,22 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div><dt>مشتريات المخزون</dt><dd className="admin-mono">{m(d.dash.stockPurchases)}</dd></div>
         <div><dt>ساعات اللعب</dt><dd>{formatHours(d.dash.gamingHours)}</dd></div>
       </dl></section>
-      <section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الإيراد اليومي</h2>
+      <section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>الإيراد اليومي</h2>
       {d.daily.length === 0 ? <p>لا توجد مبيعات في الفترة.</p> : <>
-        <p className="subheading">قيمة الإيراد بالجنيه المصري. الأعمدة الخضراء تعرض إجمالي كل يوم.</p><div dir="ltr" style={{ height: 260 }} className="no-print"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => axisDay(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} formatter={(v) => m(Number(v))} labelFormatter={(v) => dayLabel(String(v), digits, timezone)} /><Bar maxBarSize={64} isAnimationActive={false} dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
+        <p className="subheading">قيمة الإيراد بالجنيه المصري. الأعمدة الخضراء تعرض إجمالي كل يوم.</p><div dir="ltr" className={`no-print ${reportStyles.chart}`}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => axisDay(String(v), digits)} /><YAxis tick={axisTick} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} formatter={(v) => m(Number(v))} labelFormatter={(v) => dayLabel(String(v), digits, timezone)} /><Bar maxBarSize={64} isAnimationActive={false} dataKey="revenue" name="الإيراد" fill="var(--brand-green)" /></BarChart></ResponsiveContainer></div>
         <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">اليوم</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">ألعاب</th><th scope="col">منتجات</th></tr></thead>
           <tbody>{d.daily.map((x) => <tr key={x.date}><td>{dayLabel(x.date, digits, timezone)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.gamingRevenue)}</td><td className="admin-mono">{m(x.productRevenue)}</td></tr>)}</tbody></table></div></>}
-      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
+      </section><section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>ملخص الشيفتات</h2><p className="subheading">ملخص سريع. تفاصيل كل شيفت وحركات الخزينة في <Link href="/admin/shifts">صفحة الشيفتات</Link>، وساعات العمل في <Link href="/admin/attendance">الحضور وساعات العمل</Link>.</p>
       {d.shifts.length === 0 ? <p>لا توجد شيفتات في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الفتح</th><th scope="col">الإغلاق</th><th scope="col">مدفوعات الموردين</th><th scope="col">سداد الديون</th><th scope="col">المتوقع</th><th scope="col">المعدود</th><th scope="col">الفرق</th></tr></thead>
         <tbody>{d.shifts.map((x) => <tr key={x.shiftId}><td>{x.staffName}</td><td>{when(x.openedAt, timezone)}</td><td>{when(x.closedAt, timezone)}</td><td className="admin-mono">{m(x.supplierPayments ?? 0)}</td><td className="admin-mono">{m(x.debtPayments ?? 0)}</td><td className="admin-mono">{m(x.expectedCash)}</td><td className="admin-mono">{x.actualCash === null ? '—' : m(x.actualCash)}</td><td className="admin-mono">{x.difference === null ? '—' : m(x.difference)}</td></tr>)}</tbody></table></div>}
-      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأجهزة</h2><p className="subheading">وقت التشغيل دون الإيقاف المؤقت. إيراد الأجهزة تقديري حسب الوقت وسعر الساعة قبل تقريب الفاتورة.</p>
+      </section><section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>الأجهزة</h2><p className="subheading">وقت التشغيل دون الإيقاف المؤقت. إيراد الأجهزة تقديري حسب الوقت وسعر الساعة قبل تقريب الفاتورة.</p>
       {d.devices.length === 0 ? <p>لا توجد بيانات أجهزة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الجلسات</th><th scope="col">الساعات</th><th scope="col">الإيراد</th></tr></thead>
         <tbody>{d.devices.map((x) => <tr key={x.deviceId}><td>{x.name}</td><td>{formatDigits(String(x.sessions), digits)}</td><td>{formatHours(x.hours)}</td><td className="admin-mono">{m(x.revenue)}</td></tr>)}</tbody></table></div>}
-      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }} data-testid="report-cancellations"><h2>الجلسات الملغاة</h2>
+      </section><section className={`ui-card ui-card--padded ${reportStyles.section}`} data-testid="report-cancellations"><h2>الجلسات الملغاة</h2>
       <p className="subheading">كل جلسة أُلغيت أو أُلغيت إداريًا في الفترة: مين ألغاها، إمتى، وليه، ووقت اللعب اللي اتنازلنا عنه. الإلغاء داخل أول دقائق مجاني بالكامل ولا يُسجَّل عجز على الموظف.</p>
       {d.cancellations.length === 0 ? <p>لا توجد جلسات ملغاة في الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الجهاز</th><th scope="col">الموظف</th><th scope="col">بدأت</th><th scope="col">أُلغيت</th><th scope="col">ألغاها</th><th scope="col">السبب</th><th scope="col">وقت اللعب</th><th scope="col">المبلغ</th></tr></thead>
         <tbody>{d.cancellations.map((x) => <tr key={x.sessionId}><td>{x.deviceName ?? '—'}</td><td>{x.staffName ?? '—'}</td><td>{when(x.startedAt, timezone)}</td><td>{when(x.cancelledAt, timezone)}</td><td>{x.cancelledByName ?? '—'}{x.isVoided ? ' (إلغاء إداري)' : ''}</td><td>{sessionCancelReasonLabel(x.reason)}</td><td>{formatSpan(x.playedSeconds)}</td><td className="admin-mono">{m(x.amount)}</td></tr>)}</tbody></table></div>}
-      </section><section className="ui-card ui-card--padded" style={{ marginTop: 24, minWidth: 0 }}><h2>الأكثر مبيعًا</h2>
+      </section><section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>الأكثر مبيعًا</h2>
       {d.dash.topProducts.length === 0 ? <p>لا توجد مبيعات منتجات.</p> : <ul>{d.dash.topProducts.map((p) => <li key={p.productId}>{p.name} × {formatDigits(String(p.quantity), digits)} · {m(p.revenue)}</li>)}</ul>}
     </section></>}
   </div>
@@ -142,18 +143,18 @@ export function AdminAnalytics({ token, digits, timezone }: Props) {
     <PageHeader title="التحليلات" description="تابع مصادر الإيراد ووقت تشغيل كل جهاز خلال الفترة المختارة." />
     {r.picker}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <div style={{ display: 'grid', gap: 24, marginTop: 24 }}>
-      <section className="ui-card ui-card--padded" aria-label="الإيراد اليومي">
+    {d && (d.daily.length === 0 && d.devices.length === 0 ? <p>لا توجد بيانات في الفترة.</p> : <div className={reportStyles.sections}>
+      <section className={`ui-card ui-card--padded ${reportStyles.section}`} aria-label="الإيراد اليومي">
         <h2>الإيراد اليومي</h2>
         {!hasRevenue && <Empty title="لا توجد إيرادات في الفترة" description="ستظهر المقارنة بين الألعاب والمنتجات بعد تسجيل أول فاتورة. جرّب فترة أخرى لعرض نشاط سابق." />}
         {hasRevenue && <p>قيمة الإيراد بالجنيه المصري. كل عمود يجمع إيراد الألعاب والمنتجات في اليوم نفسه.</p>}
         {hasRevenue && <div className="chart-legend">
-          <span><i style={{ display: 'inline-block', width: 12, height: 12, background: 'var(--brand-green)', marginInlineEnd: 8 }} />الألعاب</span>
-          <span><i style={{ display: 'inline-block', width: 12, height: 12, background: 'var(--brand-gold)', marginInlineEnd: 8 }} />المنتجات</span>
+          <span><i className={`${reportStyles.swatch} ${reportStyles.swatchGames}`} />الألعاب</span>
+          <span><i className={`${reportStyles.swatch} ${reportStyles.swatchProducts}`} />المنتجات</span>
         </div>}
-        {hasRevenue && <div dir="ltr" style={{ height: 300 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily} margin={{ top: 16, right: 16, left: 8, bottom: 16 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => date(String(v))} tickMargin={12} /><YAxis tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} width={60} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} labelFormatter={(v) => date(String(v))} formatter={(v) => money(Number(v))} /><Bar isAnimationActive={false} dataKey="gamingRevenue" name="الألعاب" stackId="a" fill="var(--brand-green)" maxBarSize={64} /><Bar isAnimationActive={false} dataKey="productRevenue" name="المنتجات" stackId="a" fill="var(--brand-gold)" maxBarSize={64} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>}
+        {hasRevenue && <div dir="ltr" className={reportStyles.chartTall}><ResponsiveContainer width="100%" height="100%"><BarChart data={d.daily} margin={{ top: 16, right: 16, left: 8, bottom: 16 }}><CartesianGrid stroke="var(--admin-line)" strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tick={axisTick} tickFormatter={(v) => date(String(v))} tickMargin={12} /><YAxis tick={axisTick} tickFormatter={(v) => formatDigits(String(v), digits)} width={60} /><Tooltip cursor={{ fill: 'var(--admin-line, #d8dee4)', fillOpacity: 0.25 }} {...tooltipStyle} labelFormatter={(v) => date(String(v))} formatter={(v) => money(Number(v))} /><Bar isAnimationActive={false} dataKey="gamingRevenue" name="الألعاب" stackId="a" fill="var(--brand-green)" maxBarSize={64} /><Bar isAnimationActive={false} dataKey="productRevenue" name="المنتجات" stackId="a" fill="var(--brand-gold)" maxBarSize={64} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>}
       </section>
-      <section className="ui-card ui-card--padded" aria-label="استخدام الأجهزة">
+      <section className={`ui-card ui-card--padded ${reportStyles.section}`} aria-label="استخدام الأجهزة">
         <h2>وقت استخدام الأجهزة</h2>
         {usedDevices.length === 0 && <Empty title="لا يوجد وقت تشغيل مسجّل في الفترة" description="الأجهزة المحفوظة موجودة في الجدول أدناه. وقت التشغيل يظهر بعد بدء جلسة." />}
         {usedDevices.length > 0 && <p>المدة بالدقائق، دون الإيقاف المؤقت. مرّر على العمود لرؤية الوقت.</p>}

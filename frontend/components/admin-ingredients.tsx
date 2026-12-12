@@ -8,6 +8,7 @@ import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format
 import { createIngredient, getIngredientUsage, listIngredients, setIngredientUnit, type ApiIngredient, type ApiIngredientUsage, type IngredientUnitKindName } from '@/lib/api-v2'
 import { baseUnitFor, packCost, stockLabel, unitKindLabel } from '@/lib/ingredients'
 import { translateServerMessage } from '@/lib/server-messages'
+import styles from '@/components/admin-ingredients.module.css'
 
 type Props = { token: string; digits: DigitMode }
 
@@ -75,48 +76,49 @@ export function AdminIngredients({ token, digits }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {error && <p role="alert" className="admin-login-error">{error}</p>}
 
-    <section className="ui-card ui-card--padded" style={{ marginTop: 16 }}>
-      <h2>خامة جديدة</h2>
+    <section className={`ui-card ui-card--padded ${styles.card}`}>
+      <div className={styles.head}><h2>خامة جديدة</h2></div>
       <p className="subheading">اختار الوحدة اللي بتتقاس بيها الخامة، ولو بتوصلك في عبوة اكتب اسم العبوة واللي جواها. المخزون والتكلفة هيتحسبوا على الوحدة الأساسية، والعبوة تفضل زي ما بتشتريها.</p>
-      <form onSubmit={add} className="form-grid" aria-label="خامة جديدة">
+      <form onSubmit={add} className={`form-grid ${styles.form}`} aria-label="خامة جديدة">
         <div><label htmlFor="ing-name">اسم الخامة</label><input id="ing-name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} placeholder="لبن، سكر، شاي، عسل" /></div>
         <div><label htmlFor="ing-kind">الوحدة</label>
           <select id="ing-kind" value={kind} onChange={(e) => setKind(e.target.value as IngredientUnitKindName)}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></div>
         <div><label htmlFor="ing-pack">اسم العبوة (اختياري)</label><input id="ing-pack" value={packName} maxLength={30} onChange={(e) => setPackName(e.target.value)} placeholder="كرتونة، باكو، برطمان" /></div>
         <div><label htmlFor="ing-pack-size">اللي في العبوة ({baseUnitFor(kind)})</label><input id="ing-pack-size" inputMode="decimal" value={packSize} onChange={(e) => setPackSize(e.target.value)} placeholder={kind === 'Weight' ? '250' : kind === 'Volume' ? '1000' : '12'} /></div>
-        <button type="submit" className="primary-button" disabled={busy || !name.trim()}>إضافة الخامة</button>
+        <div className={styles.submit}><button type="submit" className="primary-button" disabled={busy || !name.trim()}>إضافة الخامة</button></div>
       </form>
     </section>
 
-    <section className="ui-card ui-card--padded" style={{ marginTop: 24 }} data-testid="ingredients-table">
-      <h2>الخامات</h2>
-      {rows.length === 0 ? <Empty title="لا توجد خامات" description="أضف أول خامة من الفورم فوق: اسمها ووحدتها وعبوتها." /> : <div className="admin-table-scroll"><table className="admin-data-table">
+    <section className={`ui-card ui-card--padded ${styles.card}`} data-testid="ingredients-table">
+      <div className={styles.head}><h2>الخامات</h2><span>{rows.length} خامة</span></div>
+      {rows.length === 0 ? <Empty title="لا توجد خامات" description="أضف أول خامة من الفورم فوق: اسمها ووحدتها وعبوتها." /> : <div className={`admin-table-scroll ${styles.table}`}><table className="admin-data-table">
         <thead><tr><th scope="col">الخامة</th><th scope="col">الوحدة</th><th scope="col">العبوة</th><th scope="col">المخزون</th><th scope="col">تكلفة الوحدة</th><th scope="col">تكلفة العبوة</th><th scope="col">تستخدم في</th><th scope="col" /></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
-          <td>{r.name}</td>
-          <td>{r.unitKind ? `${unitKindLabel(r.unitKind)} · ${r.unit}` : `${r.unit} (بدون تعريف)`}</td>
-          <td>{r.packName && r.packSize ? `${r.packName} · ${d(r.packSize)} ${r.unit}` : '—'}</td>
-          <td>{stockLabel(r.stockQuantity, r.unit, r.packName, r.packSize, d)}</td>
-          <td className="admin-mono">{r.avgCost > 0 ? `${money(r.avgCost)} / ${r.unit}` : 'بدون تكلفة'}</td>
-          <td className="admin-mono">{(() => { const c = packCost(r.avgCost, r.packSize); return c === null ? '—' : money(c) })()}</td>
-          <td>{r.usedInDrinks === 0 ? 'لا تُستخدم' : <button type="button" className="admin-secondary-button" onClick={() => void showUsage(r)}>{formatDigits(String(r.usedInDrinks), digits)} مشروب</button>}</td>
-          <td><button type="button" className="admin-secondary-button" onClick={() => { setUnitFor(unitFor === r.id ? null : r.id); setUnitKind(r.unitKind ?? 'Weight'); setUnitPackName(r.packName ?? ''); setUnitPackSize(r.packSize === null ? '' : String(r.packSize)) }}>الوحدة والعبوة</button>
-            {unitFor === r.id && <div className="form-grid" style={{ marginTop: 8 }}>
-              <div><label>الوحدة</label><select aria-label={`وحدة ${r.name}`} value={unitKind} onChange={(e) => setUnitKind(e.target.value as IngredientUnitKindName)}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></div>
-              <div><label>اسم العبوة</label><input aria-label={`عبوة ${r.name}`} value={unitPackName} maxLength={30} onChange={(e) => setUnitPackName(e.target.value)} /></div>
-              <div><label>اللي في العبوة ({baseUnitFor(unitKind)})</label><input aria-label={`حجم عبوة ${r.name}`} inputMode="decimal" value={unitPackSize} onChange={(e) => setUnitPackSize(e.target.value)} /></div>
+          <td><strong>{r.name}</strong></td>
+          <td className={styles.unit}>{r.unitKind ? `${unitKindLabel(r.unitKind)} · ${r.unit}` : `${r.unit} (بدون تعريف)`}</td>
+          <td className={styles.muted}>{r.packName && r.packSize ? `${r.packName} · ${d(r.packSize)} ${r.unit}` : '—'}</td>
+          <td className={styles.num}>{stockLabel(r.stockQuantity, r.unit, r.packName, r.packSize, d)}</td>
+          <td className={`admin-mono ${styles.num}`}>{r.avgCost > 0 ? `${money(r.avgCost)} / ${r.unit}` : <span className={styles.muted}>بدون تكلفة</span>}</td>
+          <td className={`admin-mono ${styles.num}`}>{(() => { const c = packCost(r.avgCost, r.packSize); return c === null ? '—' : money(c) })()}</td>
+          <td>{r.usedInDrinks === 0 ? <span className={styles.muted}>لا تُستخدم</span> : <button type="button" className="admin-secondary-button" onClick={() => void showUsage(r)}>{formatDigits(String(r.usedInDrinks), digits)} مشروب</button>}</td>
+          <td><div className={styles.actions}>
+            <button type="button" className="admin-secondary-button" onClick={() => { setUnitFor(unitFor === r.id ? null : r.id); setUnitKind(r.unitKind ?? 'Weight'); setUnitPackName(r.packName ?? ''); setUnitPackSize(r.packSize === null ? '' : String(r.packSize)) }}>الوحدة والعبوة</button>
+            {unitFor === r.id && <div className={styles.editForm}>
+              <label>الوحدة<select aria-label={`وحدة ${r.name}`} value={unitKind} onChange={(e) => setUnitKind(e.target.value as IngredientUnitKindName)}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></label>
+              <label>اسم العبوة<input aria-label={`عبوة ${r.name}`} value={unitPackName} maxLength={30} onChange={(e) => setUnitPackName(e.target.value)} /></label>
+              <label>اللي في العبوة ({baseUnitFor(unitKind)})<input aria-label={`حجم عبوة ${r.name}`} inputMode="decimal" value={unitPackSize} onChange={(e) => setUnitPackSize(e.target.value)} /></label>
               <button type="button" className="primary-button" disabled={busy} onClick={() => void saveUnit(r)}>حفظ</button>
             </div>}
-          </td>
+          </div></td>
         </tr>)}</tbody></table></div>}
     </section>
 
-    {usage && <section className="ui-card ui-card--padded" style={{ marginTop: 24 }} data-testid="ingredient-usage">
-      <h2>فين بتتستخدم: {usage.name}</h2>
-      {usage.rows.length === 0 ? <p>مفيش مشروب بيستخدمها حاليًا.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
+    {usage && <section className={`ui-card ui-card--padded ${styles.card}`} data-testid="ingredient-usage">
+      <div className={styles.head}><h2>فين بتتستخدم: {usage.name}</h2><span>{usage.rows.length} مشروب</span></div>
+      {usage.rows.length === 0 ? <p>مفيش مشروب بيستخدمها حاليًا.</p> : <div className={`admin-table-scroll ${styles.table}`}><table className="admin-data-table">
         <thead><tr><th scope="col">المشروب</th><th scope="col">الكمية في الكوب</th><th scope="col">تكلفتها في الكوب</th></tr></thead>
-        <tbody>{usage.rows.map((u) => <tr key={u.drinkId}><td>{u.drinkName}</td><td>{`${d(u.quantity)} ${u.unit}`}</td><td className="admin-mono">{money(u.lineCost)}</td></tr>)}</tbody></table></div>}
-      <button type="button" className="admin-secondary-button" onClick={() => setUsage(null)}>إغلاق</button>
+        <tbody>{usage.rows.map((u) => <tr key={u.drinkId}><td>{u.drinkName}</td><td className={styles.num}>{`${d(u.quantity)} ${u.unit}`}</td><td className={`admin-mono ${styles.num}`}>{money(u.lineCost)}</td></tr>)}</tbody></table></div>}
+      <div className={styles.close}><button type="button" className="admin-secondary-button" onClick={() => setUsage(null)}>إغلاق</button></div>
     </section>}
   </div>
 }

@@ -1,0 +1,23 @@
+/* Special prices (الأسعار الخاصة) — presentation only.
+   Spacing, radius and type come from app/tokens.css; every colour is an existing token from app/globals.css.
+   The two lists use the shared look in admin-row-list.module.css and only set their own column template. */
+
+.tools { margin-bottom: var(--space-3); }
+
+/* Two figures, so the row fits them instead of leaving a third empty column; capped so two cards do not
+   stretch across the whole page. */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); max-width: 640px; margin-bottom: var(--space-4); }
+
+.section { margin-top: var(--space-5); }
+.sectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.sectionHead h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.sectionHead span { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+
+.colsUses { --row-cols: minmax(0, 1fr) 110px 150px 110px minmax(150px, auto); }
+.colsEdit { --row-cols: minmax(0, 1fr) 140px 150px auto; }
+
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.note { margin: 0 0 var(--space-3); }
+.input { width: 100%; min-width: 0; }
+.diff { color: var(--muted); font-size: var(--fs-12); }

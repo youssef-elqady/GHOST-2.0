@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
 import { useConfirm } from '@/components/confirm-dialog'
@@ -10,6 +11,8 @@ import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
 import { IconByKey, ICONS } from '@/components/product-thumb'
 import { formatCurrency, type DigitMode } from '@/lib/admin-format'
+import row from '@/components/admin-row-list.module.css'
+import styles from '@/components/admin-catalog.module.css'
 import { approveRecipe, createCategory, createIngredient, deleteCategory, getCategories, getDrinkCosts, getRecipe, moveCategoryProducts, removeRecipeLine, setRecipeLine, updateCategory, type ApiCategory } from '@/lib/api-v2'
 import { setProductPrepSteps, createProduct, listAllProducts } from '@/lib/ghost-api'
 import { parseMoney } from '@/lib/money'
@@ -26,7 +29,7 @@ export function AdminCatalog({ token, digits }: Props) {
   const [tick, setTick] = useState(0)
   const bump = () => setTick((t) => t + 1)
   const err = useErr()
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${row.screen}`}>
     <PageHeader title="الأقسام والخامات" description="الأقسام اللي بتظهر في الكاشير، الخامات، ومكونات كل مشروب. الخامة بتتخصم من المخزون مع كل بيع حسب الوصفة." />
     <div className="section-tabs" role="tablist" aria-label="الأقسام والخامات">
       {([['cats', 'الأقسام'], ['ings', 'الخامات'], ['recipes', 'مكونات المشروبات']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>{l}</button>)}
@@ -51,8 +54,8 @@ function useErr(): Err {
 }
 
 function IconPicker({ value, onChange }: { value: string; onChange: (k: string) => void }) {
-  return <div className="catalog-icons" role="radiogroup" aria-label="الأيقونة">
-    {Object.keys(ICONS).map((k) => <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={k} className={`pos-tile ${value === k ? 'is-active' : ''}`} style={{ minHeight: 40, width: 44, padding: 6 }} onClick={() => onChange(k)}><IconByKey iconKey={k} size={20} /></button>)}
+  return <div className={styles.iconPicker} role="radiogroup" aria-label="الأيقونة">
+    {Object.keys(ICONS).map((k) => <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={k} className={`pos-tile ui-button ui-button--secondary ui-button--sm ${styles.iconTile} ${value === k ? 'is-active' : ''}`} onClick={() => onChange(k)}><IconByKey iconKey={k} size={20} /></button>)}
   </div>
 }
 
@@ -64,17 +67,22 @@ function Categories({ token, tick, bump, err }: { token: string; tick: number; b
   const list = cats.data ?? []
   return <>
     <Status loading={cats.loading} error={cats.error} errorDetails={cats.errorDetails} />
-    {cats.data && <>
-      <div className="invoice-row" style={{ display: 'block' }}>
-        <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}><strong>+ قسم جديد</strong><span aria-hidden="true">{adding ? '▴' : '▾'}</span></button>
-        {adding && <div style={{ display: 'grid', gap: 8, paddingTop: 10 }}>
-          <input aria-label="اسم القسم الجديد" placeholder="اسم القسم" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <IconPicker value={newIcon} onChange={setNewIcon} />
-          <div><Button size="sm" disabled={newName.trim() === ''} onClick={() => void err.run(() => createCategory(token, { name: newName, iconKey: newIcon }), 'أُضيف القسم').then((ok) => { if (ok) { setNewName(''); setAdding(false); bump() } })}>إضافة قسم</Button></div>
-        </div>}
+    {cats.data && <section className={styles.panel}>
+      <div className={row.toolbar}>
+        <div className={row.heading}><h2>الأقسام</h2><span className={row.count}>{list.length} قسم</span></div>
+        <span className={row.spacer} />
+        <Button size="sm" variant="secondary" aria-expanded={adding} onClick={() => setAdding(!adding)}><strong>+ قسم جديد</strong>{' '}<span aria-hidden="true">{adding ? '▴' : '▾'}</span></Button>
       </div>
-      {list.length === 0 ? <Empty title="لا توجد أقسام" description="أضف قسمًا." /> : list.map((c) => <CategoryRow key={c.id} c={c} all={list} token={token} err={err} bump={bump} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} products={(products.data ?? []).filter((p) => !p.isIngredient && p.category.trim() === c.name)} />)}
-    </>}
+      {adding && <div className={styles.formCard}>
+        <label className={styles.field}><span className={styles.fieldLabel}>اسم القسم</span><input aria-label="اسم القسم الجديد" placeholder="اسم القسم" value={newName} onChange={(e) => setNewName(e.target.value)} /></label>
+        <div className={styles.field}><span className={styles.fieldLabel}>الأيقونة</span><IconPicker value={newIcon} onChange={setNewIcon} /></div>
+        <div className={styles.actions}><Button size="sm" disabled={newName.trim() === ''} onClick={() => void err.run(() => createCategory(token, { name: newName, iconKey: newIcon }), 'أُضيف القسم').then((ok) => { if (ok) { setNewName(''); setAdding(false); bump() } })}>إضافة قسم</Button></div>
+      </div>}
+      {list.length === 0 ? <Empty title="لا توجد أقسام" description="أضف قسمًا." /> : <div className={`${row.list} ${styles.colsCategory}`}>
+        <div className={row.head}><span>القسم</span><span>المنتجات</span><span>الحالة</span><span /></div>
+        {list.map((c) => <CategoryRow key={c.id} c={c} all={list} token={token} err={err} bump={bump} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} products={(products.data ?? []).filter((p) => !p.isIngredient && p.category.trim() === c.name)} />)}
+      </div>}
+    </section>}
   </>
 }
 
@@ -82,29 +90,32 @@ function CategoryRow({ c, all, token, err, bump, open, onToggle, products }: { c
   const [name, setName] = useState(c.name); const [icon, setIcon] = useState(c.iconKey)
   const [moveTo, setMoveTo] = useState(''); const [drink, setDrink] = useState(''); const [price, setPrice] = useState('')
   const others = all.filter((x) => x.id !== c.id)
-  return <div className="invoice-row" style={{ display: 'block' }} data-testid={`cat-${c.builtInKey ?? c.id}`}>
-    <button type="button" className="ui-button" onClick={onToggle} aria-expanded={open} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
-      <IconByKey iconKey={c.iconKey} size={20} /><strong>{c.name}</strong>{c.isHidden && <small>(مخفي)</small>}<small>{products.length} منتج</small><span aria-hidden="true">{open ? '▴' : '▾'}</span>
+  return <Fragment>
+    <button type="button" className={`${row.row} ${styles.rowButton}`} onClick={onToggle} aria-expanded={open} data-testid={`cat-${c.builtInKey ?? c.id}`}>
+      <span className={row.name}><IconByKey iconKey={c.iconKey} size={20} />{c.name}</span>
+      <span className={row.num}>{products.length} منتج</span>
+      <span className={row.statusCell}>{c.isHidden ? <Badge tone="warning" dot>مخفي</Badge> : <Badge tone="success" dot>ظاهر</Badge>}</span>
+      <span className={row.action} aria-hidden="true">{open ? '▴' : '▾'}</span>
     </button>
-    {open && <div style={{ display: 'grid', gap: 10, paddingTop: 10 }}>
-      <label>الاسم<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <IconPicker value={icon} onChange={setIcon} />
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    {open && <div className={styles.detail}>
+      <label className={styles.field}><span className={styles.fieldLabel}>الاسم</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className={styles.field}><span className={styles.fieldLabel}>الأيقونة</span><IconPicker value={icon} onChange={setIcon} /></div>
+      <div className={styles.actions}>
         <Button size="sm" disabled={name.trim() === '' || (name === c.name && icon === c.iconKey)} onClick={() => void err.run(() => updateCategory(token, c.id, { name, iconKey: icon }), 'اتحفظ القسم').then((ok) => ok && bump())}>حفظ</Button>
         <Button size="sm" variant="secondary" onClick={() => void err.run(() => updateCategory(token, c.id, { isHidden: !c.isHidden }), c.isHidden ? 'ظهر القسم' : 'اتخفى القسم').then((ok) => ok && bump())}>{c.isHidden ? 'إظهار' : 'إخفاء'}</Button>
         {c.builtInKey === null && <Button size="sm" variant="secondary" onClick={() => void err.run(() => deleteCategory(token, c.id), 'اتخفى القسم').then((ok) => ok && bump())}>إخفاء القسم (لو فاضي)</Button>}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className={styles.actions}>
         <select aria-label="انقل منتجات هذا القسم إلى" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}><option value="">انقل كل المنتجات إلى…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         <Button size="sm" variant="secondary" disabled={!moveTo || products.length === 0} onClick={() => void err.run(() => moveCategoryProducts(token, c.id, moveTo), 'اتنقلت المنتجات').then((ok) => ok && bump())}>نقل</Button>
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className={styles.actions}>
         <input aria-label="مشروب جديد في هذا القسم" placeholder="مشروب/منتج جديد في القسم" value={drink} onChange={(e) => setDrink(e.target.value)} />
-        <input aria-label="سعر البيع" inputMode="decimal" dir="ltr" placeholder="السعر" value={price} onChange={(e) => setPrice(e.target.value)} style={{ width: 90 }} />
+        <input aria-label="سعر البيع" inputMode="decimal" dir="ltr" placeholder="السعر" value={price} onChange={(e) => setPrice(e.target.value)} className={styles.priceInput} />
         <Button size="sm" disabled={drink.trim() === '' || !Number.isFinite(parseMoney(price)) || parseMoney(price) <= 0} onClick={() => void err.run(() => createProduct(token, { name: drink, category: c.name, unit: 'piece', salePrice: parseMoney(price), trackStock: false }), 'اتضاف المنتج').then((ok) => { if (ok) { setDrink(''); setPrice(''); bump() } })}>إضافة منتج</Button>
       </div>
     </div>}
-  </div>
+  </Fragment>
 }
 
 function Ingredients({ token, digits, tick, bump, err }: { token: string; digits: DigitMode; tick: number; bump: () => void; err: Err }) {
@@ -119,23 +130,29 @@ function Ingredients({ token, digits, tick, bump, err }: { token: string; digits
   const valid = name.trim() !== '' && (!needQty || (Number.isFinite(qn) && qn > 0))
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
-    <div className="invoice-row" style={{ display: 'block' }}>
-      <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}><strong>+ خامة جديدة</strong><span aria-hidden="true">{adding ? '▴' : '▾'}</span></button>
-      {adding && (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 10 }}>
-      <input aria-label="اسم الخامة" placeholder="اسم الخامة" value={name} onChange={(e) => setName(e.target.value)} />
-      <select aria-label="وحدة الخامة" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u} value={u}>{unitLabel[u]}</option>)}</select>
-      <select aria-label="داخلة في مشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">داخلة في مشروب (اختياري)</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-      {needQty && <input aria-label="الكمية في المشروب الواحد" inputMode="decimal" dir="ltr" placeholder={`الكمية (${unitLabel[unit]})`} value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 120 }} />}
-      <Button size="sm" disabled={!valid} onClick={() => void err.run(async () => { const i = await createIngredient(token, { name, unit }); if (drinkId) await setRecipeLine(token, drinkId, i.id, qn) }, 'اتضافت الخامة').then((ok) => { if (ok) { setName(''); setQty(''); setDrinkId(''); setAdding(false); bump() } })}>إضافة خامة</Button>
-    </div>
-      )}
-    </div>
-    {ings.length === 0 && all.data ? <Empty title="لا توجد خامات" description="أضف خامة، وبعدها اشتريها من صفحة الخامات في المخزون." /> : ings.map((i) => <div key={i.id} className="invoice-row">
-      <strong>{i.name}</strong><span className="calm-device-rate">{unitLabel[i.unit] ?? i.unit}</span>
-      <span className="admin-mono" style={i.stockQuantity < 0 ? { color: 'var(--red, #c0392b)' } : undefined}>{i.stockQuantity}{i.stockQuantity < 0 ? ' (ناقص)' : ''}</span>
-      <span className="calm-device-rate">متوسط التكلفة {m(i.avgCost)}</span>
-    </div>)}
+    <section className={styles.panel}>
+      <div className={row.toolbar}>
+        <div className={row.heading}><h2>الخامات</h2><span className={row.count}>{ings.length} خامة</span></div>
+        <span className={row.spacer} />
+        <Button size="sm" variant="secondary" aria-expanded={adding} onClick={() => setAdding(!adding)}><strong>+ خامة جديدة</strong>{' '}<span aria-hidden="true">{adding ? '▴' : '▾'}</span></Button>
+      </div>
+      {adding && <div className={styles.formCard}>
+        <label className={styles.field}><span className={styles.fieldLabel}>اسم الخامة</span><input aria-label="اسم الخامة" placeholder="اسم الخامة" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className={styles.field}><span className={styles.fieldLabel}>الوحدة</span><select aria-label="وحدة الخامة" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u} value={u}>{unitLabel[u]}</option>)}</select></label>
+        <label className={styles.field}><span className={styles.fieldLabel}>داخلة في مشروب</span><select aria-label="داخلة في مشروب" value={drinkId} onChange={(e) => setDrinkId(e.target.value)}><option value="">داخلة في مشروب (اختياري)</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        {needQty && <label className={styles.field}><span className={styles.fieldLabel}>الكمية في المشروب الواحد</span><input aria-label="الكمية في المشروب الواحد" inputMode="decimal" dir="ltr" placeholder={`الكمية (${unitLabel[unit]})`} value={qty} onChange={(e) => setQty(e.target.value)} className={styles.qtyInput} /></label>}
+        <div className={styles.actions}><Button size="sm" disabled={!valid} onClick={() => void err.run(async () => { const i = await createIngredient(token, { name, unit }); if (drinkId) await setRecipeLine(token, drinkId, i.id, qn) }, 'اتضافت الخامة').then((ok) => { if (ok) { setName(''); setQty(''); setDrinkId(''); setAdding(false); bump() } })}>إضافة خامة</Button></div>
+      </div>}
+      {ings.length === 0 && all.data ? <Empty title="لا توجد خامات" description="أضف خامة، وبعدها اشتريها من صفحة الخامات في المخزون." /> : <div className={`${row.list} ${styles.colsIngredient}`}>
+        <div className={row.head}><span>الخامة</span><span>الوحدة</span><span>المخزون</span><span>متوسط التكلفة</span></div>
+        {ings.map((i) => <div key={i.id} className={row.row}>
+          <span className={row.name}>{i.name}</span>
+          <span className={row.num}>{unitLabel[i.unit] ?? i.unit}</span>
+          <span className={`${row.num} ${i.stockQuantity < 0 ? styles.neg : ''}`}>{i.stockQuantity}{i.stockQuantity < 0 ? ' (ناقص)' : ''}</span>
+          <span className={`${row.num} ${styles.costLine}`}>متوسط التكلفة {m(i.avgCost)}</span>
+        </div>)}
+      </div>}
+    </section>
   </>
 }
 
@@ -179,27 +196,28 @@ function NewDrink({ token, err, onCreated }: { token: string; err: Err; onCreate
     finally { setBusy(false) }
   }
   return <details className="ui-card ui-card--padded" data-testid="new-drink" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-    <summary style={{ cursor: 'pointer' }}><strong>منتج جديد (مشروب)</strong></summary>
-    <div style={{ display: 'grid', gap: 8, marginTop: 10, maxWidth: 620 }}>
-      <label>اسم المشروب<input value={name} onChange={(e) => setName(e.target.value)} data-testid="new-drink-name" /></label>
-      <label>الفئة<select value={category} onChange={(e) => setCategory(e.target.value)} data-testid="new-drink-category"><option value="">اختر الفئة</option>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-      <label>سعر البيع<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-testid="new-drink-price" /></label>
-      <label>انسخ وصفة من مشروب موجود (اختياري)
-        <span style={{ display: 'flex', gap: 8 }}>
+    <summary><strong>منتج جديد (مشروب)</strong></summary>
+    <div className={styles.formCard}>
+      <label className={styles.field}><span className={styles.fieldLabel}>اسم المشروب</span><input value={name} onChange={(e) => setName(e.target.value)} data-testid="new-drink-name" /></label>
+      <label className={styles.field}><span className={styles.fieldLabel}>الفئة</span><select value={category} onChange={(e) => setCategory(e.target.value)} data-testid="new-drink-category"><option value="">اختر الفئة</option>{ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+      <label className={styles.field}><span className={styles.fieldLabel}>سعر البيع</span><input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-testid="new-drink-price" /></label>
+      <div className={styles.field}>
+        <span className={styles.fieldLabel}>انسخ وصفة من مشروب موجود (اختياري)</span>
+        <div className={styles.actions}>
           <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} data-testid="new-drink-copy-from"><option value="">بدون نسخ</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
           <Button size="sm" variant="secondary" disabled={!copyFrom} onClick={() => void copy()} data-testid="new-drink-copy">انسخ</Button>
-        </span>
-      </label>
-      {lines.map((l, at) => <div key={l.ingredientId} className="invoice-row" style={{ gap: 8 }}>
+        </div>
+      </div>
+      {lines.map((l, at) => <div key={l.ingredientId} className={styles.actions}>
         <strong>{l.name}</strong>
-        <input aria-label={`كمية ${l.name}`} inputMode="decimal" dir="ltr" value={l.quantity} style={{ width: 90 }} onChange={(e) => setLines((cur) => cur.map((x, i) => i === at ? { ...x, quantity: e.target.value } : x))} />
+        <input aria-label={`كمية ${l.name}`} inputMode="decimal" dir="ltr" value={l.quantity} className={styles.qtyInput} onChange={(e) => setLines((cur) => cur.map((x, i) => i === at ? { ...x, quantity: e.target.value } : x))} />
         <Button size="sm" variant="secondary" onClick={() => setLines((cur) => cur.filter((_, i) => i !== at))}>إخراج</Button>
       </div>)}
-      <span style={{ display: 'flex', gap: 8 }}>
+      <div className={styles.actions}>
         <select aria-label="خامة" value={pick} onChange={(e) => setPick(e.target.value)} data-testid="new-drink-ingredient"><option value="">أضف خامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
         <Button size="sm" variant="secondary" disabled={!pick} onClick={() => { const ing = (all.data ?? []).find((p) => p.id === pick); if (ing && !lines.some((l) => l.ingredientId === ing.id)) setLines((cur) => [...cur, { ingredientId: ing.id, name: ing.name, quantity: '' }]); setPick('') }}>أضف للوصفة</Button>
-      </span>
-      <Button size="sm" disabled={!ready || busy} onClick={() => void save()} data-testid="new-drink-save">{busy ? 'جارٍ الحفظ…' : 'أضف المشروب'}</Button>
+      </div>
+      <div className={styles.actions}><Button size="sm" disabled={!ready || busy} onClick={() => void save()} data-testid="new-drink-save">{busy ? 'جارٍ الحفظ…' : 'أضف المشروب'}</Button></div>
       {msg && <p className="subheading" role="status" data-testid="new-drink-msg">{msg}</p>}
       <p className="subheading">السعر والوصفة بيتحفظوا مع بعض. المشروب بيظهر للكاشير على طول، والخامات بتنقص من المخزون بعد ما تعتمد الوصفة.</p>
     </div>
@@ -214,7 +232,6 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   const recipe = useLoad(() => (drinkId ? getRecipe(token, drinkId) : Promise.resolve(null)), [drinkId, rev, token])
   const m = (v: number) => formatCurrency(v, digits)
   const drinks = (all.data ?? []).filter((p) => !p.isIngredient)
-  const ings = (all.data ?? []).filter((p) => p.isIngredient)
   // A product that is sold on its own (a can of soda) can also be poured into a drink: it keeps one stock row.
   const ingredientOptions = (all.data ?? []).filter((p) => p.isIngredient || p.status === 'Active')
   const qn = parseMoney(qty)
@@ -222,30 +239,41 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
   return <>
     <Status loading={all.loading} error={all.error} errorDetails={all.errorDetails} />
     <NewDrink token={token} err={err} onCreated={() => setRev((r) => r + 1)} />
-    <DrinkCosts token={token} digits={digits} tick={tick + rev} />
-    <select aria-label="المشروب" value={drinkId} onChange={(e) => { setDrinkId(e.target.value); setPrepText((all.data ?? []).find((d) => d.id === e.target.value)?.prepSteps ?? '') }}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-    {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
-    {drinkId && recipe.data && <>
-      {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : recipe.data.lines.map((l) => <div key={l.ingredientId} className="invoice-row">
-        <strong>{l.ingredientName}</strong><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit}</span><span className="calm-device-rate">{m(l.lineCost)}</span>
-        <Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة من الوصفة').then((ok) => ok && setRev((r) => r + 1))}>إخراج</Button>
-      </div>)}
-      <label style={{ display: 'block', marginTop: 8 }}>طريقة تحضير المشروب (تظهر للستاف على بطاقة الصنف، وفاضية = نص القسم)
-        <textarea aria-label="طريقة تحضير المشروب" data-testid="product-prep-steps" value={prepText} onChange={(e) => setPrepText(e.target.value)} rows={4} style={{ width: '100%' }} />
-      </label>
-      <Button size="sm" onClick={() => void err.run(() => setProductPrepSteps(token, drinkId, prepText.trim() || null), 'اتحفظت طريقة التحضير')}>حفظ طريقة التحضير</Button>
-      <p className="subheading" data-testid="recipe-cost">تكلفة المشروب {m(recipe.data.totalCost)} · سعر البيع {m(price)} · الفرق {m(price - recipe.data.totalCost)}</p>
-      {recipe.data.lines.length > 0 && recipe.data.recipeStatus !== 'Approved' && <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }} data-testid="recipe-draft">
-        <span className="calm-device-rate">الوصفة مسودة: مكوناتها مش بتتخصم من المخزون لحد ما توزنها وتجربها وتعتمدها.</span>
-        <Button size="sm" onClick={() => void confirm({ title: 'اعتماد الوصفة', confirmLabel: 'اعتماد', message: `اعتماد وصفة ${drinks.find((d) => d.id === drinkId)?.name ?? 'المشروب'}؟ من أول بيعة بعد كده مكوناتها هتتخصم من المخزون.` }).then((okay) => { if (okay) void err.run(() => approveRecipe(token, drinkId), 'اتعتمدت الوصفة').then((ok) => ok && setRev((r) => r + 1)) })} data-testid="recipe-approve">اعتماد الوصفة</Button>
-      </div>}
-      {recipe.data.recipeStatus === 'Approved' && <p className="subheading" data-testid="recipe-approved">الوصفة معتمدة: مكوناتها بتتخصم من المخزون مع كل بيعة.</p>}
-      <div className="invoice-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit}){i.isIngredient ? '' : ' - يُباع'}</option>)}</select>
-        <input aria-label="الكمية" inputMode="decimal" dir="ltr" placeholder="الكمية" value={qty} onChange={(e) => setQty(e.target.value)} style={{ width: 100 }} />
-        <Button size="sm" disabled={!ingId || !Number.isFinite(qn) || qn <= 0} onClick={() => void err.run(() => setRecipeLine(token, drinkId, ingId, qn), 'اتحفظ المكوّن').then((ok) => { if (ok) { setQty(''); setIngId(''); setRev((r) => r + 1) } })}>إضافة / تعديل</Button>
+    <div className={styles.card}><DrinkCosts token={token} digits={digits} tick={tick + rev} /></div>
+    <section className={styles.panel}>
+      <div className={row.toolbar}>
+        <div className={row.heading}><h2>مكونات المشروب</h2><span className={row.count}>{drinks.length} مشروب</span></div>
+        <span className={row.spacer} />
+        <label className={styles.field}><span className={styles.fieldLabel}>المشروب</span><select aria-label="المشروب" value={drinkId} onChange={(e) => { setDrinkId(e.target.value); setPrepText((all.data ?? []).find((d) => d.id === e.target.value)?.prepSteps ?? '') }}><option value="">اختر المشروب</option>{drinks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
       </div>
-    </>}
+      {drinkId && <Status loading={recipe.loading} error={recipe.error} errorDetails={recipe.errorDetails} />}
+      {drinkId && recipe.data && <>
+        {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : <div className={`${row.list} ${styles.colsRecipeLine}`}>
+          <div className={row.head}><span>الخامة</span><span>الكمية</span><span>التكلفة</span><span /></div>
+          {recipe.data.lines.map((l) => <div key={l.ingredientId} className={row.row}>
+            <span className={row.name}>{l.ingredientName}</span>
+            <span className={row.num}>{l.quantity} {unitLabel[l.unit] ?? l.unit}</span>
+            <span className={row.num}>{m(l.lineCost)}</span>
+            <span className={row.action}><Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة من الوصفة').then((ok) => ok && setRev((r) => r + 1))}>إخراج</Button></span>
+          </div>)}
+        </div>}
+        <label className={styles.prepField}><span className={styles.fieldLabel}>طريقة تحضير المشروب (تظهر للستاف على بطاقة الصنف، وفاضية = نص القسم)</span>
+          <textarea aria-label="طريقة تحضير المشروب" data-testid="product-prep-steps" value={prepText} onChange={(e) => setPrepText(e.target.value)} rows={4} />
+        </label>
+        <div className={styles.actions}><Button size="sm" onClick={() => void err.run(() => setProductPrepSteps(token, drinkId, prepText.trim() || null), 'اتحفظت طريقة التحضير')}>حفظ طريقة التحضير</Button></div>
+        <p className={styles.costSummary} data-testid="recipe-cost"><span>تكلفة المشروب <b>{m(recipe.data.totalCost)}</b></span><span>سعر البيع <b>{m(price)}</b></span><span>الفرق <b>{m(price - recipe.data.totalCost)}</b></span></p>
+        {recipe.data.lines.length > 0 && recipe.data.recipeStatus !== 'Approved' && <div className={`${styles.actions} ${styles.stackTop}`} data-testid="recipe-draft">
+          <span className={styles.costLine}>الوصفة مسودة: مكوناتها مش بتتخصم من المخزون لحد ما توزنها وتجربها وتعتمدها.</span>
+          <Button size="sm" onClick={() => void confirm({ title: 'اعتماد الوصفة', confirmLabel: 'اعتماد', message: `اعتماد وصفة ${drinks.find((d) => d.id === drinkId)?.name ?? 'المشروب'}؟ من أول بيعة بعد كده مكوناتها هتتخصم من المخزون.` }).then((okay) => { if (okay) void err.run(() => approveRecipe(token, drinkId), 'اتعتمدت الوصفة').then((ok) => ok && setRev((r) => r + 1)) })} data-testid="recipe-approve">اعتماد الوصفة</Button>
+        </div>}
+        {recipe.data.recipeStatus === 'Approved' && <p className="subheading" data-testid="recipe-approved">الوصفة معتمدة: مكوناتها بتتخصم من المخزون مع كل بيعة.</p>}
+        <div className={`${styles.actions} ${styles.stackTop}`}>
+          <select aria-label="الخامة" value={ingId} onChange={(e) => setIngId(e.target.value)}><option value="">اختر الخامة</option>{ingredientOptions.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel[i.unit] ?? i.unit}){i.isIngredient ? '' : ' - يُباع'}</option>)}</select>
+          <input aria-label="الكمية" inputMode="decimal" dir="ltr" placeholder="الكمية" value={qty} onChange={(e) => setQty(e.target.value)} className={styles.qtyInput} />
+          <Button size="sm" disabled={!ingId || !Number.isFinite(qn) || qn <= 0} onClick={() => void err.run(() => setRecipeLine(token, drinkId, ingId, qn), 'اتحفظ المكوّن').then((ok) => { if (ok) { setQty(''); setIngId(''); setRev((r) => r + 1) } })}>إضافة / تعديل</Button>
+        </div>
+      </>}
+    </section>
   </>
 }
 
@@ -255,16 +283,34 @@ function DrinkCosts({ token, digits, tick }: { token: string; digits: DigitMode;
   const [open, setOpen] = useState<string | null>(null)
   const m = (v: number) => formatCurrency(v, digits)
   if (costs.loading || !costs.data || costs.data.length === 0) return <Status loading={costs.loading} error={costs.error} errorDetails={costs.errorDetails} />
-  return <div data-testid="drink-costs">
-    <p className="subheading">تكلفة كل مشروب علينا</p>
-    {costs.data.map((d) => <div key={d.productId} className="invoice-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-      <button type="button" onClick={() => setOpen(open === d.productId ? null : d.productId)} aria-expanded={open === d.productId} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
-        <strong>{d.name}</strong><span className="admin-mono">{m(d.totalCost)}</span><span className="calm-device-rate">{d.salePrice > 0 ? `سعر البيع ${m(d.salePrice)}` : 'سعر البيع: بانتظار التسعير'}</span><span aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
-      </button>
-      {open === d.productId && <div>
-        {d.lines.map((l) => <div key={l.ingredientId} className="invoice-row"><span>{l.ingredientName}</span><span className="admin-mono">{l.quantity} {unitLabel[l.unit] ?? l.unit} × {m(l.unitCost)}</span><span className="admin-mono">{m(l.lineCost)}</span></div>)}
-        <div className="invoice-row"><strong>الإجمالي</strong><span /><strong className="admin-mono">{m(d.totalCost)}</strong></div>
-      </div>}
-    </div>)}
-  </div>
+  return <section className={styles.panel} data-testid="drink-costs">
+    <div className={row.toolbar}>
+      <div className={row.heading}><h2>تكلفة كل مشروب علينا</h2><span className={row.count}>{costs.data.length} مشروب</span></div>
+    </div>
+    <div className={`${row.list} ${styles.colsIngredient}`}>
+      <div className={row.head}><span>المشروب</span><span>التكلفة</span><span>سعر البيع</span><span /></div>
+      {costs.data.map((d) => <Fragment key={d.productId}>
+        <button type="button" className={`${row.row} ${styles.rowButton}`} onClick={() => setOpen(open === d.productId ? null : d.productId)} aria-expanded={open === d.productId}>
+          <span className={row.name}>{d.name}</span>
+          <span className={row.num}>{m(d.totalCost)}</span>
+          <span className={`${row.num} ${styles.costLine}`}>{d.salePrice > 0 ? m(d.salePrice) : 'بانتظار التسعير'}</span>
+          <span className={row.action} aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
+        </button>
+        {open === d.productId && <div className={styles.detail}>
+          <div className={`${row.list} ${styles.colsCostLine}`}>
+            {d.lines.map((l) => <div key={l.ingredientId} className={row.row}>
+              <span className={row.name}>{l.ingredientName}</span>
+              <span className={row.num}>{l.quantity} {unitLabel[l.unit] ?? l.unit} × {m(l.unitCost)}</span>
+              <span className={row.num}>{m(l.lineCost)}</span>
+            </div>)}
+            <div className={row.row}>
+              <span className={row.name}><strong>الإجمالي</strong></span>
+              <span />
+              <span className={row.num}><strong>{m(d.totalCost)}</strong></span>
+            </div>
+          </div>
+        </div>}
+      </Fragment>)}
+    </div>
+  </section>
 }

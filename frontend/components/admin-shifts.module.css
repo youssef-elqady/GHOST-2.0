@@ -4,3 +4,11 @@
 .caption { text-align: end; padding: var(--space-3) var(--space-4); font-weight: 600; }
 .ok { color: var(--green); }
 .bad { color: var(--red); }
+
+/* Shift detail: the figures block and the movements card. Presentation only. */
+.figures { margin-top: var(--space-4); }
+.card { margin-top: var(--space-4); }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.head h2 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.head span { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }

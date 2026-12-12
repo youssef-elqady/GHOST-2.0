@@ -16,6 +16,8 @@ import { getShift, getShiftCash, listShifts, type ApiCashSummary, type ApiPaged,
 import { pageCount } from '@/lib/pagination'
 import styles from '@/components/admin-shifts.module.css'
 import list from '@/components/admin-row-list.module.css'
+import { Badge } from '@/components/ui/badge'
+import { Empty } from '@/components/ui/empty'
 
 const PAGE_SIZE = 25
 /** Start of a calendar day (YYYY-MM-DD) on the venue's clock, not the browser's. */
@@ -109,9 +111,9 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
     <Link href="/admin/shifts" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الشيفتات</Link>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {shift && cash && <>
-      <dl>
+      <dl className={styles.figures}>
         <div><dt>الموظف</dt><dd>{shift.staffName ?? '—'}</dd></div>
-        <div><dt>الحالة</dt><dd>{statusLabel(shift.status)}</dd></div>
+        <div><dt>الحالة</dt><dd><Badge tone={shift.status === 'Open' ? 'info' : 'success'} dot>{statusLabel(shift.status)}</Badge></dd></div>
         <div><dt>الفتح</dt><dd>{when(shift.openedAt, timezone)}</dd></div>
         <div><dt>الإغلاق</dt><dd>{when(shift.closedAt, timezone)}</dd></div>
         <div><dt>نقدية الفتح</dt><dd className="admin-mono">{formatCurrency(shift.openingCash, digits)}</dd></div>
@@ -124,11 +126,13 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         {shift.cashDifference !== null && <div><dt>المطابقة</dt><dd data-testid="cash-match">{reconciliation(shift.cashDifference)?.label}</dd></div>}
         {shift.closingReason && <div><dt>سبب الإغلاق</dt><dd>{shift.closingReason}</dd></div>}
       </dl>
-      <h2>حركات الخزينة</h2>
-      {cash.entries.length === 0 ? <p>لا توجد حركات على الخزينة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
-        <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الاتجاه</th><th scope="col">المبلغ</th><th scope="col">التصنيف</th><th scope="col">السبب</th></tr></thead>
-        <tbody>{cash.entries.map((e) => <tr key={e.id}><td>{when(e.createdAt, timezone)}</td><td>{cashTypeLabel(e.type)}</td><td>{cashDirectionLabel(e.direction)}</td><td className="admin-mono">{formatCurrency(e.amount, digits)}</td><td>{cashCategoryLabel(e.category)}</td><td>{cashReasonLabel(e.reason)}</td></tr>)}</tbody>
-      </table></div>}
+      <section className={`ui-card ui-card--padded ${styles.card}`}>
+        <div className={styles.head}><h2>حركات الخزينة</h2><span>{cash.entries.length} حركة</span></div>
+        {cash.entries.length === 0 ? <Empty title="لا توجد حركات على الخزينة." /> : <div className="admin-table-scroll"><table className="admin-data-table">
+          <thead><tr><th scope="col">الوقت</th><th scope="col">النوع</th><th scope="col">الاتجاه</th><th scope="col">المبلغ</th><th scope="col">التصنيف</th><th scope="col">السبب</th></tr></thead>
+          <tbody>{cash.entries.map((e) => <tr key={e.id}><td className={styles.num}>{when(e.createdAt, timezone)}</td><td>{cashTypeLabel(e.type)}</td><td>{cashDirectionLabel(e.direction)}</td><td className={`admin-mono ${styles.num}`}>{formatCurrency(e.amount, digits)}</td><td>{cashCategoryLabel(e.category)}</td><td>{cashReasonLabel(e.reason)}</td></tr>)}</tbody>
+        </table></div>}
+      </section>
     </>}
   </div>
 }
