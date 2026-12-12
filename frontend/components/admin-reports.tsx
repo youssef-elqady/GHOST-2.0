@@ -14,6 +14,7 @@ import { DateField } from '@/components/date-field'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
 import { sessionCancelReasonLabel } from '@/lib/labels'
+import styles from '@/components/admin-employees.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -111,14 +112,14 @@ export function AdminEmployees({ token, digits, timezone }: Props) {
   const state = useLoad<ApiEmployeeReportRow[] | null>(async () => r.valid ? getEmployeeReport(token, r.rangeFrom, r.rangeTo) : null, [token, r.rangeFrom, r.rangeTo])
   const rows = state.data ?? []
   const m = (v: number) => formatCurrency(v, digits)
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title="الموظفون" description="أداء كل موظف في الفترة. لإضافة موظف أو تغيير كلمة مروره افتح صفحة المستخدمين." />
     {r.picker}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
-    {state.data && rows.length === 0 && <p>لا توجد بيانات موظفين في الفترة.</p>}
+    {state.data && rows.length === 0 && <Empty className={styles.empty} title="لا توجد بيانات موظفين في الفترة." />}
     {rows.length > 0 && <>
       <Actions onCsv={() => downloadCsv(`ghost-employees-${r.label}`, toCsv(['الموظف', 'الشيفتات', 'الفواتير', 'الإيراد', 'المصروفات', 'المسحوبات', 'فروق الخزينة'], rows.map((x) => [x.staffName, x.shifts, x.invoices, toMoney2(x.revenue), toMoney2(x.expenses), toMoney2(x.withdrawals), toMoney2(x.cashDifferences)])))} />
-      <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">الموظف</th><th scope="col">الشيفتات</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">المصروفات</th><th scope="col">المسحوبات</th><th scope="col">فروق الخزينة</th></tr></thead>
+      <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`}><thead><tr><th scope="col">الموظف</th><th scope="col">الشيفتات</th><th scope="col">الفواتير</th><th scope="col">الإيراد</th><th scope="col">المصروفات</th><th scope="col">المسحوبات</th><th scope="col">فروق الخزينة</th></tr></thead>
         <tbody>{rows.map((x) => <tr key={x.staffUserId}><td>{x.staffName}</td><td>{formatDigits(String(x.shifts), digits)}</td><td>{formatDigits(String(x.invoices), digits)}</td><td className="admin-mono">{m(x.revenue)}</td><td className="admin-mono">{m(x.expenses)}</td><td className="admin-mono">{m(x.withdrawals)}</td><td className="admin-mono">{m(x.cashDifferences)}</td></tr>)}</tbody></table></div></>}
   </div>
 }

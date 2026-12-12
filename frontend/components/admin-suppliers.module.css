@@ -1,0 +1,52 @@
+/* الموردون and one supplier's report: the figures, the ledger, the selection total and the paging.
+   Presentation only. Every length is a token from app/tokens.css and every colour is an existing token. */
+
+.screen .tools { margin-bottom: var(--space-3); }
+
+/* One figure per card, equal heights, the amount in one size. */
+.screen .stats { margin-bottom: var(--space-4); }
+.screen .stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.screen .stat p { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.screen .stat strong { font-size: var(--fs-20); font-weight: 650; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.screen .stat .statHint { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
+.screen .stat strong.statText { font-size: var(--fs-16); font-weight: 600; }
+.screen .statTop { display: flex; justify-content: flex-start; }
+.screen .statIcon { display: grid; place-items: center; width: var(--space-6); height: var(--space-6);
+  border-radius: var(--radius-sm); background: var(--gold-soft); color: var(--gold); }
+.screen .statIcon svg { width: var(--space-4); height: var(--space-4); }
+
+/* A figure that belongs to the whole ledger, not to the chosen period, is said in a quiet line under the cards. */
+.screen .note { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--fs-12); line-height: 1.7; font-variant-numeric: tabular-nums; }
+
+/* The selected rows' total: a labelled grid, one line of figures, the action on the same edge. */
+.screen .selection { margin-bottom: var(--space-3); }
+.screen .selection dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2) var(--space-4); margin: 0; }
+.screen .selection dt { color: var(--muted); font-size: var(--fs-12); }
+.screen .selection dd { margin: var(--space-1) 0 0; font-size: var(--fs-16); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Ledger tables: one column per fact, money tabular, the checkbox column as narrow as its box. */
+.screen .table { margin-top: var(--space-2); }
+.screen .table th, .screen .table td { padding-block: var(--space-3); padding-inline: var(--space-3); vertical-align: middle; }
+.screen .table td { font-variant-numeric: tabular-nums; }
+.screen .table .check { width: 1%; text-align: center; }
+.screen .table .check input { margin: 0; }
+
+/* A supplier with no name yet says so beside the name instead of as a second word in it. */
+.screen .unnamed { margin-inline-start: var(--space-2); }
+
+.screen .sectionTitle { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-16); font-weight: 600; }
+
+/* Inside the selection strip the figures are lines, not cards: the strip is already the surface. */
+.screen .selection dl > div { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+
+/* One filter strip: labels, inputs and buttons share one baseline instead of centring the button against a label. */
+.screen .tools { align-items: end; }
+.screen .tools label { min-width: 0; }
+
+/* The search field is one box: the icon sits inside the border, the input fills the rest. */
+.screen .search { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1 1 16rem;
+  height: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--card); color: var(--muted); }
+.screen .search svg { width: var(--space-4); height: var(--space-4); flex: none; }
+.screen .search input { flex: 1; min-width: 0; height: var(--control-h-sm); padding: 0; border: 0;
+  background: transparent; color: var(--foreground); font: inherit; font-size: var(--fs-13); }

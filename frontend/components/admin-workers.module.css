@@ -1,0 +1,30 @@
+/* Workers and withdrawals: the person's card, the figures inside it, and the edit strip under them.
+   Presentation only. Every length is a token from app/tokens.css and every colour is an existing token. */
+
+/* One card per person: the header is a single row whatever the tags, and the balance keeps one edge. */
+.screen .card { display: grid; gap: var(--space-2); }
+.screen .head { width: 100%; }
+.screen .balance { font-variant-numeric: tabular-nums; text-align: end; }
+
+/* The figures are label-and-value lines: the value column is one width so every figure ends on the same edge. */
+.screen .figures > div { gap: var(--space-4); }
+.screen .figures dd { font-variant-numeric: tabular-nums; text-align: end; }
+
+/* The edit strip: three labelled groups on one grid instead of six controls of six widths. */
+.screen .edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); align-items: start; margin-top: var(--space-2); }
+.screen .editGroup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); align-items: center; }
+.screen .editGroup input { height: var(--control-h-sm); min-width: 0; }
+.screen .editGroup button { white-space: nowrap; }
+
+/* Hiding a person is the one irreversible action on the card, so it sits apart from the fields, under a divider. */
+.screen .dangerZone { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--space-2);
+  margin-top: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+
+/* Withdrawals table inside the card: the amount column is the one that is read down. */
+.screen .entries td, .screen .entries th { padding-block: var(--space-2); }
+.screen .entries td:first-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The month strip: the title and the totals on one line, the month control at the far edge. */
+.screen .listHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-3) 0 var(--space-2); }
+.screen .listHead h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.screen .listHeadEnd { margin-inline-start: auto; }

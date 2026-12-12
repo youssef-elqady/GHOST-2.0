@@ -25,6 +25,10 @@ import {
   type ConsumptionPage,
 } from '@/lib/api-expenses'
 import { listAllProducts, listUsers } from '@/lib/ghost-api'
+import { Card } from '@/components/ui/card'
+import { Grid } from '@/components/ui/grid'
+import { Button } from '@/components/ui/button'
+import styles from '@/components/admin-expenses.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -36,11 +40,11 @@ const dayStart = dayStartInstant
 const dayEnd = dayEndInstant
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' }) {
-  return <div className="admin-stat-card ui-card">
+  return <Card density="compact" className={`admin-stat-card ${styles.stat}`}>
     <p>{label}</p>
-    <strong className="admin-mono" style={tone ? { color: tone === 'good' ? 'var(--admin-green)' : 'var(--red-text, #b44b4b)' } : undefined}>{value}</strong>
-    {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
-  </div>
+    <strong className={`admin-mono${tone ? ` ${tone === 'good' ? styles.statGood : styles.statBad}` : ''}`}>{value}</strong>
+    {hint && <p className={styles.statHint}>{hint}</p>}
+  </Card>
 }
 
 /**
@@ -128,26 +132,26 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
   }
 
   return (
-    <div className="admin-page-content">
+    <div className={`admin-page-content ${styles.screen}`}>
       <PageHeader title="المصروفات" description="كل مبلغ يخرج من المكان تحت بند: إيجار، كهرباء ومياه، صيانة، مستلزمات أو بند تكتبه. المرتبات في صفحة العاملون والمسحوبات." />
 
       {message && <Alert variant={message.tone === 'good' ? 'success' : 'warning'}><div>{message.text}<ErrorDetails text={message.details} /></div></Alert>}
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
-      <div className="admin-table-tools" style={{ marginTop: 12 }}>
+      <div className={`admin-table-tools ${styles.tools}`}>
         <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
         <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
       </div>
 
-      <div className="admin-stat-grid" data-testid="expense-totals">
+      <Grid columns={3} gap={3} className={styles.stats} data-testid="expense-totals">
         <Stat label="إجمالي المصروفات" value={m(d?.page.total ?? 0)} hint="الشهر المختار" />
         <Stat label="مدفوع من الخزينة" value={m(d?.page.drawerTotal ?? 0)} hint="يظهر في إغلاق الشيفت" />
         <Stat label="مدفوع من برة الخزينة" value={m(d?.page.outsideTotal ?? 0)} hint="من فلوس الشهر" />
-      </div>
+      </Grid>
 
-      <div className="admin-table-card ui-card">
+      <Card className={`admin-table-card ${styles.formCard}`}>
         <h3>إضافة مصروف</h3>
-        <div className="app-form">
+        <div className={`app-form ${styles.expenseForm}`}>
           <label>البند
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               {(d?.categories ?? ['مرتبات', 'إيجار', 'كهرباء ومياه', 'صيانة وتصليح', 'مستلزمات', 'سلف', 'أخرى']).map((c) => <option key={c} value={c}>{c}</option>)}
@@ -184,29 +188,29 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
           </button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <h3>المصروفات في الفترة</h3>
+      <h3 className={styles.sectionTitle}>المصروفات في الفترة</h3>
       {state.loading && <p>جارٍ التحميل…</p>}
       {!state.loading && (d?.page.items.length ?? 0) === 0 ? <p>لا توجد مصروفات مسجلة في هذه الفترة.</p> : (
         <div className="admin-table-scroll">
-          <table className="admin-data-table" data-testid="expense-rows">
+          <table className={`admin-data-table ${styles.table}`} data-testid="expense-rows">
             <thead><tr><th scope="col">التاريخ</th><th scope="col">البند</th><th scope="col">المبلغ</th><th scope="col">المصدر</th><th scope="col">الموظف</th><th scope="col">ملاحظة</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.page.items.map((row) => <tr key={row.id}>
                 <td>{formatDay(row.paidAt, timezone, digits)}</td>
                 <td><strong>{row.category}</strong></td>
-                <td className="admin-mono" style={row.amount < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.amount)}</td>
+                <td className={`admin-mono${row.amount < 0 ? ` ${styles.negative}` : ''}`}>{m(row.amount)}</td>
                 <td>{row.source === 'Drawer' ? 'من الدرج' : row.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
                 <td>{row.staffName ?? '—'}</td>
                 <td>{row.note ?? '—'}</td>
                 <td>{row.isReversal ? 'عكس' : (
                   reversing?.id === row.id
-                    ? <span style={{ display: 'inline-flex', gap: 6 }}>
-                        <input value={reversing.reason} onChange={(e) => setReversing({ id: row.id, reason: e.target.value })} placeholder="سبب العكس" style={{ width: 110 }} />
-                        <button type="button" onClick={async () => { const done = await run(() => reverseExpense(token, row.id, reversing.reason), 'تم عكس المصروف.'); if (done) setReversing(null) }}>تأكيد</button>
+                    ? <span className={styles.reverse}>
+                        <input className={styles.reasonInput} value={reversing.reason} onChange={(e) => setReversing({ id: row.id, reason: e.target.value })} placeholder="سبب العكس" />
+                        <Button variant="secondary" size="sm" onClick={async () => { const done = await run(() => reverseExpense(token, row.id, reversing.reason), 'تم عكس المصروف.'); if (done) setReversing(null) }}>تأكيد</Button>
                       </span>
-                    : <button type="button" onClick={() => setReversing({ id: row.id, reason: '' })}>عكس</button>
+                    : <Button variant="secondary" size="sm" onClick={() => setReversing({ id: row.id, reason: '' })}>عكس</Button>
                 )}</td>
               </tr>)}
             </tbody>
@@ -214,17 +218,17 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
         </div>
       )}
 
-      <h3>المصروفات حسب البند</h3>
+      <h3 className={styles.sectionTitle}>المصروفات حسب البند</h3>
       {(d?.page.byCategory.length ?? 0) === 0 ? <p>لا توجد بيانات.</p> : (
         <div className="admin-table-scroll">
-          <table className="admin-data-table" data-testid="expense-categories">
+          <table className={`admin-data-table ${styles.table}`} data-testid="expense-categories">
             <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">الإجمالي</th></tr></thead>
             <tbody>{d?.page.byCategory.map((c) => <tr key={c.category}><td>{c.category}</td><td className="admin-mono">{n(c.count)}</td><td className="admin-mono">{m(c.amount)}</td></tr>)}</tbody>
           </table>
         </div>
       )}
 
-      <h3>اللي أخده الموظفون</h3>
+      <h3 className={styles.sectionTitle}>اللي أخده الموظفون</h3>
       <div className="admin-table-tools">
         <label className="admin-filter">الموظف
           <select data-testid="consumption-staff" value={takeForm.staffUserId} onChange={(e) => setTakeForm({ ...takeForm, staffUserId: e.target.value })}>
@@ -239,13 +243,13 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
           </select>
         </label>
         <label className="admin-filter">الكمية
-          <input data-testid="consumption-qty" inputMode="decimal" value={takeForm.quantity} onChange={(e) => setTakeForm({ ...takeForm, quantity: e.target.value })} style={{ width: 70 }} />
+          <input className={styles.qtyInput} data-testid="consumption-qty" inputMode="decimal" value={takeForm.quantity} onChange={(e) => setTakeForm({ ...takeForm, quantity: e.target.value })} />
         </label>
         <button type="button" className="admin-secondary-button" onClick={submitTake} disabled={busy}>تسجيل</button>
       </div>
       {(d?.taken.items.length ?? 0) === 0 ? <p>لم يأخذ أحد شيئاً في هذه الفترة.</p> : (
         <div className="admin-table-scroll">
-          <table className="admin-data-table" data-testid="consumption-rows">
+          <table className={`admin-data-table ${styles.table}`} data-testid="consumption-rows">
             <thead><tr><th scope="col">التاريخ</th><th scope="col">الموظف</th><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المبلغ</th><th scope="col">التكلفة علينا</th><th scope="col" /></tr></thead>
             <tbody>
               {d?.taken.items.map((row) => <tr key={row.id}>
@@ -254,15 +258,15 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
                 <td>{row.productName}</td>
                 <td className="admin-mono">{n(row.quantity)}</td>
                 <td className="admin-mono">{m(row.unitPrice)}</td>
-                <td className="admin-mono" style={row.amount < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.amount)}</td>
-                <td className="admin-mono" style={row.cost < 0 ? { color: 'var(--red-text, #b44b4b)' } : undefined}>{m(row.cost)}</td>
-                <td>{row.isReversal ? 'عكس' : <button type="button" onClick={async () => { const done = await run(() => reverseConsumption(token, row.id, 'عكس من الإدارة'), 'تم عكس الاستهلاك.'); if (done) setReload((x) => x + 1) }}>عكس</button>}</td>
+                <td className={`admin-mono${row.amount < 0 ? ` ${styles.negative}` : ''}`}>{m(row.amount)}</td>
+                <td className={`admin-mono${row.cost < 0 ? ` ${styles.negative}` : ''}`}>{m(row.cost)}</td>
+                <td>{row.isReversal ? 'عكس' : <Button variant="secondary" size="sm" onClick={async () => { const done = await run(() => reverseConsumption(token, row.id, 'عكس من الإدارة'), 'تم عكس الاستهلاك.'); if (done) setReload((x) => x + 1) }}>عكس</Button>}</td>
               </tr>)}
             </tbody>
           </table>
         </div>
       )}
-      <p className="admin-mono">إجمالي ما أخذه الموظفون: {m(d?.taken.total ?? 0)}، وتكلفته علينا: {m(d?.taken.totalCost ?? 0)}</p>
+      <p className={`admin-mono ${styles.total}`}>إجمالي ما أخذه الموظفون: {m(d?.taken.total ?? 0)}، وتكلفته علينا: {m(d?.taken.totalCost ?? 0)}</p>
     </div>
   )
 }

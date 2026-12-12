@@ -182,7 +182,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
   const pickStaff = (value: string) => { setStaffUserId(value); setPage(1) }
   const pickKind = (value: AttendanceKindFilter) => { setKind(value); setPage(1) }
 
-  return <div className="admin-page-content" data-testid="attendance-page">
+  return <div className={`admin-page-content ${styles.screen}`} data-testid="attendance-page">
     <PageHeader
       title="الحضور وساعات العمل"
       description="الأشخاص والوقت: من دخل، متى فتح كل شيفت وأغلقه، ساعات العمل وأيامه. للنقدية وفروقها افتح صفحة الشيفتات."

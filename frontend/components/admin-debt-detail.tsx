@@ -13,6 +13,9 @@ import { parseMoney } from '@/lib/money'
 import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
+import { Card } from '@/components/ui/card'
+import { Grid } from '@/components/ui/grid'
+import styles from '@/components/admin-debt-detail.module.css'
 
 type BaseProps = { token: string; digits: DigitMode; timezone: string }
 type Props = BaseProps & { debtId: string }
@@ -68,20 +71,20 @@ function PersonDebtPage({ token, digits, timezone, personKey }: BaseProps & { pe
     finally { setBusy(false) }
   }
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title={person ? `دين ${person.name}` : 'دين شخص'} description="إجمالي واحد لكل ما على الشخص، وبيان بكل مصدر تحته. السداد يخصم من أقدم مصدر أولًا." />
     <Link href="/admin/debts" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الديون</Link>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !person && <p role="alert">لا يوجد دين مفتوح على هذا الشخص الآن. قد يكون سُدد بالكامل.</p>}
     {person && <>
-      <div className="admin-stat-grid admin-stat-grid--three">
-        <div className="admin-stat-card ui-card"><p>الإجمالي</p><strong className="admin-mono" data-testid="person-total">{m(person.total)}</strong></div>
-        <div className="admin-stat-card ui-card"><p>المسدد</p><strong className="admin-mono" data-testid="person-paid">{m(person.paid)}</strong></div>
-        <div className="admin-stat-card ui-card"><p>المتبقي</p><strong className="admin-mono" data-testid="person-remaining">{m(person.remaining)}</strong></div>
-      </div>
+      <Grid columns={3} gap={3} className={styles.stats}>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`}><p>الإجمالي</p><strong className="admin-mono" data-testid="person-total">{m(person.total)}</strong></Card>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`}><p>المسدد</p><strong className="admin-mono" data-testid="person-paid">{m(person.paid)}</strong></Card>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`}><p>المتبقي</p><strong className="admin-mono" data-testid="person-remaining">{m(person.remaining)}</strong></Card>
+      </Grid>
 
-      <h2>المصادر</h2>
-      <div className="admin-table-scroll"><table className="admin-data-table" data-testid="person-sources">
+      <h2 className={styles.sectionTitle}>المصادر</h2>
+      <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`} data-testid="person-sources">
         <thead><tr><th scope="col">المصدر</th><th scope="col">التاريخ</th><th scope="col">المبلغ</th><th scope="col">المسدد</th><th scope="col">المتبقي</th></tr></thead>
         <tbody>{person.sources.map((s) => <tr key={`${s.kind}-${s.id}`} data-testid="person-source-row">
           <td>{s.kind === 'Invoice'
@@ -94,16 +97,16 @@ function PersonDebtPage({ token, digits, timezone, personKey }: BaseProps & { pe
         </tr>)}</tbody>
       </table></div>
 
-      {person.remaining > 0 && <form onSubmit={(e) => void pay(person, e)} aria-label="تسجيل سداد على الشخص" className="calm-device-fields">
-        <h2>سداد</h2>
+      {person.remaining > 0 && <form onSubmit={(e) => void pay(person, e)} aria-label="تسجيل سداد على الشخص" className={`calm-device-fields ${styles.form}`}>
+        <h2 className={styles.sectionTitle}>سداد</h2>
         {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
         <label>المبلغ المستلم (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ السداد" /></label>
         <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" aria-label="ملاحظة السداد" /></label>
-        <Button type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</Button>
+        <div className={styles.formActions}><Button type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</Button></div>
       </form>}
 
-      {applied && <section data-testid="payment-applied" className="calm-device-fields">
-        <h2>{applied.replay ? 'هذا السداد مسجل بالفعل' : 'ما تم بعد السداد'}</h2>
+      {applied && <section data-testid="payment-applied" className={`calm-device-fields ${styles.result}`}>
+        <h2 className={styles.sectionTitle}>{applied.replay ? 'هذا السداد مسجل بالفعل' : 'ما تم بعد السداد'}</h2>
         <p>{applied.replay ? 'لم يُخصم مبلغ إضافي. الرصيد كما هو:' : `المتبقي على ${person.name}: ${m(applied.remaining)}`}</p>
         <div className="record-table-wrap"><table className="record-table" aria-label="مصادر الدين بعد السداد">
           <thead><tr><th scope="col">المصدر</th><th scope="col">المدفوع</th><th scope="col">المتبقي</th></tr></thead>
@@ -150,13 +153,13 @@ function InvoiceDebtPage({ token, digits, timezone, saleId }: BaseProps & { sale
     finally { setBusy(false) }
   }
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title={detail ? `دين ${detail.debt.customerName}` : 'دين فاتورة'} description="الفاتورة، وما سُدد عليها، وتسجيل سداد جديد يدخل درج الشيفت المفتوح." />
     <Link href="/admin/debts" className="admin-back-link"><ArrowLeft aria-hidden="true" />العودة إلى الديون</Link>
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {detail && <div data-testid="debt-detail" className="calm-device-fields">
       {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
-      <dl className="calm-detail-list">
+      <dl className={`calm-detail-list ${styles.facts}`}>
         <div><dt>الفاتورة</dt><dd><Link href={`/admin/sales/${detail.debt.saleId}`}><bdi>{detail.debt.invoiceNumber}</bdi></Link></dd></div>
         <div><dt>الكاشير</dt><dd>{detail.debt.cashierName ?? '—'}</dd></div>
         <div><dt>التاريخ</dt><dd>{when(detail.debt.createdAt, timezone)}</dd></div>
@@ -164,12 +167,12 @@ function InvoiceDebtPage({ token, digits, timezone, saleId }: BaseProps & { sale
         <div><dt>المسدد</dt><dd className="admin-mono">{m(detail.debt.paid)}</dd></div>
         <div><dt>المتبقي</dt><dd className="admin-mono"><strong>{m(detail.debt.remaining)}</strong></dd></div>
       </dl>
-      {detail.debt.remaining > 0 && <form onSubmit={(e) => void pay(e)} aria-label="تسجيل سداد دين" className="calm-device-fields">
+      {detail.debt.remaining > 0 && <form onSubmit={(e) => void pay(e)} aria-label="تسجيل سداد دين" className={`calm-device-fields ${styles.form}`}>
         <label>المبلغ المستلم (ج.م)<input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => { setAmount(e.target.value); keyRef.current = newIdempotencyKey() }} aria-label="مبلغ سداد الدين" /></label>
         <label>ملاحظة<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" aria-label="ملاحظة السداد" /></label>
-        <Button type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</Button>
+        <div className={styles.formActions}><Button type="submit" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'تسجيل السداد'}</Button></div>
       </form>}
-      <h3>سدادات هذا الدين</h3>
+      <h3 className={styles.sectionTitle}>سدادات هذا الدين</h3>
       {detail.payments.length === 0 ? <p>لا توجد سدادات بعد.</p> : (
         <div className="record-table-wrap"><table className="record-table" aria-label="سدادات هذا الدين">
           <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">ملاحظة</th></tr></thead>

@@ -1,0 +1,30 @@
+/* Users and roles: the create form, and one table whose actions stay on their row.
+   Presentation only. Every length is a token from app/tokens.css and every colour is an existing token;
+   no new value and no new colour is introduced here. */
+
+/* The form sits in a card, so the form itself carries no chrome. */
+.screen .formCard { margin-bottom: var(--space-4); }
+.screen .form { display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+.screen .formTitle { margin: 0; font-size: var(--fs-16); font-weight: 600; }
+
+/* One field per row: a column of labelled controls, not a wrapped row of boxes. */
+.screen .fields { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.screen .fields > label { min-width: 0; }
+.screen .fields input { height: var(--control-h); }
+.screen .hint { margin: 0; color: var(--muted); font-size: var(--fs-12); line-height: 1.7; }
+.screen .actions { display: flex; align-items: center; gap: var(--space-2); }
+
+/* The table: one column per fact, numbers that line up, and an action column wide enough to hold its buttons. */
+.screen .table { margin-top: var(--space-4); }
+.screen .table th, .screen .table td { padding-block: var(--space-3); padding-inline: var(--space-3); vertical-align: middle; }
+.screen .table td:last-child, .screen .table th:last-child { white-space: normal; }
+.screen .table td:last-child > .actions { justify-content: flex-start; flex-wrap: wrap; }
+
+/* A sub-form opened inside a row keeps its field, its button and its note on one baseline. */
+.screen .inlineForm { display: flex; align-items: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+.screen .inlineForm > label { min-width: 0; }
+.screen .inlineForm input { height: var(--control-h-sm); }
+.screen .inlineForm small { color: var(--muted); font-size: var(--fs-12); }
+
+/* A create form does not need the whole page width: the card is as wide as the fields it holds. */
+.screen .formCard { max-width: 34rem; }

@@ -11,6 +11,10 @@ import { canRepay, repayableNow } from '@/lib/payables'
 import { useToast } from '@/components/toast'
 import { rawErrorDetails } from '@/lib/error-details'
 import { ErrorDetails } from '@/components/error-details'
+import { Card } from '@/components/ui/card'
+import { Grid } from '@/components/ui/grid'
+import { Empty } from '@/components/ui/empty'
+import styles from '@/components/admin-payables.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -76,28 +80,28 @@ export function AdminPayables({ token, digits, timezone }: Props) {
 
   const repayable = d ? repayableNow(d.totalRemaining, d.treasuryPool) : 0
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader
       title="مستحقاتي"
       description="الفلوس اللي دفعتها من جيبك للمكان: دفعت كام، اترد لك كام، وفاضل لك كام. المصروف نفسه بيتسجل مصروف على المكان زي ما هو، والمستحق سجل جنبه."
     />
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} skeleton="stats" />
     {d && <>
-      <div className="admin-stat-grid">
-        <div className="admin-stat-card ui-card" data-testid="payables-paid"><p>دفعت من جيبك</p><strong className="admin-mono">{m(d.totalPaid)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="payables-settled"><p>اترد لك</p><strong className="admin-mono">{m(d.totalSettled)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="payables-remaining"><p>فاضل لك</p><strong className="admin-mono">{m(d.totalRemaining)}</strong></div>
-        <div className="admin-stat-card ui-card" data-testid="payables-pool"><p>اللي في الخزنة الآن</p><strong className="admin-mono">{m(d.treasuryPool)}</strong></div>
-      </div>
-      {d.treasuryBlocked && <p className="subheading" role="alert" data-testid="payables-pool-blocked">الخزنة مش ظاهرة دلوقتي: {d.treasuryBlocked}</p>}
-      <p className="subheading" data-testid="payables-repayable">
+      <Grid columns={4} gap={3} className={styles.stats}>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`} data-testid="payables-paid"><p>دفعت من جيبك</p><strong className="admin-mono">{m(d.totalPaid)}</strong></Card>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`} data-testid="payables-settled"><p>اترد لك</p><strong className="admin-mono">{m(d.totalSettled)}</strong></Card>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`} data-testid="payables-remaining"><p>فاضل لك</p><strong className="admin-mono">{m(d.totalRemaining)}</strong></Card>
+        <Card density="compact" className={`admin-stat-card ${styles.stat}`} data-testid="payables-pool"><p>اللي في الخزنة الآن</p><strong className="admin-mono">{m(d.treasuryPool)}</strong></Card>
+      </Grid>
+      {d.treasuryBlocked && <p className={`subheading ${styles.note}`} role="alert" data-testid="payables-pool-blocked">الخزنة مش ظاهرة دلوقتي: {d.treasuryBlocked}</p>}
+      <p className={`subheading ${styles.note}`} data-testid="payables-repayable">
         تقدر تردّ لنفسك الآن {m(repayable)} من الخزنة. الردّ بيطلع من الخزنة زي أي تسوية، وممكن يكون جزئي.
       </p>
 
       {d.items.length === 0
-        ? <p data-testid="payables-empty">مفيش مستحقات لسه. أي مصروف بتسجله «من برة الدرج» بيتسجل تلقائي إن المكان مدين لك بيه.</p>
+        ? <Empty data-testid="payables-empty" title="مفيش مستحقات لسه. أي مصروف بتسجله «من برة الدرج» بيتسجل تلقائي إن المكان مدين لك بيه." />
         : <>
-          {d.people.length > 1 && <div className="admin-table-scroll"><table className="admin-data-table" data-testid="payables-people" aria-label="مستحقات كل شخص">
+          {d.people.length > 1 && <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`} data-testid="payables-people" aria-label="مستحقات كل شخص">
             <thead><tr><th scope="col">الشخص</th><th scope="col">دفع</th><th scope="col">اترد له</th><th scope="col">فاضل له</th></tr></thead>
             <tbody>{d.people.map((p) => <tr key={p.payerId}>
               <td>{p.payerName || '—'}</td>
@@ -107,7 +111,7 @@ export function AdminPayables({ token, digits, timezone }: Props) {
             </tr>)}</tbody>
           </table></div>}
 
-          <div className="admin-table-scroll"><table className="admin-data-table" data-testid="payables-items" aria-label="المستحقات">
+          <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`} data-testid="payables-items" aria-label="المستحقات">
             <thead><tr>
               <th scope="col">اليوم</th><th scope="col">السبب</th><th scope="col">المبلغ</th>
               <th scope="col">اترد</th><th scope="col">فاضل</th><th scope="col">الردّ</th>
@@ -122,12 +126,14 @@ export function AdminPayables({ token, digits, timezone }: Props) {
                 {row.isCancelled || row.remaining <= 0
                   ? <span className="subheading">{row.isCancelled ? 'ملغي' : 'اترد بالكامل'}</span>
                   : open === row.id
-                    ? <div className="ov-collect ov-collect--narrow">
+                    ? <div className={styles.repay}>
                       <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="payable-amount" /></label>
-                      <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(repayableNow(row.remaining, d.treasuryPool)))} data-testid="payable-all">كل اللي فاضل ({m(repayableNow(row.remaining, d.treasuryPool))})</button>
                       <label>ملاحظة (اختياري)<input value={note} onChange={(e) => setNote(e.target.value)} data-testid="payable-note" /></label>
-                      <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void submit(row)} data-testid="payable-submit">{busy ? 'جارٍ الردّ…' : 'ردّ من الخزنة'}</button>
-                      <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => { setOpen(null); setMessage(null) }}>إلغاء</button>
+                      <div className={styles.repayActions}>
+                        <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(repayableNow(row.remaining, d.treasuryPool)))} data-testid="payable-all">كل اللي فاضل ({m(repayableNow(row.remaining, d.treasuryPool))})</button>
+                        <button type="button" className="admin-primary-button" disabled={busy} onClick={() => void submit(row)} data-testid="payable-submit">{busy ? 'جارٍ الردّ…' : 'ردّ من الخزنة'}</button>
+                        <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => { setOpen(null); setMessage(null) }}>إلغاء</button>
+                      </div>
                     </div>
                     : <button type="button" className="admin-secondary-button" onClick={() => startRepay(row)} data-testid="payable-start">ردّ من الخزنة</button>}
               </td>
@@ -139,7 +145,7 @@ export function AdminPayables({ token, digits, timezone }: Props) {
 
       {d.settlements.length > 0 && <>
         <h2>الردود</h2>
-        <div className="admin-table-scroll"><table className="admin-data-table" data-testid="payables-settlements" aria-label="الردود">
+        <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`} data-testid="payables-settlements" aria-label="الردود">
           <thead><tr><th scope="col">اليوم</th><th scope="col">المبلغ</th><th scope="col">خرج من</th></tr></thead>
           <tbody>{d.settlements.map((s) => <tr key={s.id}>
             <td>{formatDay(s.paidAt, timezone, digits)}</td>
@@ -149,7 +155,7 @@ export function AdminPayables({ token, digits, timezone }: Props) {
         </table></div>
       </>}
 
-      <p className="subheading">
+      <p className={`subheading ${styles.note}`}>
         المستحقات بتبدأ من يوم الموافقة على التصميم. اللي دفعته قبل كده مش محسوب هنا. ولو عكست مصروف مدفوع من جيبك بعد ما اترد منه حاجة، العكس بيترفض لحد ما ترجع الردّ الأول، عشان المستحق مينزلش تحت الصفر.
       </p>
     </>}

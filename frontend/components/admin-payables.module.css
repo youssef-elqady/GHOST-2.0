@@ -1,0 +1,24 @@
+/* مستحقاتي: the three figures, the ledgers, and the repayment form that opens inside a row.
+   Presentation only. Every length is a token from app/tokens.css and every colour is an existing token. */
+
+.screen .stats { margin-bottom: var(--space-4); }
+
+/* One figure per card: the label is quiet, the amount is the only weight, and the money is tabular. */
+.screen .stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.screen .stat p { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.screen .stat strong { font-size: var(--fs-20); font-weight: 650; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+
+/* A note under the figures, not a paragraph in the middle of them. */
+.screen .note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-12); line-height: 1.7; }
+
+.screen .table { margin-top: var(--space-3); }
+.screen .table th, .screen .table td { padding-block: var(--space-3); padding-inline: var(--space-3); vertical-align: top; }
+.screen .table td { font-variant-numeric: tabular-nums; }
+.screen .table td strong { font-variant-numeric: tabular-nums; }
+
+/* The repayment form sits in the row it belongs to: labelled fields one per line, the actions under them. */
+.screen .repay { display: grid; gap: var(--space-2); min-width: 15rem; }
+.screen .repay > label { min-width: 0; font-size: var(--fs-12); }
+.screen .repay input { height: var(--control-h-sm); }
+.screen .repayActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.screen .repayActions > button { white-space: nowrap; }

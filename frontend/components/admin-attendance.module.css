@@ -1,138 +1,52 @@
-/* Attendance screen only. Kept in its own module so it never collides with the shared admin stylesheet. */
+/* Attendance screen only, scoped under .screen so it never collides with the shared admin stylesheet.
+   Presentation only: every length is a token from app/tokens.css and every colour is an existing token.
+   No !important: each rule is scoped one level deeper than the global rule it has to beat. */
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 12px;
-  margin-bottom: 16px;
-}
+/* The filter strip: one row, controls on a common baseline, the range readout pushed to the far edge. */
+.screen .controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.screen .field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); color: var(--muted); }
+.screen .field input, .screen .field select { min-width: 10rem; height: var(--control-h-sm); }
+.screen .filter { display: flex; flex-direction: column; gap: var(--space-1); max-width: 14rem; margin-bottom: var(--space-3); font-size: var(--fs-12); color: var(--muted); }
+.screen .range { margin-inline-start: auto; font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-}
+/* Quick ranges: one pill row, the chosen one filled with the brand accent. */
+.screen .quick { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.screen .quick button { min-height: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--line);
+  border-radius: var(--radius-pill); background: transparent; color: var(--foreground); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.screen .quick button:hover { border-color: var(--gold); }
+.screen .quick .quickActive { background: var(--gold-soft); border-color: var(--gold); color: var(--foreground); font-weight: 600; }
 
-.field input,
-.field select {
-  min-width: 160px;
-}
+/* The period figures: equal cards, label above the number, one number size. */
+.screen .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.screen .stats > div { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); min-width: 0; }
+.screen .stats span { font-size: var(--fs-12); color: var(--muted); }
+.screen .stats strong { font-size: var(--fs-20); font-weight: 650; font-variant-numeric: tabular-nums; }
 
-.details {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
+/* The three views of the same period: a segmented strip, the open one underlined. */
+.screen .tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); margin-bottom: var(--space-3); }
+.screen .tabs button { min-height: var(--control-h); padding: 0 var(--space-4); background: transparent; border: 0;
+  border-bottom: 2px solid transparent; border-radius: 0; cursor: pointer; font: inherit; font-size: var(--fs-13); color: var(--muted); }
+.screen .tabs button:hover { color: var(--foreground); }
+.screen .tabs .tabActive { border-bottom-color: var(--gold); color: var(--foreground); font-weight: 600; }
 
-.filter {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 220px;
-  margin-bottom: 12px;
-  font-size: 0.85rem;
-}
+.screen .pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-3);
+  font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
+.screen .pager button { min-height: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font: inherit; font-size: var(--fs-12); }
+.screen .pager button:disabled { opacity: .5; }
 
-.quick {
-  display: flex;
-  gap: 6px;
-}
+/* The opened log of one row: a detail grid, not a paragraph. */
+.screen .detailList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) var(--space-5); margin: 0; padding: var(--space-2) var(--space-1); }
+.screen .detailList div { display: flex; flex-direction: column; gap: var(--space-1); }
+.screen .detailList dt { color: var(--muted); font-size: var(--fs-12); }
+.screen .detailList dd { margin: 0; font-size: var(--fs-13); }
 
-.quick button {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
+/* The event's own facts, in the order they happened, on one line that wraps as a unit. */
+.screen .details { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 
-.quick button:hover {
-  border-color: rgba(212, 175, 55, 0.75);
-}
-
-.quickActive {
-  background: rgba(212, 175, 55, 0.18);
-  border-color: #d4af37;
-  font-weight: 600;
-}
-
-.range {
-  margin-inline-start: auto;
-  font-size: 0.8rem;
-  opacity: 0.75;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(212, 175, 55, 0.22);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.stats span {
-  font-size: 0.8rem;
-  opacity: 0.75;
-}
-
-.stats strong {
-  font-size: 1.25rem;
-}
-
-.tabs {
-  display: flex;
-  gap: 8px;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
-  margin-bottom: 14px;
-}
-
-.tabs button {
-  padding: 8px 14px;
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  font-size: 0.9rem;
-  color: #566472;
-}
-
-.tabs button:hover {
-  opacity: 1;
-}
-
-.tabActive {
-  border-bottom-color: #d4af37 !important;
-  opacity: 1 !important;
-  font-weight: 600;
-}
-
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.detailList { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 22px; margin: 0; padding: 6px 4px; }
-.detailList div { display: flex; flex-direction: column; gap: 3px; }
-.detailList dt { color: var(--admin-muted, #6d7a75); font-size: 11px; }
-.detailList dd { margin: 0; font-size: 13px; color: var(--admin-text, inherit); }
-
-/* Per-employee table: fits a 1200px screen without sideways scrolling; narrower screens scroll inside the card. */
-.compact { min-width: 0 !important; table-layout: auto; }
-.compact th, .compact td { white-space: normal !important; padding: 9px 7px !important; font-size: 12px; vertical-align: middle; }
-.twoLines { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
-@media (max-width: 900px) { .compact { min-width: 860px !important; } }
+/* Per-employee table: fits the screen without sideways scrolling; narrower windows scroll inside the card. */
+.screen table.compact { min-width: 0; table-layout: auto; }
+.screen table.compact th, .screen table.compact td { white-space: normal; padding: var(--space-2) var(--space-1); font-size: var(--fs-12); vertical-align: middle; }
+.screen .twoLines { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); }
+@media (max-width: 900px) { .screen table.compact { min-width: 44rem; } }

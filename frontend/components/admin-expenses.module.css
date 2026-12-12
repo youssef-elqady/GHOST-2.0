@@ -1,0 +1,36 @@
+/* المصروفات: the three figures, the entry form, the ledger and the staff-consumption strip.
+   Presentation only. Every length is a token from app/tokens.css and every colour is an existing token. */
+
+.screen .tools { margin-top: var(--space-3); }
+
+/* One figure per card: quiet label, one amount size, hint under it. */
+.screen .stats { margin-bottom: var(--space-4); }
+.screen .stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.screen .stat p { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.screen .stat strong { font-size: var(--fs-20); font-weight: 650; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.screen .stat .statHint { color: var(--muted); font-size: var(--fs-12); font-weight: 400; }
+.screen .stat .statGood { color: var(--green); }
+.screen .stat .statBad { color: var(--red); }
+
+/* The entry form's card: the heading belongs to the fields under it. */
+.screen .formCard { margin-top: var(--space-4); }
+.screen .formCard h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; }
+
+.screen .sectionTitle { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-14); font-weight: 600; }
+
+/* Ledger tables: money in its own column, every figure tabular, and one line per row. */
+.screen .table { margin-top: var(--space-2); }
+.screen .table th, .screen .table td { padding-block: var(--space-3); padding-inline: var(--space-3); vertical-align: middle; }
+.screen .table td { font-variant-numeric: tabular-nums; }
+.screen .negative { color: var(--red); }
+
+/* Reversing a row opens a reason and a confirmation beside the button that opened it. */
+.screen .reverse { display: inline-flex; align-items: center; gap: var(--space-2); }
+.screen .reasonInput { width: 9rem; height: var(--control-h-sm); }
+.screen .qtyInput { width: 5rem; height: var(--control-h-sm); }
+
+.screen .total { margin-top: var(--space-3); font-variant-numeric: tabular-nums; }
+
+/* The entry form's fields all start on one line, so the date field's printed echo cannot push its input up. */
+.screen .expenseForm { align-items: start; }
+.screen .expenseForm > label > input, .screen .expenseForm > label > select { height: var(--control-h); }

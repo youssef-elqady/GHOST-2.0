@@ -25,6 +25,7 @@ import { useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
+import styles from '@/components/admin-workers.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -138,7 +139,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     void run(id + 'd', `تم حفظ ${v} يوم عمل لـ ${name}`, async () => { await setWorkerDays(token, id, { month, daysWorked: v }); setDays((d) => { const n = { ...d }; delete n[id]; return n }) })
   }
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title="العاملون والمسحوبات" description="مرتب كل شخص في الشهر المختار، وما سحبه، والباقي له أو عليه." />
     <p className="subheading" data-testid="worker-attendance-source">الحضور وساعات العمل بتتسجل في صفحة «الحضور وساعات العمل»، والصفحة دي بتجمع النتيجة بس.</p>
     <div className="workers-top">
@@ -161,10 +162,10 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       </div>}
     </form>
     </div>
-    <div className="worker-list-head no-print">
+    <div className={`worker-list-head no-print ${styles.listHead}`}>
       <h3>أرصدة الشهر</h3>
       {salaries.data?.items && salaries.data.items.length > 0 && <span className="worker-list-total" data-testid="salary-remaining-total">المرتبات الشهرية <b className="admin-mono">{m(salaries.data.totalMonthly)}</b> · المستحق عن العمل <b className="admin-mono" data-testid="salary-due-total">{m(salaries.data.totalDue)}</b> · متبقي المستحق <b className="admin-mono">{m(salaries.data.totalRemaining)}</b></span>}
-      <MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} />
+      <div className={styles.listHeadEnd}><MonthField label="الشهر" ariaLabel="الشهر" value={month} digits={digits} onChange={setMonth} /></div>
     </div>
     {error && <p role="alert" className="admin-login-error">{error}<ErrorDetails text={errorDetails} /></p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
@@ -183,10 +184,10 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       // the month still owes on the salary. Only where a salary ledger exists, because paid and سلف are only known there.
       const salaryRow = !daily && w.linkedUserId ? salaryOf(w.linkedUserId) : null
       const leftOfSalary = salaryRow ? salaryLeft({ monthlyAmount: salaryRow.monthlyAmount, paid: salaryRow.paid, advances: salaryRow.advances }) : null
-      return <div key={w.workerId} className="worker-card ui-card" data-testid="worker-card">
-      <button type="button" className="worker-head" aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
+      return <div key={w.workerId} className={`worker-card ui-card ${styles.card}`} data-testid="worker-card">
+      <button type="button" className={`worker-head ${styles.head}`} aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${styles.balance} ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
-      <dl className="calm-detail-list worker-figures" data-testid="worker-figures">
+      <dl className={`calm-detail-list worker-figures ${styles.figures}`} data-testid="worker-figures">
         <div><dt>أيام العمل</dt><dd className="admin-mono" data-testid="worker-days">{daysWorked}{w.shiftsFromCashier && w.hoursOpen > 0 ? <small className="worker-hours">{w.hoursOpen} ساعة عمل</small> : null}</dd></div>
         <div><dt>اليومية</dt><dd className="admin-mono" data-testid="worker-day-rate">{m(dayRateFigure)}</dd></div>
         <div><dt>المستحق</dt><dd className="admin-mono" data-testid="worker-earned">{m(w.earned)}</dd></div>
@@ -208,7 +209,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         </div>
       })()}
       {w.hasOpenShift && <p className="subheading" data-testid="worker-open-shift-note">{openShiftNote(w.hasOpenShift, w.openShiftStartedAt, (iso) => formatClock(iso, timezone, digits))}</p>}
-      {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className="record-table" aria-label="سحوبات الشهر">
+      {open === w.workerId && (entries === null ? <p className="subheading">جارٍ التحميل…</p> : entries.length === 0 ? <p className="subheading">لا توجد سحوبات في هذا الشهر.</p> : <div className="record-table-wrap"><table className={`record-table ${styles.entries}`} aria-label="سحوبات الشهر">
         <thead><tr><th scope="col">المبلغ</th><th scope="col">الوقت</th><th scope="col">الكاشير</th><th scope="col">ملاحظة</th><th scope="col">السبب</th></tr></thead>
         <tbody>{entries.map((x) => <tr key={x.id}>
           <td className="admin-mono">{x.isReversal ? '−' : ''}{m(Math.abs(x.amount))}{x.isReversal ? ' (إلغاء سحب)' : x.isReversed ? ' (ملغي)' : ''}</td>
@@ -218,13 +219,13 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           <td className="rec-note">{x.reason || '—'}</td>
         </tr>)}</tbody>
       </table></div>)}
-      <div className="worker-edit">
-        <div className="worker-edit-group">
+      <div className={`worker-edit ${styles.edit}`}>
+        <div className={`worker-edit-group ${styles.editGroup}`}>
           <span className="worker-edit-label">المرتب الشهري</span>
           <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
         </div>
-        <div className="worker-edit-group">
+        <div className={`worker-edit-group ${styles.editGroup}`}>
           <span className="worker-edit-label">اليومية</span>
           <input inputMode="decimal" dir="ltr" placeholder="يومية جديدة" value={dayRate[w.workerId] ?? ''} onChange={(e) => setDayRate((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`اليومية لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'r' || !(dayRate[w.workerId] ?? '').trim()} onClick={() => saveDayRate(w.workerId, w.name)}>حفظ اليومية</Button>
@@ -239,12 +240,12 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
               <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'd' || !(days[w.workerId] ?? '').trim()} onClick={() => saveDays(w.workerId, w.name)}>حفظ الأيام</Button>
             </div>
           : null)}
-        <div className="worker-edit-group">
+        <div className={`worker-edit-group ${styles.editGroup}`}>
           <span className="worker-edit-label">الاسم</span>
           <input placeholder="اسم جديد" value={names[w.workerId] ?? ''} onChange={(e) => setNames((d) => ({ ...d, [w.workerId]: e.target.value }))} maxLength={100} aria-label={`اسم جديد لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'n' || !(names[w.workerId] ?? '').trim() || (names[w.workerId] ?? '').trim() === w.name} onClick={() => saveName(w.workerId)}>حفظ الاسم</Button>
         </div>
-        {!w.isStaffAccount && <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'إخفاء', danger: true, confirmLabel: 'إخفاء', message: `إخفاء ${w.name} من القائمة؟ سجلته وفلوسه محفوظة، ولو ضفت نفس الاسم تاني بيرجع بتاريخه.` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button>}
+        {!w.isStaffAccount && <div className={styles.dangerZone}><Button size="sm" variant="danger" disabled={busy === w.workerId + 'x'} onClick={async () => { if (await confirm({ title: 'إخفاء', danger: true, confirmLabel: 'إخفاء', message: `إخفاء ${w.name} من القائمة؟ سجلته وفلوسه محفوظة، ولو ضفت نفس الاسم تاني بيرجع بتاريخه.` })) void run(w.workerId + 'x', `تم حذف ${w.name}`, async () => { await deactivateWorker(token, w.workerId); setOpen('') }) }}>حذف</Button></div>}
       </div>
       </div>}
     </div>}))}

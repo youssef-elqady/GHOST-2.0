@@ -14,6 +14,10 @@ import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { getSupplierBalances, getSupplierDetail, getSuppliers, supplierSlug, type SupplierDetail, type SupplierPage, type SupplierReceiptRow, type SupplierRow } from '@/lib/api-suppliers'
 import { pageCount } from '@/lib/pagination'
+import { Card } from '@/components/ui/card'
+import { Grid } from '@/components/ui/grid'
+import { Button } from '@/components/ui/button'
+import styles from '@/components/admin-suppliers.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -31,7 +35,7 @@ function useRange(timezone: string, digits: DigitMode) {
   const [from, setFrom] = useState(() => defaultFrom(timezone))
   const [to, setTo] = useState(() => today(timezone))
   const valid = (!from || !to || to >= from)
-  const picker = <div className="admin-table-tools no-print">
+  const picker = <div className={`admin-table-tools no-print ${styles.tools}`}>
     <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
     <DateField label="إلى" ariaLabel="إلى تاريخ" value={to} timezone={timezone} digits={digits} onChange={setTo} />
     <button type="button" className="admin-secondary-button" onClick={() => { setFrom(''); setTo('') }}>كل الفترة</button>
@@ -53,12 +57,12 @@ function useDebounced(value: string, ms = 250) {
 }
 
 function Stat({ label, value, hint, mono = true }: { label: string; value: string; hint?: string; mono?: boolean }) {
-  return <div className="admin-stat-card ui-card">
-    <div className="admin-stat-top"><span className="admin-stat-icon"><Truck aria-hidden="true" /></span></div>
+  return <Card density="compact" className={`admin-stat-card ${styles.stat}`}>
+    <div className={`admin-stat-top ${styles.statTop}`}><span className={`admin-stat-icon ${styles.statIcon}`}><Truck aria-hidden="true" /></span></div>
     <p>{label}</p>
-    <strong className={mono ? 'admin-mono' : undefined} style={mono ? undefined : { fontSize: 16 }}>{value}</strong>
-    {hint && <p style={{ marginTop: 4 }}>{hint}</p>}
-  </div>
+    <strong className={mono ? 'admin-mono' : styles.statText}>{value}</strong>
+    {hint && <p className={styles.statHint}>{hint}</p>}
+  </Card>
 }
 
 /** Admin supplier ledger: every supplier that appears on a stock receipt, with money, units and dates. */
@@ -122,12 +126,12 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
     finally { setBusy(false) }
   }
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title="الموردون" description="كل مورد تعاملنا معه من توريدات المخزون: ما أخذناه منه، الكمية، المبالغ، وآخر توريد. الأسماء تُجمع من التوريدات نفسها." />
     <AdminSupplierPayments token={token} digits={digits} timezone={timezone} />
     {r.picker}
-    <div className="admin-table-tools no-print">
-      <span className="admin-search"><Search aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم المورد" aria-label="بحث عن مورد" /></span>
+    <div className={`admin-table-tools no-print ${styles.tools}`}>
+      <span className={`admin-search ${styles.search}`}><Search aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم المورد" aria-label="بحث عن مورد" /></span>
       <button type="button" className="admin-secondary-button" disabled={busy || !r.valid} onClick={() => void exportCsv()}><Download aria-hidden="true" />تصدير Excel (CSV)</button>
       <button type="button" className="admin-secondary-button" onClick={() => window.print()}><Printer aria-hidden="true" />طباعة / PDF</button>
     </div>
@@ -135,16 +139,16 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} />
 
     {data && <>
-      <div className="admin-stat-grid admin-stat-grid--three">
+      <Grid columns={3} gap={3} className={styles.stats}>
         <Stat label="عدد الموردين" value={n(data.totalCount)} hint="في الفترة المحددة" />
         <Stat label="إجمالي المبالغ" value={m(data.totalCost)} hint="معتمد + بانتظار المراجعة، في الفترة المحددة" />
         <Stat label="إجمالي الكميات" value={n(data.totalUnitCount)} hint={`${n(data.totalReceiptCount)} توريد في الفترة المحددة`} />
-      </div>
+      </Grid>
       {/* The cards above count stock receipts inside the date range. What the shop still owes a supplier is a different
           figure over all time, so it is repeated here with its own wording instead of being read against them. */}
-      {balances.data && <p className="subheading" data-testid="supplier-outstanding-all-time">المستحق على الموردين بكل الفترات: {m(balances.data.totalBalance)} (مش الفترة المحددة)</p>}
+      {balances.data && <p className={`subheading ${styles.note}`} data-testid="supplier-outstanding-all-time">المستحق على الموردين بكل الفترات: {m(balances.data.totalBalance)} (مش الفترة المحددة)</p>}
 
-      {picked.length > 0 && <div className="panel" role="status" data-testid="supplier-selection-total" style={{ marginBottom: 12 }}>
+      {picked.length > 0 && <div className={`panel ${styles.selection}`} role="status" data-testid="supplier-selection-total">
         <div className="panel-heading"><div><h2>تجميع المحدد</h2><p>مجموع الموردين المختارين في هذه الصفحة</p></div><button type="button" className="admin-secondary-button" onClick={() => setSelected({})}><X aria-hidden="true" />مسح التحديد</button></div>
         <dl>
           <div><dt>موردون محددون</dt><dd className="admin-mono">{n(picked.length)}</dd></div>
@@ -156,14 +160,14 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
       </div>}
 
       {rows.length === 0 ? <p>لا يوجد موردون في هذه الفترة.</p> : <div className="admin-table-card ui-card">
-        <div className="admin-table-scroll"><table className="admin-data-table">
+        <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`}>
           <thead><tr>
-            <th scope="col"><input type="checkbox" aria-label="تحديد كل الموردين في الصفحة" checked={allOnPage} onChange={() => setSelected(allOnPage ? {} : Object.fromEntries(rows.map((x) => [x.key, x])))} /></th>
+            <th scope="col" className={styles.check}><input type="checkbox" aria-label="تحديد كل الموردين في الصفحة" checked={allOnPage} onChange={() => setSelected(allOnPage ? {} : Object.fromEntries(rows.map((x) => [x.key, x])))} /></th>
             <th scope="col">المورد</th><th scope="col">التوريدات</th><th scope="col">الكمية</th><th scope="col">الإجمالي</th><th scope="col">معتمد</th><th scope="col">بانتظار المراجعة</th><th scope="col">مرفوض</th><th scope="col">آخر توريد</th>
           </tr></thead>
           <tbody>{rows.map((x) => <tr key={x.key || 'none'} data-testid="supplier-row">
-            <td><input type="checkbox" aria-label={`تحديد ${x.name}`} checked={!!selected[x.key]} onChange={() => toggle(x)} /></td>
-            <td><Link href={`/admin/suppliers/${supplierSlug(x.isUnassigned ? '' : x.name)}`}><strong>{x.name}</strong></Link>{x.isUnassigned && <span className="admin-row-status" style={{ marginInlineStart: 6 }}>بدون اسم</span>}</td>
+            <td className={styles.check}><input type="checkbox" aria-label={`تحديد ${x.name}`} checked={!!selected[x.key]} onChange={() => toggle(x)} /></td>
+            <td><Link href={`/admin/suppliers/${supplierSlug(x.isUnassigned ? '' : x.name)}`}><strong>{x.name}</strong></Link>{x.isUnassigned && <span className={`admin-row-status ${styles.unnamed}`}>بدون اسم</span>}</td>
             <td className="admin-mono">{n(x.receiptCount)}</td>
             <td className="admin-mono">{n(x.unitCount)}</td>
             <td className="admin-mono"><strong>{m(x.totalCost)}</strong></td>
@@ -176,8 +180,8 @@ export function AdminSuppliers({ token, digits, timezone }: Props) {
         <div className="admin-table-pagination">
           <span>صفحة {n(data.page)} من {n(pageCount(data.totalCount, data.pageSize, rows.length))} · {n(data.totalCount)} مورد</span>
           <div>
-            <button type="button" disabled={data.page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
-            <button type="button" disabled={data.page * data.pageSize >= data.totalCount} onClick={() => setPage(page + 1)}>التالي</button>
+            <Button variant="secondary" size="sm" disabled={data.page <= 1} onClick={() => setPage(page - 1)}>السابق</Button>
+            <Button variant="secondary" size="sm" disabled={data.page * data.pageSize >= data.totalCount} onClick={() => setPage(page + 1)}>التالي</Button>
           </div>
         </div>
       </div>}
@@ -235,7 +239,7 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
     finally { setBusy(false) }
   }
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <Link href="/admin/suppliers" className="admin-back-link no-print"><ArrowRight aria-hidden="true" />كل الموردين</Link>
     <PageHeader
       title={d?.name ?? 'المورد'}
@@ -252,16 +256,16 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
     {!state.loading && !state.error && !d && <p>لا توجد توريدات مسجلة باسم هذا المورد.</p>}
 
     {d && <>
-      <div className="admin-stat-grid">
+      <Grid columns={5} gap={3} className={styles.stats}>
         <Stat label="إجمالي المسحوب" value={m(d.totalCost)} hint={`${n(d.receiptCount)} توريد`} />
         <Stat label="الكمية المستلمة" value={n(d.unitCount)} hint={`${n(d.products.length)} منتج`} />
         <Stat label="بانتظار المراجعة" value={m(d.pendingCost)} hint={`${n(d.pendingCount)} توريد`} />
         <Stat label="مرفوض" value={m(d.rejectedCost)} hint={`${n(d.rejectedCount)} توريد`} />
         <Stat label="آخر توريد" mono={false} value={d.lastReceivedAt ? when(d.lastReceivedAt, timezone) : '—'} hint={d.firstReceivedAt ? `أول توريد ${when(d.firstReceivedAt, timezone)}` : undefined} />
-      </div>
+      </Grid>
 
-      <h2>الأصناف وأسعار الشراء</h2>
-      {d.products.length === 0 ? <p>لا توجد أصناف في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table">
+      <h2 className={styles.sectionTitle}>الأصناف وأسعار الشراء</h2>
+      {d.products.length === 0 ? <p>لا توجد أصناف في هذه الفترة.</p> : <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`}>
         <thead><tr><th scope="col">المنتج</th><th scope="col">الكمية</th><th scope="col">متوسط سعر الوحدة</th><th scope="col">أقل سعر</th><th scope="col">أعلى سعر</th><th scope="col">آخر سعر</th><th scope="col">آخر توريد</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{d.products.map((p) => <tr key={p.productId} data-testid="supplier-product-row">
           <td><strong>{p.productName}</strong>{p.unit ? ` · ${p.unit}` : ''}</td>
@@ -275,9 +279,9 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
         </tr>)}</tbody>
       </table></div>}
 
-      <h2>التوريدات</h2>
+      <h2 className={styles.sectionTitle}>التوريدات</h2>
       {receipts.length === 0 ? <p>لا توجد توريدات في هذه الفترة.</p> : <>
-        {picked.length > 0 && <div className="panel" role="status" data-testid="receipt-selection-total" style={{ marginBottom: 12 }}>
+        {picked.length > 0 && <div className={`panel ${styles.selection}`} role="status" data-testid="receipt-selection-total">
           <div className="panel-heading"><div><h2>تجميع المحدد</h2><p>{n(picked.length)} توريد مختار من هذه الصفحة</p></div><button type="button" className="admin-secondary-button" onClick={() => setSelected({})}><X aria-hidden="true" />مسح التحديد</button></div>
           <dl>
             <div><dt>عدد التوريدات</dt><dd className="admin-mono">{n(picked.length)}</dd></div>
@@ -286,13 +290,13 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
             <div><dt>الإجمالي</dt><dd className="admin-mono" data-testid="receipt-selection-cost">{m(pickedTotal)}</dd></div>
           </dl>
         </div>}
-        <div className="admin-table-scroll"><table className="admin-data-table">
+        <div className="admin-table-scroll"><table className={`admin-data-table ${styles.table}`}>
           <thead><tr>
-            <th scope="col"><input type="checkbox" aria-label="تحديد كل التوريدات في الصفحة" checked={allOnPage} onChange={() => setSelected(allOnPage ? {} : Object.fromEntries(receipts.map((x) => [x.id, x])))} /></th>
+            <th scope="col" className={styles.check}><input type="checkbox" aria-label="تحديد كل التوريدات في الصفحة" checked={allOnPage} onChange={() => setSelected(allOnPage ? {} : Object.fromEntries(receipts.map((x) => [x.id, x])))} /></th>
             <th scope="col">التاريخ</th><th scope="col">الفاتورة</th><th scope="col">الموظف</th><th scope="col">الحالة</th><th scope="col">الأصناف</th><th scope="col">الإجمالي</th>
           </tr></thead>
           <tbody>{receipts.map((x) => <tr key={x.id} data-testid="supplier-receipt-row">
-            <td><input type="checkbox" aria-label={`تحديد توريد ${when(x.receivedAt, timezone)}`} checked={!!selected[x.id]} onChange={() => toggle(x)} /></td>
+            <td className={styles.check}><input type="checkbox" aria-label={`تحديد توريد ${when(x.receivedAt, timezone)}`} checked={!!selected[x.id]} onChange={() => toggle(x)} /></td>
             <td>{when(x.receivedAt, timezone)}</td>
             <td className="admin-mono">{x.invoiceReference ?? '—'}</td>
             <td>{x.receivedByName ?? '—'}</td>
@@ -304,8 +308,8 @@ export function AdminSupplierDetail({ token, digits, timezone, name }: Props & {
         <div className="admin-table-pagination">
           <span>صفحة {n(d.page)} من {n(pageCount(d.receiptCount, d.pageSize, d.receipts.length))} · {n(d.receiptCount)} توريد</span>
           <div>
-            <button type="button" disabled={d.page <= 1} onClick={() => setPage(page - 1)}>السابق</button>
-            <button type="button" disabled={d.page * d.pageSize >= d.receiptCount} onClick={() => setPage(page + 1)}>التالي</button>
+            <Button variant="secondary" size="sm" disabled={d.page <= 1} onClick={() => setPage(page - 1)}>السابق</Button>
+            <Button variant="secondary" size="sm" disabled={d.page * d.pageSize >= d.receiptCount} onClick={() => setPage(page + 1)}>التالي</Button>
           </div>
         </div>
       </>}
