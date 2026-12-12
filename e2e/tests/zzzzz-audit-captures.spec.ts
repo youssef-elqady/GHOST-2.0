@@ -18,7 +18,7 @@ import { seedAuditData } from './support/audit-seed'
 // multi-width set, he wants the screen as it looks when he opens it (12 Dec 2026). No full-page captures either.
 const VIEWPORT = { width: 1920, height: 1080 }
 
-type Screen = { route: string; slug: string; idFrom?: 'sale' | 'session' | 'shift' | 'device' | 'supplier' | 'debt' }
+type Screen = { route: string; slug: string; idFrom?: 'sale' | 'session' | 'shift' | 'device' | 'supplier' | 'debt' | 'employee' }
 
 const SCREENS: Screen[] = [
   { route: '/admin', slug: 'overview' },
@@ -55,6 +55,7 @@ const SCREENS: Screen[] = [
   { route: '/admin/devices/{id}', slug: 'device-detail', idFrom: 'device' },
   { route: '/admin/suppliers/{id}', slug: 'supplier-detail', idFrom: 'supplier' },
   { route: '/admin/debts/{id}', slug: 'debt-detail', idFrom: 'debt' },
+  { route: '/admin/employees/{id}', slug: 'employee-detail', idFrom: 'employee' },
 ]
 
 const ROW_SELECTOR = '.calm-device-row, .admin-data-table tbody tr, .admin-list-row, .admin-card-row'
@@ -88,6 +89,7 @@ test('audit captures: every admin screen at two widths', async ({ browser, reque
     // The supplier detail route takes the supplier's name, not an id: admin-section-view maps the slug back to a name.
     supplier: 'شركة البيبسي',
     debt: await firstOf('/api/debts?pageSize=5', (r) => ((r.saleId ?? r.id) as string) ?? null),
+    employee: await firstOf('/api/employees?pageSize=5', (r) => ((r.id ?? r.recordId) as string) ?? null),
   }
 
   const { ctx, page } = await adminPage(browser)
