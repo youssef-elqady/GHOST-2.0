@@ -1,0 +1,51 @@
+/* The list look shared by Sessions and Devices: one surface, a header row, and rows that cannot wrap.
+   Presentation only. Every colour is an existing token from app/globals.css; no value here is new, and no
+   behaviour lives in this file. Each rule is scoped under .screen so it beats the older .admin-* rules
+   without editing globals.css. */
+
+.screen { --row-cols: minmax(0, 1fr) 190px 260px 92px; }
+
+.screen .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.screen .heading { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.screen .heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.screen .count { color: var(--muted); font-size: 12px; }
+.screen .spacer { margin-inline-start: auto; }
+
+.screen label.search { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0;
+  width: 320px; max-width: 100%; height: 36px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); }
+.screen .search input { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; background: transparent;
+  color: var(--foreground); font: inherit; font-size: 13px; }
+.screen .search input:focus-visible { outline: 2px solid var(--brand-green); outline-offset: 2px; }
+
+.screen label.filter { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0;
+  color: var(--muted); font-size: 12px; }
+.screen .filter select { width: auto; height: 36px; min-width: 160px; }
+
+.screen .list { display: block; gap: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); overflow: hidden; }
+.screen .head { display: grid; grid-template-columns: var(--row-cols); gap: 12px; align-items: center;
+  height: 34px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.screen .list .row { display: grid; grid-template-columns: var(--row-cols); gap: 12px; align-items: center;
+  min-height: 44px; padding: 5px 16px; margin: 0; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; background: var(--card); }
+.screen .list .row:first-of-type { border-top: 0; }
+.screen .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 600; }
+.screen .statusCell { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.screen .num { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px;
+  font-variant-numeric: tabular-nums; color: var(--foreground); }
+.screen .action { display: flex; justify-content: flex-end; }
+
+.screen .group { padding: 0; border: 0; background: transparent; }
+.screen .groupHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; }
+.screen .groupHeader > div { display: flex; align-items: center; gap: 8px; }
+.screen .groupHeader h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.screen .groupHeader span { color: var(--muted); font-size: 12px; }
+.screen .groupHeader svg { width: 15px; height: 15px; color: var(--muted); }
+
+.screen .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  font-size: 12px; color: var(--muted); }
+.screen .pager button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; }
+.screen .pager button:disabled { opacity: .5; }
