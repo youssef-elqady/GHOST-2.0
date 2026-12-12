@@ -11,6 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionTabs, type SectionFilter } from '@/components/section-tabs'
+import { Search } from 'lucide-react'
+import styles from '@/components/admin-row-list.module.css'
+import inv from '@/components/admin-inventory.module.css'
 import { ALL_CATEGORIES, sectionOf } from '@/lib/categories'
 import { getRecipe, type Recipe } from '@/lib/api-v2'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
@@ -193,6 +196,8 @@ export function AdminInventory({ token, digits, timezone }: Props) {
   const [error, setError] = useState('')
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const names = new Map((state.data?.products ?? []).map((p) => [p.id, p.name]))
 
   async function run(action: () => Promise<unknown>, done: string) {
@@ -214,15 +219,33 @@ export function AdminInventory({ token, digits, timezone }: Props) {
     if (await run(() => rejectReceipt(token, r.id, { reason: reason.trim(), outcome, cashReturnShiftId }), 'تم عكس التوريد.')) { setRejectFor(null); setReason(''); setOutcome('ReverseCash') }
   }
   const receipts = state.data?.receipts ?? []
+  const q = query.trim().toLocaleLowerCase('ar')
+  const visible = receipts.filter((r) => (!statusFilter || r.status === statusFilter) && (!q || `${r.supplierName ?? ''} ${r.invoiceReference ?? ''}`.toLocaleLowerCase('ar').includes(q)))
   const selected = receipts.find((r) => r.id === selectedId)
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen} ${inv.colsInventory}`}>
     <PageHeader title="المخزون" description="مراجعة استلامات البضاعة. الموافقة والرفض عمليات مسجلة في التدقيق." />
+    <div className={styles.toolbar}>
+      <label className={styles.search}><Search aria-hidden="true" /><span className="sr-only">البحث في الاستلامات</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالمورد أو مرجع الفاتورة" aria-label="بحث في الاستلامات" /></label>
+      <label className={styles.filter}>الحالة<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="تصفية حسب حالة الاستلام"><option value="">الكل</option><option value="Pending">بانتظار المراجعة</option><option value="Approved">معتمد</option><option value="Rejected">مرفوض</option></select></label>
+      <span className={styles.spacer} />
+      <span className={styles.count}>{visible.length} من {receipts.length}</span>
+    </div>
         {!selected && error && <p role="alert" className="admin-login-error">{error}</p>}{!selected && error && <ErrorDetails text={errorDetails} />}
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {!state.loading && !state.error && receipts.length === 0 && <Empty title="لا توجد استلامات" description="تظهر استلامات البضاعة هنا للمراجعة بعد تسجيلها." />}
-    {receipts.map((r) => <article key={r.id} className="calm-device-row">
-      <strong>{r.supplierName ?? 'مورد غير مسجل'}</strong><Badge tone={r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}>{receiptStatus(r.status)}</Badge><span className="calm-device-rate">{formatCurrency(r.totalCost, digits)}</span><Button variant="secondary" size="sm" onClick={() => { setSelectedId(r.id); setRejectFor(null); setReason(''); setOutcome('ReverseCash') }}>تفاصيل</Button>
-    </article>)}
+    {!state.loading && !state.error && receipts.length > 0 && visible.length === 0 && <p className={styles.count}>لا يوجد استلام مطابق للبحث أو الحالة المختارة.</p>}
+    {visible.length > 0 && <div className={styles.list}>
+      <div className={styles.head}><span>التاريخ</span><span>المورد</span><span>المرجع</span><span>الأصناف</span><span>الإجمالي</span><span>الحالة</span><span /></div>
+      {visible.map((r) => <article key={r.id} className={`calm-device-row ${styles.row}`}>
+        <span className={inv.muted}>{when(r.createdAt, timezone)}</span>
+        <strong className={styles.name} title={r.supplierName ?? undefined}>{r.supplierName ?? 'مورد غير مسجل'}</strong>
+        <span className={inv.muted}><bdi>{r.invoiceReference ?? '—'}</bdi></span>
+        <span className={styles.num}>{formatDigits(String(r.items.length), digits)}</span>
+        <span className={styles.num}>{formatCurrency(r.totalCost, digits)}</span>
+        <span className={styles.statusCell}><Badge tone={r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}>{receiptStatus(r.status)}</Badge></span>
+        <span className={styles.action}><Button variant="secondary" size="sm" onClick={() => { setSelectedId(r.id); setRejectFor(null); setReason(''); setOutcome('ReverseCash') }}>تفاصيل</Button></span>
+      </article>)}
+    </div>}
     {selected && <Drawer title="تفاصيل الاستلام" onClose={() => { setSelectedId(null); setRejectFor(null) }}>
       {error && <p role="alert" className="calm-danger">{error}</p>}{error && <ErrorDetails text={errorDetails} />}
       <dl className="calm-detail-list"><div><dt>المورد</dt><dd>{selected.supplierName ?? 'مورد غير مسجل'}</dd></div><div><dt>الحالة</dt><dd>{receiptStatus(selected.status)}</dd></div><div><dt>الإجمالي</dt><dd>{formatCurrency(selected.totalCost, digits)}</dd></div><div><dt>الوقت</dt><dd>{when(selected.createdAt, timezone)}</dd></div></dl>

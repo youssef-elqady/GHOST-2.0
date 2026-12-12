@@ -1,0 +1,9 @@
+/* Inventory list: the pieces this screen adds to the shared row list. Presentation only.
+   The filter runs over the receipts already loaded; no request, no payload change. */
+
+/* Seven facts per row: the date, the supplier, the reference, the item count, the total, the state, the action. */
+.colsInventory { --row-cols: 190px minmax(0, 1fr) 150px 90px 130px 140px 92px; }
+
+/* A muted single-line cell: the date and the reference are secondary to the supplier and the total. */
+.muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
