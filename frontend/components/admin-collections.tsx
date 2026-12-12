@@ -5,6 +5,7 @@ import { parseMoney } from '@/lib/money'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
 import { Status, useLoad } from '@/components/admin-common'
+import styles from '@/components/admin-row-list.module.css'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { collectFromTreasury, getShiftReport, getTreasuryPool, newIdempotencyKey, recordTreasuryCashIn, type ApiTreasuryPool } from '@/lib/ghost-api'
 import { summarizeByPeriod, summarizeCollections, type PeriodGranularity } from '@/lib/collections'
@@ -132,7 +133,7 @@ export function AdminCollections({ token, digits, timezone }: Props) {
   const s = useMemo(() => (state.data ? summarizeCollections(state.data) : null), [state.data])
   const periods = useMemo(() => (state.data ? summarizeByPeriod(state.data, granularity, timezone || 'Africa/Cairo') : []), [state.data, granularity, timezone])
 
-  return <div className="admin-page-content">
+  return <div className={`admin-page-content ${styles.screen}`}>
     <PageHeader title="التحصيل" description="الفلوس اللي دخلت واللي خرجت، كل فترة لوحدها ومقارنة باللي قبلها. رصيد أول الشيفت فلوس منقولة، مش دخل." />
     <div className="admin-table-tools no-print">
       <DateField label="من" ariaLabel="من تاريخ" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
@@ -155,7 +156,7 @@ export function AdminCollections({ token, digits, timezone }: Props) {
       {s.surplus > 0 && <p className="subheading" data-testid="collections-surplus">فيه زيادة {m(s.surplus)} في العدّ.</p>}
       <CollectFromDrawer token={token} m={m} onDone={() => setReload((k) => k + 1)} />
       <CashIntoTreasury token={token} m={m} onDone={() => setReload((k) => k + 1)} />
-      <div className="record-table-wrap"><table className="record-table" data-testid="collections-lines" aria-label="ملخص التحصيل">
+      <div className="admin-table-scroll"><table className="admin-data-table" data-testid="collections-lines" aria-label="ملخص التحصيل">
         <thead><tr><th scope="col">البند</th><th scope="col">المبلغ</th></tr></thead>
         <tbody>
         <tr><td>مبيعات نقدية</td><td className="admin-mono num">{m(s.salesCash)}</td></tr>
