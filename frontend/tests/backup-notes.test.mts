@@ -23,6 +23,12 @@ test('a folder SQL Server cannot write says so instead of blaming a permission',
   assert.doesNotMatch(text, /BACKUP DATABASE/)
 })
 
+test('a disk without room says so, and says what the rehearsal costs in space', () => {
+  const text = backupNoteLabel('BACKUP_SPACE:The disk cannot hold it — Operating system error 112(There is not enough space on the disk.).')
+  assert.match(text, /مساحة/)
+  assert.match(text, /اختبار الاستعادة/)
+})
+
 test('a corrupt file says the file is not a usable backup', () => {
   assert.match(backupNoteLabel('BACKUP_FILE: — The media family on device is incorrectly formed.'), /مش نسخة سليمة/)
 })

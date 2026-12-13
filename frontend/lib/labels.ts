@@ -101,6 +101,7 @@ export function backupNoteLabel(note: string | null | undefined): string {
   if (text.startsWith('BACKUP_PERMISSION:CREATE DATABASE')) return 'اختبار الاستعادة محتاج صلاحية إنشاء قاعدة بيانات: حساب GHOST على SQL Server مالوش صلاحية CREATE ANY DATABASE. دي الصلاحية الناقصة: أدمن السيرفر يشغّل GRANT CREATE ANY DATABASE TO [حساب GHOST] وبعد كده جرّب تاني.'
   if (text.startsWith('BACKUP_PERMISSION:RESTORE')) return 'الاستعادة محتاجة صلاحية RESTORE DATABASE للحساب اللي GHOST شغال بيه. الأدمن يدّي الصلاحية دي.'
   if (text.startsWith('BACKUP_FOLDER:')) return 'SQL Server مش قادر يكتب في مجلد النسخ الاحتياطي: صلاحية المجلد للحساب اللي السيرفر شغال بيه. اختار مجلد تاني أو صلّح الصلاحية.'
+  if (text.startsWith('BACKUP_SPACE:')) return 'مفيش مساحة كفاية على الهارد: النسخة (وخصوصًا النسخة التجريبية في اختبار الاستعادة) بتاخد مساحة قد حجم قاعدة البيانات. فضّي مساحة على الهارد اللي عليه SQL Server وجرّب تاني.'
   if (text.startsWith('BACKUP_FILE:')) return 'الملف ده مش نسخة سليمة: تالف أو ناقص أو مش نسخة GHOST. اعمل نسخة جديدة قبل ما تعتمد عليه.'
   if (text.startsWith('RESTORE_TARGET:')) return 'اختبار الاستعادة ما اتمش: ' + text.slice('RESTORE_TARGET:'.length).trim()
   if (text === 'COPIED') return 'اتعملت نسخة خارجية على الهارد التاني.'

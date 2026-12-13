@@ -66,11 +66,31 @@ public sealed class BackupFailureTextTests
     }
 
     [Fact]
+    public void A_disk_without_room_is_reported_as_space_not_as_a_permission()
+    {
+        var text = BackupFailureText.Describe(new InvalidOperationException(
+            "Cannot open backup device 'C:\\GHOST\\backups\\GHOST.bak'. Operating system error 112(There is not enough space on the disk.)."));
+
+        Assert.StartsWith(BackupFailureText.Space, text);
+    }
+
+    [Fact]
+    public void A_restore_that_cannot_fit_is_reported_as_space()
+    {
+        var text = BackupFailureText.Describe(new InvalidOperationException(
+            "Could not allocate space for object 'dbo.Sales'. There is insufficient free space in the filegroup."));
+
+        Assert.StartsWith(BackupFailureText.Space, text);
+    }
+
+    [Fact]
     public void An_unknown_failure_keeps_the_servers_own_message()
     {
-        var text = BackupFailureText.Describe(new IOException("There is not enough space on the disk."));
+        // Out of space used to be the example here; it is a named failure now, so the unknown case needs a message that
+        // really is unknown to keep testing pass-through.
+        var text = BackupFailureText.Describe(new IOException("The database is in an unexpected state."));
 
-        Assert.Equal("There is not enough space on the disk.", text);
+        Assert.Equal("The database is in an unexpected state.", text);
     }
 
     [Fact]

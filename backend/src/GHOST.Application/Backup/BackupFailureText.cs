@@ -19,6 +19,9 @@ public static class BackupFailureText
     /// <summary>The file is not a usable backup: corrupt, incomplete, or not a backup at all.</summary>
     public const string File = "BACKUP_FILE:";
 
+    /// <summary>The disk cannot hold the file: the venue's disk is small and a rehearsal holds a second copy of the database.</summary>
+    public const string Space = "BACKUP_SPACE:";
+
     /// <summary>The restore rehearsal could not run safely, or left a scratch database behind.</summary>
     public const string Restore = "RESTORE_TARGET:";
 
@@ -41,6 +44,13 @@ public static class BackupFailureText
 
         if (Contains(text, "RESTORE DATABASE permission denied") || Contains(text, "RESTORE permission denied"))
             return Permission + "RESTORE DATABASE — " + detail;
+
+        // Out of space is its own answer: on a small venue disk a backup, and above all a restored copy, needs room, and
+        // "fix the folder permission" would send the admin to the wrong place.
+        if (Contains(text, "insufficient free space") || Contains(text, "not enough space")
+            || Contains(text, "The disk is full") || Contains(text, "not enough disk space")
+            || Contains(text, "free up space") || Contains(text, "error 112"))
+            return Space + "The disk cannot hold it — " + detail;
 
         // A file that is gone is not a folder problem: telling the admin to fix folder permissions would send him to the
         // wrong place, so the missing file is named before the folder is blamed.
