@@ -309,7 +309,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
         </tr>)}</tbody>
       </table></div>)}
       <div className={`worker-edit ${styles.edit}`}>
-        <div className={`worker-edit-group ${styles.editGroup}`}>
+        <div className={`worker-edit-group ${styles.editGroup}`} data-testid="worker-wage-editor">
           <span className="worker-edit-label">المرتب الشهري</span>
           <input inputMode="decimal" dir="ltr" placeholder="مرتب شهري جديد" value={wage[w.workerId] ?? ''} onChange={(e) => setWage((d) => ({ ...d, [w.workerId]: e.target.value }))} aria-label={`المرتب الشهري لـ ${w.name}`} />
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'w' || !(wage[w.workerId] ?? '').trim()} onClick={() => saveWage(w.workerId, w.name)}>حفظ المرتب</Button>
@@ -320,7 +320,10 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
           <span className="worker-pay-note" data-testid="worker-calculator-suggestion">
             الشهر = {m(parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '0')) || 0)} × 30 = <b className="admin-mono">{m(suggestedMonthly(parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '0')) || 0))}</b>
           </span>
-          <Button size="sm" variant="secondary" onClick={() => { const v = parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '')); if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return } setApproved((d) => ({ ...d, [w.workerId]: String(suggestedMonthly(v)) })) }}>استخدم الرقم</Button>
+          {/* The number lands where this person's approved amount is entered: the month row on his staff account when he has
+            one, and the monthly salary on his card when he does not - which is the figure the salaries page already reads
+            for a helper (owner, 12 Dec 2026). */}
+          <Button size="sm" variant="secondary" onClick={() => { const v = parseMoney(calcRate[w.workerId] ?? (w.dayRate != null ? String(w.dayRate) : '')); if (!Number.isFinite(v) || v <= 0) { setError('اكتب يومية صحيحة أكبر من صفر.'); return } const suggested = String(suggestedMonthly(v)); if (w.linkedUserId) setApproved((d) => ({ ...d, [w.workerId]: suggested })); else setWage((d) => ({ ...d, [w.workerId]: suggested })) }}>استخدم الرقم</Button>
         </div>
         {w.linkedUserId && <div className={`worker-edit-group ${styles.editGroup}`} data-testid="worker-approved-editor">
           <span className="worker-edit-label">المبلغ المعتمد لشهر {month}</span>

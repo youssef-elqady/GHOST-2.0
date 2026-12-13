@@ -45,11 +45,13 @@ test('the day rate is a calculator: 200 a day suggests 6,000 and writes nothing 
     const before = await (await request.get(`${API}/api/salaries?month=${month}`, { headers: admin })).json() as { items: { workerId: string | null; monthlyAmount: number }[] }
     expect(before.items.find((row) => row.workerId === workerId)?.monthlyAmount ?? 0, 'the suggestion wrote nothing').toBe(0)
 
-    // "استخدم الرقم" fills the approved field; saving it is what the month reads.
+    // "استخدم الرقم" fills the figure that pays for this person. This worker has no staff account, so the approved
+    // amount is the monthly salary on his card (owner, 12 Dec 2026: the read order falls back to the card wage), and that
+    // is the field the button fills. Nothing is written until the admin saves it.
     await calculator.getByRole('button', { name: 'استخدم الرقم' }).click()
-    const approvedEditor = card.getByTestId('worker-approved-editor')
-    await expect(approvedEditor.getByRole('textbox')).toHaveValue('6000')
-    await approvedEditor.getByRole('button', { name: 'حفظ المعتمد' }).click()
+    const wageEditor = card.getByTestId('worker-wage-editor')
+    await expect(wageEditor.getByRole('textbox'), 'the suggestion lands in the field that exists for him').toHaveValue('6000')
+    await wageEditor.getByRole('button', { name: 'حفظ المرتب' }).click()
 
     await expect
       .poll(async () => {
