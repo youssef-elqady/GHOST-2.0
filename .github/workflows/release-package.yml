@@ -1,0 +1,284 @@
+name: Release package (Windows)
+
+# (rev 4: package rebuilt on the idempotency-key and shift-close fixes)
+
+# Builds the whole offline GHOST package:
+#   api (self-contained win-x64) + bootstrap + migration bundle +
+#   frontend (Next standalone + node.exe) + desktop app (Electron window) +
+#   installer scripts + docs + SHA256SUMS + the SQL Server Express media
+# Two artifacts come out of the one build: GHOST-Setup (everything, for a fresh PC) and GHOST-Update (the same tree
+# without the 714 MB media, for a PC that already has GHOST and SQL Server). The venue PC has no internet, so the
+# package carries every installer it needs (owner, 11 Dec 2026).
+# Nothing is published and no database is touched.
+
+on:
+  # Runs when anything that goes into the package changes on the work branch, and when
+  # this file changes (a workflow that is not on the default branch cannot be started by hand).
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - '.github/workflows/release-package.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'deploy/**'
+      - 'scripts/release/**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version label (default: date + short SHA)"
+        required: false
+        type: string
+  # The browser end-to-end suite is the only thing that runs the real UI at real viewport sizes, so a package is
+  # rebuilt when it finishes green on the work branch. A red suite never reaches the build (the gate below fails).
+  workflow_run:
+    workflows: ["Browser end-to-end (throwaway DB)"]
+    types: [completed]
+    branches: [wip/v2-features]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # A guard that does not gate the artifact is decoration (owner, 5 Dec 2026): nothing is packaged unless the browser
+  # suite is green on the same commit. Two ways in, both covered:
+  #   workflow_run  - the suite just finished; its conclusion is the answer.
+  #   push/dispatch - wait for the suite on this commit; fail if it fails, or if it never runs for a commit that
+  #                   touched what the suite covers.
+  gate:
+    name: Browser suite green on this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Require a green browser suite for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_run" ]; then
+            if [ "$RUN_CONCLUSION" != "success" ]; then
+              echo "::error::Browser end-to-end finished '$RUN_CONCLUSION' on $RUN_SHA - no package is built from it."
+              exit 1
+            fi
+            echo "Browser end-to-end is green on $RUN_SHA."
+            exit 0
+          fi
+
+          echo "Waiting for the browser suite on $SHA"
+          deadline=$((SECONDS + 3600))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            json=$(gh run list --repo "$REPO" --workflow e2e-browser.yml --commit "$SHA" --limit 20 \
+              --json status,conclusion,url 2>/dev/null || echo '[]')
+            line=$(printf '%s' "$json" | jq -r '.[0] | "\(.status // "none") \(.conclusion // "none") \(.url // "")"' 2>/dev/null || echo 'none none ')
+            status=${line%% *}; rest=${line#* }; conclusion=${rest%% *}; url=${rest#* }
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then echo "Browser end-to-end is green on $SHA ($url)."; exit 0; fi
+              echo "::error::Browser end-to-end finished '$conclusion' on $SHA - no package is built from it. $url"
+              exit 1
+            fi
+            if [ "$status" = "none" ]; then
+              # Nothing queued yet. A push that only touched the shell or the release scripts does not trigger the
+              # suite (its paths filter), so wait five minutes for it to appear, then check whether this commit was
+              # supposed to be tested at all.
+              if [ "$SECONDS" -gt 300 ]; then
+                files=$(gh api "repos/$REPO/commits/$SHA" --jq '.files[].filename' 2>/dev/null || echo '')
+                if printf '%s\n' "$files" | grep -qE '^(frontend|e2e|backend)/|\.github/workflows/e2e-browser\.yml'; then
+                  echo "::error::This commit changes code the browser suite covers, but no suite ran for it ($SHA)."
+                  exit 1
+                fi
+                echo "No browser suite applies to $SHA: nothing it covers changed."
+                exit 0
+              fi
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for the browser suite on $SHA."
+          exit 1
+
+  desktop:
+    name: Desktop app (Electron, Windows)
+    needs: gate
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      # A renderer file with a syntax error still packages fine and then shows a blank window on the counter PC
+      # (reviewer #2, 4 Dec 2026): the shell's own files are parsed before anything is built.
+      - name: Check the shell's JavaScript parses
+        run: npm run check
+      - name: Build the desktop app (unpacked, for the installer)
+        run: npx electron-builder --win --x64 --dir --config electron-builder.yml
+        env:
+          EP_GH_IGNORE_TIME: 'true'
+      - name: Check the exe exists
+        run: |
+          if (-not (Test-Path 'dist/win-unpacked/GHOST.exe')) { throw 'GHOST.exe was not built' }
+          foreach ($i in 'icon-staff.ico','icon-admin.ico') { if (-not (Test-Path "dist/win-unpacked/build/$i")) { throw "$i is missing next to GHOST.exe" } }
+          Get-ChildItem dist/win-unpacked | Select-Object Name, Length | Format-Table
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghost-desktop-unpacked
+          path: desktop/dist/win-unpacked
+          if-no-files-found: error
+          retention-days: 3
+
+  # The venue PC has no internet, so SQL Server Express travels inside the package. It is 714 MB, so it is never
+  # committed: the lock file pins its exact size and SHA256, this job brings it in, and a file that does not match
+  # stops the build. The Windows job below proves the same file is signed by Microsoft.
+  prereq:
+    name: Prerequisite media (SQL Server Express)
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Fetch and verify the pinned media
+        run: bash scripts/release/fetch-prereqs.sh --fetch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghost-prereq
+          # Everything the lock pins, not just the installer: 0004 added the license terms to the lock, and this glob
+          # was written when the lock held one .exe, so the artifact was narrower than the lock and the package job's
+          # check failed on a file that never arrived (11 Dec 2026).
+          path: |
+            deploy/prereq/*.exe
+            deploy/prereq/*.pdf
+          if-no-files-found: error
+          retention-days: 3
+
+  prereq-signature:
+    name: Prerequisite media is signed by Microsoft
+    needs: prereq
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-prereq
+          path: prereq
+      - name: Verify the Authenticode signature
+        shell: pwsh
+        run: |
+          # The hash proves the file is the one we pinned; this proves who made it. Both are needed before a Microsoft
+          # installer is put in front of the owner's PC.
+          $files = @(Get-ChildItem prereq -Filter *.exe -File)
+          if ($files.Count -eq 0) { throw 'No prerequisite media was downloaded.' }
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($sig.Status -ne 'Valid') { throw "$($f.Name): signature status is $($sig.Status)" }
+            $subject = $sig.SignerCertificate.Subject
+            if ($subject -notlike '*Microsoft Corporation*') { throw "$($f.Name): signed by '$subject', not Microsoft Corporation" }
+            Write-Host "$($f.Name): valid signature, $subject"
+          }
+
+  package:
+    name: Release package
+    needs: [gate, desktop, prereq, prereq-signature]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # a workflow_run checkout lands on the default branch unless the tested commit is named
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Tools
+        run: |
+          # pinned to the SDK major: dotnet-ef 11 needs the .NET 11 runtime, which this runner does not have
+          dotnet tool install --global dotnet-ef --version 10.*
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-desktop-unpacked
+          path: desktop/dist/win-unpacked
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghost-prereq
+          path: deploy/prereq
+
+      - name: The media is where the build expects it
+        run: |
+          # download-artifact keeps the file's own name but not always its folder: prove the path before a 10-minute
+          # build depends on it.
+          if [ ! -f deploy/prereq/SQLEXPR_x64_ENU.exe ]; then
+            echo "::error::SQLEXPR_x64_ENU.exe did not land in deploy/prereq"; ls -la deploy/prereq || true; exit 1
+          fi
+          bash scripts/release/fetch-prereqs.sh --check
+
+      - name: Installer logic (no Windows needed)
+        run: |
+          # The installer decides whether an upgrade may go ahead and whether the copy actually landed. Both are pure
+          # logic, and a package built over an installer that reports success over a tree it did not replace is worse
+          # than a package that is late (owner, 5 Dec 2026).
+          # All of them, not three of eight: a test that never runs is a comment (11 Dec 2026).
+          for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck \
+                   Test-InstallerParameters Test-InstallerTasks Test-InstallerEnvironment \
+                   Test-InstallerMigrationEnv Test-InstallerAcceptance Test-InstallerPreflightSql \
+                   Test-RestoreGuard; do
+            echo "== $t"
+            pwsh -NoProfile -File "scripts/release/tests/$t.ps1"
+          done
+
+      - name: Build the package
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then VERSION="$(date +%Y%m%d)-${GITHUB_SHA::7}"; fi
+          echo "Building GHOST-Release-$VERSION"
+          bash scripts/release/build-release.sh "$VERSION"
+
+      - name: Show the package
+        run: |
+          ls -lh dist/*.zip
+          for z in dist/GHOST-Setup-*.zip dist/GHOST-Update-*.zip; do
+            echo "== $z"
+            unzip -l "$z" | grep -E 'desktop/GHOST.exe|installer/Install-GHOST.cmd|frontend/server.js|api/GHOST.API.exe|migrations/ghost-migrate.exe' || true
+            # Which build this package is: the installer prints this and compares it against the tree it writes.
+            unzip -p "$z" 'GHOST-Release-*/build-info.json'
+          done
+          # The two packages differ in exactly one thing: the media.
+          unzip -l dist/GHOST-Setup-*.zip | grep -q 'prereq/SQLEXPR_x64_ENU.exe' || { echo "::error::the Setup package has no SQL Server media"; exit 1; }
+          # Anything at all under prereq/, not one file name: the requirement is about the folder, and the old grep named
+          # SQLEXPR because the lock held one file when it was written. A terms PDF that leaked into the Update would have
+          # passed it (11 Dec 2026).
+          if unzip -l dist/GHOST-Update-*.zip | grep -q 'prereq/'; then echo "::error::the Update package carries a prerequisite file it is meant to save"; exit 1; fi
+          setup=$(stat -c%s dist/GHOST-Setup-*.zip); update=$(stat -c%s dist/GHOST-Update-*.zip)
+          echo "Setup $((setup/1024/1024)) MB, Update $((update/1024/1024)) MB"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOST-Release
+          path: |
+            dist/GHOST-Setup-*.zip
+            dist/GHOST-Update-*.zip
+          if-no-files-found: error
+          retention-days: 14
