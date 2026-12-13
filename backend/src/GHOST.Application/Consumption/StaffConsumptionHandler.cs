@@ -186,7 +186,11 @@ public sealed class StaffConsumptionHandler
                 var ingredientId = leaf.Key;
                 // The expansion already rounded the total for this take; rounding again here would undo that.
                 var quantity = leaf.Value;
-                if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
+                // Assigned before it is tested, so a mutant that removes the test still compiles and can be judged
+                // (option B, owner 8 Dec 2026). The dictionary never holds a null product, so a miss and a null are the
+                // same case and the outcome is unchanged.
+                ingredients.TryGetValue(ingredientId, out var ingredient);
+                if (quantity <= 0 || ingredient is null)
                     continue;
                 if (!ingredient.IsIngredient && !ingredient.IsSellable)
                     continue;
@@ -310,7 +314,11 @@ public sealed class StaffConsumptionHandler
             {
                 var ingredientId = leaf.Key;
                 var quantity = leaf.Value;
-                if (quantity <= 0 || !ingredients.TryGetValue(ingredientId, out var ingredient))
+                // Assigned before it is tested, so a mutant that removes the test still compiles and can be judged
+                // (option B, owner 8 Dec 2026). The dictionary never holds a null product, so a miss and a null are the
+                // same case and the outcome is unchanged.
+                ingredients.TryGetValue(ingredientId, out var ingredient);
+                if (quantity <= 0 || ingredient is null)
                     continue;
                 if (!ingredient.IsIngredient && !ingredient.IsSellable)
                     continue;
