@@ -147,6 +147,23 @@ public sealed class RestoreRehearsalHandlerTests
     }
 
     [Fact]
+    public async Task The_preflight_refusal_reaches_the_admin_as_the_same_permission_message()
+    {
+        // The gateway asks the server before it creates anything. Its refusal is already a code, and it must survive the
+        // failure mapping unchanged, so the screen still explains the missing grant.
+        var wiring = New();
+        await wiring.Records.AddAsync(Verified("good.bak", DateTimeOffset.UtcNow));
+        wiring.Gateway.OnRehearse = _ => throw new InvalidOperationException(
+            BackupFailureText.Permission + "CREATE DATABASE — this login has no CREATE ANY DATABASE permission on the server.");
+
+        var result = await wiring.Handler.RunAsync(null, Guid.NewGuid());
+
+        Assert.False(result.IsSuccess);
+        Assert.StartsWith(BackupFailureText.Permission + "CREATE DATABASE", result.Error);
+        Assert.Single(wiring.Records.Snapshot());
+    }
+
+    [Fact]
     public async Task A_cancelled_rehearsal_is_not_recorded_as_a_failure_of_the_backup()
     {
         var wiring = New();

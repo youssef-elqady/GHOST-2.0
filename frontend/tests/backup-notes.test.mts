@@ -11,7 +11,9 @@ test('a missing BACKUP DATABASE permission is named in Arabic', () => {
 
 test('a missing CREATE DATABASE permission names the permission the restore needs', () => {
   const text = backupNoteLabel('BACKUP_PERMISSION:CREATE DATABASE — CREATE DATABASE permission denied in database master.')
-  assert.match(text, /CREATE DATABASE/)
+  // The permission the server actually withholds is the server-level one, so that is the name the admin is given.
+  assert.match(text, /CREATE ANY DATABASE/)
+  assert.match(text, /GRANT CREATE ANY DATABASE TO/)
   assert.match(text, /صلاحية/)
 })
 
@@ -43,7 +45,7 @@ test('an unknown note is shown as it came, never swallowed', () => {
 
 test('the failure toast goes through the same Arabic text as the note column', () => {
   assert.match(translateServerMessage('Backup failed: BACKUP_PERMISSION:BACKUP DATABASE — denied') ?? '', /صلاحية/)
-  assert.match(translateServerMessage('BACKUP_PERMISSION:CREATE DATABASE — denied') ?? '', /CREATE DATABASE/)
+  assert.match(translateServerMessage('BACKUP_PERMISSION:CREATE DATABASE — denied') ?? '', /CREATE ANY DATABASE/)
   assert.equal(translateServerMessage('Something else entirely'), null)
 })
 

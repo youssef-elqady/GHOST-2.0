@@ -63,6 +63,13 @@ public sealed partial class SqlServerRestoreRehearsalGateway : IRestoreRehearsal
             Pooling = false
         }.ConnectionString;
 
+        // The venue's login gets db_owner on the GHOST database, which covers backups but not creating one. Asking the
+        // server first means the admin is told which grant is missing instead of watching a restore fail partway through.
+        if (await CanCreateDatabaseAsync(master, cancellationToken) is false)
+            throw new InvalidOperationException(
+                BackupFailureText.Permission + "CREATE DATABASE — this login has no CREATE ANY DATABASE permission on "
+                + "the server, so a scratch database cannot be created for the rehearsal.");
+
         if (await DatabaseIdAsync(master, target, cancellationToken) is not null)
             throw new InvalidOperationException(
                 BackupFailureText.Restore + $"'{target}' already exists, so nothing was restored over it.");
@@ -114,6 +121,29 @@ public sealed partial class SqlServerRestoreRehearsalGateway : IRestoreRehearsal
         }
 
         return result! with { DatabaseDropped = dropped };
+    }
+
+    /// <summary>
+    /// True when the server says this login may create a database, false when it says it may not, and null when the server
+    /// did not answer. Only a definite no stops the rehearsal: an unreadable answer must not turn a working server into a
+    /// refused one.
+    /// </summary>
+    private static async Task<bool?> CanCreateDatabaseAsync(string master, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var connection = new SqlConnection(master);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'CREATE ANY DATABASE')";
+            var value = await command.ExecuteScalarAsync(cancellationToken);
+            if (value is null or DBNull) return null;
+            return Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture) == 1;
+        }
+        catch (Exception exception) when (exception is SqlException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static async Task<string?> DatabaseIdAsync(string master, string name, CancellationToken cancellationToken)

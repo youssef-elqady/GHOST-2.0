@@ -98,7 +98,7 @@ export function backupNoteLabel(note: string | null | undefined): string {
   const text = note.replace(/^Failed: /, '').replace(/^Backup failed: /, '')
   if (text.startsWith('BACKUP_PERMISSION:BACKUP DATABASE')) return 'النسخة مش بتتعمل: حساب GHOST على SQL Server مالوش صلاحية BACKUP DATABASE. الأدمن بتاع السيرفر يدّيه الصلاحية دي، وبعد كده جرّب تاني.'
   if (text.startsWith('BACKUP_PERMISSION:BACKUP LOG')) return 'نسخ سجل المعاملات مش شغال: الحساب مالوش صلاحية BACKUP LOG.'
-  if (text.startsWith('BACKUP_PERMISSION:CREATE DATABASE')) return 'اختبار الاستعادة محتاج صلاحية إنشاء قاعدة بيانات: الحساب مالوش صلاحية CREATE DATABASE على السيرفر. دي الصلاحية اللي ناقصة، والأدمن يدّيها وبعد كده جرّب تاني.'
+  if (text.startsWith('BACKUP_PERMISSION:CREATE DATABASE')) return 'اختبار الاستعادة محتاج صلاحية إنشاء قاعدة بيانات: حساب GHOST على SQL Server مالوش صلاحية CREATE ANY DATABASE. دي الصلاحية الناقصة: أدمن السيرفر يشغّل GRANT CREATE ANY DATABASE TO [حساب GHOST] وبعد كده جرّب تاني.'
   if (text.startsWith('BACKUP_PERMISSION:RESTORE')) return 'الاستعادة محتاجة صلاحية RESTORE DATABASE للحساب اللي GHOST شغال بيه. الأدمن يدّي الصلاحية دي.'
   if (text.startsWith('BACKUP_FOLDER:')) return 'SQL Server مش قادر يكتب في مجلد النسخ الاحتياطي: صلاحية المجلد للحساب اللي السيرفر شغال بيه. اختار مجلد تاني أو صلّح الصلاحية.'
   if (text.startsWith('BACKUP_FILE:')) return 'الملف ده مش نسخة سليمة: تالف أو ناقص أو مش نسخة GHOST. اعمل نسخة جديدة قبل ما تعتمد عليه.'
