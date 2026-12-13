@@ -112,11 +112,13 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         Assert.Equal(1000m, row.Paid);
         // S2: 60 advance from the drawer + 50 taken (2 x 25) must both be deducted. (The scratch drawer holds only 100.)
         Assert.Equal(110m, row.Advances);
-        // This person worked no shift this month, so the month owes nothing (owner, 7 Dec 2026: due is what the worked part
-        // earned, not the full salary), and what they took stands as owed back. Before that decision this read 1,890, which
-        // paid them a month they never worked.
+        // One payroll path (owner, 12 Dec 2026): remaining is the approved amount for the month minus what was paid minus
+        // what was taken, so 3000 - 1000 - 110. The due stays the work's own control figure - this person opened no shift
+        // this month, so it is 0 - and it no longer decides any money. Before that decision this line read -1,110, which
+        // made the month a debt because the due, not the approved amount, was the money.
         Assert.Equal(0m, row.Due);
-        Assert.Equal(-1110m, row.Remaining);
+        Assert.Equal(1890m, row.Remaining);
+        Assert.Equal(0m, row.OverPaid);
     }
 
     [ScratchFact]
@@ -209,10 +211,13 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         Assert.Equal(50m, await new MoneyLedgerRepository(read).SupplierBalanceAsync(supplier));
     }
 
-    /// <summary>With no single open shift the reversal has nowhere to put the cash, so it is refused before anything is
-    /// written: the payment keeps its place and no reversal row appears.</summary>
+    /// <summary>
+    /// Owner, 12 Dec 2026: a reversal gives each part back to the drawer that paid it, and a closed drawer cannot take
+    /// cash, so the part returns to the treasury under its own purpose. The reversal is not refused for want of an open
+    /// shift - that refusal was the old 0011 rule and it left the supplier holding a payment the venue had taken back.
+    /// </summary>
     [ScratchFact]
-    public async Task A_treasury_payment_reversal_with_no_open_shift_is_refused()
+    public async Task A_treasury_payment_reversal_with_no_open_shift_returns_the_part_to_the_treasury()
     {
         var (admin, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();
         var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 0);
@@ -232,17 +237,27 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
+        Guid reversalId;
         await using (var db = ScratchDb.NewContext())
         {
             var reversed = await TreasuryPaymentsHandlerFor(db).ReverseAsync(new ReverseSupplierPaymentCommand(admin, paymentId, "ci"));
-            Assert.False(reversed.IsSuccess);
-            Assert.Contains("no single open shift", reversed.Error);
+            Assert.True(reversed.IsSuccess, reversed.Error);
+            reversalId = reversed.Value!.PaymentId;
         }
 
         await using var read = ScratchDb.NewContext();
-        Assert.Equal(0, await read.SupplierPayments.CountAsync(p => p.ReversalOfId == paymentId));
-        // The supplier still holds the payment: nothing was returned on paper either.
-        Assert.Equal(30m, await new MoneyLedgerRepository(read).SupplierBalanceAsync(supplier));
+        Assert.Equal(1, await read.SupplierPayments.CountAsync(p => p.ReversalOfId == paymentId));
+        // The supplier is owed the 50 again, and the reversal is the row that says so.
+        Assert.Equal(50m, await new MoneyLedgerRepository(read).SupplierBalanceAsync(supplier));
+        // The closed drawer takes nothing back: it was counted at 80 and stays at 80.
+        var closed = await new ShiftRepository(read).GetWithCashAsync(shiftId);
+        Assert.Equal(80m, closed!.ExpectedCash);
+        Assert.DoesNotContain(closed.CashTransactions, c => c.Direction == CashDirection.In && c.Amount == 20m);
+        // The 20 came out of that drawer, so it returns to the treasury as a supplier-payment reversal.
+        var back = Assert.Single(await read.Set<TreasuryCashIn>()
+            .Where(c => c.SourceType == nameof(SupplierPayment) && c.SourceId == reversalId).ToListAsync());
+        Assert.Equal(TreasuryCashPurpose.SupplierPaymentReversal, back.Purpose);
+        Assert.Equal(20m, back.Amount);
     }
 
     /// <summary>A credit receipt of 10 x 5 puts 50 on the supplier's account, so a 20 payment is inside what is owed.</summary>
@@ -258,18 +273,25 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    /// <summary>The payment handler with a real treasury behind it, as the API wires it.</summary>
+    /// <summary>
+    /// The payment handler with a real treasury behind it, as the API wires it. The treasury repository is not optional
+    /// here: a reversal walks the drawer movements the payment really produced (owner, 12 Dec 2026), and without it the
+    /// handler cannot see which drawer paid, so the money would go to the treasury instead of back to that drawer.
+    /// </summary>
     private static SupplierPaymentsHandler TreasuryPaymentsHandlerFor(GHOSTDbContext db) =>
         new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db),
-            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db)));
+            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db)),
+            new TreasuryRepository(db));
 
     /// <summary>
-    /// 0013, owner option A, on a real SQL Server: a day-rate person reads the same figure on both routes. Mahmoud on 200 a
-    /// day, ten days present this month, nothing paid, 500 taken. The salaries page used to read Due 0 and Remaining -500
-    /// (a debt on him) while the workers page read earned 2,000 and 1,500 owed to him.
+    /// One payroll path on a real SQL Server (owner, 12 Dec 2026): the day rate is a calculator, the approved monthly
+    /// amount is what pays, and both screens read the same month. Mahmoud on 200 a day (6,000 a month by the calculator),
+    /// ten days entered by the admin this month, nothing paid, 500 taken. The salaries page and the workers page must
+    /// agree on what the ten days earned and on what he took; they show different "what is left" figures on purpose,
+    /// because the salaries page pays the whole approved month and the workers page pays the work so far.
     /// </summary>
     [ScratchFact]
-    public async Task A_day_rate_person_reads_the_same_figure_on_the_salaries_page_and_the_workers_page()
+    public async Task A_day_rate_person_reads_the_same_month_on_the_salaries_page_and_the_workers_page()
     {
         // The drawer must hold the 500 he took as an advance, or the shift refuses the movement before the pages are read.
         var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
@@ -282,9 +304,13 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         await using (var db = ScratchDb.NewContext())
         {
             db.Workers.Add(worker);
+            // The day rate is a reference figure: 200 x 30 is the monthly figure the admin approves from it.
             db.WorkerDayRates.Add(WorkerDayRate.Set(worker.Id, 200m, month, admin));
+            db.WorkerWages.Add(WorkerWage.Set(worker.Id, 6000m, month, admin));
+            // Attendance is the record; the admin's own day count for the month is what the two pages read.
             for (var day = 0; day < 10; day++)
                 db.WorkerAttendance.Add(WorkerAttendance.Record(worker.Id, month.AddDays(day), WorkerAttendanceStatus.Present, admin, null));
+            db.WorkerMonthDays.Add(WorkerMonthDays.Create(worker.Id, month, 10m, admin));
             await db.SaveChangesAsync();
         }
 
@@ -311,11 +337,19 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         _output.WriteLine($"salaries: monthly {onSalaries.MonthlyAmount}, due {onSalaries.Due}, paid {onSalaries.Paid}, advances {onSalaries.Advances}, remaining {onSalaries.Remaining}");
         _output.WriteLine($"workers:  earned {onWorkers.Earned}, withdrawn {onWorkers.Withdrawn}, balance {onWorkers.Balance}, days present {onWorkers.DaysPresent}, day rate {onWorkers.DayRate}");
 
-        // The same two numbers, from two different queries, for the same person and the same month.
+        // The approved month is 6,000 and ten of thirty days are worked, so the work so far is 2,000 on both screens.
+        Assert.Equal(6000m, onSalaries.MonthlyAmount);
         Assert.Equal(2000m, onWorkers.Earned);
         Assert.Equal(onWorkers.Earned, onSalaries.Due);
+        // Both read the same 500 he took.
         Assert.Equal(500m, onSalaries.Advances);
-        Assert.Equal(onWorkers.Balance, onSalaries.Remaining);
-        Assert.Equal(1500m, onSalaries.Remaining);
+        Assert.Equal(500m, onWorkers.Withdrawn);
+        // What is left differs on purpose: the salaries page pays the whole approved month (6,000 - 500), the workers
+        // page pays the work done so far (2,000 - 500).
+        Assert.Equal(5500m, onSalaries.Remaining);
+        Assert.Equal(1500m, onWorkers.Balance);
+        // The day rate is still on the card as the reference the admin multiplies.
+        Assert.Equal(200m, onWorkers.DayRate);
+        Assert.Equal(10m, onWorkers.DaysPresent);
     }
 }
