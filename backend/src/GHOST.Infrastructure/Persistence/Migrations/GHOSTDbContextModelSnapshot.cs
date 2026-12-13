@@ -585,6 +585,9 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReversalOfId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly?>("SalaryMonth")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("ShiftId")
                         .HasColumnType("uniqueidentifier");
 
@@ -614,6 +617,10 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .HasFilter("[IdempotencyKey] IS NOT NULL");
 
                     b.HasIndex("StaffUserId", "PaidAt");
+
+                    b.HasIndex("StaffUserId", "SalaryMonth")
+                        .HasDatabaseName("IX_ExpenseEntries_StaffUserId_SalaryMonth")
+                        .HasFilter("[SalaryMonth] IS NOT NULL");
 
                     b.ToTable("ExpenseEntries", null, t =>
                         {
@@ -1898,6 +1905,45 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GHOST.Domain.Entities.StaffSalaryMonth", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("ApprovedAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("StaffUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("StaffUserId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StaffSalaryMonths_StaffUserId_Month");
+
+                    b.ToTable("StaffSalaryMonths", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffSalaryMonths_Amount", "[ApprovedAmount] >= 0");
+
+                            t.HasCheckConstraint("CK_StaffSalaryMonths_Month", "DAY([Month]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("GHOST.Domain.Entities.StaffSalaryTerm", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2404,7 +2450,7 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_TreasuryCashIns_Amount", "[Amount] > 0");
 
-                            t.HasCheckConstraint("CK_TreasuryCashIns_Purpose", "[Purpose] IN (1, 2)");
+                            t.HasCheckConstraint("CK_TreasuryCashIns_Purpose", "[Purpose] IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_TreasuryCashIns_Source", "([SourceType] IS NULL AND [SourceId] IS NULL) OR ([SourceType] IS NOT NULL AND [SourceId] IS NOT NULL)");
                         });
@@ -3463,6 +3509,21 @@ namespace GHOST.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("StaffUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GHOST.Domain.Entities.StaffSalaryMonth", b =>
+                {
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHOST.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("StaffUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GHOST.Domain.Entities.StaffSalaryTerm", b =>
