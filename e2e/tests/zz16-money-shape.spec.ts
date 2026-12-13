@@ -52,11 +52,13 @@ test('a whole amount drops the two zeros and a fraction keeps two decimals on th
     const wholeCard = adminCtx.page.getByTestId('worker-card').filter({ hasText: wholeName })
     await expect(wholeCard, 'the worker is on the admin page').toBeVisible({ timeout: 20_000 })
     await wholeCard.locator('.worker-head').click()
-    await expect(wholeCard.getByTestId('worker-day-rate'), 'a whole rate on the admin screen drops the two zeros').toHaveText('70 ج.م')
+    // The rate sits in the calculator now (owner, 12 Dec 2026: the day rate is a calculator, not a payroll row), and the
+    // suggestion line repeats it through the same formatter: "الشهر = 70 ج.م × 30 = 2,100 ج.م".
+    await expect(wholeCard.getByTestId('worker-calculator-suggestion'), 'a whole rate on the admin screen drops the two zeros').toContainText('70 ج.م')
     const fractionCard = adminCtx.page.getByTestId('worker-card').filter({ hasText: fractionName })
     await expect(fractionCard, 'the fractional worker is on the admin page').toBeVisible()
     await fractionCard.locator('.worker-head').click()
-    await expect(fractionCard.getByTestId('worker-day-rate'), 'a fractional rate on the admin screen keeps two decimals').toHaveText('12.50 ج.م')
+    await expect(fractionCard.getByTestId('worker-calculator-suggestion'), 'a fractional rate on the admin screen keeps two decimals').toContainText('12.50 ج.م')
     await adminCtx.page.screenshot({ path: 'test-results/money-shape-admin.png', fullPage: true })
   } finally { await adminCtx.ctx.close() }
 })

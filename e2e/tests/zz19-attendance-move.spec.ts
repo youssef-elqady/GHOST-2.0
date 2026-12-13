@@ -95,7 +95,9 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
   }
   const afterMove = await totals(workerId)
   expect(afterMove.daysPresent, 'one attended day, not two').toBe(1)
-  expect(afterMove.earned, 'one day at 70, not 140').toBe(70)
+  // Attendance is a record and never pays by itself (owner, 12 Dec 2026), so a moved answer moves the record and leaves
+  // the money alone: nothing is approved for this month, so the earned figure stays 0 across both months.
+  expect(afterMove.earned, 'a moved answer never counts a day twice').toBe(0)
 
   // Every refusal the guard gives, with its own words.
   const same = await move(workerId, { fromDay: yesterday, toDay: yesterday })

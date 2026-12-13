@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 import { adminPage, API, openShiftWithDrawer, pw, realClock, settle, setVenueHour, staffPage } from './support/helpers'
 
 // Owner, 4 Dec 2026: Mahmoud Sabry is on a fixed 70 EGP day. Every day a shift is open the screen asks whether he came.
-// حاضر counts that day at the rate in force that day and goes into his money; مجاش is recorded, adds nothing and takes
-// nothing away. A person who has answered leaves the card at once (owner, 4 Dec 2026), so the card only ever holds the
+// حاضر is recorded for that day and مجاش is recorded as an absence. Attendance is a record (owner, 12 Dec 2026: one
+// payroll path, the approved monthly amount pays), so neither answer moves money by itself - the day it recorded is what
+// the admin's day count and the approved amount read. A person who has answered leaves the card at once (owner, 4 Dec 2026), so the card only ever holds the
 // people still to answer, and a day with nobody left unanswered shows no card at all. Who answered is read on the admin's
 // own day view.
 const H = { 'X-GHOST-Request': '1' }
@@ -61,7 +62,8 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     const afterPresent = await balanceOf()
     expect(afterPresent.dayRate, 'the rate is on his balance row').toBe(70)
     expect(afterPresent.daysPresent, 'one attended day').toBe(1)
-    expect(afterPresent.earned, 'the attended day is 70').toBe(70)
+    // The attendance card records the day; it does not pay it. Nothing is approved for the month, so nothing is earned.
+    expect(afterPresent.earned, 'attendance is a record and pays nothing by itself').toBe(0)
 
     // مجاش: recorded, adds nothing, and takes nothing away. The staff card no longer offers a change once the row is gone,
     // so the admin corrects the answer staff recorded - which is the only way a wrong tap can be fixed (the admin never records a first answer).
@@ -85,7 +87,7 @@ test('a day rate: حاضر counts the day at 70, مجاش is recorded and takes 
     const workerCard = adminCtx.page.getByTestId('worker-card').filter({ hasText: name })
     await expect(workerCard, 'the worker is on the admin page').toBeVisible({ timeout: 20_000 })
     await workerCard.locator('.worker-head').click()
-    await expect(workerCard.getByTestId('worker-day-rate')).toContainText('70')
+    await expect(workerCard.getByTestId('worker-calculator-suggestion')).toContainText('70 ج.م')
     // The card's days figure carries its own testid since the 5 Dec 2026 rework (أيام العمل, with hours beside it).
     await expect(workerCard.getByTestId('worker-days')).toHaveText('0')
     await adminCtx.page.screenshot({ path: 'test-results/attendance-4-admin.png', fullPage: true })
