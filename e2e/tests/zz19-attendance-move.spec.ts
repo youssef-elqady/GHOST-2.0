@@ -175,10 +175,11 @@ test('the move guard on the real stack: a wrong day moves to the right one, the 
     await adminCtx.page.screenshot({ path: 'test-results/attendance-move-3-moved-back.png', fullPage: true })
   } finally { await adminCtx.ctx.close() }
 
-  // The screen's move and the endpoint's move agree: still one attended day at 70, not two.
+  // The screen's move and the endpoint's move agree: still one attended day, not two. The record moved and the money
+  // did not, because attendance never pays by itself (owner, 12 Dec 2026) and nothing is approved for this month.
   const afterScreen = await totals(workerId)
   expect(afterScreen.daysPresent, 'the day is counted once after the screen moved it').toBe(1)
-  expect(afterScreen.earned, 'and still pays 70').toBe(70)
+  expect(afterScreen.earned, 'and the money never moved with it').toBe(0)
 })
 
 test('the staff screen has no move control: the correction is the admin\'s', async ({ browser, request }) => {
