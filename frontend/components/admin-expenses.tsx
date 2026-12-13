@@ -6,6 +6,8 @@ import { Plus } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { DateField } from '@/components/date-field'
+import { PeriodControl } from '@/components/period-control'
+import { rangeFor, type PeriodPreset } from '@/lib/period'
 import { formatDay } from '@/lib/dates'
 import { useLoad } from '@/components/admin-common'
 import { useToast } from '@/components/toast'
@@ -54,8 +56,17 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
  * the attendance and the المستحق formula), so this page never shows a salary figure of its own.
  */
 export function AdminExpenses({ token, digits, timezone }: Props) {
-  const [from, setFrom] = useState(() => `${todayYmd(timezone).slice(0, 7)}-01`)
+  // Owner, 13 Dec 2026: the same period control as the other money screens, opening on today.
+  const [preset, setPreset] = useState<PeriodPreset>('today')
+  const [from, setFrom] = useState(() => todayYmd(timezone))
   const [to, setTo] = useState(() => todayYmd(timezone))
+  const pickPreset = (next: PeriodPreset) => {
+    setPreset(next)
+    if (next === 'custom') return
+    const range = rangeFor(next, todayYmd(timezone))
+    setFrom(range.from)
+    setTo(range.to)
+  }
   const valid = !!from && !!to && to >= from
 
   const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: todayYmd(timezone), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
@@ -139,8 +150,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
       {state.error && <Alert variant="warning">{state.error}</Alert>}
 
       <div className={`admin-table-tools ${styles.tools}`}>
-        <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
-        <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
+        <PeriodControl preset={preset} from={from} to={to} timezone={timezone} digits={digits} onPreset={pickPreset} onFrom={setFrom} onTo={setTo} invalid={!valid} />
       </div>
 
       <Grid columns={3} gap={3} className={styles.stats} data-testid="expense-totals">

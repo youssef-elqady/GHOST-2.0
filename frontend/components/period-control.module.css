@@ -1,0 +1,6 @@
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.presets { display: inline-flex; gap: 4px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 10px; padding: 3px; }
+.preset { border: 0; background: transparent; color: var(--admin-muted); font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+.preset:hover { color: var(--admin-text); }
+.preset[aria-pressed='true'] { background: var(--admin-line); color: var(--admin-text); }
+.custom { display: inline-flex; gap: 8px; }

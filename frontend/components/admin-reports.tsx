@@ -10,8 +10,10 @@ import { toMoney2 } from '@/lib/money-sum'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
 import { dayInstant, formatDay, formatDayMonth } from '@/lib/dates'
 import { formatHours, formatSpan } from '@/lib/span'
-import { DateField } from '@/components/date-field'
-import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
+import { PeriodControl } from '@/components/period-control'
+import { MoneyFigures, type MoneyFigure } from '@/components/money-figures'
+import { rangeFor, type PeriodPreset } from '@/lib/period'
+import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, getTreasuryPool, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
 import { sessionCancelReasonLabel } from '@/lib/labels'
 import styles from '@/components/admin-employees.module.css'
@@ -31,14 +33,20 @@ const tooltipStyle = { contentStyle: { background: 'var(--admin-surface)', borde
 const axisTick = { fill: 'var(--admin-muted)', fontSize: 12 }
 
 function useRange(timezone: string, digits: DigitMode) {
-  const [from, setFrom] = useState(() => venueDay(new Date(Date.now() - 6 * 86_400_000), timezone))
-  const [to, setTo] = useState(() => venueDay(new Date(), timezone))
+  // Owner, 13 Dec 2026: one period control everywhere, and the screen opens on TODAY.
+  const today = () => venueDay(new Date(), timezone)
+  const [preset, setPreset] = useState<PeriodPreset>('today')
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(today)
+  const pick = (next: PeriodPreset) => {
+    setPreset(next)
+    if (next === 'custom') return
+    const range = rangeFor(next, venueDay(new Date(), timezone))
+    setFrom(range.from)
+    setTo(range.to)
+  }
   const valid = !!from && !!to && to >= from
-  const picker = <div className={`no-print ${reportStyles.range}`}>
-    <DateField label="من" value={from} timezone={timezone} digits={digits} onChange={setFrom} />
-    <DateField label="إلى" value={to} timezone={timezone} digits={digits} onChange={setTo} />
-    {!valid && <span role="alert" className="admin-login-error">اختر فترة صحيحة.</span>}
-  </div>
+  const picker = <PeriodControl preset={preset} from={from} to={to} timezone={timezone} digits={digits} onPreset={pick} onFrom={setFrom} onTo={setTo} invalid={!valid} />
   return { picker, valid, rangeFrom: valid ? dayStart(from, timezone) : '', rangeTo: valid ? dayEnd(to, timezone) : '', label: `${from}_${to}` }
 }
 
@@ -49,16 +57,23 @@ function Actions({ onCsv }: { onCsv: () => void }) {
 /** Reports: dashboard totals, daily revenue, shifts, employees, devices. All from GET /api/reports/*. */
 export function AdminReports({ token, digits, timezone }: Props) {
   const r = useRange(timezone, digits)
-  const state = useLoad<{ dash: ApiDashboard; daily: ApiDailyRow[]; shifts: ApiShiftReportRow[]; devices: ApiDeviceReportRow[]; cancellations: ApiSessionCancellation[] } | null>(async () => {
+  const state = useLoad<{ dash: ApiDashboard; daily: ApiDailyRow[]; shifts: ApiShiftReportRow[]; devices: ApiDeviceReportRow[]; cancellations: ApiSessionCancellation[]; pool: { poolTotal: number } } | null>(async () => {
     if (!r.valid) return null
-    const [dash, daily, shifts, devices, cancellations] = await Promise.all([getDashboard(token, r.rangeFrom, r.rangeTo), getDailyReport(token, r.rangeFrom, r.rangeTo), getShiftReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo), listSessionCancellations(token, { from: r.rangeFrom, to: r.rangeTo })])
-    return { dash, daily, shifts, devices, cancellations }
+    // The drawer figure is a balance, not a flow: it is read from the treasury pool and does not move with the period.
+    const [dash, daily, shifts, devices, cancellations, pool] = await Promise.all([getDashboard(token, r.rangeFrom, r.rangeTo), getDailyReport(token, r.rangeFrom, r.rangeTo), getShiftReport(token, r.rangeFrom, r.rangeTo), getDeviceReport(token, r.rangeFrom, r.rangeTo), listSessionCancellations(token, { from: r.rangeFrom, to: r.rangeTo }), getTreasuryPool(token)])
+    return { dash, daily, shifts, devices, cancellations, pool }
   }, [token, r.rangeFrom, r.rangeTo])
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
   return <div className="admin-page-content">
     <PageHeader title="التقارير" description="أرقام الفترة المختارة، مع تصدير Excel وطباعة." />
     {r.picker}
+    <MoneyFigures digits={digits} loading={state.loading} figures={[
+      { key: 'revenue', label: 'الإيراد', value: d ? d.dash.netRevenue : null, href: '/admin/reports' },
+      { key: 'expenses', label: 'المصروفات', value: d ? d.dash.expenses : null, href: '/admin/expenses' },
+      { key: 'withdrawals', label: 'المسحوبات', value: d ? d.dash.withdrawals : null, href: '/admin/reports' },
+      { key: 'drawer', label: 'القابل للتحصيل', value: d ? d.pool.poolTotal : null, href: '/admin/cash-reconciliation', note: 'دلوقتي' },
+    ] as MoneyFigure[]} />
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
       <Actions onCsv={() => {
