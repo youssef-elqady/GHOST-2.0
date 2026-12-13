@@ -357,6 +357,39 @@ function Get-SqlInstanceDecision($Instances, [string]$RequestedInstance, [string
   return [pscustomobject]@{ Action = 'Stop'; Instance = ''; Reason = "This PC already runs SQL Server ($names), and GHOST did not install it. Microsoft's terms for SQL Server 2025 say that installing it beside an earlier supported edition replaces shared files in that edition, that this cannot be switched off, and that installing it is consent to those changes in every copy of SQL Server on the machine. Nothing was changed. A reviewed plan is needed first: which instance, what gets replaced, what else on this PC depends on those files, and a verified backup of the other instance taken before anything runs." }
 }
 
+# Whether the restore rehearsal can run on the instance this install will use, and what to say when it cannot. The
+# rehearsal creates and drops a scratch database, which needs CREATE DATABASE; on an instance GHOST installed itself the
+# service account is sysadmin there and this is moot, but on an instance GHOST did not install it is only db_owner, so
+# the rehearsal reports a permission error and nothing else does. Saying that at install time, with the exact statement
+# that fixes it, is the difference between a message someone can act on and one they cannot (owner, 13 Dec 2026).
+function Get-RehearsalPermissionMessage([bool]$OursInstance, [bool]$IsSysadmin, [bool]$HasCreateAnyDatabase, [string]$Instance) {
+  if ($OursInstance) { return '' }
+  if ($IsSysadmin -or $HasCreateAnyDatabase) { return '' }
+  return ("The restore rehearsal will report a permission error on this PC, and nothing else will. The rehearsal creates and drops a scratch database, which needs CREATE DATABASE, and on instance '" + $Instance + "', which GHOST did not install, the GHOST service account is only db_owner. Sales, reports, backups and the screens are not affected. To make the rehearsal work, a server administrator runs this once on that instance, and it works from then on:`n  USE master;`n  GRANT CREATE ANY DATABASE TO [NT AUTHORITY\SYSTEM];`nGHOST does not grant it by itself, on purpose: the installer only changes permissions on the instance it creates.")
+}
+
+# Reads the two facts the message above depends on. A check that cannot run is reported as unknown, and the caller says
+# so rather than pretending the rehearsal will work.
+function Get-RehearsalRights([string]$Server, [string]$Account = 'NT AUTHORITY\SYSTEM') {
+  $result = [pscustomobject]@{ Checked = $false; IsSysadmin = $false; HasCreateAnyDatabase = $false; Problem = '' }
+  try {
+    $cn = New-Object System.Data.SqlClient.SqlConnection "Server=$Server;Database=master;Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"
+    $cn.Open()
+    try {
+      $cmd = $cn.CreateCommand(); $cmd.CommandTimeout = 20
+      $cmd.CommandText = "SELECT CASE WHEN IS_SRVROLEMEMBER('sysadmin', N'$Account') = 1 THEN 1 ELSE 0 END, (SELECT COUNT(*) FROM sys.server_permissions p JOIN sys.server_principals s ON s.principal_id = p.grantee_principal_id WHERE s.name = N'$Account' AND p.permission_name = 'CREATE ANY DATABASE' AND p.state IN ('G','W'))"
+      $rdr = $cmd.ExecuteReader()
+      if ($rdr.Read()) {
+        $result.IsSysadmin = ([int]$rdr.GetValue(0) -eq 1)
+        $result.HasCreateAnyDatabase = ([int]$rdr.GetValue(1) -gt 0)
+        $result.Checked = $true
+      }
+      $rdr.Close()
+    } finally { $cn.Close() }
+  } catch { $result.Problem = $_.Exception.Message }
+  return $result
+}
+
 # Verifies the package against SHA256SUMS.txt. Paths come from the manifest, and some of them contain brackets (the Next.js
 # route folders, for example admin\debts\[recordId]\page.js). Test-Path and Get-FileHash read brackets as a wildcard, so
 # every one of those files was counted as damaged and the install stopped at step 1 saying the package must be copied
@@ -498,6 +531,19 @@ function Merge-ServiceEnvironment {
   }
   if ($decision.Action -eq 'Stop') { Fail $decision.Reason }
   Write-Host $decision.Reason -ForegroundColor DarkGray
+  if ($decision.Action -eq 'UseExisting' -and $decision.Instance -ne 'GHOSTSQL') {
+    # GHOST is being pointed at an instance it did not create, which is the laptop case: everything works except the
+    # restore rehearsal, and the person installing deserves to know that before the shop opens, not from a red banner
+    # in the backup screen a month later.
+    $rehearsalServer = if ($decision.Instance -eq 'MSSQLSERVER') { '(local)' } else { "(local)\$($decision.Instance)" }
+    $rights = Get-RehearsalRights -Server $rehearsalServer
+    if (-not $rights.Checked) {
+      Write-Host ("Could not check whether the restore rehearsal can run here ({0}). If it reports a permission error later, that is the reason." -f $rights.Problem) -ForegroundColor Yellow
+    } else {
+      $msg = Get-RehearsalPermissionMessage -OursInstance $false -IsSysadmin $rights.IsSysadmin -HasCreateAnyDatabase $rights.HasCreateAnyDatabase -Instance $decision.Instance
+      if ($msg) { Write-Host ''; Write-Host $msg -ForegroundColor Yellow }
+    }
+  }
   if ($decision.AcknowledgeEdition) {
     # The switch alone would let a script through with nobody looking and the prompt alone would let someone press
     # Enter, so both are required, and the typed word is the edition's own name. Nothing is stored: it is a decision

@@ -96,6 +96,23 @@ additionally stops running one hundred eighty (180) days after it is installed, 
 mid-year without notice. An edition this installer does not recognise also stops, because an edition nobody can classify
 is not evidence of a safe one.
 
+**The restore rehearsal on an instance GHOST did not install.** The rehearsal creates and drops a
+`GHOST_SCRATCH_RESTORE_*` database, which needs `CREATE DATABASE`. On `GHOSTSQL` the service account is sysadmin on the
+instance GHOST created, so it works. On an instance GHOST did not install it is only `db_owner`, so the rehearsal
+reports a permission error while sales, reports and backups keep working. The installer says so during the install and
+prints the statement a server administrator runs once on that instance:
+
+```sql
+USE master;
+GRANT CREATE ANY DATABASE TO [NT AUTHORITY\SYSTEM];
+```
+
+It does not grant it itself. The installer only changes permissions on the instance it creates, and a server-level grant
+on someone else's instance belongs to that instance's owner. Post-handover improvement, recorded and not done: the
+product's entire server-level SQL surface is `db_owner` on GHOST plus `CREATE ANY DATABASE` (no `CREATE LOGIN`, no
+`ALTER ANY`, no `xp_cmdshell`), so `GHOSTSQL` could drop `NT AUTHORITY\SYSTEM` from sysadmin and hold exactly those two
+rights instead. That needs a real Windows machine to prove, so it waits.
+
 The only way past that gate is `-AllowNonProductionEdition` **and** typing the edition's own name at the prompt: the
 switch alone would let a script through with nobody looking, the prompt alone would let someone press Enter. Both, with
 the edition id and the clause that was overridden, are written into the install log, so an upgrade on a test machine

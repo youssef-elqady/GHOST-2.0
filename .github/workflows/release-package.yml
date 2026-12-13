@@ -244,7 +244,7 @@ jobs:
           for t in Test-InstallerBuildMatch Test-InstallerUpgrade Test-InstallerPackageCheck \
                    Test-InstallerParameters Test-InstallerTasks Test-InstallerEnvironment \
                    Test-InstallerMigrationEnv Test-InstallerAcceptance Test-InstallerPreflightSql \
-                   Test-RestoreGuard; do
+                   Test-InstallerRehearsalMessage Test-RestoreGuard; do
             echo "== $t"
             pwsh -NoProfile -File "scripts/release/tests/$t.ps1"
           done
