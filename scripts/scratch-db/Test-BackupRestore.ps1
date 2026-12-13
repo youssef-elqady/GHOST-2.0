@@ -47,7 +47,11 @@ $rd.Close()
 [void](Q "RESTORE DATABASE [$target] FROM DISK = N'$file' WITH $($moves -join ', '), CHECKSUM, RECOVERY").ExecuteNonQuery()
 Write-Host "BK-03 restored into NEW database $target (no REPLACE)"
 
-$tables = 'Sales','Products','StockMovements','CashTransactions','Sessions','AuditLogs','Shifts','BackupRecords'
+# The money tables the owner named (13 Dec 2026) are compared one by one: a restore that loses an expense, a supplier
+# payment or a salary row is not a restore. Products/Sessions/AuditLogs stay because they prove the rest of the graph came
+# back too.
+$tables = 'Sales','Products','StockMovements','CashTransactions','Sessions','AuditLogs','Shifts','BackupRecords',
+          'ExpenseEntries','SupplierPayments','StaffSalaryTerms','StaffSalaryMonths','TreasuryDraws','TreasuryCashIns'
 $bad = 0
 foreach ($t in $tables) {
   $s = [int](Q "SELECT COUNT(*) FROM [$Source].dbo.[$t]").ExecuteScalar()

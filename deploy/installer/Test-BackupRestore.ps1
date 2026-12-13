@@ -97,7 +97,9 @@ try {
   exit 1
 }
 
-$tables = @('Users','Products','Sales','AuditLogs')
+# Owner, 13 Dec 2026: the rehearsal compares the money tables, not just four names. A restore that loses an expense, a
+# supplier payment or a salary row has to fail here, on his machine, before it matters.
+$tables = @('Users','Products','Sales','AuditLogs','CashTransactions','ExpenseEntries','SupplierPayments','Shifts','StaffSalaryTerms')
 $missing = @()
 foreach ($t in $tables) {
   try { if ([int](Sql $ScratchDatabase "SELECT COUNT(*) FROM sys.tables WHERE name='$t'") -eq 0) { $missing += $t } }
