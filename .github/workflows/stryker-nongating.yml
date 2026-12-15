@@ -7,6 +7,12 @@ name: Mutation testing (non-gating)
 #
 # The project defaults to the domain rules (money arithmetic, worker pay, shift and cash rules) because that is where a
 # mutant would cost real money. The CI-only throwaway database is not involved: Stryker runs the unit suite.
+#
+# 15 Dec 2026: this run never produced a number. Stryker refuses --test-project while it can see a solution file, and
+# backend/ holds GHOST.slnx, so every run stopped with "Test projects cannot be specified when running Stryker in
+# solution context" - and because every step is continue-on-error the run still looked healthy. The steps now run from
+# backend/src, where no solution file sits above the projects, which is the same command that was verified by hand.
+# The mutation level is untouched: this fixes the run, it does not make the number look better.
 
 on:
   workflow_dispatch:
@@ -14,11 +20,11 @@ on:
       project:
         description: "Project to mutate"
         required: false
-        default: "src/GHOST.Domain/GHOST.Domain.csproj"
+        default: "GHOST.Domain/GHOST.Domain.csproj"
       test_project:
         description: "Test project that should catch the mutants"
         required: false
-        default: "tests/GHOST.Tests/GHOST.Tests.csproj"
+        default: "../tests/GHOST.Tests/GHOST.Tests.csproj"
   schedule:
     # Monday 03:00 UTC, after the nightly runs, so a report is waiting at the start of the week.
     - cron: "0 3 * * 1"
@@ -34,7 +40,7 @@ jobs:
     continue-on-error: true
     defaults:
       run:
-        working-directory: backend
+        working-directory: backend/src
     steps:
       - uses: actions/checkout@v4
 
@@ -49,8 +55,8 @@ jobs:
       - name: Mutate
         continue-on-error: true
         env:
-          PROJECT: ${{ inputs.project || 'src/GHOST.Domain/GHOST.Domain.csproj' }}
-          TEST_PROJECT: ${{ inputs.test_project || 'tests/GHOST.Tests/GHOST.Tests.csproj' }}
+          PROJECT: ${{ inputs.project || 'GHOST.Domain/GHOST.Domain.csproj' }}
+          TEST_PROJECT: ${{ inputs.test_project || '../tests/GHOST.Tests/GHOST.Tests.csproj' }}
         run: |
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet stryker \
@@ -87,6 +93,6 @@ jobs:
         with:
           name: stryker-report
           path: |
-            backend/StrykerOutput
-            backend/stryker.log
+            backend/src/StrykerOutput
+            backend/src/stryker.log
           if-no-files-found: warn
