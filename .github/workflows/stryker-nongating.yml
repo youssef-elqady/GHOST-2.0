@@ -2,8 +2,9 @@ name: Mutation testing (non-gating)
 
 # Owner, 8 Dec 2026 (option B): mutation testing gets its own workflow, on its own schedule and on demand, and gates
 # nothing. It answers one question - where would the tests not notice a wrong line - and a surviving mutant is a finding
-# to read, not a build to block. Every step is continue-on-error, the job is continue-on-error, and no existing workflow
-# is modified: this file is the whole change.
+# to read, not a build to block. No existing workflow is modified: this file is the whole change. (15 Dec 2026: the
+# steps are continue-on-error but the job no longer is - see the note on the job - so the one thing this workflow can
+# fail on is producing no report at all.)
 #
 # The project defaults to the domain rules (money arithmetic, worker pay, shift and cash rules) because that is where a
 # mutant would cost real money. The CI-only throwaway database is not involved: Stryker runs the unit suite.
@@ -37,7 +38,9 @@ jobs:
     name: Stryker.NET (report only)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    continue-on-error: true
+    # The job itself no longer swallows its result. The individual steps keep continue-on-error, so a Stryker crash or a
+    # compile error is still a finding to read rather than a red build; the one thing that now fails the job is the run
+    # producing no report at all, which is the failure mode that hid this workflow being broken for weeks.
     defaults:
       run:
         working-directory: backend/src
@@ -66,6 +69,20 @@ jobs:
             --reporter html \
             --output StrykerOutput \
             2>&1 | tee stryker.log
+
+      - name: Fail when the run produced no report
+        # This is the only failing condition in this workflow, and it fails on its own output, not on the product: a
+        # workflow that stays green while producing nothing is how the mutation numbers went undated. It still gates
+        # nothing - the release package does not wait on this workflow - and the mutation level and thresholds are
+        # untouched.
+        run: |
+          set -euo pipefail
+          found=$(find StrykerOutput -name 'mutation-report.json' -o -name '*.html' 2>/dev/null | head -1 || true)
+          if [ -z "$found" ]; then
+            echo "::error::Stryker produced no report: the mutation run did not get far enough to score anything. See stryker.log above."
+            exit 1
+          fi
+          echo "report produced: $found"
 
       - name: Report
         if: always()
