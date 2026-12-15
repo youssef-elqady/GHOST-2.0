@@ -22,3 +22,17 @@
   border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
 .heroLabel { font-size: var(--fs-13); color: var(--muted); }
 .heroValue { font-size: var(--fs-28); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* The statement: one row per activity, then the period's adjustments, then the gross profit line. */
+.statement { margin-bottom: var(--space-3); }
+/* The arrow column is a label for a screen reader and a link for the eye, never a printed column. */
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.open { width: 1%; text-align: end; white-space: nowrap; }
+.open a { color: var(--muted); text-decoration: none; }
+.open a:hover { color: var(--foreground); }
+.adjust td { color: var(--muted); }
+.subtotal td { border-top: 1px solid var(--line); font-weight: 700; }
+.details { margin-top: var(--space-4); }
+.note { margin-top: var(--space-3); color: var(--muted); font-size: var(--fs-12); }
+.heroArrow { color: var(--muted); text-decoration: none; font-size: var(--fs-14); }
+.heroArrow:hover { color: var(--foreground); }

@@ -1,18 +1,16 @@
 'use client'
 
-import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Empty } from '@/components/ui/empty'
 import { PageHeader } from '@/components/ui/page-header'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { toMoney2 } from '@/lib/money-sum'
-import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
+import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { dayInstant, formatDay, formatDayMonth } from '@/lib/dates'
 import { formatHours, formatSpan } from '@/lib/span'
-import { PeriodControl } from '@/components/period-control'
+import { useRange } from '@/components/use-period'
 import { MoneyFigures, type MoneyFigure } from '@/components/money-figures'
-import { rangeFor, type PeriodPreset } from '@/lib/period'
 import { getDailyReport, getDashboard, getDeviceReport, getEmployeeReport, getShiftReport, listSessionCancellations, getTreasuryPool, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiEmployeeReportRow, type ApiSessionCancellation, type ApiShiftReportRow } from '@/lib/ghost-api'
 import Link from 'next/link'
 import { sessionCancelReasonLabel } from '@/lib/labels'
@@ -21,35 +19,12 @@ import reportStyles from '@/components/admin-reports.module.css'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const pad = (n: number) => String(n).padStart(2, '0')
-/** Calendar day on the venue's clock, so the range matches how the server groups days. */
-const venueDay = (at: Date, timezone: string) => { const z = zonedYmd(at, timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` }
-const dayStart = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day, timezone).toISOString() }
-const dayEnd = (d: string, timezone: string) => { const [y, m, day] = d.split('-').map(Number); return zonedMidnight(y, m, day + 1, timezone).toISOString() }
 // A calendar day in a table reads as "4 ديسمبر 2026" (owner, 4 Dec 2026); it used to be a reordered numeric pair.
 const dayLabel = (iso: string, digits: DigitMode, timezone: string) => formatDay(dayInstant(iso.slice(0, 10)), timezone, digits)
 // A chart axis keeps the compact day and month, which the analytics axis already used.
 const axisDay = (iso: string, digits: DigitMode) => formatDayMonth(dayInstant(iso.slice(0, 10)), 'UTC', digits)
 const tooltipStyle = { contentStyle: { background: 'var(--admin-surface)', border: '1px solid var(--admin-line)', borderRadius: 8, color: 'var(--admin-text)' }, itemStyle: { color: 'var(--admin-text)' }, labelStyle: { color: 'var(--admin-text)' } }
 const axisTick = { fill: 'var(--admin-muted)', fontSize: 12 }
-
-function useRange(timezone: string, digits: DigitMode) {
-  // Owner, 13 Dec 2026: one period control everywhere, and the screen opens on TODAY.
-  const today = () => venueDay(new Date(), timezone)
-  const [preset, setPreset] = useState<PeriodPreset>('today')
-  const [from, setFrom] = useState(today)
-  const [to, setTo] = useState(today)
-  const pick = (next: PeriodPreset) => {
-    setPreset(next)
-    if (next === 'custom') return
-    const range = rangeFor(next, venueDay(new Date(), timezone))
-    setFrom(range.from)
-    setTo(range.to)
-  }
-  const valid = !!from && !!to && to >= from
-  const picker = <PeriodControl preset={preset} from={from} to={to} timezone={timezone} digits={digits} onPreset={pick} onFrom={setFrom} onTo={setTo} invalid={!valid} />
-  return { picker, valid, rangeFrom: valid ? dayStart(from, timezone) : '', rangeTo: valid ? dayEnd(to, timezone) : '', label: `${from}_${to}` }
-}
-
 function Actions({ onCsv }: { onCsv: () => void }) {
   return <div className={`no-print ${reportStyles.actions}`}><button type="button" onClick={onCsv}>تصدير Excel (CSV)</button>{' '}<button type="button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
 }
@@ -72,7 +47,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
       { key: 'revenue', label: 'الإيراد', value: d ? d.dash.netRevenue : null, href: '/admin/reports' },
       { key: 'expenses', label: 'المصروفات', value: d ? d.dash.expenses : null, href: '/admin/expenses' },
       { key: 'withdrawals', label: 'المسحوبات', value: d ? d.dash.withdrawals : null, href: '/admin/reports' },
-      { key: 'drawer', label: 'القابل للتحصيل', value: d ? d.pool.poolTotal : null, href: '/admin/cash-reconciliation', note: 'دلوقتي' },
+      { key: 'drawer', label: 'القابل للتحصيل', value: d ? d.pool.poolTotal : null, href: '/admin/cash-reconciliation', note: 'دلوقتي · مش بيتغيّر مع الفترة' },
     ] as MoneyFigure[]} />
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>

@@ -17,13 +17,15 @@ export const PERIOD_PRESETS: { key: PeriodPreset; label: string }[] = [
 ]
 
 /**
- * How the fourth figure on the strip is read, and the only place his answer changes it:
- *  - 'live'      = the drawer as it stands right now (the treasury pool: open drawer + the last closed shift's remainder +
- *                  money that came in at the treasury level). A balance, not a flow, so it does not move with the period.
- *  - 'collected' = what was collected out of the treasury inside the chosen period. A flow.
- * The owner has not answered yet, so the strip shows the live balance.
+ * The fourth figure on the money strip is the drawer, and it is a BALANCE, not a flow (owner, 13 Dec 2026: "عايز كل شى
+ * مريح منطقي محسوب صح"). It reads the treasury pool - the open drawer, the last closed shift's uncollected remainder and
+ * money brought in at the treasury level - and it does NOT move with the period control. Revenue, expenses and
+ * withdrawals are the three figures that follow the period.
+ *
+ * There is deliberately no second reading behind a switch: the app stores no history of that balance, so "the drawer at
+ * the end of last week" could only be rebuilt by replaying every ledger entry, and a reconstruction nobody can check is a
+ * plausible number, not a proven one. The owner was told the figure is what is in the drawer now, and the screen says so.
  */
-export const DRAWER_FIGURE_MODE: 'live' | 'collected' = 'live'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 

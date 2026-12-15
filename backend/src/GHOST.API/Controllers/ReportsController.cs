@@ -176,6 +176,19 @@ public sealed class ReportsController : ControllerBase
         return Ok(await _queries.GetProfitByActivityAsync(start, end, cancellationToken));
     }
 
+    /// <summary>Products sold per category for the period: units, revenue and frozen cost, on the profit statement's basis.</summary>
+    [HttpGet("product-sales-by-category")]
+    public async Task<IActionResult> ProductSalesByCategory(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryRange(from, to, out var start, out var end, out var error))
+            return BadRequest(new { error });
+
+        return Ok(await _queries.GetProductSalesByCategoryAsync(start, end, cancellationToken));
+    }
+
     /// <summary>What each product sold, its frozen cost and its profit, for the period.</summary>
     [HttpGet("margins")]
     public async Task<IActionResult> Margins(

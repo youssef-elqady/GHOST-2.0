@@ -115,6 +115,15 @@ public sealed record StaffConsumptionRow(
     decimal Amount,
     decimal Cost);
 
+/// <summary>
+/// Products sold in a period, grouped by the product's own category, on exactly the profit statement's arithmetic:
+/// every product line of every paid or refunded invoice (a refunded line keeps its revenue here, and the statement's
+/// refund line takes that money back once), plus what staff took at the staff price. The rows therefore add up to the
+/// statement's product revenue and product cost, which is what lets the profit page show one line per activity and
+/// still reconcile to the net profit printed below it.
+/// </summary>
+public sealed record ProductCategorySalesRow(string Category, decimal Units, decimal Revenue, decimal Cost);
+
 /// <summary>What was taken out of the drawer under one label in a range: how many times, and how much.</summary>
 public sealed record WithdrawalCategoryTotalRow(string Category, int Count, decimal Total);
 
@@ -159,6 +168,15 @@ public interface IReportQueries
 
     /// <summary>Revenue, cost of the products sold, operating expenses and the resulting net profit.</summary>
     Task<ProfitReport> GetProfitAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Products sold per category in the statement's arithmetic, so the activity lines on the profit page add up to the
+    /// statement they sit above. Read-only.
+    /// </summary>
+    Task<IReadOnlyList<ProductCategorySalesRow>> GetProductSalesByCategoryAsync(
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken cancellationToken = default);

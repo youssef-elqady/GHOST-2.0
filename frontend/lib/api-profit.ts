@@ -64,6 +64,17 @@ export function getProfitByActivity(token: string, from: string, to: string) {
   return apiRequest<ActivityProfitRow[]>(`/api/reports/profit-by-activity?${range(from, to)}`, undefined, token)
 }
 
+/**
+ * Products sold per category, on the profit statement's own arithmetic: drinks + products add up to the statement's
+ * product revenue and product cost exactly, which is what lets the page show one line per activity and still reach the
+ * net profit printed under it.
+ */
+export type ProductCategorySalesRow = { category: string; units: number; revenue: number; cost: number }
+
+export function getProductSalesByCategory(token: string, from: string, to: string) {
+  return apiRequest<ProductCategorySalesRow[]>(`/api/reports/product-sales-by-category?${range(from, to)}`, undefined, token)
+}
+
 export function getMargins(token: string, from: string, to: string) {
   return apiRequest<MarginRow[]>(`/api/reports/margins?${range(from, to)}`, undefined, token)
 }

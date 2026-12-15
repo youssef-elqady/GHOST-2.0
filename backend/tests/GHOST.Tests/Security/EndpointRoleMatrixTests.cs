@@ -44,6 +44,8 @@ public sealed class EndpointRoleMatrixTests
         ["ReportsController.Dashboard"] = A, ["ReportsController.Daily"] = A, ["ReportsController.Shifts"] = A,
         ["ReportsController.Employees"] = A, ["ReportsController.Devices"] = A, ["ReportsController.InvoiceNumberGaps"] = A,
         ["ReportsController.Profit"] = A, ["ReportsController.Margins"] = A, ["ReportsController.ProfitByActivity"] = A,
+        // The profit page's per-category lines (owner, 13 Dec 2026): money, so Admin only like every other report.
+        ["ReportsController.ProductSalesByCategory"] = A,
         ["ReportsController.SessionCancellations"] = A,
         ["RecipesController.ApproveRecipe"] = A, ["RecipesController.ListIngredients"] = A, ["RecipesController.IngredientUsage"] = A, ["RecipesController.SetIngredientUnit"] = A,
         ["SalesController.Checkout"] = S, ["SalesController.Quote"] = S, ["SalesController.List"] = S, ["SalesController.Get"] = S, ["SalesController.Print"] = S, ["SalesController.MovieAmount"] = A, ["SalesController.Refund"] = S, ["SalesController.DiscountPolicy"] = S,

@@ -288,6 +288,75 @@ public sealed class ReportQueries : IReportQueries
             staffRows);
     }
 
+    /// <summary>
+    /// Products sold per category, in the profit statement's own arithmetic (see <see cref="ProductCategorySalesRow"/>).
+    /// The basis is GetDashboardAsync's: a refunded invoice stays in the totals and the statement's refund line takes its
+    /// money back once, so summing these rows gives exactly statement.ProductRevenue and statement.ProductCost. Staff
+    /// consumption joins at the staff price, and only for a staff member: goods a named person who is not staff took are a
+    /// debt on that person, not revenue, so they stay out of both the statement and this split.
+    /// </summary>
+    public async Task<IReadOnlyList<ProductCategorySalesRow>> GetProductSalesByCategoryAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken = default)
+    {
+        var paidStatuses = new[] { SaleStatus.Paid, SaleStatus.Refunded };
+        var lines = await _db.Sales.AsNoTracking()
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && paidStatuses.Contains(s.Status))
+            .SelectMany(s => s.Items.Where(i => i.ItemType == SaleItemType.Product && i.ProductId != null), (s, i) => i)
+            .Join(
+                _db.Products.AsNoTracking(),
+                i => i.ProductId,
+                p => (Guid?)p.Id,
+                (i, p) => new { p.Category, i.Quantity, i.LineTotal, i.UnitCostSnapshot })
+            .GroupBy(x => x.Category)
+            .Select(g => new
+            {
+                Category = g.Key,
+                Units = g.Sum(x => x.Quantity),
+                Revenue = g.Sum(x => x.LineTotal),
+                Cost = g.Sum(x => x.Quantity * x.UnitCostSnapshot)
+            })
+            .ToListAsync(cancellationToken);
+
+        var staff = await _db.StaffConsumptions.AsNoTracking()
+            .Where(c => c.TakenAt >= from && c.TakenAt < to && c.StaffUserId != null)
+            .Select(c => new
+            {
+                c.ProductId,
+                Quantity = c.ReversalOfId == null ? c.Quantity : -c.Quantity,
+                Amount = c.ReversalOfId == null ? c.Amount : -c.Amount,
+                Cost = c.ReversalOfId == null ? c.Cost : -c.Cost
+            })
+            .ToListAsync(cancellationToken);
+        var staffCategories = await _db.Products.AsNoTracking()
+            .Where(p => staff.Select(x => x.ProductId).Contains(p.Id))
+            .Select(p => new { p.Id, p.Category })
+            .ToListAsync(cancellationToken);
+
+        var totals = new Dictionary<string, (decimal Units, decimal Revenue, decimal Cost)>(StringComparer.Ordinal);
+        foreach (var row in lines)
+        {
+            var key = row.Category ?? string.Empty;
+            var current = totals.GetValueOrDefault(key);
+            totals[key] = (current.Units + row.Units, current.Revenue + row.Revenue, current.Cost + row.Cost);
+        }
+
+        foreach (var take in staff.GroupBy(x => x.ProductId))
+        {
+            var key = staffCategories.FirstOrDefault(p => p.Id == take.Key)?.Category ?? string.Empty;
+            var current = totals.GetValueOrDefault(key);
+            totals[key] = (current.Units + take.Sum(x => x.Quantity), current.Revenue + take.Sum(x => x.Amount), current.Cost + take.Sum(x => x.Cost));
+        }
+
+        return totals
+            .Where(x => x.Value.Units != 0m || x.Value.Revenue != 0m || x.Value.Cost != 0m)
+            .Select(x => new ProductCategorySalesRow(x.Key, x.Value.Units, x.Value.Revenue, x.Value.Cost))
+            .OrderByDescending(x => x.Revenue)
+            .ThenBy(x => x.Category, StringComparer.Ordinal)
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<ActivityProfitRow>> GetProfitByActivityAsync(
         DateTimeOffset from,
         DateTimeOffset to,
