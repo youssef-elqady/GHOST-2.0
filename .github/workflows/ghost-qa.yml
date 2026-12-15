@@ -150,6 +150,9 @@ jobs:
       - name: Build the report
         run: |
           set -euo pipefail
+          # tee opens its output file before it reads the pipeline, so the folder has to exist first: the script creates
+          # it, but only once it is already running, and with pipefail a tee that cannot open its file fails the step.
+          mkdir -p artifacts/qa-report
           python3 scripts/qa/ghost_qa.py \
             --artifacts artifacts/qa \
             --out artifacts/qa-report \
