@@ -48,16 +48,19 @@ public sealed class ShiftsController : ControllerBase
     private readonly GHOST.Application.Abstractions.CurrentUser.ICurrentUser _currentUser;
     private readonly GHOST.Application.Abstractions.Persistence.IShiftRepository _shifts;
     private readonly GHOST.Application.Cash.TreasuryHandler _treasury;
+    private readonly GHOST.API.Security.ShiftAccess _shiftAccess;
     public ShiftsController(
         OperationsReadHandler reads,
         GHOST.Application.Abstractions.CurrentUser.ICurrentUser currentUser,
         GHOST.Application.Abstractions.Persistence.IShiftRepository shifts,
-        GHOST.Application.Cash.TreasuryHandler treasury)
+        GHOST.Application.Cash.TreasuryHandler treasury,
+        GHOST.API.Security.ShiftAccess shiftAccess)
     {
         _reads = reads;
         _currentUser = currentUser;
         _shifts = shifts;
         _treasury = treasury;
+        _shiftAccess = shiftAccess;
     }
 
     /// <summary>
@@ -78,16 +81,31 @@ public sealed class ShiftsController : ControllerBase
     private ReadResult<ShiftDto> ForCaller(ReadResult<ShiftDto> r) =>
         _currentUser.IsAdmin || r.Outcome != ReadOutcome.Ok || r.Value is null
             ? r
-            : ReadResult<ShiftDto>.Ok(r.Value with { ExpectedCash = 0m, ActualCash = null, CashDifference = null });
+            : ReadResult<ShiftDto>.Ok(r.Value with
+            {
+                // Not zero: a zero is a figure the screen could print, and the rule is that the cashier never sees one.
+                OpeningCash = null,
+                ExpectedCash = null,
+                ActualCash = null,
+                CashDifference = null,
+            });
 
     /// <summary>The caller's own open shift, or 404 when none.</summary>
     [HttpGet("current")]
     public async Task<IActionResult> Current(CancellationToken ct) =>
         ReadResponse.From(this, ForCaller(await _reads.GetCurrentShiftAsync(ct)));
 
+    /// <summary>
+    /// One shift by id. Admin: any shift. Staff: only their own - the route carried StaffOrAdmin with no ownership test,
+    /// so a staff token could read any shift by its id (15 Dec 2026).
+    /// </summary>
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
-        ReadResponse.From(this, ForCaller(await _reads.GetShiftAsync(id, ct)));
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        if (!await _shiftAccess.CanReadShiftAsync(id, ct))
+            return Forbid();
+        return ReadResponse.From(this, ForCaller(await _reads.GetShiftAsync(id, ct)));
+    }
 
     [HttpGet]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]

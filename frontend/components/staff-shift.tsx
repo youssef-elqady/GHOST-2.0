@@ -104,7 +104,6 @@ export function StaffShiftView({ token, userId, onBack, onChanged }: { token: st
       <div className="panel-heading"><div><h2>شيفت مفتوح</h2><p>الدرج بيتحسب عند الإغلاق: عدّ النقدية وأدخل المبلغ تحت.</p></div></div>
       <dl className="shift-figures" data-testid="shift-figures">
         <div><dt>بدأ الشيفت</dt><dd>{time(shift.openedAt)}</dd></div>
-        <div><dt>النقدية الافتتاحية</dt><dd>{money(shift.openingCash)}</dd></div>
       </dl>
     </section>}
     {!loading && shift && <StaffDrawerWithdrawals token={token} shiftId={shift.id} />}

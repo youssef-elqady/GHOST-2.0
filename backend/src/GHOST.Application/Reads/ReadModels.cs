@@ -4,9 +4,14 @@ namespace GHOST.Application.Reads;
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>
+/// One shift. Every money field is nullable because a staff read carries none of them: the cashier counts the drawer
+/// blind, so the opening, the expected, the counted and the difference are not in his payload at all - null, never
+/// zero, because zero is a figure that can be mistaken for a real one (owner, 15 Dec 2026).
+/// </summary>
 public sealed record ShiftDto(
     Guid Id, Guid BusinessDayId, Guid StaffUserId, string? StaffName, ShiftStatus Status,
-    DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, decimal OpeningCash, decimal ExpectedCash,
+    DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, decimal? OpeningCash, decimal? ExpectedCash,
     decimal? ActualCash, decimal? CashDifference, string? ClosingReason);
 
 public sealed record BusinessDayDto(Guid Id, DateOnly BusinessDate, DateTimeOffset OpenedAt);

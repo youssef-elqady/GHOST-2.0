@@ -87,7 +87,7 @@ export function AdminShiftList({ token, digits, timezone, mode }: Props & { mode
       <tbody>{items.map((s) => <tr key={s.id}>
         <td>{s.staffName ?? '—'}</td><td>{when(s.openedAt, timezone)}</td><td>{when(s.closedAt, timezone)}</td><td>{statusLabel(s.status)}</td>
         {mode === 'shifts' && <td className="admin-mono" data-testid="shift-duration">{<bdi dir="rtl">{formatDigits(formatDuration(shiftMs(s, now)), digits)}</bdi>}{s.closedAt === null && <small> (جارية)</small>}</td>}
-        <td className="admin-mono">{formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{formatCurrency(s.expectedCash, digits)}</td>
+        <td className="admin-mono">{s.openingCash === null ? '—' : formatCurrency(s.openingCash, digits)}</td><td className="admin-mono">{s.expectedCash === null ? '—' : formatCurrency(s.expectedCash, digits)}</td>
         <td className="admin-mono">{s.actualCash === null ? '—' : formatCurrency(s.actualCash, digits)}</td>
         <td className="admin-mono" data-testid="cash-difference">{s.cashDifference === null ? '—' : formatCurrency(s.cashDifference, digits)}</td>
         <td data-testid="cash-match">{(() => { const r = reconciliation(s.cashDifference); return r ? <b className={r.ok ? styles.ok : styles.bad}>{r.label}</b> : '—' })()}</td>
@@ -116,11 +116,11 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         <div><dt>الحالة</dt><dd><Badge tone={shift.status === 'Open' ? 'info' : 'success'} dot>{statusLabel(shift.status)}</Badge></dd></div>
         <div><dt>الفتح</dt><dd>{when(shift.openedAt, timezone)}</dd></div>
         <div><dt>الإغلاق</dt><dd>{when(shift.closedAt, timezone)}</dd></div>
-        <div><dt>نقدية الفتح</dt><dd className="admin-mono">{formatCurrency(shift.openingCash, digits)}</dd></div>
+        <div><dt>نقدية الفتح</dt><dd className="admin-mono">{shift.openingCash === null ? '—' : formatCurrency(shift.openingCash, digits)}</dd></div>
         <div><dt>إجمالي الداخل</dt><dd className="admin-mono">{formatCurrency(cash.totalIn, digits)}</dd></div>
         <div><dt>إجمالي الخارج</dt><dd className="admin-mono">{formatCurrency(cash.totalOut, digits)}</dd></div>
         {cash.outByType?.length > 0 && <div><dt>الخارج بالتفصيل</dt><dd data-testid="cash-out-by-type">{cash.outByType.map((t) => `${cashTypeLabel(t.type)} ${formatCurrency(t.amount, digits)}`).join(' · ')}</dd></div>}
-        <div><dt>المتوقع</dt><dd className="admin-mono">{formatCurrency(cash.expectedCash, digits)}</dd></div>
+        <div><dt>المتوقع</dt><dd className="admin-mono">{cash.expectedCash === null ? '—' : formatCurrency(cash.expectedCash, digits)}</dd></div>
         <div><dt>المعدود</dt><dd className="admin-mono">{shift.actualCash === null ? '—' : formatCurrency(shift.actualCash, digits)}</dd></div>
         <div><dt>الفرق</dt><dd className="admin-mono">{shift.cashDifference === null ? '—' : formatCurrency(shift.cashDifference, digits)}</dd></div>
         {shift.cashDifference !== null && <div><dt>المطابقة</dt><dd data-testid="cash-match">{reconciliation(shift.cashDifference)?.label}</dd></div>}

@@ -60,6 +60,14 @@ public sealed class ShiftAccess
         return open.Count > 0;
     }
 
+    /// <summary>
+    /// Reading one shift is allowed on the caller's own shift (Admin: any shift). A staff token may not open another
+    /// person's shift by its id: /api/shifts/{id} was StaffOrAdmin with no ownership test, so any staff could read any
+    /// shift (15 Dec 2026). Same rule as closing, which is the same question asked about the same row.
+    /// </summary>
+    public Task<bool> CanReadShiftAsync(Guid shiftId, CancellationToken cancellationToken) =>
+        CanCloseShiftAsync(shiftId, cancellationToken);
+
     /// <summary>Close is allowed on the caller's own shift (Admin: any shift).</summary>
     public async Task<bool> CanCloseShiftAsync(
         Guid shiftId,

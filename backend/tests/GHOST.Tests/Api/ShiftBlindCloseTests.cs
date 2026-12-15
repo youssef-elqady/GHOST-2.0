@@ -120,10 +120,13 @@ public sealed class ShiftBlindCloseTests
             var raw = await response.Content.ReadAsStringAsync();
             using var json = JsonDocument.Parse(raw);
             var root = json.RootElement;
-            Assert.Equal(0m, root.GetProperty("expectedCash").GetDecimal());
+            // Null, not zero (owner, 15 Dec 2026: "الموظف ميقدرش يشوف فلوس كام معاه"). A zero is a figure the screen can
+            // print and a reader can believe, and the opening amount was the last money figure a staff token still got.
+            // The rule this test used to assert - the expected cash zeroed, the opening left in - was the older one.
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("expectedCash").ValueKind);
             Assert.Equal(JsonValueKind.Null, root.GetProperty("actualCash").ValueKind);
             Assert.Equal(JsonValueKind.Null, root.GetProperty("cashDifference").ValueKind);
-            Assert.Equal(1100m, root.GetProperty("openingCash").GetDecimal());
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("openingCash").ValueKind);
             // Not just zeroed in a field: the expected figure is nowhere in the payload as a value. Checked on the parsed
             // numbers rather than the raw text, because an identifier is a random GUID and a GUID can contain the digits
             // 1200 by chance - a CI run on 7 Dec 2026 failed on exactly that, inside a staffUserId.
@@ -261,6 +264,48 @@ public sealed class ShiftBlindCloseTests
         {
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/shifts/{shiftA}/cash/withdrawals")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/shifts/{shiftB}/cash/withdrawals")).StatusCode);
+        }
+    }
+
+    /// <summary>
+    /// A staff token may read its own shift and not another person's, and the admin keeps reading any shift. The route
+    /// was StaffOrAdmin with no ownership test, so a staff token could read any shift by its id (15 Dec 2026).
+    /// </summary>
+    [Fact]
+    public async Task Staff_reads_their_own_shift_and_not_another_persons()
+    {
+        using var factory = new ShiftBlindCloseFactory();
+        string tokenA, tokenAdmin;
+        Guid shiftA, shiftB;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<GHOSTDbContext>();
+            var admin = MakeActor(sp, "adr", "Admin");
+            var a = MakeActor(sp, "sra", "Staff");
+            var b = MakeActor(sp, "srb", "Staff");
+            tokenA = a.Token;
+            tokenAdmin = admin.Token;
+
+            var day = new BusinessDay(new DateOnly(2200, 5, 1));
+            var first = day.OpenShift(a.User.Id, 500m);
+            var second = day.OpenShift(b.User.Id, 500m);
+            shiftA = first.Id;
+            shiftB = second.Id;
+            db.BusinessDays.Add(day);
+            await db.SaveChangesAsync();
+        }
+
+        using (var client = Client(factory, tokenA))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/shifts/{shiftA}")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/shifts/{shiftB}")).StatusCode);
+        }
+
+        using (var client = Client(factory, tokenAdmin))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/shifts/{shiftB}")).StatusCode);
         }
     }
 }
