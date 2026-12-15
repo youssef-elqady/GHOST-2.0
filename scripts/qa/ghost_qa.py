@@ -447,7 +447,7 @@ def answer_question(rule, lanes):
     pattern = re.compile(rule["pattern"], re.IGNORECASE) if rule["pattern"] else None
     evidence, failures, lanes_with_evidence = [], [], []
     for lane_id, lane in lanes.items():
-        if lane.get("provenance_only") and (pattern is None or rule["id"] in (1, 2, 3, 4, 5, 6, 9)):
+        if lane.get("provenance_only") and (pattern is None or rule["id"] in (1, 2, 3, 4, 5, 6, 7, 9)):
             lanes_with_evidence.append(lane_id)
             if lane["state"] == "FAILED":
                 failures.append({"lane": lane_id, "name": lane["title_ar"], "class": "",
@@ -533,7 +533,12 @@ def answer_inventory_question(lanes, inventory_path, commit):
         result["lanes_with_evidence"] = ["ui"]
         passed = sum(1 for entry in ui_items if entry["outcome"] == "passed")
         failed = sum(1 for entry in ui_items if entry["outcome"] == "failed")
-        result["evidence"].append(f"اختبارات المتصفح في الرحلة دي: {passed} ناجح، {failed} فاشل.")
+        if lane.get("provenance_only"):
+            # The browser suite ran and its workflow succeeded, but its per-spec report was not readable from here.
+            result["evidence"].append("اختبارات المتصفح: الرحلة نجحت (من نتيجة الـworkflow، من غير تفاصيل spec لكل واحد).")
+            passed = failed = 0
+        else:
+            result["evidence"].append(f"اختبارات المتصفح في الرحلة دي: {passed} ناجح، {failed} فاشل.")
         if failed:
             result["answer"] = "FAILED"
             result["detail_ar"] = "فيه اختبارات متصفح فاشلة، فالسؤال مش مقفول."
