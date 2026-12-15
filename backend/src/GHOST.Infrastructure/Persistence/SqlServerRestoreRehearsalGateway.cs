@@ -221,8 +221,11 @@ public sealed partial class SqlServerRestoreRehearsalGateway : IRestoreRehearsal
         await using var command = connection.CreateCommand();
         command.CommandTimeout = (int)CommandTimeout.TotalSeconds;
         // No REPLACE: a target that appeared between the check and here is an error, never an overwrite.
+        // S2077 suppressed deliberately: target is allowlisted by ScratchNamePattern (^GHOST_SCRATCH_RESTORE_[A-Za-z0-9_]{1,40}$)
+        // and can never carry a closing bracket, the backup path travels as a parameter, and T-SQL cannot
+        // parameterize a database identifier. Reviewed 2026-12-15; see docs/rehearsal/SONAR-DECISIONS-AR.md.
         command.CommandText =
-            $"RESTORE DATABASE [{target}] FROM DISK = @path WITH {string.Join(", ", moves)}, CHECKSUM, RECOVERY";
+            $"RESTORE DATABASE [{target}] FROM DISK = @path WITH {string.Join(", ", moves)}, CHECKSUM, RECOVERY"; // NOSONAR
         command.Parameters.AddWithValue("@path", backupFilePath);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -297,9 +300,11 @@ public sealed partial class SqlServerRestoreRehearsalGateway : IRestoreRehearsal
 
                 await using var command = connection.CreateCommand();
                 command.CommandTimeout = (int)CommandTimeout.TotalSeconds;
+                // S2077 suppressed deliberately: target passed ScratchNamePattern at entry and is refused when it
+                // equals the live database; no ']' can survive that pattern. T-SQL cannot parameterize an identifier.
                 command.CommandText =
                     $"IF DB_ID(@name) IS NOT NULL BEGIN ALTER DATABASE [{target}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; "
-                    + $"DROP DATABASE [{target}]; END";
+                    + $"DROP DATABASE [{target}]; END"; // NOSONAR
                 command.Parameters.AddWithValue("@name", target);
                 await command.ExecuteNonQueryAsync(cancellationToken);
 

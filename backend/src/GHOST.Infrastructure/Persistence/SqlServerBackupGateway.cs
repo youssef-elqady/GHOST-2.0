@@ -27,8 +27,11 @@ public sealed partial class SqlServerBackupGateway : IDatabaseBackupGateway
         TryCreateDirectory(filePath);
         _db.Database.SetCommandTimeout(CommandTimeout);
         // INIT: a name clash overwrites instead of appending a second backup set into the same file.
+        // S2077 suppressed deliberately: QuotedDatabaseName() only returns a name that passed
+        // DatabaseNamePattern (^[A-Za-z0-9_\-]{1,128}$, so no closing bracket), the path is a parameter, and
+        // T-SQL cannot parameterize a database identifier. Reviewed 2026-12-15.
         await _db.Database.ExecuteSqlRawAsync(
-            $"BACKUP DATABASE {database} TO DISK = @path WITH CHECKSUM, INIT",
+            $"BACKUP DATABASE {database} TO DISK = @path WITH CHECKSUM, INIT", // NOSONAR
             [new SqlParameter("@path", filePath)], cancellationToken);
 
         long? size = null;
