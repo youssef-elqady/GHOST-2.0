@@ -67,6 +67,9 @@ test('@slow an admin sells with a fixed discount and every report explains the g
 
   await ap.goto('/admin/profit')
   await assertScreenPeriod(ap, 'the profit screen')
+  // A real picture of the screen, from the real stack. The owner reads these to see what the venue actually shows, so a
+  // render with made-up data would be worse than no picture at all.
+  await ap.screenshot({ path: 'test-results/staging-screen-profit.png', fullPage: true })
   // The profit page's expenses line is built from the cash ledger, not from the expense ledger the expenses screen
   // counts, so it is read from both sources and printed. A difference here is not a failure and not a pass: the run
   // says what each side said and leaves the two definitions on the record.
@@ -84,6 +87,7 @@ test('@slow an admin sells with a fixed discount and every report explains the g
 
   await ap.goto('/admin/reports')
   await assertScreenPeriod(ap, 'the daily report screen')
+  await ap.screenshot({ path: 'test-results/staging-screen-reports.png', fullPage: true })
   await pageReady(ap)
   await expect(ap.getByTestId('daily-revenue-formula')).toBeVisible()
   await expect(ap.getByRole('columnheader', { name: 'خصومات' })).toBeVisible()

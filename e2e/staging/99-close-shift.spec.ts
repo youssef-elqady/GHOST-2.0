@@ -57,6 +57,12 @@ test('the cashier closes the shift without seeing the expected figure, and the a
   await ap.goto('/admin/shifts')
   await pageReady(ap)
   await expect(ap.getByTestId('cash-difference').first()).toBeVisible()
+  // The shift's own page, where the expected, the counted and the difference sit next to the opening cash: the picture
+  // the owner asked to see, taken from the stack that just closed the drawer.
+  await ap.goto(`/admin/shifts/${before.id}`)
+  await pageReady(ap)
+  await expect(ap.getByTestId('shift-total-in-note')).toBeVisible()
+  await ap.screenshot({ path: 'test-results/staging-screen-shift-detail.png', fullPage: true })
   await expect(ap.getByTestId('cash-match').first()).toBeVisible()
   await ap.screenshot({ path: 'test-results/staging-04-admin-sees-difference.png', fullPage: true })
 })
