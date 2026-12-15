@@ -46,8 +46,12 @@ public sealed class DebtStore : IDebtStore
         else if (status == "Open") q = q.Where(s => s.DebtPaid == 0);
         if (!string.IsNullOrWhiteSpace(search)) { var t = search.Trim(); q = q.Where(s => s.DebtCustomerName!.Contains(t) || s.InvoiceNumber.Contains(t)); }
         var sales = await q.OrderByDescending(s => s.PaidAt ?? s.CreatedAt).Take(500).ToListAsync(cancellationToken);
-        var outstanding = await Debts().Where(s => s.DebtPaid < s.DebtAmount).SumAsync(s => (decimal?)(s.DebtAmount - s.DebtPaid), cancellationToken) ?? 0m;
-        var open = await Debts().CountAsync(s => s.DebtPaid < s.DebtAmount, cancellationToken);
+        // The totals follow the same filter and search as the list. They used to be measured over every open debt, so a
+        // filtered screen showed a total from debts it was not showing, and the list itself is capped at 500
+        // (15 Dec 2026).
+        var outstanding = await q.Where(s => s.DebtPaid < s.DebtAmount)
+            .SumAsync(s => (decimal?)(s.DebtAmount - s.DebtPaid), cancellationToken) ?? 0m;
+        var open = await q.CountAsync(s => s.DebtPaid < s.DebtAmount, cancellationToken);
         var names = await NamesAsync(sales, cancellationToken);
         return new DebtSummary(sales.Select(x => ToRow(x, names)).ToList(), outstanding, open);
     }
