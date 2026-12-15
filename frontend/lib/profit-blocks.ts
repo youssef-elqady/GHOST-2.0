@@ -76,8 +76,15 @@ export type StatementLines = {
   revenue: number
   /** Cost of the goods those lines sold. */
   cost: number
-  /** Revenue − cost, before refunds and before expenses. */
+  /** Revenue − cost, before the discount, the refunds and the expenses. */
   activityProfit: number
+  /**
+   * What the admin gave away on these invoices. The activity lines are the prices before it (that is what the item
+   * rows carry), the invoice total is after it, so it comes off once here - exactly as the server's statement does it
+   * (ProfitMath: gross revenue is the invoice total, the discount is its own field). Without this row the page's gross
+   * profit is higher than the server's by the discount (15 Dec 2026).
+   */
+  discount: number
   refunds: number
   returnedToStockCost: number
   /** What the activity lines add up to once the period's refunds and returned goods are settled: the statement's gross profit. */
@@ -89,19 +96,21 @@ export type StatementLines = {
 }
 
 /**
- * Settles the activity lines into the statement. Refunds come off once (the lines keep the refunded invoices in, exactly as
- * the statement does), goods a refund put back on the shelf come back on, and the operating expenses come off last.
+ * Settles the activity lines into the statement. The discount comes off once (the lines carry the prices before it),
+ * refunds come off once (the lines keep the refunded invoices in, exactly as the statement does), goods a refund put
+ * back on the shelf come back on, and the operating expenses come off last.
  */
-export function settleStatement(lines: ActivityLine[], input: { refunds: number; returnedToStockCost: number; expenses: number; serverGrossProfit: number; serverNetProfit: number }): StatementLines {
+export function settleStatement(lines: ActivityLine[], input: { discount: number; refunds: number; returnedToStockCost: number; expenses: number; serverGrossProfit: number; serverNetProfit: number }): StatementLines {
   const revenue = sumMoney(lines.map((line) => line.totals.revenue))
   const cost = sumMoney(lines.map((line) => line.totals.cost))
   const activityProfit = sumMoney([revenue, -cost])
-  const grossProfit = sumMoney([activityProfit, -input.refunds, input.returnedToStockCost])
+  const grossProfit = sumMoney([activityProfit, -input.discount, -input.refunds, input.returnedToStockCost])
   const netProfit = sumMoney([grossProfit, -input.expenses])
   return {
     revenue,
     cost,
     activityProfit,
+    discount: sumMoney([input.discount]),
     refunds: sumMoney([input.refunds]),
     returnedToStockCost: sumMoney([input.returnedToStockCost]),
     grossProfit,

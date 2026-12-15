@@ -49,6 +49,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
 
   const lines = useMemo<ActivityLine[]>(() => (s ? activityLines({ gamingRevenue: s.gamingRevenue, categories: d?.categories ?? [] }) : []), [s, d])
   const settle = useMemo(() => (s ? settleStatement(lines, {
+    discount: s.discounts,
     refunds: s.refunds,
     returnedToStockCost: s.returnedToStockCost,
     expenses: s.operatingExpenses,
@@ -88,10 +89,11 @@ export function AdminProfit({ token, digits, timezone }: Props) {
       ['النشاط', 'الإيراد', 'التكلفة', 'الربح', 'الهامش %'],
       ...lines.map((line) => [line.label, toMoney2(line.totals.revenue), toMoney2(line.totals.cost), toMoney2(line.totals.profit), line.marginPercent === null ? '' : line.marginPercent] as (string | number)[]),
       ['مجمل الأنشطة', toMoney2(settle.activityProfit), '', '', ''],
+      ['خصومات', '', '', toMoney2(-settle.discount), ''],
       ['مرتجعات', '', '', toMoney2(-settle.refunds), ''],
       ['تكلفة بضاعة رجعت للمخزن', '', '', toMoney2(settle.returnedToStockCost), ''],
       ['مجمل الربح', '', '', toMoney2(settle.grossProfit), ''],
-      ['المصروفات', '', '', toMoney2(-settle.expenses), ''],
+      ['المصروفات', '', '', toMoney2(settle.expenses), ''],
       ['صافي الربح', '', '', toMoney2(settle.netProfit), ''],
       ['هامش صافي الربح %', s.netMarginPercent, '', '', ''],
       ['', '', '', '', ''],
@@ -146,6 +148,9 @@ export function AdminProfit({ token, digits, timezone }: Props) {
               <td className={styles.open}><Link href={line.href} aria-label={`تفاصيل ${line.label}`} data-testid={`profit-${line.key}-open`}>←</Link></td>
             </tr>)}
 
+            {settle.discount > 0 && <tr data-testid="profit-line-discounts" className={styles.adjust}>
+              <td>خصومات</td><td /><td /><td className="admin-mono">{m(-settle.discount)}</td><td /><td />
+            </tr>}
             {settle.refunds > 0 && <tr data-testid="profit-line-refunds" className={styles.adjust}>
               <td>مرتجعات</td><td /><td /><td className="admin-mono">{m(-settle.refunds)}</td><td /><td />
             </tr>}
@@ -163,7 +168,9 @@ export function AdminProfit({ token, digits, timezone }: Props) {
 
             <tr data-testid="profit-line-expenses">
               <td>المصروفات</td><td /><td />
-              <td className="admin-mono">{m(-settle.expenses)}</td><td />
+              {/* No minus sign (owner, 15 Dec 2026): the row is already labelled المصروفات, so "-7" reads as a double
+                  negative next to the net line that does the subtraction. */}
+              <td className="admin-mono">{m(settle.expenses)}</td><td />
               <td className={styles.open}><Link href="/admin/expenses" aria-label="تفاصيل المصروفات" data-testid="profit-expenses-open">←</Link></td>
             </tr>
           </tbody>
