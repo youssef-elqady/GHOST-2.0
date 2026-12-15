@@ -455,6 +455,98 @@ public sealed class DoubleDeductionTests
         Assert.Equal(10m, can.StockQuantity);      // and its own row does not gain a unit that never left
     }
 
+    // ---------- an intake, then what the sale takes out of it ----------
+
+    [Fact]
+    public async Task An_intake_raises_the_balance_and_a_sale_takes_only_what_the_recipe_poured()
+    {
+        var w = new World();
+        // No opening balance: the only way this ingredient arrives is the receipt below, the same rule the admin's
+        // intake uses (StockReceipt.Receive), so the balance is the movements and not a number the handler kept.
+        var beans = Product.CreateIngredient("بن", "جم", Admin);
+        w.Products.Map[beans.Id] = beans;
+        var coffee = w.Drink("قهوة تركي", 30m, (beans, 10m));
+        Assert.Equal(0m, beans.StockQuantity);
+
+        // 1000 g at 0.10 is 100 out of the 200 the drawer holds: the intake itself must fit the till.
+        StockReceipt.Receive(w.Shifts.Shift, Staff, "مورد", new[] { new StockReceipt.Line(beans, 1000m, 0.10m, null) });
+        Assert.Equal(1000m, beans.StockQuantity);
+        Assert.Equal(100m, w.Shifts.Shift.ExpectedCash);
+
+        var sale = await w.Handler.CheckoutCashAsync(w.Command(new SaleLineInput(coffee.Id, 2)));
+
+        Assert.True(sale.IsSuccess, sale.Error);
+        // 1000 g in, two cups at 10 g out: one movement for the whole line, not one per cup.
+        Assert.Equal(980m, beans.StockQuantity);
+        var poured = Assert.Single(beans.Movements.Where(m => m.Type == StockMovementType.RecipeConsumption));
+        Assert.Equal(-20m, poured.QtyDelta);
+        Assert.Single(beans.Movements.Where(m => m.Type == StockMovementType.Purchase));
+    }
+
+    [Fact]
+    public async Task Two_sales_of_the_same_drink_each_take_their_own_ingredients_once()
+    {
+        var w = new World();
+        var beans = w.Ingredient("بن", "جم", 1000m, 0.5m);
+        var coffee = w.Drink("قهوة تركي", 30m, (beans, 10m));
+
+        var first = await w.Handler.CheckoutCashAsync(w.Command(new SaleLineInput(coffee.Id, 1)));
+        var second = await w.Handler.CheckoutCashAsync(w.Command(new SaleLineInput(coffee.Id, 1)));
+
+        Assert.True(first.IsSuccess, first.Error);
+        Assert.True(second.IsSuccess, second.Error);
+        Assert.Equal(980m, beans.StockQuantity);
+        // One movement per invoice, each -10: the second sale does not take the first sale's cup again.
+        var poured = beans.Movements.Where(m => m.Type == StockMovementType.RecipeConsumption).ToList();
+        Assert.Equal(2, poured.Count);
+        Assert.All(poured, m => Assert.Equal(-10m, m.QtyDelta));
+        Assert.NotEqual(first.Value!.Id, second.Value!.Id);
+    }
+
+    [Fact]
+    public async Task An_ingredient_reached_twice_inside_one_recipe_is_taken_once_for_the_sum()
+    {
+        var w = new World();
+        var mango = w.Ingredient("مانجو", "جم", 1000m, 0.2m);
+        var juice = w.Drink("عصير مانجو", 40m, (mango, 100m));
+        // A diamond inside one cup: it names the juice and also mango directly, so mango is reached by two paths.
+        var mix = Product.CreateActive("ميكس", null, null, "ميكسات", "كوب", 55m, Admin, trackStock: false);
+        w.Products.Map[mix.Id] = mix;
+        w.Catalog.Lines.Add(RecipeLine.Create(mix.Id, juice.Id, 0.5m));
+        w.Catalog.Lines.Add(RecipeLine.Create(mix.Id, mango.Id, 50m));
+        w.Catalog.Approve(mix);
+
+        var sale = await w.Handler.CheckoutCashAsync(w.Command(new SaleLineInput(mix.Id, 1)));
+
+        Assert.True(sale.IsSuccess, sale.Error);
+        // Half a juice is 50 g plus the 50 g the cup names directly: 100 g, in one movement, once.
+        Assert.Equal(900m, mango.StockQuantity);
+        var poured = Assert.Single(mango.Movements.Where(m => m.Type == StockMovementType.RecipeConsumption));
+        Assert.Equal(-100m, poured.QtyDelta);
+    }
+
+    [Fact]
+    public async Task A_can_that_is_sold_and_poured_is_refused_when_the_shelf_cannot_cover_the_recipe()
+    {
+        var w = new World();
+        // A can keeps one stock row for both lives: sold on its own and poured into a cup. It may not go negative, so a
+        // recipe that needs more than the shelf holds is refused outright - and nothing is deducted by the refusal.
+        var can = Product.CreateActive("كانز", null, null, "مشروبات", "علبة", 20m, Admin, trackStock: true);
+        can.ApplyMovement(StockMovementType.Purchase, 1, Admin, "رصيد", unitCost: 6m);
+        w.Products.Map[can.Id] = can;
+        var cup = Product.CreateActive("ميكس كانز", null, null, "ميكسات", "كوب", 55m, Admin, trackStock: false);
+        w.Products.Map[cup.Id] = cup;
+        w.Catalog.Lines.Add(RecipeLine.Create(cup.Id, can.Id, 2m));
+        w.Catalog.Approve(cup);
+
+        var sale = await w.Handler.CheckoutCashAsync(w.Command(new SaleLineInput(cup.Id, 1)));
+
+        Assert.False(sale.IsSuccess);
+        Assert.Contains("Insufficient stock", sale.Error);
+        Assert.Equal(1m, can.StockQuantity);
+        Assert.DoesNotContain(can.Movements, m => m.Type == StockMovementType.RecipeConsumption);
+    }
+
     // ---------- the seed's preparation-step refresh ----------
 
     [Fact]

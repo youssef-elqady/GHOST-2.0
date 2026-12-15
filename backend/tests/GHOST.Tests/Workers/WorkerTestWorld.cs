@@ -215,6 +215,27 @@ internal sealed class FakeWorkerStore : IWorkerStore
     public DateTimeOffset? SwitchAt { get; set; }
 
     public List<(DateTimeOffset From, DateTimeOffset To)> MinuteRanges { get; } = new();
+
+    // ---- what a guard test needs the store to answer or to refuse (all of these keep the store's normal behaviour at
+    // their defaults, so no existing test changes).
+
+    /// <summary>What UserExistsAsync answers. A linked staff account exists unless a test says it does not.</summary>
+    public bool UserExists { get; set; } = true;
+
+    /// <summary>What UserAlreadyLinkedAsync answers.</summary>
+    public bool UserAlreadyLinked { get; set; }
+
+    /// <summary>When set, GetAsync answers this instead of the stored rows: a row a read cannot reach.</summary>
+    public Func<Guid, Worker?>? GetOverride { get; set; }
+
+    /// <summary>Answers the next name lookups in order, so a first read can miss and a second can find a winner.</summary>
+    public Queue<Worker?> FindResults { get; } = new();
+
+    /// <summary>When set, the matching write throws it: a store that lost a race.</summary>
+    public Exception? AddFails { get; set; }
+    public Exception? AddWageFails { get; set; }
+    public Exception? AddDaysFails { get; set; }
+    public Exception? AddWithdrawalFails { get; set; }
     public (DateTimeOffset From, DateTimeOffset To)? LastLedgerRange { get; private set; }
     public Guid? LastLedgerWorkerId { get; private set; }
 
@@ -222,19 +243,20 @@ internal sealed class FakeWorkerStore : IWorkerStore
         => Task.FromResult<IReadOnlyList<Worker>>(Workers.Where(w => w.IsActive).ToList());
 
     public Task<Worker?> GetAsync(Guid id, CancellationToken ct = default)
-        => Task.FromResult(Workers.FirstOrDefault(w => w.Id == id));
+        => Task.FromResult(GetOverride is { } answer ? answer(id) : Workers.FirstOrDefault(w => w.Id == id));
 
     public Task<Worker?> FindByNormalizedNameAsync(string normalizedName, CancellationToken ct = default)
-        => Task.FromResult(Workers.FirstOrDefault(w => w.NormalizedName == normalizedName));
+        => Task.FromResult(FindResults.Count > 0 ? FindResults.Dequeue() : Workers.FirstOrDefault(w => w.NormalizedName == normalizedName));
 
     public Task AddAsync(Worker worker, CancellationToken ct = default)
     {
+        if (AddFails is { } refusal) throw refusal;
         Workers.Add(worker);
         return Task.CompletedTask;
     }
 
-    public Task<bool> UserExistsAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(true);
-    public Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+    public Task<bool> UserExistsAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(UserExists);
+    public Task<bool> UserAlreadyLinkedAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(UserAlreadyLinked);
 
     public Task<IReadOnlyList<WorkerWithdrawalRowDto>> ListForWorkerAsync(Guid workerId, DateTimeOffset fromInclusive, DateTimeOffset toExclusive, CancellationToken ct = default)
     {
@@ -254,6 +276,7 @@ internal sealed class FakeWorkerStore : IWorkerStore
 
     public Task AddWithdrawalAsync(WorkerWithdrawal withdrawal, CancellationToken ct = default)
     {
+        if (AddWithdrawalFails is { } refusal) throw refusal;
         Withdrawals.Add(withdrawal);
         return Task.CompletedTask;
     }
@@ -274,6 +297,7 @@ internal sealed class FakeWorkerStore : IWorkerStore
 
     public Task AddWageAsync(WorkerWage wage, CancellationToken ct = default)
     {
+        if (AddWageFails is { } refusal) throw refusal;
         Wages.Add(wage);
         return Task.CompletedTask;
     }
@@ -283,6 +307,7 @@ internal sealed class FakeWorkerStore : IWorkerStore
 
     public Task AddDaysAsync(WorkerMonthDays days, CancellationToken ct = default)
     {
+        if (AddDaysFails is { } refusal) throw refusal;
         Days.Add(days);
         return Task.CompletedTask;
     }
