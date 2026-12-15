@@ -15,7 +15,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
-import { fullSalaryHandover, salaryLeft, suggestedMonthly } from '@/lib/worker-pay'
+import { fullSalaryHandoverOfRow, salaryLeftOfRow, suggestedMonthly } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
@@ -110,7 +110,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     if (!sal) return
     // The advances were already handed over, so what completes the full salary is what is left after them. This is the
     // same function the note prints from, so the sentence and the recorded amount cannot disagree.
-    const { handover, after } = fullSalaryHandover({ monthlyAmount: sal.monthlyAmount, paid: sal.paid, advances: sal.advances })
+    const { handover, after } = fullSalaryHandoverOfRow(sal)
     if (handover <= 0) return
     if (!(await confirm({
       title: 'صرف المرتب الكامل',
@@ -241,7 +241,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       const fullSalary = w.monthlySalary
       const gap = fullSalary == null ? null : Math.round((w.earned - fullSalary) * 100) / 100
       const salaryRow = w.linkedUserId ? salaryOf(w.linkedUserId) : null
-      const leftOfSalary = salaryRow ? salaryLeft({ monthlyAmount: salaryRow.monthlyAmount, paid: salaryRow.paid, advances: salaryRow.advances }) : null
+      const leftOfSalary = salaryRow ? salaryLeftOfRow(salaryRow) : null
       return <div key={w.workerId} className={`worker-card ui-card ${styles.card}`} data-testid="worker-card">
       <button type="button" className={`worker-head ${styles.head}`} aria-expanded={open === w.workerId} aria-controls={`worker-${w.workerId}`} onClick={() => void toggle(w.workerId)}><ChevronDown className="worker-chevron" aria-hidden="true" size={18} /><span className="worker-head-name"><strong>{w.name}</strong>{w.isStaffAccount && <span className="worker-tag">موظف</span>}{w.hasOpenShift && <span className="worker-tag" data-testid="worker-open-shift">شيفت جاري</span>}</span><span className={`worker-balance ${styles.balance} ${w.balance < 0 ? 'is-negative' : ''}`} data-testid="worker-balance"><small>الرصيد بعد المسحوب</small><b>{w.balance < 0 ? 'عليه ' : 'له '}<span className="admin-mono">{m(Math.abs(w.balance))}</span></b></span></button>
       {open === w.workerId && <div id={`worker-${w.workerId}`} className="worker-body">
@@ -278,7 +278,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       {salaryRow && salaryRow.paid > 0 && <p className="worker-pay-note" data-testid="worker-paid-note">اتدفع من المرتب <b className="admin-mono">{m(salaryRow.paid)}</b></p>}
       {fullSalary !== null && w.linkedUserId && salaryOf(w.linkedUserId) && (() => {
         // Two figures and nothing else: what leaves the treasury, and what the salary ledger records against him after it.
-        const pay = fullSalaryHandover({ monthlyAmount: salaryOf(w.linkedUserId)!.monthlyAmount, paid: salaryOf(w.linkedUserId)!.paid, advances: salaryOf(w.linkedUserId)!.advances })
+        const pay = fullSalaryHandoverOfRow(salaryOf(w.linkedUserId)!)
         if (pay.handover <= 0) return null
         return <div className="worker-pay-full">
           <Button size="sm" variant="secondary" disabled={busy === w.workerId + 'p'} onClick={() => void payFullSalary(w)}>صرف المرتب الكامل</Button>

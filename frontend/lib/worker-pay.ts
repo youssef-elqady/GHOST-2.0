@@ -22,6 +22,23 @@ export function salaryLeft(input: { monthlyAmount: number; paid: number; advance
   return round2(input.monthlyAmount - input.paid - input.advances)
 }
 
+/**
+ * The same figure the ledger already holds. The salary row arrives with `remaining` = المرتب − المدفوع − السلف, so the
+ * screen reads that number instead of subtracting three figures it was handed again: two roundings of the same
+ * arithmetic can differ by a piaster, and a piaster the owner cannot explain is worse than a figure he can. The
+ * fallback keeps an older payload working and is the only place the subtraction happens in the browser.
+ */
+export function salaryLeftOfRow(row: { remaining?: number; monthlyAmount: number; paid: number; advances: number }): number {
+  return typeof row.remaining === 'number' ? round2(row.remaining) : salaryLeft(row)
+}
+
+/** What completes the full salary, and what the ledger records after it, read from the row's own remaining. */
+export function fullSalaryHandoverOfRow(row: { remaining?: number; monthlyAmount: number; paid: number; advances: number }): SalaryHandover {
+  const left = salaryLeftOfRow(row)
+  const handover = Math.max(0, left)
+  return { handover, after: round2(left - handover) }
+}
+
 export function fullSalaryHandover(input: { monthlyAmount: number; paid: number; advances: number }): SalaryHandover {
   const { monthlyAmount, paid, advances } = input
   const handover = Math.max(0, salaryLeft(input))
