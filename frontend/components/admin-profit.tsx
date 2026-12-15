@@ -184,7 +184,9 @@ export function AdminProfit({ token, digits, timezone }: Props) {
         <Link className={styles.heroArrow} href="/admin/reports" aria-label="تفاصيل صافي الربح">←</Link>
       </div>
 
-      <p className={styles.note}>المسحوبات ({m(s.withdrawals)}) ومشتريات المخزون نقدًا ({m(s.stockPurchases)}) معروضة للمعلومة: مش مصروف يخصم من الربح.</p>
+      {/* Not "cash stock purchases": this is only what left the drawer. A purchase paid from the treasury after hours, or
+          one taken on credit, is not in it, and the label has to say so rather than let the owner read it as the total. */}
+      <p className={styles.note}>المسحوبات ({m(s.withdrawals)}) ومشتريات اتدفعت من الدرج ({m(s.stockPurchases)}) معروضة للمعلومة: مش مصروف يخصم من الربح. الرقم ده اللي خرج من الدرج بس — مش داخل فيه المدفوع من الخزينة بعد ساعات العمل ولا المشتريات الآجلة.</p>
       <p className={styles.debtNote} data-testid="profit-debt">ديون على العملاء: <strong className="admin-mono">{m(s.outstandingDebt)}</strong> — خارج الإيراد، ومش محسوبة في الربح لحد ما تتحصل.</p>
 
       {thin.length > 0 && <Alert variant="warning" data-testid="thin-margins">

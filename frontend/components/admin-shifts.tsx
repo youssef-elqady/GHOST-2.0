@@ -126,6 +126,9 @@ export function AdminShiftDetail({ token, digits, timezone, shiftId }: Props & {
         {shift.cashDifference !== null && <div><dt>المطابقة</dt><dd data-testid="cash-match">{reconciliation(shift.cashDifference)?.label}</dd></div>}
         {shift.closingReason && <div><dt>سبب الإغلاق</dt><dd>{shift.closingReason}</dd></div>}
       </dl>
+      {/* Two numbers that read like a pair and are not one: the opening cash has its own row above, so it is not in the
+          total in, and saying so here is cheaper than a cashier adding them up and wondering. */}
+      <p className={styles.note} data-testid="shift-total-in-note">«إجمالي الداخل» مش شامل صف نقدية الفتح، لأنه معروض لوحده فوق.</p>
       <section className={`ui-card ui-card--padded ${styles.card}`}>
         <div className={styles.head}><h2>حركات الخزينة</h2><span>{cash.entries.length} حركة</span></div>
         {cash.entries.length === 0 ? <Empty title="لا توجد حركات على الخزينة." /> : <div className="admin-table-scroll"><table className="admin-data-table">

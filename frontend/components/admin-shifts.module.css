@@ -12,3 +12,4 @@
 .head h2 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
 .head span { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { margin-top: var(--space-3); color: var(--muted); font-size: var(--fs-12); }

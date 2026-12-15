@@ -47,7 +47,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
       { key: 'revenue', label: 'الإيراد', value: d ? d.dash.netRevenue : null, href: '/admin/reports' },
       { key: 'expenses', label: 'المصروفات', value: d ? d.dash.expenses : null, href: '/admin/expenses' },
       { key: 'withdrawals', label: 'المسحوبات', value: d ? d.dash.withdrawals : null, href: '/admin/reports' },
-      { key: 'drawer', label: 'القابل للتحصيل', value: d ? d.pool.poolTotal : null, href: '/admin/cash-reconciliation', note: 'دلوقتي · مش بيتغيّر مع الفترة' },
+      { key: 'drawer', label: 'القابل للتحصيل', value: d ? d.pool.poolTotal : null, href: '/admin/cash-reconciliation', note: 'دلوقتي · مش بيتغيّر مع الفترة · بيتوقف عند صفر لو الحساب سالب، ومش معناه إن مفيش عجز' },
     ] as MoneyFigure[]} />
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
     {d && <>
@@ -55,9 +55,11 @@ export function AdminReports({ token, digits, timezone }: Props) {
         downloadCsv(`ghost-report-${r.label}`, toCsv(['القسم', 'البند', 'القيمة'], [
           ['ملخص', 'عدد الفواتير', d.dash.invoiceCount], ['ملخص', 'إجمالي الإيراد', toMoney2(d.dash.grossRevenue)], ['ملخص', 'إيراد الألعاب', toMoney2(d.dash.gamingRevenue)], ['ملخص', 'إيراد المنتجات', toMoney2(d.dash.productRevenue)],
           ['ملخص', 'الخصومات', toMoney2(d.dash.discounts)], ['ملخص', 'المرتجعات', toMoney2(d.dash.refunds)], ['ملخص', 'صافي الإيراد', toMoney2(d.dash.netRevenue)], ['ملخص', 'تكلفة المنتجات', toMoney2(d.dash.productCost)], ['ملخص', 'ربح المنتجات', toMoney2(d.dash.productProfit)],
-          ['ملخص', 'المصروفات', toMoney2(d.dash.expenses)], ['ملخص', 'المسحوبات', toMoney2(d.dash.withdrawals)], ['ملخص', 'مشتريات المخزون', toMoney2(d.dash.stockPurchases)], ['ملخص', 'ساعات اللعب', d.dash.gamingHours],
+          ['ملخص', 'المصروفات', toMoney2(d.dash.expenses)], ['ملخص', 'المسحوبات', toMoney2(d.dash.withdrawals)], ['ملخص', 'مشتريات اتدفعت من الدرج', toMoney2(d.dash.stockPurchases)], ['ملخص', 'ساعات اللعب', d.dash.gamingHours],
           ...d.daily.map((x) => ['يومي ' + x.date, `فواتير ${x.invoices}`, toMoney2(x.revenue)] as (string | number)[]),
-          ...d.devices.map((x) => ['جهاز', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, toMoney2(x.revenue)] as (string | number)[]),
+          // The screen calls this revenue an estimate, so the export says it too: a figure read out of a spreadsheet
+          // must not look firmer than the one on the screen it came from.
+          ...d.devices.map((x) => ['جهاز (إيراد تقديري)', `${x.name} (${x.sessions} جلسة، ${x.hours} ساعة)`, toMoney2(x.revenue)] as (string | number)[]),
           ...d.cancellations.map((x) => ['جلسة ملغاة', `${x.deviceName ?? 'جهاز'} · ${x.cancelledByName ?? 'غير معروف'} · ${sessionCancelReasonLabel(x.reason)}`, toMoney2(x.amount)] as (string | number)[]),
         ]))
       }} />
@@ -73,7 +75,7 @@ export function AdminReports({ token, digits, timezone }: Props) {
         <div><dt>ربح المنتجات</dt><dd className="admin-mono">{m(d.dash.productProfit)}</dd></div>
         <div><dt>المصروفات</dt><dd className="admin-mono">{m(d.dash.expenses)}</dd></div>
         <div><dt>المسحوبات</dt><dd className="admin-mono">{m(d.dash.withdrawals)}</dd></div>
-        <div><dt>مشتريات المخزون</dt><dd className="admin-mono">{m(d.dash.stockPurchases)}</dd></div>
+        <div><dt>مشتريات اتدفعت من الدرج</dt><dd className="admin-mono" data-testid="summary-stock-purchases">{m(d.dash.stockPurchases)}</dd></div>
         <div><dt>ساعات اللعب</dt><dd>{formatHours(d.dash.gamingHours)}</dd></div>
       </dl></section>
       <section className={`ui-card ui-card--padded ${reportStyles.section}`}><h2>الإيراد اليومي</h2>

@@ -114,7 +114,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
     {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
     {d && <>
       <div className="ov-stats">
-        <Stat icon={<Wallet size={18} />} label="القابل للتحصيل الآن" value={m(d.pool.poolTotal)} note={d.pool.openShiftId ? 'المبلغ الموجود في الخزنة الآن' : d.pool.poolTotal > 0 ? 'من آخر شيفت اتقفل' : 'لا يوجد مبلغ للتحصيل'} id="drawer" />
+        <Stat icon={<Wallet size={18} />} label="القابل للتحصيل الآن" value={m(d.pool.poolTotal)} note={`${d.pool.openShiftId ? 'المبلغ الموجود في الخزنة الآن' : d.pool.poolTotal > 0 ? 'من آخر شيفت اتقفل' : 'لا يوجد مبلغ للتحصيل'} · بيتوقف عند صفر لو سالب`} id="drawer" />
         <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
         <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
         <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
