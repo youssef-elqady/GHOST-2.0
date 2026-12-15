@@ -257,12 +257,12 @@ export function AdminProfit({ token, digits, timezone }: Props) {
         <div className={styles.cards}>
           <div className={`admin-table-card ui-card ${styles.noTop}`}>
             <h3><TrendingUp aria-hidden="true" size={16} /> أعلى ٥ هوامش</h3>
-            {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{best.map((row) => <div key={row.productId} className={styles.row}><span className={styles.name}>{row.name}</span><span className={styles.value}>{row.marginPercent > 0 ? percentText(row.marginPercent) : '—'} · {m(row.profit)}{row.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+            {best.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{best.map((row) => <div key={row.productId} className={styles.row}><span className={styles.name} title={row.name}>{row.name}</span><span className={styles.value}>{row.marginPercent > 0 ? percentText(row.marginPercent) : '—'} · {m(row.profit)}{row.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
           </div>
           <div className={`admin-table-card ui-card ${styles.noTop}`}>
             <h3><TrendingDown aria-hidden="true" size={16} /> أقل ٥ هوامش</h3>
             {worst.length > 0 && worst.every((row) => row.cost === 0) && <p className={styles.empty} data-testid="no-cost-note">منتجات بلا تكلفة شراء مسجلة هامشها 100٪ دائمًا. سجّل التوريد بتكلفته ليظهر الترتيب الحقيقي.</p>}
-            {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{worst.map((row) => <div key={row.productId} className={styles.row}><span className={styles.name}>{row.name}</span><span className={styles.value}>{row.marginPercent > 0 ? percentText(row.marginPercent) : '—'} · {m(row.profit)}{row.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
+            {worst.length === 0 ? <p className={styles.empty}>لا توجد بيانات.</p> : <div className={styles.marginList}>{worst.map((row) => <div key={row.productId} className={styles.row}><span className={styles.name} title={row.name}>{row.name}</span><span className={styles.value}>{row.marginPercent > 0 ? percentText(row.marginPercent) : '—'} · {m(row.profit)}{row.cost === 0 && <em> · بدون تكلفة مسجلة</em>}</span></div>)}</div>}
           </div>
         </div>
 

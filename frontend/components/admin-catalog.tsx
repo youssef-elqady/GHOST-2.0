@@ -92,7 +92,7 @@ function CategoryRow({ c, all, token, err, bump, open, onToggle, products }: { c
   const others = all.filter((x) => x.id !== c.id)
   return <Fragment>
     <button type="button" className={`${row.row} ${styles.rowButton}`} onClick={onToggle} aria-expanded={open} data-testid={`cat-${c.builtInKey ?? c.id}`}>
-      <span className={row.name}><IconByKey iconKey={c.iconKey} size={20} />{c.name}</span>
+      <span className={row.name} title={c.name}><IconByKey iconKey={c.iconKey} size={20} />{c.name}</span>
       <span className={row.num}>{products.length} منتج</span>
       <span className={row.statusCell}>{c.isHidden ? <Badge tone="warning" dot>مخفي</Badge> : <Badge tone="success" dot>ظاهر</Badge>}</span>
       <span className={row.action} aria-hidden="true">{open ? '▴' : '▾'}</span>
@@ -146,7 +146,7 @@ function Ingredients({ token, digits, tick, bump, err }: { token: string; digits
       {ings.length === 0 && all.data ? <Empty title="لا توجد خامات" description="أضف خامة، وبعدها اشتريها من صفحة الخامات في المخزون." /> : <div className={`${row.list} ${styles.colsIngredient}`}>
         <div className={row.head}><span>الخامة</span><span>الوحدة</span><span>المخزون</span><span>متوسط التكلفة</span></div>
         {ings.map((i) => <div key={i.id} className={row.row}>
-          <span className={row.name}>{i.name}</span>
+          <span className={row.name} title={i.name}>{i.name}</span>
           <span className={row.num}>{unitLabel[i.unit] ?? i.unit}</span>
           <span className={`${row.num} ${i.stockQuantity < 0 ? styles.neg : ''}`}>{i.stockQuantity}{i.stockQuantity < 0 ? ' (ناقص)' : ''}</span>
           <span className={`${row.num} ${styles.costLine}`}>متوسط التكلفة {m(i.avgCost)}</span>
@@ -251,7 +251,7 @@ function Recipes({ token, digits, tick, err }: { token: string; digits: DigitMod
         {recipe.data.lines.length === 0 ? <Empty title="لا توجد مكونات" description="أضف الخامات اللي بتدخل في المشروب." /> : <div className={`${row.list} ${styles.colsRecipeLine}`}>
           <div className={row.head}><span>الخامة</span><span>الكمية</span><span>التكلفة</span><span /></div>
           {recipe.data.lines.map((l) => <div key={l.ingredientId} className={row.row}>
-            <span className={row.name}>{l.ingredientName}</span>
+            <span className={row.name} title={l.ingredientName}>{l.ingredientName}</span>
             <span className={row.num}>{l.quantity} {unitLabel[l.unit] ?? l.unit}</span>
             <span className={row.num}>{m(l.lineCost)}</span>
             <span className={row.action}><Button size="sm" variant="secondary" onClick={() => void err.run(() => removeRecipeLine(token, drinkId, l.ingredientId), 'اتشالت الخامة من الوصفة').then((ok) => ok && setRev((r) => r + 1))}>إخراج</Button></span>
@@ -291,7 +291,7 @@ function DrinkCosts({ token, digits, tick }: { token: string; digits: DigitMode;
       <div className={row.head}><span>المشروب</span><span>التكلفة</span><span>سعر البيع</span><span /></div>
       {costs.data.map((d) => <Fragment key={d.productId}>
         <button type="button" className={`${row.row} ${styles.rowButton}`} onClick={() => setOpen(open === d.productId ? null : d.productId)} aria-expanded={open === d.productId}>
-          <span className={row.name}>{d.name}</span>
+          <span className={row.name} title={d.name}>{d.name}</span>
           <span className={row.num}>{m(d.totalCost)}</span>
           <span className={`${row.num} ${styles.costLine}`}>{d.salePrice > 0 ? m(d.salePrice) : 'بانتظار التسعير'}</span>
           <span className={row.action} aria-hidden="true">{open === d.productId ? '▴' : '▾'}</span>
@@ -299,7 +299,7 @@ function DrinkCosts({ token, digits, tick }: { token: string; digits: DigitMode;
         {open === d.productId && <div className={styles.detail}>
           <div className={`${row.list} ${styles.colsCostLine}`}>
             {d.lines.map((l) => <div key={l.ingredientId} className={row.row}>
-              <span className={row.name}>{l.ingredientName}</span>
+              <span className={row.name} title={l.ingredientName}>{l.ingredientName}</span>
               <span className={row.num}>{l.quantity} {unitLabel[l.unit] ?? l.unit} × {m(l.unitCost)}</span>
               <span className={row.num}>{m(l.lineCost)}</span>
             </div>)}

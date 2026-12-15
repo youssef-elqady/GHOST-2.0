@@ -63,7 +63,7 @@ export function AdminSaleList({ token, digits, timezone }: Props) {
     {items.length > 0 && <section aria-label="الفواتير" className={styles.list}>
       <div className={styles.head}><span>الفاتورة</span><span>الوقت</span><span>الكاشير</span><span>الحالة</span><span>الإجمالي</span><span /></div>
       {items.map((sale) => <article className={`calm-device-row ${styles.row}`} key={sale.id}>
-        <strong className={styles.name}><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
+        <strong className={styles.name} title={formatDigits(sale.invoiceNumber, digits)}><bdi>{formatDigits(sale.invoiceNumber, digits)}</bdi></strong>
         <span className={sales.muted} title={when(sale.createdAt, timezone)}>{when(sale.createdAt, timezone)}</span>
         <span className={sales.muted} title={(sale.createdById && staff.data?.[sale.createdById]) || '—'}>{(sale.createdById && staff.data?.[sale.createdById]) || '—'}</span>
         <span className={styles.statusCell}><Badge tone={sale.status === 'Paid' ? 'success' : sale.status === 'Refunded' || sale.status === 'Voided' ? 'danger' : 'warning'}>{statusLabel(sale.status)}</Badge></span>

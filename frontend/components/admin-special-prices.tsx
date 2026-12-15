@@ -52,7 +52,7 @@ function Uses({ token, digits, timezone }: Props) {
       {rows.length === 0 ? <Empty title="لا توجد استخدامات في هذا اليوم" description="تظهر هنا كل فاتورة بسعر خاص مع اسم المستفيد." /> : <div className={`${row.list} ${styles.colsUses}`}>
         <div className={row.head}><span>المستفيد</span><span>الفاتورة</span><span>الوقت</span><span>الكاشير</span><span>الإجمالي</span></div>
         {rows.map((x) => <div key={x.saleId} className={row.row} data-testid="special-row">
-          <span className={row.name}>{x.customerName}</span>
+          <span className={row.name} title={x.customerName}>{x.customerName}</span>
           <span className={`${row.num} ${styles.muted}`} title={x.invoiceNumber}><bdi>{x.invoiceNumber}</bdi></span>
           <span className={`${row.num} ${styles.muted}`} title={when(x.at, timezone)}>{when(x.at, timezone)}</span>
           <span className={`${row.num} ${styles.muted}`} title={x.cashierName ?? '—'}>{x.cashierName ?? '—'}</span>
@@ -96,7 +96,7 @@ function PriceList({ token, digits }: { token: string; digits: DigitMode }) {
         {list.data.products.length === 0 ? <Empty title="لا توجد منتجات" description="أضف المنتجات أولًا." /> : <div className={`${row.list} ${styles.colsEdit}`}>
           <div className={row.head}><span>الصنف</span><span>السعر العادي</span><span>السعر الخاص</span><span /></div>
           {list.data.products.map((p) => <div key={p.productId} className={row.row} data-testid="special-product-row">
-            <span className={row.name}>{p.name}</span>
+            <span className={row.name} title={p.name}>{p.name}</span>
             <span className={`${row.num} ${styles.muted}`}>العادي {m(p.salePrice)}</span>
             <span><input inputMode="decimal" dir="ltr" placeholder="بدون" className={styles.input} value={field(p.productId, p.specialPrice)} onChange={(e) => setDrafts((d) => ({ ...d, [p.productId]: e.target.value }))} aria-label={`السعر الخاص لـ ${p.name}`} /></span>
             <span className={row.action}><Button size="sm" variant="secondary" disabled={busy === p.productId || (drafts[p.productId] === undefined)} onClick={() => void save(p.productId, p.name, p.salePrice, (v) => setProductSpecialPrice(token, p.productId, v))}>حفظ</Button></span>
@@ -108,7 +108,7 @@ function PriceList({ token, digits }: { token: string; digits: DigitMode }) {
         {list.data.deviceRates.length === 0 ? <Empty title="لا توجد أسعار أجهزة" description="اضبط أسعار الأجهزة أولًا." /> : <div className={`${row.list} ${styles.colsEdit}`}>
           <div className={row.head}><span>الجهاز</span><span>السعر العادي</span><span>السعر الخاص</span><span /></div>
           {list.data.deviceRates.map((r) => <div key={r.rateId} className={row.row} data-testid="special-rate-row">
-            <span className={row.name}>{r.deviceName} · {playLabel[r.playType] ?? r.playType}</span>
+            <span className={row.name} title={`${r.deviceName} · ${playLabel[r.playType] ?? r.playType}`}>{r.deviceName} · {playLabel[r.playType] ?? r.playType}</span>
             <span className={`${row.num} ${styles.muted}`}>العادي {m(r.hourlyRate)} / ساعة</span>
             <span><input inputMode="decimal" dir="ltr" placeholder="بدون" className={styles.input} value={field(r.rateId, r.specialHourlyRate)} onChange={(e) => setDrafts((d) => ({ ...d, [r.rateId]: e.target.value }))} aria-label={`السعر الخاص لساعة ${r.deviceName}`} /></span>
             <span className={row.action}><Button size="sm" variant="secondary" disabled={busy === r.rateId || (drafts[r.rateId] === undefined)} onClick={() => void save(r.rateId, r.deviceName, r.hourlyRate, (v) => setRateSpecialPrice(token, r.rateId, v))}>حفظ</Button></span>
