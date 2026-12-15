@@ -101,7 +101,10 @@ jobs:
           q() { docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b "$@"; }
           # The two test families use different guarded names. Both exist only inside this container.
           echo "AUTH_SRC_DB=${IT_DB}_auth" >> "$GITHUB_ENV"
-          q -Q "CREATE DATABASE [$IT_DB]; CREATE DATABASE [${IT_DB}_auth];"
+          # The treasury pool is computed across the whole database, so a test that asserts an absolute pool total needs a
+          # database where it is the only writer. Those classes run against this third database, alone.
+          echo "POOL_DB=${IT_DB}_pool" >> "$GITHUB_ENV"
+          q -Q "CREATE DATABASE [$IT_DB]; CREATE DATABASE [${IT_DB}_auth]; CREATE DATABASE [${IT_DB}_pool];"
           q -h -1 -Q "SET NOCOUNT ON; SELECT name + ' compat=' + CAST(compatibility_level AS varchar(5)) FROM sys.databases WHERE name IN (N'$IT_DB', N'${IT_DB}_auth'); SELECT 'version=' + CAST(SERVERPROPERTY('ProductVersion') AS varchar(40)) + ' edition=' + CAST(SERVERPROPERTY('Edition') AS varchar(60));" | tee ci-out/sqlserver-info.txt
 
       - name: Install dotnet-ef and build
@@ -113,13 +116,13 @@ jobs:
           dotnet build backend/GHOST.slnx --configuration Release --no-restore
           grep -hE 'Microsoft.EntityFrameworkCore(.SqlServer)?" Version' backend/src/GHOST.Infrastructure/GHOST.Infrastructure.csproj | tee ci-out/ef-versions.txt
 
-      - name: Apply the real EF Core migrations to both databases
+      - name: Apply the real EF Core migrations to every database
         run: |
           set -euo pipefail
           export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci
           export Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789
           export Authentication__Jwt__AccessTokenLifetimeMinutes=10
-          for DB in "$IT_DB" "$AUTH_SRC_DB"; do
+          for DB in "$IT_DB" "$AUTH_SRC_DB" "$POOL_DB"; do
             CS="Server=127.0.0.1,1433;Database=$DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
             export ConnectionStrings__DefaultConnection="$CS"
             echo "== migrating $DB with dotnet ef database update"
@@ -155,8 +158,23 @@ jobs:
           export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$IT_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_IT;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj --configuration Release --no-build \
-            --filter "FullyQualifiedName!~KnownDefect" --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --filter "FullyQualifiedName!~KnownDefect&FullyQualifiedName!~TreasuryExpenseReversalSqlServerTests&FullyQualifiedName!~ExpenseReversalPolicySqlServerTests" \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
             --logger "trx;LogFileName=sqlserver.trx" --logger "console;verbosity=detailed" --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-console.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Run the pool-sensitive tests on their own database
+        run: |
+          set -uo pipefail
+          # The treasury pool is one figure for the whole database. These two classes assert it in absolute terms, so
+          # they run where nothing else writes a treasury cash-in: their own database, seeded with the same migrations
+          # and nothing else. No assertion was changed to make this pass.
+          export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$POOL_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj --configuration Release --no-build \
+            --filter "FullyQualifiedName~TreasuryExpenseReversalSqlServerTests|FullyQualifiedName~ExpenseReversalPolicySqlServerTests" \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --logger "trx;LogFileName=sqlserver-pool.trx" --logger "console;verbosity=detailed" \
+            --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-pool-console.log
           exit "${PIPESTATUS[0]}"
 
       - name: Check that no SQL Server test was skipped
