@@ -25,7 +25,7 @@ const parseYmd = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').ma
 const weekStart = (d: Date) => addDays(d, -((d.getDay() + 1) % 7)) // weeks start on Saturday
 
 /** Sum the server's daily rows into day, week or month buckets. Nothing is estimated: a bucket is the sum of its rows. */
-export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { key: string; label: string; gaming: number; products: number }[] {
+export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { key: string; label: string; gaming: number; products: number; revenue: number; discounts: number }[] {
   const count = period === 'day' ? 14 : period === 'week' ? 12 : 12
   const keys: { key: string; label: string }[] = []
   for (let i = count - 1; i >= 0; i--) {
@@ -33,11 +33,11 @@ export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { k
     else if (period === 'week') { const d = addDays(weekStart(today), -7 * i); keys.push({ key: ymd(d), label: formatDayMonth(d.toISOString(), VENUE_TZ) }) }
     else { const d = new Date(today.getFullYear(), today.getMonth() - i, 1); keys.push({ key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: formatMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`) }) }
   }
-  const map = new Map(keys.map((k) => [k.key, { ...k, gaming: 0, products: 0 }]))
+  const map = new Map(keys.map((k) => [k.key, { ...k, gaming: 0, products: 0, revenue: 0, discounts: 0 }]))
   for (const r of rows) {
     const d = parseYmd(r.date)
     const k = period === 'day' ? ymd(d) : period === 'week' ? ymd(weekStart(d)) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
-    const b = map.get(k); if (b) { b.gaming += r.gamingRevenue; b.products += r.productRevenue }
+    const b = map.get(k); if (b) { b.gaming += r.gamingRevenue; b.products += r.productRevenue; b.revenue += r.revenue; b.discounts += r.discounts }
   }
   return keys.map((k) => map.get(k.key)!)
 }
@@ -94,7 +94,10 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
   // (a gaming line rounded to piasters), and adding those floats drifts off by a piaster on the printed total.
   const gamingTotal = sumMoney(buckets.map((b) => b.gaming))
   const productsTotal = sumMoney(buckets.map((b) => b.products))
-  const periodTotal = sumMoney([gamingTotal, productsTotal])
+  // The period's revenue is what the venue recorded - the invoice totals, after the discount - not the two activity
+  // columns added together. They differ by the discount, which is printed on the same line (15 Dec 2026).
+  const periodTotal = sumMoney(buckets.map((b) => b.revenue))
+  const discountsTotal = sumMoney(buckets.map((b) => b.discounts))
   const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
   const hasRevenue = periodTotal > 0
   const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
@@ -129,6 +132,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
         </div>
         <p className="ov-chart-total" data-testid="chart-total" data-gaming={toMoney2(gamingTotal)} data-products={toMoney2(productsTotal)} data-total={toMoney2(periodTotal)}>
           إجمالي الفترة: <strong>{m(periodTotal)}</strong> · الألعاب {m(gamingTotal)} · المنتجات {m(productsTotal)}
+          {discountsTotal > 0 && <> · الخصومات داخل الفترة {m(discountsTotal)}</>}
         </p>
         {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

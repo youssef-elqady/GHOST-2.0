@@ -585,6 +585,7 @@ public sealed class ReportQueries : IReportQueries
             {
                 PaidAt = s.PaidAt!.Value,
                 s.Total,
+                s.DiscountAmount,
                 Gaming = s.Items.Where(i => i.ItemType == SaleItemType.Gaming).Sum(i => (decimal?)i.LineTotal) ?? 0m,
                 Products = s.Items.Where(i => i.ItemType == SaleItemType.Product).Sum(i => (decimal?)i.LineTotal) ?? 0m
             })
@@ -594,7 +595,7 @@ public sealed class ReportQueries : IReportQueries
         return rows
             .GroupBy(r => zone is not null ? GHOST.Application.Reports.ReportDays.LocalDay(r.PaidAt, zone) : DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
             .OrderBy(g => g.Key)
-            .Select(g => new DailyRow(g.Key, g.Count(), g.Sum(r => r.Total), g.Sum(r => r.Gaming), g.Sum(r => r.Products)))
+            .Select(g => new DailyRow(g.Key, g.Count(), g.Sum(r => r.Total), g.Sum(r => r.Gaming), g.Sum(r => r.Products), g.Sum(r => r.DiscountAmount)))
             .ToList();
     }
 

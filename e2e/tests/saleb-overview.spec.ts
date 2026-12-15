@@ -20,12 +20,14 @@ test('admin overview: chart totals reconcile with the reports', async ({ page, r
   const H = { Authorization: `Bearer ${tok}` }
   const t0 = day(new Date()); const t1 = new Date(t0); t1.setDate(t1.getDate() + 1); const f = new Date(t0); f.setDate(f.getDate() - 13)
   const q = (a: Date, b: Date) => `from=${encodeURIComponent(a.toISOString())}&to=${encodeURIComponent(b.toISOString())}`
-  const daily = await (await request.get(`${API}/api/reports/daily?${q(f, t1)}`, { headers: H })).json() as { revenue: number; gamingRevenue: number; productRevenue: number }[]
+  const daily = await (await request.get(`${API}/api/reports/daily?${q(f, t1)}`, { headers: H })).json() as { revenue: number; gamingRevenue: number; productRevenue: number; discounts: number }[]
   const dash = await (await request.get(`${API}/api/reports/dashboard?${q(f, t1)}`, { headers: H })).json() as { grossRevenue: number }
-  const sum = (k: 'revenue' | 'gamingRevenue' | 'productRevenue') => Math.round(daily.reduce((s, r) => s + r[k], 0) * 100) / 100
+  const sum = (k: 'revenue' | 'gamingRevenue' | 'productRevenue' | 'discounts') => Math.round(daily.reduce((s, r) => s + r[k], 0) * 100) / 100
   // 1) reports API is self-consistent: daily rows add up to the dashboard for the same 14 days
   expect(sum('revenue')).toBeCloseTo(dash.grossRevenue, 2)
-  expect(sum('gamingRevenue') + sum('productRevenue')).toBeCloseTo(sum('revenue'), 2)
+  // The item columns carry the prices before the discount, so the discount is what closes the gap to the recorded
+  // revenue. Asserting the two columns alone equal revenue was only true on a period with no discount (15 Dec 2026).
+  expect(sum('gamingRevenue') + sum('productRevenue') - sum('discounts')).toBeCloseTo(sum('revenue'), 2)
   // 2) the chart shows exactly those numbers
   const el = page.getByTestId('chart-total')
   expect(Number(await el.getAttribute('data-total'))).toBeCloseTo(sum('revenue'), 2)

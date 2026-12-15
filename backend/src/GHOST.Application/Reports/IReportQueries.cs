@@ -43,7 +43,18 @@ public sealed record DashboardSummary(
     /// <summary>What customers still owe on unpaid invoices: outside revenue, not in profit until collected.</summary>
     decimal OutstandingDebt = 0m);
 
-public sealed record DailyRow(DateOnly Date, int Invoices, decimal Revenue, decimal GamingRevenue, decimal ProductRevenue);
+/// <summary>
+/// One day of the daily series. Revenue is what the venue recorded (the invoice totals, after any discount); the two
+/// activity figures are the item lines, which carry the prices before the discount, so Discounts is the row that
+/// explains the difference: gaming + products - discounts = revenue (15 Dec 2026).
+/// </summary>
+public sealed record DailyRow(
+    DateOnly Date,
+    int Invoices,
+    decimal Revenue,
+    decimal GamingRevenue,
+    decimal ProductRevenue,
+    decimal Discounts);
 
 public sealed record ShiftReportRow(
     Guid ShiftId,
