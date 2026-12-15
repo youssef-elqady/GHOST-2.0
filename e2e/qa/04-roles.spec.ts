@@ -33,6 +33,7 @@ test('staff: no admin-only control is on the staff screens', async ({ browser })
     const method = page.locator('select[aria-label="طريقة الدفع"]').first()
     if ((await method.count()) > 0) {
       expect(await method.locator('option[value="opening"]').count(), 'staff are not offered the opening-balance payment method').toBe(0)
+      expect(await method.locator('option[value="treasury"]').count(), 'staff are not offered the treasury payment method').toBe(0)
     }
 
     // 3. The invoices panel: staff see their own invoices and not the admin's total.

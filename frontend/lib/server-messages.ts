@@ -4,6 +4,8 @@ import { backupNoteLabel } from './labels.ts'
 const RULES: [RegExp, string][] = [
   [/^An opening balance needs a real cost per unit/, 'الرصيد الافتتاحي محتاج تكلفة حقيقية للوحدة: التكلفة دي هي اللي بتخلي قيمة المخزون صح.'],
   [/^An opening balance is neither cash nor credit/, 'الرصيد الافتتاحي مش شراء آجل ولا دفع من الدرج: اختار طريقة واحدة.'],
+  [/^The payment mode is not one of the four/, 'طريقة الدفع لازم تكون واحدة من الأربعة: كاش من الدرج، من الخزنة، على حساب المورد، أو رصيد افتتاحي.'],
+  [/^A receipt has one payment mode/, 'الإيصال ليه طريقة دفع واحدة: ابعت الطريقة الجديدة أو العلم القديم (آجل/افتتاحي)، مش الاتنين مع بعض.'],
   [/^The time limit must be between/, 'مدة الجلسة لازم تكون بين 5 دقائق و12 ساعة.'],
   [/^This category is already hidden/, 'هذه الفئة مخفية بالفعل.'],
   [/^The worker was not found/, 'الشخص غير موجود.'],

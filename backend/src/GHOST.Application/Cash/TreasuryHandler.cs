@@ -62,7 +62,9 @@ public sealed record RecordTreasuryCashInCommand(
     decimal Amount,
     TreasuryCashPurpose Purpose,
     Guid? ManualDebtId,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    string? SourceType = null,
+    Guid? SourceId = null);
 
 public sealed record TreasuryCashInSnapshot(Guid Id, decimal Amount, string Purpose, decimal SignedAmount);
 
@@ -159,12 +161,16 @@ public sealed class TreasuryHandler
         TreasuryCashIn cashIn;
         try
         {
+            // A named source wins over the debt link: a reversal points at the movement it gives back.
+            var (sourceType, sourceId) = command.SourceId is { } linked
+                ? (command.SourceType, (Guid?)linked)
+                : (command.ManualDebtId is null ? null : nameof(ManualDebt), command.ManualDebtId);
             cashIn = TreasuryCashIn.Create(
                 command.Amount,
                 command.Purpose,
                 command.ActorUserId,
-                command.ManualDebtId is null ? null : nameof(ManualDebt),
-                command.ManualDebtId,
+                sourceType,
+                sourceId,
                 key);
         }
         catch (BusinessRuleValidationException exception)

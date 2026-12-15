@@ -70,6 +70,13 @@ public sealed class StockReceipt : BaseEntity
 
     public IReadOnlyCollection<StockReceiptItem> Items => _items.AsReadOnly();
 
+    /// <summary>
+    /// Cash left the venue when these goods arrived, so a rejection that gives the money back has something to give back:
+    /// from the shift's drawer (<see cref="StockReceiptPaymentTerms.PaidInCash"/>) or from the treasury
+    /// (<see cref="StockReceiptPaymentTerms.PaidFromTreasury"/>). A credit receipt and an opening count moved no cash.
+    /// </summary>
+    public bool PaidFromCash => PaymentTerms is StockReceiptPaymentTerms.PaidInCash or StockReceiptPaymentTerms.PaidFromTreasury;
+
     private StockReceipt()
     {
     }
@@ -198,7 +205,10 @@ public sealed class StockReceipt : BaseEntity
             throw new BusinessRuleValidationException("Rejection outcome is invalid.");
 
         // Every refusal first (owner, 6 Dec 2026): no stock moves unless every product can be reversed and the cash can return.
-        var reverseCash = outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0 && PaymentTerms == StockReceiptPaymentTerms.PaidInCash;
+        // Only a drawer-paid receipt puts cash back into a drawer. A treasury-paid one is returned to the treasury by the
+        // handler (owner, 13 Dec 2026), because paying it back into a cashier's drawer would leave the safe short.
+        var reverseCash = outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0
+                          && PaymentTerms == StockReceiptPaymentTerms.PaidInCash;
         if (reverseCash)
         {
             if (cashReturnShift is null)
@@ -229,8 +239,10 @@ public sealed class StockReceipt : BaseEntity
                 sourceId: Id);
         }
 
-        // Only a receipt paid in cash took money from the drawer. One on credit has nothing to give back to it.
-        if (outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0 && PaymentTerms == StockReceiptPaymentTerms.PaidInCash)
+        // Only a receipt that really paid moved money: the drawer's or the treasury's. One on credit and an opening count
+        // have nothing to give back to a drawer.
+        if (outcome == ReceiptRejectionOutcome.ReverseCash && TotalCost > 0
+            && PaymentTerms == StockReceiptPaymentTerms.PaidInCash)
         {
             if (cashReturnShift is null)
                 throw new BusinessRuleValidationException(

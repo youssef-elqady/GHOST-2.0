@@ -31,7 +31,7 @@ public sealed class StockReceiptsController : ControllerBase
     public sealed record ReceiptLineRequest(Guid? ProductId, decimal? Quantity, decimal? UnitCost, DateOnly? ExpiryDate,
         decimal? Packs = null, decimal? PackCost = null, decimal? TotalCost = null);
 
-    public sealed record CreateReceiptRequest(Guid? ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null, bool? IsOpening = null);
+    public sealed record CreateReceiptRequest(Guid? ShiftId, string? SupplierName, List<ReceiptLineRequest>? Items, string? InvoiceReference = null, string? Notes = null, string? IdempotencyKey = null, bool? OnCredit = null, bool? IsOpening = null, string? PaymentTerms = null);
 
     public sealed record RejectReceiptRequest(string? Reason, ReceiptRejectionOutcome? Outcome, Guid? CashReturnShiftId);
 
@@ -67,14 +67,35 @@ public sealed class StockReceiptsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
             return BadRequest(new { error = "An idempotency key is required for a stock receipt." });
 
+        // Where the money came from (owner, 13 Dec 2026): the drawer, the venue's safe, or the supplier's account. One mode
+        // per receipt, and a value this API does not know is a client mistake rather than a silent cash purchase.
+        StockReceiptPaymentTerms? paymentTerms = null;
+        if (!string.IsNullOrWhiteSpace(request.PaymentTerms))
+        {
+            if (!Enum.TryParse<StockReceiptPaymentTerms>(request.PaymentTerms.Trim(), ignoreCase: true, out var parsed)
+                || !Enum.IsDefined(parsed))
+                return BadRequest(new { error = "Unknown payment terms. Use PaidInCash, PaidFromTreasury, OnCredit or Opening." });
+            paymentTerms = parsed;
+        }
+
+        // Sending both the mode and a flag that disagrees with it is refused rather than guessed at.
+        if (paymentTerms is { } chosen
+            && ((request.OnCredit == true && chosen != StockReceiptPaymentTerms.OnCredit)
+                || (request.IsOpening == true && chosen != StockReceiptPaymentTerms.Opening)))
+            return BadRequest(new { error = "A receipt has one payment mode. Send the payment mode or the older flag, not both." });
+
         // A credit purchase is owed to a named supplier: no blank name, no placeholder.
-        var onCredit = request.OnCredit ?? !_currentUser.IsAdmin;
+        var onCredit = paymentTerms is { } stated ? stated == StockReceiptPaymentTerms.OnCredit : request.OnCredit ?? !_currentUser.IsAdmin;
         // An opening balance is the owner's own count: only an Admin records one, and it is never a credit purchase.
-        var isOpening = request.IsOpening == true;
+        var isOpening = paymentTerms == StockReceiptPaymentTerms.Opening || (paymentTerms is null && request.IsOpening == true);
         if (isOpening && !_currentUser.IsAdmin)
             return Forbid();
-        if (isOpening && request.OnCredit == true)
+        if (isOpening && onCredit)
             return BadRequest(new { error = "An opening balance is neither cash nor credit." });
+        // The safe is the owner's money, not the shift's: only an Admin pays from it. Staff keep the drawer and the
+        // supplier's account they already have (owner, 13 Dec 2026: "والستاف يقدر يضيف عادي زي ما قولنا").
+        if (paymentTerms == StockReceiptPaymentTerms.PaidFromTreasury && !_currentUser.IsAdmin)
+            return Forbid();
         if (onCredit && string.IsNullOrWhiteSpace(request.SupplierName))
             return BadRequest(new { error = "A credit purchase needs a supplier name." });
 
@@ -88,9 +109,11 @@ public sealed class StockReceiptsController : ControllerBase
                 request.IdempotencyKey,
                 // Payment mode is explicit. A client that sends nothing keeps the old behaviour: staff on credit (owed on the
                 // supplier's account, nothing leaves the drawer), admin paid in cash. Staff may choose cash from the drawer
-                // (decision 2 Dec); the item is always a chosen product, never a free-text expense.
+                // (decision 2 Dec); the item is always a chosen product, never a free-text expense. The admin may also pay
+                // from the venue's safe (owner, 13 Dec 2026).
                 onCredit,
-                isOpening);
+                isOpening,
+                paymentTerms);
 
         GHOST.Application.Common.Result.Result<ReceiptDto> result;
         try

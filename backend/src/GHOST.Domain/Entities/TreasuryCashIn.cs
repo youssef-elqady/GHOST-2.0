@@ -26,7 +26,15 @@ public enum TreasuryCashPurpose
     /// into a drawer - the drawer was closed, or the money never came out of a drawer - is still recorded with a name
     /// instead of being posted into whichever drawer happens to be open.
     /// </summary>
-    SupplierPaymentReversal = 3
+    SupplierPaymentReversal = 3,
+
+    /// <summary>
+    /// Money returned to the treasury when a stock receipt that was paid from the treasury is rejected (owner, 13 Dec
+    /// 2026: a rejected receipt is a reversal like any other, and it returns the money to the source it left). It
+    /// increases the treasury. Before this value existed a rejected treasury purchase either went back into whichever
+    /// drawer was open or was not returned at all, and the safe stayed short either way.
+    /// </summary>
+    StockPurchaseReversal = 4
 }
 
 /// <summary>

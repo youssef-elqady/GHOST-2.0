@@ -27,7 +27,8 @@ public sealed record CreateReceiptCommand(
     string? Notes = null,
     string? IdempotencyKey = null,
     bool OnCredit = false,
-    bool IsOpening = false);
+    bool IsOpening = false,
+    StockReceiptPaymentTerms? PaymentTerms = null);
 
 public sealed record RejectReceiptCommand(
     Guid ReceiptId,
@@ -64,6 +65,7 @@ public sealed class StockReceiptHandler
     private readonly IStocktakeOpenGuard? _stocktake;
     private readonly IWriteTransaction _tx;
     private readonly ICatalogStore? _catalog;
+    private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
 
     public StockReceiptHandler(
         IStockReceiptRepository receipts,
@@ -73,8 +75,10 @@ public sealed class StockReceiptHandler
         IAuditTrail audit,
         IWriteTransaction? writeTransaction = null,
         ICatalogStore? catalog = null,
-        IStocktakeOpenGuard? stocktakeGuard = null)
+        IStocktakeOpenGuard? stocktakeGuard = null,
+        GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
+        _treasury = treasury;
         _stocktake = stocktakeGuard;
         _catalog = catalog;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
@@ -114,6 +118,34 @@ public sealed class StockReceiptHandler
         return (line.Quantity, line.UnitCost);
     }
 
+    /// <summary>
+    /// The one way this receipt is settled (owner, 13 Dec 2026): cash from the drawer, cash from the venue's treasury, on
+    /// the supplier's account, or an opening count. An explicit mode wins, but it may not contradict the older
+    /// <c>OnCredit</c> / <c>IsOpening</c> flags a client still sends.
+    /// </summary>
+    public static Result<StockReceiptPaymentTerms> ResolvePaymentTerms(CreateReceiptCommand command)
+    {
+        if (command.PaymentTerms is { } chosen)
+        {
+            if (!Enum.IsDefined(chosen))
+                return Result<StockReceiptPaymentTerms>.Failure(
+                    "The payment mode is not one of the four: PaidInCash, PaidFromTreasury, OnCredit or Opening.");
+            if ((command.IsOpening && chosen != StockReceiptPaymentTerms.Opening)
+                || (command.OnCredit && chosen != StockReceiptPaymentTerms.OnCredit))
+                return Result<StockReceiptPaymentTerms>.Failure(
+                    "A receipt has one payment mode. Send either the payment mode or the older credit / opening flag, not both.");
+            return Result<StockReceiptPaymentTerms>.Success(chosen);
+        }
+
+        if (command.IsOpening && command.OnCredit)
+            return Result<StockReceiptPaymentTerms>.Failure("An opening balance is neither cash nor credit.");
+
+        return Result<StockReceiptPaymentTerms>.Success(
+            command.IsOpening ? StockReceiptPaymentTerms.Opening
+                : command.OnCredit ? StockReceiptPaymentTerms.OnCredit
+                : StockReceiptPaymentTerms.PaidInCash);
+    }
+
     private static string? CleanKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
 
     /// <summary>Canonical hash of the request content. Order of lines does not matter.</summary>
@@ -123,8 +155,11 @@ public sealed class StockReceiptHandler
         var lines = string.Join(";", command.Lines
             .OrderBy(l => l.ProductId).ThenBy(l => l.Quantity).ThenBy(l => l.UnitCost)
             .Select(l => FormattableString.Invariant($"{l.ProductId:N}x{l.Quantity:0.####}@{l.UnitCost:0.####}#{l.ExpiryDate:yyyy-MM-dd}")));
+        // The payment mode is hashed only when the caller sent one, so a caller that predates it produces byte for byte
+        // the same fingerprint as before the upgrade: a retry of an old key must still find its stored receipt.
+        var terms = command.PaymentTerms is { } chosen ? $"|{chosen}" : string.Empty;
         var raw = FormattableString.Invariant(
-            $"{command.ShiftId:N}|{Clean(command.SupplierName)}|{Clean(command.InvoiceReference)}|{Clean(command.Notes)}|{lines}");
+            $"{command.ShiftId:N}|{Clean(command.SupplierName)}|{Clean(command.InvoiceReference)}|{Clean(command.Notes)}{terms}|{lines}");
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(raw)));
     }
 
@@ -140,9 +175,15 @@ public sealed class StockReceiptHandler
     {
         if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
             return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
-        // An opening balance records goods that were already on the shelf: it is neither cash nor credit.
-        if (command.IsOpening && command.OnCredit)
-            return Result<ReceiptDto>.Failure("An opening balance is neither cash nor credit.");
+
+        // One way to pay per receipt. An opening balance is neither cash nor credit; a treasury purchase is cash from the
+        // venue's safe, which is neither credit nor an opening count.
+        var termsResult = ResolvePaymentTerms(command);
+        if (!termsResult.IsSuccess)
+            return Result<ReceiptDto>.Failure(termsResult.Error!);
+        var terms = termsResult.Value!;
+        if (terms == StockReceiptPaymentTerms.PaidFromTreasury && _treasury is null)
+            return Result<ReceiptDto>.Failure("Treasury payments are not available in this setup.");
 
         // One explicit transaction. Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): key, Shift, Products by Id.
         // A deadlock (1205) is retried by the caller around this WHOLE method.
@@ -214,11 +255,31 @@ public sealed class StockReceiptHandler
                 lines.Add(new StockReceipt.Line(product, quantity, unitCost, l.ExpiryDate));
             }
 
+            // Already resolved and refused in CreateAsync; resolved again here so the locked path reads the same rule.
+            var terms = ResolvePaymentTerms(command).Value;
             var receipt = StockReceipt.Receive(shift, command.ActorUserId, command.SupplierName, lines,
-                command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command),
-                command.IsOpening ? GHOST.Domain.Enums.StockReceiptPaymentTerms.Opening
-                    : command.OnCredit ? GHOST.Domain.Enums.StockReceiptPaymentTerms.OnCredit
-                    : GHOST.Domain.Enums.StockReceiptPaymentTerms.PaidInCash);
+                command.InvoiceReference, command.Notes, key, key is null ? null : Fingerprint(command), terms);
+
+            // Cash from the venue's safe leaves the treasury, not the drawer: the same settlement the expense and the
+            // supplier-payment screens use, so the safe is guarded by what it really holds and the outflow shows on the
+            // owner's treasury page (owner, 13 Dec 2026). A refusal here writes nothing: the transaction rolls back.
+            if (terms == StockReceiptPaymentTerms.PaidFromTreasury && receipt.TotalCost > 0)
+            {
+                var settlement = await _treasury!.SettleAsync(new GHOST.Application.Cash.TreasurySettlementCommand(
+                    command.ActorUserId,
+                    receipt.TotalCost,
+                    $"تسوية: توريد {(string.IsNullOrWhiteSpace(receipt.SupplierName) ? "بضاعة" : receipt.SupplierName)}",
+                    CashTransactionType.StockPurchase,
+                    "StockPurchase",
+                    null,
+                    nameof(StockReceipt),
+                    receipt.Id,
+                    key is null ? $"stock-receipt:{receipt.Id}" : $"receipt:{key}"),
+                    cancellationToken);
+                if (!settlement.IsSuccess)
+                    return Result<ReceiptDto>.Failure(settlement.Error!);
+            }
+
             await _receipts.AddAsync(receipt, cancellationToken);
 
             _audit.Record(
@@ -290,8 +351,11 @@ public sealed class StockReceiptHandler
         if (receipt is null)
             return Result<ReceiptDto>.Failure("Receipt was not found.");
 
+        // The money goes back where it came from (owner, 13 Dec 2026): a drawer-paid receipt needs the open shift that
+        // receives it, a treasury-paid one does not, because nothing goes into a drawer.
+        var paidFromTreasury = receipt.PaymentTerms == StockReceiptPaymentTerms.PaidFromTreasury;
         Shift? returnShift = null;
-        if (command.Outcome == ReceiptRejectionOutcome.ReverseCash)
+        if (command.Outcome == ReceiptRejectionOutcome.ReverseCash && !paidFromTreasury)
         {
             if (command.CashReturnShiftId is null)
                 return Result<ReceiptDto>.Failure("Choose the open shift that receives the returned cash.");
@@ -300,6 +364,8 @@ public sealed class StockReceiptHandler
             if (returnShift is null)
                 return Result<ReceiptDto>.Failure("Shift was not found.");
         }
+        if (command.Outcome == ReceiptRejectionOutcome.ReverseCash && paidFromTreasury && _treasury is null)
+            return Result<ReceiptDto>.Failure("Treasury payments are not available in this setup.");
 
         var ids = receipt.Items.Select(i => i.ProductId).Distinct().ToList();
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
@@ -307,6 +373,22 @@ public sealed class StockReceiptHandler
         try
         {
             receipt.Reject(command.AdminUserId, command.Reason, command.Outcome, products, returnShift);
+
+            // The treasury gets its money back as its own movement, named against this receipt, and the original
+            // settlement is left exactly as it was written. Saved in the same unit of work, so a refusal leaves nothing.
+            if (command.Outcome == ReceiptRejectionOutcome.ReverseCash && paidFromTreasury && receipt.TotalCost > 0)
+            {
+                var back = await _treasury!.RecordCashInAsync(new GHOST.Application.Cash.RecordTreasuryCashInCommand(
+                    command.AdminUserId,
+                    receipt.TotalCost,
+                    GHOST.Domain.Entities.TreasuryCashPurpose.StockPurchaseReversal,
+                    null,
+                    $"receipt-reject:{receipt.Id}",
+                    nameof(StockReceipt),
+                    receipt.Id), cancellationToken);
+                if (!back.IsSuccess)
+                    return Result<ReceiptDto>.Failure(back.Error!);
+            }
 
             _audit.Record(
                 command.AdminUserId,
