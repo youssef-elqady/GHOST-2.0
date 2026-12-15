@@ -171,7 +171,7 @@ internal sealed class FakeExpenses : IExpenseQueries
     public Dictionary<Guid, SalaryRow> SalaryRows { get; } = new();
 
     public Task<ExpensePage> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
-        => Task.FromResult(new ExpensePage(Array.Empty<ExpenseRow>(), Array.Empty<ExpenseCategoryRow>(), 0m, 0m, 0m));
+        => Task.FromResult(new ExpensePage(Array.Empty<ExpenseRow>(), Array.Empty<ExpenseCategoryRow>(), 0m, 0m, 0m, 0m));
 
     public Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());

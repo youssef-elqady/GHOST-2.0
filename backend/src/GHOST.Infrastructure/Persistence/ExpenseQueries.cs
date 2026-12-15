@@ -23,8 +23,11 @@ public sealed class ExpenseQueries : IExpenseQueries
 
     public async Task<ExpensePage> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
     {
-        var rows = await _db.ExpenseEntries.AsNoTracking()
-            .Where(e => e.PaidAt >= from && e.PaidAt < to)
+        // One query for the period, used three ways: the screen's page (capped), and the totals, which are money and
+        // come from the whole period. Summing the capped page understated a busy month by every row past the 2000th
+        // (15 Dec 2026) - the same defect the staff-consumption totals were fixed for.
+        var query = _db.ExpenseEntries.AsNoTracking().Where(e => e.PaidAt >= from && e.PaidAt < to);
+        var rows = await query
             .OrderByDescending(e => e.PaidAt)
             .Select(e => new
             {
@@ -56,25 +59,40 @@ public sealed class ExpenseQueries : IExpenseQueries
                 r.PaidAt,
                 r.Category,
                 r.IsReversal ? -r.Amount : r.Amount,
-                r.Source == MoneySource.Drawer ? "Drawer" : "Outside",
+                // Three places money can leave, named as three. Anything that is not the drawer used to be reported as
+                // "Outside", so an expense paid out of the treasury read as the owner paying it from his own pocket
+                // (15 Dec 2026).
+                r.Source == MoneySource.Drawer ? "Drawer" : r.Source == MoneySource.Treasury ? "Treasury" : "Outside",
                 r.StaffUserId,
                 NameOf(r.StaffUserId),
                 r.Note,
                 r.IsReversal))
             .ToList();
 
-        var byCategory = items
-            .GroupBy(i => i.Category)
-            .Select(g => new ExpenseCategoryRow(g.Key, g.Count(i => !i.IsReversal), g.Sum(i => i.Amount)))
+        // The category rows are totals too, so they come from the whole period for the same reason.
+        var byCategory = await query
+            .GroupBy(e => e.Category)
+            .Select(g => new
+            {
+                Category = g.Key,
+                Count = g.Count(e => e.ReversalOfId == null),
+                Amount = g.Sum(e => e.ReversalOfId == null ? e.Amount : -e.Amount)
+            })
+            .ToListAsync(cancellationToken);
+        var categoryRows = byCategory
+            .Select(c => new ExpenseCategoryRow(c.Category, c.Count, c.Amount))
             .OrderByDescending(c => c.Amount)
             .ToList();
 
-        return new ExpensePage(
-            items,
-            byCategory,
-            items.Sum(i => i.Amount),
-            items.Where(i => i.Source == "Drawer").Sum(i => i.Amount),
-            items.Where(i => i.Source == "Outside").Sum(i => i.Amount));
+        async Task<decimal> SumOfAsync(System.Linq.Expressions.Expression<Func<GHOST.Domain.Entities.ExpenseEntry, bool>> where)
+            => await query.Where(where).SumAsync(e => (decimal?)(e.ReversalOfId == null ? e.Amount : -e.Amount), cancellationToken) ?? 0m;
+
+        var total = await query.SumAsync(e => (decimal?)(e.ReversalOfId == null ? e.Amount : -e.Amount), cancellationToken) ?? 0m;
+        var drawerTotal = await SumOfAsync(e => e.Source == MoneySource.Drawer);
+        var treasuryTotal = await SumOfAsync(e => e.Source == MoneySource.Treasury);
+        var outsideTotal = await SumOfAsync(e => e.Source == MoneySource.Outside);
+
+        return new ExpensePage(items, categoryRows, total, drawerTotal, treasuryTotal, outsideTotal);
     }
 
     public async Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default)

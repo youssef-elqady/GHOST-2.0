@@ -14,11 +14,17 @@ public sealed record ExpenseRow(
 
 public sealed record ExpenseCategoryRow(string Category, int Count, decimal Amount);
 
+/// <summary>
+/// One period of expenses. Total, the per-category rows and the three source totals are money and cover the whole
+/// period; Items is the screen's page and is capped. The three sources are the three places money can leave - the open
+/// shift's drawer, the treasury, and outside the treasury (the owner's pocket or a bank) - and they add up to Total.
+/// </summary>
 public sealed record ExpensePage(
     IReadOnlyList<ExpenseRow> Items,
     IReadOnlyList<ExpenseCategoryRow> ByCategory,
     decimal Total,
     decimal DrawerTotal,
+    decimal TreasuryTotal,
     decimal OutsideTotal);
 
 /// <summary>What one staff member is owed this month and what has already been paid or advanced.</summary>

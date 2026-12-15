@@ -9,7 +9,7 @@ namespace GHOST.Tests.Workers;
 internal sealed class NoExpenses : IExpenseQueries
 {
     public Task<ExpensePage> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
-        => Task.FromResult(new ExpensePage(Array.Empty<ExpenseRow>(), Array.Empty<ExpenseCategoryRow>(), 0m, 0m, 0m));
+        => Task.FromResult(new ExpensePage(Array.Empty<ExpenseRow>(), Array.Empty<ExpenseCategoryRow>(), 0m, 0m, 0m, 0m));
 
     public Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());

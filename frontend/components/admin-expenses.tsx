@@ -155,8 +155,9 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
 
       <Grid columns={3} gap={3} className={styles.stats} data-testid="expense-totals">
         <Stat label="إجمالي المصروفات" value={m(d?.page.total ?? 0)} hint="الشهر المختار" />
-        <Stat label="مدفوع من الخزينة" value={m(d?.page.drawerTotal ?? 0)} hint="يظهر في إغلاق الشيفت" />
-        <Stat label="مدفوع من برة الخزينة" value={m(d?.page.outsideTotal ?? 0)} hint="من فلوس الشهر" />
+        <Stat label="مدفوع من درج الشيفت" value={m(d?.page.drawerTotal ?? 0)} hint="يظهر في إغلاق الشيفت" />
+        <Stat label="مدفوع من الخزنة" value={m(d?.page.treasuryTotal ?? 0)} hint="خرج من الخزنة نفسها" />
+        <Stat label="مدفوع من برة الخزينة" value={m(d?.page.outsideTotal ?? 0)} hint="من جيب صاحب المكان أو بنك" />
       </Grid>
 
       <Card className={`admin-table-card ${styles.formCard}`}>

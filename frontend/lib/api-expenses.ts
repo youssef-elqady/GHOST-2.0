@@ -24,6 +24,7 @@ export type ExpensePage = {
   byCategory: ExpenseCategoryRow[]
   total: number
   drawerTotal: number
+  treasuryTotal: number
   outsideTotal: number
 }
 
