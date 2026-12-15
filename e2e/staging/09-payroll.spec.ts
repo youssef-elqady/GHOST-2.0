@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test'
+import { noteMovement, theOneOpenShift } from './support/day'
+import { record } from './support/numbers'
+
+/**
+ * Step 9 of the accepted day: paying a salary, and where that money actually leaves from.
+ *
+ * A salary payment is an expense under «مرتبات» carrying the month it settles, and where it leaves from decides what
+ * it touches: paid from the drawer it writes a cash movement on the open shift, so the drawer's expected cash drops
+ * by the amount; paid from the treasury it settles against the treasury; paid from outside it moves no cash at all
+ * (ExpensesHandler: Drawer needs exactly one open shift and calls RecordCash, Treasury goes through SettleAsync,
+ * Outside writes nothing).
+ *
+ * The test pays part of a month from the drawer and checks all three: the ledger's remaining, the ledger's paid, and
+ * the drawer's expected cash. Then it tries to pay more than the month still owes and expects the refusal, because a
+ * payment past the approved amount is a decision, not a typo the system should absorb.
+ */
+test('@slow a salary paid from the drawer moves the ledger and the drawer by the same amount', async ({ request }) => {
+  const { shift, A, S } = await theOneOpenShift(request)
+  const staffId = ((await (await request.get('http://localhost:5153/api/users?pageSize=50', { headers: A })).json()).items as
+    { id: string; userName: string }[]).find((u) => u.userName === 'e2e_staff')!.id
+
+  const today = new Date().toISOString().slice(0, 10)
+  const month = today.slice(0, 7) + '-01'
+
+  // A month's salary of 3000, set for this month.
+  const set = await request.put(`http://localhost:5153/api/salaries/${staffId}`, {
+    headers: A, data: { monthlyAmount: 3000, effectiveFrom: today, month },
+  })
+  expect(set.status(), `setting the salary answered ${set.status()}: ${(await set.text()).slice(0, 200)}`).toBeLessThan(300)
+
+  const salariesBefore = await (await request.get(`http://localhost:5153/api/salaries?month=${month}`, { headers: A })).json() as
+    { items: { staffUserId: string; monthlyAmount: number; paid: number; remaining: number }[] }
+  const before = salariesBefore.items.find((r) => r.staffUserId === staffId)!
+  expect(before.monthlyAmount).toBe(3000)
+  expect(before.remaining).toBe(3000)
+
+  // The drawer as the admin sees it, before the payment.
+  const shiftBefore = await (await request.get(`http://localhost:5153/api/shifts/${shift.id}`, { headers: A })).json() as { expectedCash: number | null }
+  expect(typeof shiftBefore.expectedCash).toBe('number')
+
+  // 1000 of the 3000, paid out of the open shift's drawer.
+  const pay = await request.post('http://localhost:5153/api/expenses', {
+    headers: A,
+    data: {
+      category: 'مرتبات',
+      amount: 1000,
+      paidAt: new Date().toISOString(),
+      source: 'Drawer',
+      staffUserId: staffId,
+      note: 'قبول - دفعة مرتب',
+      salaryMonth: month,
+      idempotencyKey: `stg-salary-${Date.now()}`,
+    },
+  })
+  expect(pay.status(), `paying the salary answered ${pay.status()}: ${(await pay.text()).slice(0, 300)}`).toBeLessThan(300)
+
+  const salariesAfter = await (await request.get(`http://localhost:5153/api/salaries?month=${month}`, { headers: A })).json() as
+    { items: { staffUserId: string; paid: number; remaining: number }[] }
+  const after = salariesAfter.items.find((r) => r.staffUserId === staffId)!
+  // The ledger: paid up by exactly 1000, remaining down by exactly 1000.
+  noteMovement('out', 1000, 'مرتب من الدرج')
+  expect(after.paid - before.paid).toBe(1000)
+  expect(before.remaining - after.remaining).toBe(1000)
+  record('salary.paid', 'api', after.paid)
+  record('salary.remaining', 'api', after.remaining)
+
+  // The money: it left the drawer, so the drawer's expected cash is 1000 lower.
+  const shiftAfter = await (await request.get(`http://localhost:5153/api/shifts/${shift.id}`, { headers: A })).json() as { expectedCash: number | null }
+  expect(shiftAfter.expectedCash).toBe(Math.round((shiftBefore.expectedCash! - 1000) * 100) / 100)
+  record('shift.expectedCash', 'api', shiftAfter.expectedCash ?? 0)
+
+  // Paying more than the month still owes is refused, and refused with the policy's own words.
+  const over = await request.post('http://localhost:5153/api/expenses', {
+    headers: A,
+    data: {
+      category: 'مرتبات',
+      amount: 9000,
+      paidAt: new Date().toISOString(),
+      source: 'Drawer',
+      staffUserId: staffId,
+      note: 'قبول - محاولة زيادة',
+      salaryMonth: month,
+      idempotencyKey: `stg-salary-over-${Date.now()}`,
+    },
+  })
+  expect(over.status(), 'a payment past the approved amount must be refused').toBeGreaterThanOrEqual(400)
+  expect((await over.text()).length).toBeGreaterThan(0)
+
+  // Not any error: the ledger must not have moved, and the same payment with the owner's acknowledgement must go
+  // through. That is what makes this a refusal of the over-payment rather than a broken request.
+  const afterRefusal = await (await request.get(`http://localhost:5153/api/salaries?month=${month}`, { headers: A })).json() as
+    { items: { staffUserId: string; paid: number; remaining: number }[] }
+  const still = afterRefusal.items.find((r) => r.staffUserId === staffId)!
+  expect(still.paid).toBe(after.paid)
+  expect(still.remaining).toBe(after.remaining)
+
+  const acknowledged = await request.post('http://localhost:5153/api/expenses', {
+    headers: A,
+    data: {
+      category: 'مرتبات',
+      amount: 9000,
+      paidAt: new Date().toISOString(),
+      source: 'Outside',
+      staffUserId: staffId,
+      note: 'قبول - صرف بموافقة صاحب المكان',
+      salaryMonth: month,
+      overApprovedAcknowledged: true,
+      idempotencyKey: `stg-salary-ack-${Date.now()}`,
+    },
+  })
+  expect(acknowledged.status(), `the acknowledged payment answered ${acknowledged.status()}: ${(await acknowledged.text()).slice(0, 200)}`).toBeLessThan(300)
+})

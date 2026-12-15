@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test'
+import { API, adminPage, pageReady, pw } from '../tests/support/helpers'
+import { assertScreenPeriod, theOneOpenShift } from './support/day'
+import { moneyFromText, record, window } from './support/numbers'
+import { noteMovement } from './support/day'
+
+/**
+ * Step 5 of the accepted day: a discount given at the counter, and the reports that have to explain it.
+ *
+ * The discount is made by the admin in the POS, because the counter only offers the discount field to an admin unless
+ * the venue turns staff discounts on - the owner's rule, and not something this run should change. The invoice must
+ * carry the discount as its own figure, and the profit and daily screens must show the row that explains the gap
+ * between the activity columns and the recorded revenue.
+ */
+test('@slow an admin sells with a fixed discount and every report explains the gap', async ({ browser, request }) => {
+  test.setTimeout(240_000)
+  const login = async (user: string) =>
+    (await (await request.post(`${API}/api/auth/login`, { data: { username: user, password: pw }, headers: { 'X-GHOST-Request': '1' } })).json()).accessToken as string
+  const A = { Authorization: `Bearer ${await login('e2e_admin')}` }
+  const S = { Authorization: `Bearer ${await login('e2e_staff')}` }
+
+  const { shift } = await theOneOpenShift(request)
+
+  const name = `خصم ${Date.now()}`
+  const { page: ap } = await adminPage(browser)
+  await ap.goto('/admin/products')
+  await pageReady(ap)
+  await ap.getByRole('button', { name: 'إضافة منتج', exact: true }).click()
+  const form = ap.getByRole('form', { name: 'إضافة منتج' })
+  await form.getByLabel('الاسم').fill(name)
+  await form.getByLabel('سعر البيع (ج.م)').fill('100')
+  await form.getByRole('button', { name: 'إضافة' }).click()
+  await expect(ap.getByTestId('toast-region')).toContainText('تمت إضافة المنتج')
+
+  const products = await (await request.get(`${API}/api/products`, { headers: S })).json()
+  const product = products.find((p: { name: string }) => p.name === name) as { id: string }
+  const receipt = await request.post(`${API}/api/stock-receipts`, {
+    headers: S,
+    data: { shiftId: shift.id, supplierName: 'مورد قبول', invoiceReference: 'STG-D', idempotencyKey: `stg-d-${Date.now()}`, items: [{ productId: product.id, quantity: 3, unitCost: 40 }] },
+  })
+  expect(receipt.status()).toBeLessThan(300)
+
+  // The admin at the counter: one unit at 100 with a fixed discount of 50 and a reason.
+  await ap.getByRole('button', { name: /الطلبات والمنتجات/ }).first().click()
+  await ap.waitForTimeout(1500)
+  await ap.getByLabel('بحث عن منتج أو باركود').fill(name)
+  await ap.locator('.pos-card').filter({ hasText: name }).first().click()
+  await ap.getByRole('button', { name: 'زيادة' }).click()
+  await ap.getByLabel('الخصم (أدمن فقط)').selectOption('Fixed')
+  await ap.getByLabel('القيمة', { exact: true }).fill('50')
+  await ap.getByLabel('السبب (مطلوب)').fill('عميل دائم')
+  await ap.getByLabel(/المبلغ المستلم من العميل/).fill('50')
+  await ap.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
+  await expect(ap.getByText(/تم البيع/).first()).toBeVisible()
+  // 100 less the 50 discount: 50 stays in the drawer.
+  noteMovement('in', 50, 'بيع بخصم')
+  await ap.screenshot({ path: 'test-results/staging-05-discounted-sale.png', fullPage: true })
+
+  const { from, to } = window()
+  const statement = (await (await request.get(`${API}/api/reports/profit?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: A })).json()).statement as
+    { discounts: number; grossRevenue: number; gamingRevenue: number; productRevenue: number }
+  expect(statement.discounts).toBeGreaterThanOrEqual(50)
+  expect(statement.grossRevenue).toBe(statement.gamingRevenue + statement.productRevenue - statement.discounts)
+  record('period.discounts', 'api', statement.discounts, 'core')
+  record('period.revenue', 'api', statement.grossRevenue, 'core')
+  record('period.netProfit', 'api', (statement as unknown as { netProfit: number }).netProfit)
+
+  await ap.goto('/admin/profit')
+  await assertScreenPeriod(ap, 'the profit screen')
+  // The profit page's expenses line is built from the cash ledger, not from the expense ledger the expenses screen
+  // counts, so it is read from both sources and printed. A difference here is not a failure and not a pass: the run
+  // says what each side said and leaves the two definitions on the record.
+  record('period.expenses.profit', 'api', (statement as unknown as { operatingExpenses: number }).operatingExpenses, 'diverge')
+  record('period.expenses.profit', 'ui', moneyFromText(await ap.getByTestId('profit-line-expenses').locator('td').nth(3).innerText()), 'diverge')
+  await pageReady(ap)
+  await expect(ap.getByTestId('profit-line-discounts')).toBeVisible()
+  await expect(ap.getByTestId('profit-does-not-reconcile')).toHaveCount(0)
+  // The same three figures read off the screen, so the report can compare what the owner sees with what the API said
+  // and what the database holds. A figure that is only in two of the three is not accepted.
+  const discountCells = ap.getByTestId('profit-line-discounts').locator('td')
+  record('period.discounts', 'ui', moneyFromText(await discountCells.nth(3).innerText()), 'core')
+  record('period.netProfit', 'ui', moneyFromText(await ap.getByTestId('profit-net').innerText()))
+  await ap.screenshot({ path: 'test-results/staging-05-profit-discount-row.png', fullPage: true })
+
+  await ap.goto('/admin/reports')
+  await assertScreenPeriod(ap, 'the daily report screen')
+  await pageReady(ap)
+  await expect(ap.getByTestId('daily-revenue-formula')).toBeVisible()
+  await expect(ap.getByRole('columnheader', { name: 'خصومات' })).toBeVisible()
+  // The revenue the venue recorded is the daily table's own column - the one that is after the discount. The activity
+  // lines on the profit page are before it, so reading revenue from there would compare two different definitions.
+  const todayRow = ap.locator('table.admin-data-table tbody tr').last()
+  record('period.revenue', 'ui', moneyFromText(await todayRow.locator('td').last().innerText()), 'core')
+  await ap.screenshot({ path: 'test-results/staging-05-daily-columns.png', fullPage: true })
+})

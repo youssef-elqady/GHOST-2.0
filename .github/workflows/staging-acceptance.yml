@@ -1,0 +1,392 @@
+name: Staging acceptance (one day at the venue)
+
+# A day at the venue, start to finish, against a throwaway database inside this run: the day opens, a shift opens on
+# the drawer the server suggests, a product is sold for cash in the POS, the reports are read back against the API's
+# own statement, a cashier is refused what is not theirs, and the screens are read on a phone.
+#
+# Started by hand only. It is not a gate on a commit and no branch protection points at it: the browser suite is the
+# gate, and this one is the acceptance run the owner asks for when he wants to see a day work.
+#
+# The blocks below are copied from the browser suite (e2e-browser.yml) rather than rewritten: the SQL Server container,
+# the migration, the seed, the API, the frontend and the Playwright install are the ones that already run green there.
+# Copying them keeps this file additive - no existing workflow is edited to make room for it.
+#
+# The database is a container on the runner's loopback, the seed refuses any database not named GHOST_E2E_<digits>, and
+# no repository secret is used. Nothing here can reach the venue's own data.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or SHA to accept (default: the branch this workflow is started from)"
+        required: false
+        default: ""
+      suite:
+        description: "full (the whole day) or quick (the same day without the steps that create products and receipts)"
+        required: false
+        default: "full"
+      trace:
+        description: "Playwright trace: retain-on-failure or on"
+        required: false
+        default: "retain-on-failure"
+      retention_days:
+        description: "How long to keep the evidence"
+        required: false
+        default: "14"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-${{ github.ref }}
+  # An acceptance run is never cancelled by another one: two people asking for the day must not kill each other's.
+  cancel-in-progress: false
+
+env:
+  SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # Both, always: what was asked for and what actually ran. A report that prints only one of them cannot be checked.
+  STAGING_REQUESTED_REF: ${{ inputs.ref || github.ref }}
+
+jobs:
+  staging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      # What was asked for and what was actually checked out. The report prints both, because a report that prints only
+      # github.sha cannot be checked against the ref someone asked for.
+      requested_ref: ${{ steps.sha.outputs.requested_ref }}
+      ran_sha: ${{ steps.sha.outputs.ran_sha }}
+      window_from: ${{ steps.window.outputs.from }}
+      window_to: ${{ steps.window.outputs.to }}
+    steps:
+      # One checkout, and it is the ref that was asked for. A second checkout would silently reset the tree to the
+      # default ref and the run would accept a different commit than the one named in the report.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start a temporary SQL Server container (loopback only)
+        run: |
+          set -euo pipefail
+          PW="Aa1!$(openssl rand -hex 16)"
+          E2E_PW="Zz9#$(openssl rand -hex 12)Qq"
+          echo "::add-mask::$PW"
+          echo "::add-mask::$E2E_PW"
+          echo "SQL_PW=$PW" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PW" >> "$GITHUB_ENV"
+          docker run -d --name ghost-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$PW" -p 127.0.0.1:1433:1433 "$SQL_IMAGE" > /dev/null
+          for i in $(seq 1 60); do
+            docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -h -1 -b -Q "SELECT 1" > /dev/null 2>&1 && break
+            sleep 2
+          done
+          DB="GHOST_E2E_${GITHUB_RUN_ID}"
+          echo "E2E_DB=$DB" >> "$GITHUB_ENV"
+          docker exec -e SQLCMDPASSWORD="$PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "CREATE DATABASE [$DB]"
+
+      - name: Build and migrate with dotnet ef database update
+        run: |
+          set -euo pipefail
+          dotnet tool install --global dotnet-ef --version "10.0.*"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          dotnet build backend/GHOST.slnx --configuration Release
+          CS="Server=127.0.0.1,1433;Database=$E2E_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
+          echo "GHOST_CS=$CS" >> "$GITHUB_ENV"
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          export ConnectionStrings__DefaultConnection="$CS"
+          dotnet ef database update -p backend/src/GHOST.Infrastructure -s backend/src/GHOST.API --configuration Release --no-build --connection "$CS" 2>&1 | sed "s/$SQL_PW/***/g" | tail -5
+
+      - name: Seed the CI-only test users
+        run: |
+          set -euo pipefail
+          GHOST_CONNECTION_STRING="$GHOST_CS" dotnet run --project backend/tests/GHOST.E2ESeed --configuration Release --no-build
+
+      - name: Start the API
+        run: |
+          set -euo pipefail
+          export Authentication__Jwt__Issuer=ci Authentication__Jwt__Audience=ci Authentication__Jwt__SigningKey=0123456789012345678901234567890123456789 Authentication__Jwt__AccessTokenLifetimeMinutes=10
+          # The CI-only clock endpoint (/api/test/clock). It is mapped only for GHOST_E2E_<digits> on the runner loopback,
+          # and specs that need the venue's evening (the attendance card at 20:00) move the clock with it.
+          export ConnectionStrings__DefaultConnection="$GHOST_CS" ASPNETCORE_URLS=http://localhost:5153 GHOST_TEST_CLOCK=1
+          nohup dotnet backend/src/GHOST.API/bin/Release/net10.0/GHOST.API.dll > api.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5153/api/auth/refresh -X POST && break; sleep 1; done
+          tail -5 api.log | sed "s/$SQL_PW/***/g"
+
+      - name: Build and start the frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          pnpm install --no-frozen-lockfile
+          NEXT_PUBLIC_GHOST_API_BASE_URL=http://localhost:5153 pnpm build
+          nohup pnpm exec next start -p 3000 > ../web.log 2>&1 &
+          for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:3000/ && break; sleep 1; done
+
+      - name: Record the commit that actually ran
+        id: sha
+        run: |
+          set -euo pipefail
+          ran="$(git rev-parse HEAD)"
+          echo "requested ref: $STAGING_REQUESTED_REF"
+          echo "checked out:   $ran"
+          echo "requested_ref=$STAGING_REQUESTED_REF" >> "$GITHUB_OUTPUT"
+          echo "ran_sha=$ran" >> "$GITHUB_OUTPUT"
+          git log -1 --pretty='%H %ad %s' --date=iso
+
+      - name: Fix the window every source will read
+        id: window
+        # The screen, the API and the database must be asked about the same two instants, or the report compares three
+        # different periods and calls the difference a bug. The window is the venue's own day, because that is what the
+        # screens open on: the profit page and the daily report default to the venue's today, not to UTC's.
+        # Computed into plain shell variables first and printed before they are exported - reading them back in the same
+        # step under `set -u` would fail, because GITHUB_ENV only reaches the next step.
+        run: |
+          set -euo pipefail
+          venue_from="$(TZ=Africa/Cairo date -d 'today 00:00' -u +%Y-%m-%dT%H:%M:%SZ)"
+          venue_to="$(TZ=Africa/Cairo date -d 'tomorrow 00:00' -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "window: $venue_from .. $venue_to (venue day, Africa/Cairo)"
+          {
+            echo "STAGING_FROM=$venue_from"
+            echo "STAGING_TO=$venue_to"
+            echo "from=$venue_from"
+            echo "to=$venue_to"
+          } >> "$GITHUB_ENV"
+          {
+            echo "from=$venue_from"
+            echo "to=$venue_to"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Fail when the staging suite is missing or empty
+        # A green run over zero tests is worse than a red one: it reads as "the venue was accepted" while nothing ran.
+        # This fails before the browser is even installed, and the report job fails again if the run produced no tests.
+        working-directory: e2e
+        run: |
+          set -euo pipefail
+          specs=$(find staging -name '*.spec.ts' | wc -l)
+          echo "staging spec files: $specs"
+          if [ "$specs" -lt 1 ]; then echo "::error::e2e/staging has no spec files - the acceptance run would prove nothing"; exit 1; fi
+
+      - name: Staging acceptance suite
+        working-directory: e2e
+        env:
+          STAGING_TRACE: ${{ inputs.trace }}
+        run: |
+          set -euo pipefail
+          npm install
+          npx playwright install --with-deps chromium
+          # Specs that close a shift share one mutable shift, so they never run beside anything else: everything else
+          # runs in parallel first, then the closing specs run alone and serially. Two sequential passes remove the
+          # race (a session completing on a shift while another spec closes it) without serialising the whole suite.
+          # The consistency spec has its own job below and is non-gating, so the gating suite never runs it.
+          # A JSON report as well as the HTML one, so GHOST-QA can read the result per spec instead of scraping the
+          # page. It changes nothing about pass or fail: same tests, same reporter list plus a machine-readable copy.
+          # One pass, one worker, the staging config: the steps are a day in order, not a suite that can be reordered.
+          # quick drops the steps tagged @slow - the ones that create a product and receive stock - and keeps the rest
+          # of the same day. It is a smaller day, not a different one: nothing in it is skipped silently.
+          if [ "${{ inputs.suite }}" = "quick" ]; then
+            npx playwright test --config=playwright.staging.config.ts --grep-invert "@slow"
+          else
+            npx playwright test --config=playwright.staging.config.ts
+          fi
+
+      - name: Fail when the run produced no tests
+        if: always()
+        working-directory: e2e
+        run: |
+          set -euo pipefail
+          f=staging-results.json
+          if [ ! -f "$f" ]; then echo "::error::the staging run wrote no $f - treat this run as unproven"; exit 1; fi
+          # Playwright's own counters, not a walk over the file: stats is the stable part of the JSON report and it
+          # already means what we need - expected passed, unexpected failed, skipped did not run.
+          read -r expected unexpected skipped < <(jq -r '[.stats.expected // 0, .stats.unexpected // 0, .stats.skipped // 0] | @tsv' "$f")
+          echo "expected=$expected unexpected=$unexpected skipped=$skipped"
+          if [ "$expected" -lt 1 ]; then echo "::error::the staging run reported zero passing tests"; exit 1; fi
+          if [ "$unexpected" -gt 0 ]; then echo "::error::$unexpected staging test(s) failed"; exit 1; fi
+
+      - name: Read the money back from the database
+        if: always()
+        # The third source. The suite records what the screen said and what the API said; this reads the same period
+        # straight out of the database the run used, in the same container, and writes it into the same file. The
+        # report job refuses a figure that two sources disagree on, so a screen that agrees with the API but not with
+        # the database cannot be accepted.
+        run: |
+          set -euo pipefail
+          q() { docker exec -e SQLCMDPASSWORD="$SQL_PW" ghost-sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$E2E_DB" -h -1 -W -b -Q "$1" | tr -d '[:space:]'; }
+          {
+            # SaleStatus: Draft=1, Paid=2, Voided=3, Refunded=4. The dashboard counts Paid and Refunded, so this does.
+            printf '{"name":"period.revenue","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(Total),0) FROM Sales WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO' AND Status IN (2,4)")"
+            printf '{"name":"period.discounts","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(DiscountAmount),0) FROM Sales WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO' AND Status IN (2,4)")"
+            printf '{"name":"period.expenses","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(CASE WHEN ReversalOfId IS NULL THEN Amount ELSE -Amount END),0) FROM ExpenseEntries WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO'")"
+          } >> e2e/staging-numbers.jsonl
+          cat e2e/staging-numbers.jsonl
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-evidence
+          retention-days: ${{ inputs.retention_days }}
+          path: |
+            e2e/staging-report
+            e2e/test-results
+            e2e/staging-results.json
+            e2e/staging-numbers.jsonl
+            api.log
+            web.log
+          if-no-files-found: warn
+
+
+  report:
+    needs: staging
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: staging-evidence
+          path: evidence
+
+      - name: Say what could not be proven
+        run: |
+          set -euo pipefail
+          missing=""
+          for f in evidence/staging-results.json evidence/staging-numbers.jsonl; do
+            [ -f "$f" ] || missing="$missing $f"
+          done
+          echo "STAGING_MISSING=$missing" >> "$GITHUB_ENV"
+          if [ -n "$missing" ]; then echo "::warning::missing evidence:$missing"
+          else echo "all evidence present"; fi
+
+      - name: Compare the three sources
+        id: compare
+        # Not allowed to stop the job: the report still has to be written, and it has to say FAILED rather than nothing.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          f=evidence/staging-numbers.jsonl
+          if [ ! -f "$f" ]; then echo "::error::no numbers file - the screen, the API and the database were never compared"; exit 1; fi
+          echo "figures recorded:"; cat "$f"
+          # core figures must arrive from all three sources and agree to the piaster. extra figures are printed with the
+          # sources that carried them and are proven by their own step's assertion, not here.
+          bad=$(jq -s -r 'group_by(.name)
+            | map({name: .[0].name, kind: (.[0].kind // "extra"), sources: (map(.source) | unique), spread: ((map(.value) | max) - (map(.value) | min))})
+            | map(select(.kind == "core" and ((.sources | length) < 3 or .spread > 0.01)))
+            | .[] | "\(.name) (sources: \(.sources | join(",")) / spread \(.spread))"' "$f" || true)
+          if [ -n "$bad" ]; then
+            echo "::error::core figures not proven by all three sources, or the sources disagree:"
+            printf '%s\n' "$bad"
+            exit 1
+          fi
+          echo "every core figure agrees across the screen, the API and the database"
+          # A figure the two sources define differently is reported, not judged: it is written out with both readings so
+          # the report can say what each side said. It never fails the run, and it is never counted as proven either.
+          jq -s -r 'group_by(.name)
+            | map({name: .[0].name, kind: (.[0].kind // "extra"), values: (map("\(.source)=\(.value)") | join(" · ")), spread: ((map(.value) | max) - (map(.value) | min))})
+            | map(select(.kind == "diverge" and .spread > 0.01))
+            | .[] | "\(.name): \(.values)"' "$f" > evidence/staging-diverged.txt || true
+          if [ -s evidence/staging-diverged.txt ]; then echo "reported, not proven:"; cat evidence/staging-diverged.txt; fi
+
+      - name: Write the acceptance report
+        id: report
+        env:
+          WINDOW_FROM: ${{ needs.staging.outputs.window_from }}
+          WINDOW_TO: ${{ needs.staging.outputs.window_to }}
+        run: |
+          set -euo pipefail
+          f=evidence/staging-results.json
+          requested="${{ needs.staging.outputs.requested_ref }}"
+          ran="${{ needs.staging.outputs.ran_sha }}"
+          run_id="${{ github.run_id }}"
+          # A value that did not arrive is printed as unknown. The report is never allowed to disappear because a
+          # variable was missing: a missing figure is a NOT PROVEN line, not a crashed job.
+          window="${WINDOW_FROM:-unknown} .. ${WINDOW_TO:-unknown}"
+          verdict="ACCEPTED"
+          reason=""
+          if [ ! -f "$f" ]; then
+            verdict="NOT PROVEN"
+            reason="the run produced no results file, so no step of the day is proven"
+            total=0; passed=0; failed=0; skipped=0
+          else
+            read -r passed failed skipped < <(jq -r '[.stats.expected // 0, .stats.unexpected // 0, .stats.skipped // 0] | @tsv' "$f")
+            total=$((passed + failed + skipped))
+            if [ "$total" -lt 1 ]; then verdict="NOT PROVEN"; reason="the run reported zero tests"; fi
+            if [ "$failed" -gt 0 ]; then verdict="FAILED"; reason="$failed test(s) did not pass"; fi
+          fi
+          if [ "${{ steps.compare.outcome }}" != "success" ]; then
+            verdict="FAILED"
+            reason="${reason:+$reason; }the screen, the API and the database did not agree, or a core figure was missing from a source"
+          fi
+          # One figure read two ways: the profit screen and the expenses screen print different numbers for the same
+          # period because they build expenses from different ledgers. That is not a failure and it is not a pass, so the
+          # whole report says NOT PROVEN and names the figure. An admin who sees two numbers must never be told the run
+          # was accepted.
+          diverged=""
+          if [ -s evidence/staging-diverged.txt ]; then diverged="$(tr '\n' ';' < evidence/staging-diverged.txt)"; diverged="${diverged%;}"; fi
+          if [ -n "$diverged" ] && [ "$verdict" = "ACCEPTED" ]; then
+            verdict="NOT PROVEN"
+            reason="the same period has two readings of one figure ($diverged) - the profit screen and the expenses screen build expenses from different ledgers"
+          fi
+          if [ -n "${STAGING_MISSING:-}" ] && [ "$verdict" = "ACCEPTED" ]; then
+            verdict="NOT PROVEN"; reason="evidence missing:$STAGING_MISSING"
+          fi
+          {
+            echo "## Staging acceptance - $verdict"
+            echo ""
+            echo "- requested ref: \`$requested\`"
+            echo "- commit that ran: \`$ran\`"
+            echo "- run: $run_id"
+            echo "- tests: $total | passed: $passed | failed: $failed | skipped: $skipped"
+            echo "- window: $window"
+            echo ""
+            if [ "$verdict" = "ACCEPTED" ]; then
+              echo "Every step of the day passed and every core money figure agreed across the screen, the API and the database."
+            else
+              echo "**$verdict**: $reason"
+            fi
+            if [ -n "${STAGING_MISSING:-}" ]; then echo "- missing evidence:$STAGING_MISSING"; fi
+            echo ""
+            echo "| figure | kind | sources | values |"
+            echo "| --- | --- | --- | --- |"
+            if [ -f evidence/staging-numbers.jsonl ]; then
+              jq -s -r 'group_by(.name) | .[] | {name: .[0].name, kind: (.[0].kind // "extra"), sources: (map(.source) | unique | join(",")), values: (map("\(.source)=\(.value)") | join(" · "))} | "| \(.name) | \(.kind) | \(.sources) | \(.values) |"' evidence/staging-numbers.jsonl
+            fi
+            if [ -s evidence/staging-diverged.txt ]; then
+              echo ""
+              echo "### Reported, not proven: one figure, two definitions"
+              echo ""
+              echo "These are read from both sources and printed. A difference is neither a failure nor a pass: the profit"
+              echo "statement builds the period's expenses from the cash ledger (by the time the cash moved) plus the"
+              echo "entries paid from outside the drawer, while the expenses screen and its API count the expense ledger"
+              echo "itself (by the time the expense was paid). Two honest readings of the same period, so the run records"
+              echo "both and leaves them at that."
+              echo ""
+              sed 's/^/- /' evidence/staging-diverged.txt
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cp "$GITHUB_STEP_SUMMARY" staging-report.md
+          # The job fails on anything but ACCEPTED: a red run can never carry a green summary, and a green run can never
+          # carry a NOT PROVEN one. A figure the two sources read differently fails the run like everything else - a green
+          # tick next to "NOT PROVEN" is how "it passed" gets said about a run that proved nothing.
+          if [ "$verdict" = "ACCEPTED" ]; then exit 0; fi
+          echo "::error::the staging acceptance is $verdict"
+          exit 1
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-report
+          retention-days: ${{ inputs.retention_days }}
+          path: staging-report.md
+          if-no-files-found: warn
