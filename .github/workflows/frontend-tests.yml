@@ -1,0 +1,47 @@
+name: Frontend tests
+
+# Owner, 15 Dec 2026: the frontend's own tests are enforced now, not just reported. They were non-gating for a week
+# (frontend-tests-nongating.yml, 8 Dec) and that file is left exactly as it is; this one is the gate.
+#
+# It is its own job rather than a step added to an existing workflow, for one reason: the release package gate waits on
+# the browser suite and nothing else, and adding a second dependency there would change what a package means. This job
+# fails the run on a real test failure and never touches a package.
+
+on:
+  push:
+    branches: [wip/v2-features]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-tests:
+    name: typecheck and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
