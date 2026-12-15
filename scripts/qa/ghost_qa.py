@@ -473,6 +473,8 @@ def answer_question(rule, lanes):
 
     missing = [lane for lane in rule["required"] if lane not in lanes_with_evidence]
     missing_ar = [lanes[lane]["title_ar"] if lane in lanes else lane for lane in missing]
+    indirect = [lanes[lane]["title_ar"] for lane in lanes_with_evidence
+                if lane in lanes and lanes[lane].get("provenance_only")]
 
     if failures:
         answer = "FAILED"
@@ -486,6 +488,10 @@ def answer_question(rule, lanes):
     else:
         answer = "PROVEN"
         detail_ar = "كل اللانات المطلوبة اشتغلت وناجحة."
+        if indirect:
+            # The lane ran and its workflow succeeded, but its result files were not readable from here. Say which.
+            detail_ar += (" لكن دليل " + "، ".join(indirect)
+                          + " من نتيجة الـworkflow مش من ملف نتايج، فعدد اختباراته مش معروف.")
 
     return {
         "id": rule["id"],
