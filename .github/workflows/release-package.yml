@@ -38,9 +38,10 @@ on:
 
 permissions:
   contents: read
-  # The last step starts the GHOST-QA report on this commit, which needs the dispatches endpoint.
+  # The last step starts the GHOST-QA report on this commit, which needs the dispatches endpoint. `write` includes
+  # every `read` this workflow needs, so it replaces the old `actions: read` rather than sitting beside it: two keys
+  # named `actions` make the file invalid and GitHub runs nothing at all (15 Dec 2026).
   actions: write
-  actions: read
 
 jobs:
   # A guard that does not gate the artifact is decoration (owner, 5 Dec 2026): nothing is packaged unless the browser
