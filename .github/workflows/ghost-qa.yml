@@ -25,14 +25,12 @@ on:
   schedule:
     # 04:30 UTC daily, after the nightly runs, so the report is waiting at the start of the day.
     - cron: "30 4 * * *"
-  push:
-    # Only when the pipeline itself changes, so a change to it is exercised once. Ordinary pushes are covered by the
-    # other workflows and are picked up by the collector.
-    branches: [wip/v2-features]
-    paths:
-      - ".github/workflows/ghost-qa.yml"
-      - "scripts/qa/**"
-      - "scripts/ci/coverage_summary.py"
+  # No push trigger on purpose (15 Dec 2026). A push starts every lane at the same instant, so a report built here
+  # reads the heavy lanes as Not Tested because they have not finished yet: on 09d3978 this workflow reported five
+  # lanes Not Tested and twelve questions PARTIAL while the SQL Server run on the same commit finished 35 seconds
+  # later and the browser and package runs were still going. The report is started after the lanes instead: the
+  # release package, which finishes last, dispatches it on the same commit, and the nightly schedule covers a quiet
+  # day.
 
 permissions:
   contents: read
