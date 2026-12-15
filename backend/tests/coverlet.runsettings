@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The one coverage configuration for every GHOST test suite: unit, business-rules oracle, SQL Server integration and
+  the golden vectors. It lives here rather than inside one suite's folder because four copies of a filter drift apart
+  and then the numbers stop being comparable.
+
+  Cobertura XML, product assemblies only. EF migrations are excluded on purpose: they are generated schema steps, not
+  business logic, and their thousands of lines would hide the number that matters. Test assemblies are excluded too, so
+  a suite never inflates the figure with its own helper code.
+
+  Run it by pointing the test settings switch at this file, and by asking the same command for XPlat Code Coverage, as
+  the coverage steps in .github/workflows do. The command line is not written out here because an XML comment may not
+  contain two hyphens in a row and both switches begin with two.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[GHOST.Domain]*,[GHOST.Application]*,[GHOST.API]*,[GHOST.Infrastructure]*</Include>
+          <Exclude>[GHOST.Infrastructure]*.Migrations.*,[GHOST.Infrastructure]*Migration*,[GHOST.Seed]*,[GHOST.Bootstrap]*</Exclude>
+          <IncludeTestAssembly>false</IncludeTestAssembly>
+          <ExcludeByAttribute>GeneratedCodeAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+          <DeterministicReport>true</DeterministicReport>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

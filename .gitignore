@@ -44,3 +44,6 @@ deploy/prereq/*.exe
 deploy/prereq/*.msi
 deploy/prereq/*.pdf
 deploy/prereq/*.part
+# Python
+__pycache__/
+*.pyc

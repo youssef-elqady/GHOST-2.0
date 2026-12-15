@@ -30,7 +30,7 @@ env:
   SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  RUNSETTINGS: backend/tests/GHOST.Oracle.Tests/coverlet.runsettings
+  RUNSETTINGS: backend/tests/coverlet.runsettings
 
 jobs:
   unit:
@@ -255,4 +255,101 @@ jobs:
           path: |
             artifacts/coverage-sqlserver
             artifacts/summary-sqlserver
+          if-no-files-found: warn
+
+  vectors:
+    # The golden vectors are the money arithmetic checked against numbers computed by hand. They are a suite like any
+    # other and they were the one project with no collector: added 15 Dec 2026 together with this job.
+    name: Golden vectors coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          dotnet --version
+
+      - name: Restore and build
+        run: |
+          set -euo pipefail
+          dotnet restore backend/tests/GHOST.Vectors/GHOST.Vectors.csproj
+          dotnet build backend/tests/GHOST.Vectors/GHOST.Vectors.csproj -c Release --no-restore
+
+      - name: Golden vectors with coverage (reporting only)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          dotnet test backend/tests/GHOST.Vectors/GHOST.Vectors.csproj -c Release --no-build \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" --results-directory artifacts/coverage-vectors \
+            --logger "trx;LogFileName=vectors.trx"
+          echo "vectors exit: $?"
+
+      - name: Summarise
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/coverage_summary.py \
+            --reports 'artifacts/coverage-vectors/**/coverage.cobertura.xml' \
+            --label 'golden vectors' \
+            --json-out artifacts/summary-vectors/coverage-summary.json \
+            --md-out artifacts/summary-vectors/coverage-summary.md \
+            --baseline docs/qa/coverage-baseline.json
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-vectors
+          path: |
+            artifacts/coverage-vectors
+            artifacts/summary-vectors
+          if-no-files-found: warn
+
+  merge:
+    # One figure instead of four unrelated ones: a line covered by any suite counts as covered. Reporting only.
+    name: Merged coverage
+    needs: [unit, oracle, sqlserver, vectors]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Collect every suite's coverage
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: artifacts/all
+
+      - name: Merge and report
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/coverage_summary.py \
+            --reports 'artifacts/all/**/*.cobertura.xml' \
+            --label 'all suites, merged' \
+            --json-out artifacts/merged/coverage-summary.json \
+            --md-out artifacts/merged/coverage-summary.md \
+            --baseline docs/qa/coverage-baseline.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the merged figure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-merged
+          path: artifacts/merged
           if-no-files-found: warn

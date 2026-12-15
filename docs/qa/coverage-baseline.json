@@ -1,0 +1,22 @@
+{
+  "$comment": "Recorded coverage floor for GHOST. Used by scripts/ci/coverage_summary.py --baseline as a report-only comparison; nothing fails on it until --enforce is passed, which is the owner's decision to make (see docs/qa/COVERAGE-POLICY.md). Numbers are percentages of business lines: EF migrations, generated code and test assemblies are excluded by backend/tests/coverlet.runsettings.",
+  "version": 1,
+  "measured": {
+    "date": "2026-12-15",
+    "commit": "84d72ff",
+    "branch": "wip/v2-features",
+    "sdk": "10.0.405",
+    "os": "linux-x64",
+    "suites": ["unit (GHOST.Tests)", "business-rules oracle (GHOST.Oracle.Tests)", "golden vectors (GHOST.Vectors)"],
+    "suites_not_measured": ["SQL Server integration (GHOST.SqlServer.Tests) - needs a SQL Server instance; measured in CI by coverage-baseline.yml and sqlserver-integration-tests.yml"],
+    "tests": {"GHOST.Tests": 1413, "GHOST.Oracle.Tests": 173, "GHOST.Vectors": 61},
+    "note": "Measured on a machine with the three database-free suites only, so the SQL Server suite's lines are not in these numbers. Adding that suite can only raise them: this is a floor, not a ceiling."
+  },
+  "assemblies": {
+    "GHOST.API": {"line": 51.33, "branch": 37.54},
+    "GHOST.Application": {"line": 74.89, "branch": 69.82},
+    "GHOST.Domain": {"line": 88.11, "branch": 80.95},
+    "GHOST.Infrastructure": {"line": 68.82, "branch": 36.87}
+  },
+  "total": {"line": 70.47, "branch": 60.69}
+}

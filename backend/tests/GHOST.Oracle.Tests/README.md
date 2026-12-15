@@ -38,7 +38,7 @@ Coverage (Cobertura XML, product assemblies only, migrations excluded):
 
 ```bash
 dotnet test backend/tests/GHOST.Oracle.Tests/GHOST.Oracle.Tests.csproj -c Release \
-  --settings backend/tests/GHOST.Oracle.Tests/coverlet.runsettings \
+  --settings backend/tests/coverlet.runsettings \
   --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
 ```
 

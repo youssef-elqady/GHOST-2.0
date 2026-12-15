@@ -115,9 +115,17 @@ jobs:
           # runs in parallel first, then the closing specs run alone and serially. Two sequential passes remove the
           # race (a session completing on a shift while another spec closes it) without serialising the whole suite.
           # The consistency spec has its own job below and is non-gating, so the gating suite never runs it.
-          if [ -n "${E2E_GREP:-}" ]; then npx playwright test --grep "$E2E_GREP" --grep-invert "@consistency"; else
-            npx playwright test --grep-invert "@closes-shift|@consistency"
-            npx playwright test --grep "@closes-shift" --grep-invert "@consistency" --workers=1
+          # A JSON report as well as the HTML one, so GHOST-QA can read the result per spec instead of scraping the
+          # page. It changes nothing about pass or fail: same tests, same reporter list plus a machine-readable copy.
+          mkdir -p playwright-report
+          if [ -n "${E2E_GREP:-}" ]; then
+            PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results.json \
+              npx playwright test --grep "$E2E_GREP" --grep-invert "@consistency" --reporter=html,list,json
+          else
+            PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-pass1.json \
+              npx playwright test --grep-invert "@closes-shift|@consistency" --reporter=html,list,json
+            PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-report/results-pass2.json \
+              npx playwright test --grep "@closes-shift" --grep-invert "@consistency" --workers=1 --reporter=html,list,json
           fi
 
       - name: Upload report and screenshots

@@ -1,0 +1,188 @@
+name: GHOST-QA (unified report, not a gate)
+
+# Team 6: one pipeline that ties every suite into one report.
+#
+# This workflow is deliberately NOT a quality gate and no branch protection points at it. It produces the report the
+# owner asked for - Passed / Failed / Skipped / Not Implemented / Not Tested kept apart, the twelve questions answered
+# from evidence - and it never decides whether a change may merge.
+#
+# How it gets every suite into one report without duplicating them:
+#   * the three fast suites (unit, business-rules oracle, golden vectors) run here, on this commit, in this run;
+#   * the heavy suites (SQL Server integration, browser, mutation, load, frontend) already exist as their own proven
+#     workflows with their own gates. scripts/qa/collect_lanes.py asks GitHub for their results on THIS EXACT COMMIT
+#     and nowhere else, so the report never mixes two heads. A lane with no run on this commit is reported as
+#     Not Tested with that reason, never as green and never as red.
+#
+# A green workflow means the report was produced. It does not mean the code is good: read the report.
+
+on:
+  workflow_dispatch:
+    inputs:
+      wait_minutes:
+        description: "Minutes to wait for the other workflows on this commit (0 = take what is already there)"
+        required: false
+        default: "0"
+  schedule:
+    # 04:30 UTC daily, after the nightly runs, so the report is waiting at the start of the day.
+    - cron: "30 4 * * *"
+  push:
+    # Only when the pipeline itself changes, so a change to it is exercised once. Ordinary pushes are covered by the
+    # other workflows and are picked up by the collector.
+    branches: [wip/v2-features]
+    paths:
+      - ".github/workflows/ghost-qa.yml"
+      - "scripts/qa/**"
+      - "scripts/ci/coverage_summary.py"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ghost-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  RUNSETTINGS: backend/tests/coverlet.runsettings
+
+jobs:
+  fast-suites:
+    name: ${{ matrix.lane }} (this run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: GHOST.Tests
+            lane: unit
+          - project: GHOST.Oracle.Tests
+            lane: oracle
+          - project: GHOST.Vectors
+            lane: vectors
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pin the .NET SDK to 10.0
+        run: |
+          set -euo pipefail
+          V=$(dotnet --list-sdks | awk '{print $1}' | grep -E '^10\.0\.' | sort -V | tail -1)
+          test -n "$V" || { echo ".NET 10 SDK not installed"; exit 1; }
+          printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$V" > global.json
+          dotnet --version
+
+      - name: Restore and build
+        run: |
+          set -euo pipefail
+          dotnet restore backend/tests/${{ matrix.project }}/${{ matrix.project }}.csproj
+          dotnet build backend/tests/${{ matrix.project }}/${{ matrix.project }}.csproj -c Release --no-restore
+
+      - name: Tests with coverage
+        run: |
+          set -uo pipefail
+          mkdir -p artifacts/${{ matrix.lane }}
+          dotnet test backend/tests/${{ matrix.project }}/${{ matrix.project }}.csproj -c Release --no-build \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --results-directory artifacts/${{ matrix.lane }} \
+            --logger "trx;LogFileName=${{ matrix.lane }}.trx" \
+            --logger "console;verbosity=normal" 2>&1 | tee artifacts/${{ matrix.lane }}/console.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Coverage of this suite
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/coverage_summary.py \
+            --reports 'artifacts/${{ matrix.lane }}/**/coverage.cobertura.xml' \
+            --label '${{ matrix.lane }}' \
+            --json-out artifacts/${{ matrix.lane }}/coverage-summary.json \
+            --md-out artifacts/${{ matrix.lane }}/coverage-summary.md \
+            --baseline docs/qa/coverage-baseline.json \
+            >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.lane }}
+          path: artifacts/${{ matrix.lane }}
+          if-no-files-found: warn
+          retention-days: 30
+
+  report:
+    name: collect, merge, report
+    needs: fast-suites
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Collect the fast suites of this run
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*"
+          path: artifacts/qa
+
+      - name: Collect the heavy suites from this exact commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          WAIT="${{ inputs.wait_minutes || '0' }}"
+          python3 scripts/qa/collect_lanes.py \
+            --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
+            --out artifacts/qa --wait-minutes "$WAIT"
+
+      - name: Self-test the report builder
+        run: python3 scripts/qa/ghost_qa.py --self-test
+
+      - name: Build the report
+        run: |
+          set -euo pipefail
+          python3 scripts/qa/ghost_qa.py \
+            --artifacts artifacts/qa \
+            --out artifacts/qa-report \
+            --commit "$GITHUB_SHA" \
+            --branch "$GITHUB_REF_NAME" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            | tee artifacts/qa-report/step-summary.txt
+          cat artifacts/qa-report/ghost-qa-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Previous report, for the history line
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          # Not a gate and not required: if the API refuses, the report is still written without a history line.
+          PREV=$(curl -sS -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "${{ github.api_url }}/repos/$GITHUB_REPOSITORY/actions/artifacts?name=ghost-qa-report&per_page=1" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); a=d.get('artifacts') or []; print(a[0]['id'] if a else '')")
+          if [ -n "$PREV" ]; then
+            curl -sSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              -o /tmp/previous.zip "${{ github.api_url }}/repos/$GITHUB_REPOSITORY/actions/artifacts/$PREV/zip"
+            mkdir -p artifacts/previous && unzip -o -q /tmp/previous.zip -d artifacts/previous
+            python3 scripts/qa/merge_history.py \
+              --previous artifacts/previous/ghost-qa.json \
+              --current artifacts/qa-report/ghost-qa.json
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghost-qa-report
+          path: artifacts/qa-report
+          if-no-files-found: warn
+          retention-days: 90

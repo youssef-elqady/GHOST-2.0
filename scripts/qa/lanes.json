@@ -1,0 +1,116 @@
+{
+  "$comment": "GHOST-QA lane map. One entry per suite that feeds the unified report. 'artifacts' are globs inside the lane folder of the collected artifact directory; 'workflow' is the file the collector asks GitHub for on the same commit. 'implemented: false' means the tool exists but cannot run here, and the report says so instead of pretending.",
+  "version": 1,
+  "lanes": [
+    {
+      "id": "unit",
+      "title_ar": "اختبارات الوحدة (xUnit + Coverlet)",
+      "title_en": "Unit tests (xUnit + Coverlet)",
+      "implemented": true,
+      "runs_in": "ghost-qa.yml",
+      "trx": [
+        "**/*.trx"
+      ],
+      "coverage": [
+        "**/coverage.cobertura.xml"
+      ]
+    },
+    {
+      "id": "oracle",
+      "title_ar": "أوراكل قواعد الشغل المستقلة",
+      "title_en": "Business-rules oracle",
+      "implemented": true,
+      "runs_in": "ghost-qa.yml",
+      "trx": [
+        "**/*.trx"
+      ],
+      "coverage": [
+        "**/coverage.cobertura.xml"
+      ]
+    },
+    {
+      "id": "vectors",
+      "title_ar": "متجهات الحساب الذهبية",
+      "title_en": "Golden vectors",
+      "implemented": true,
+      "runs_in": "ghost-qa.yml",
+      "trx": [
+        "**/*.trx"
+      ],
+      "coverage": [
+        "**/coverage.cobertura.xml"
+      ]
+    },
+    {
+      "id": "sqlserver",
+      "title_ar": "اختبارات SQL Server الحقيقية",
+      "title_en": "SQL Server integration tests",
+      "implemented": true,
+      "workflow": "sqlserver-integration-tests.yml",
+      "trx": [
+        "**/*.trx"
+      ],
+      "coverage": [
+        "**/coverage.cobertura.xml"
+      ],
+      "job": "sqlserver"
+    },
+    {
+      "id": "frontend",
+      "title_ar": "اختبارات الواجهة (typecheck + unit + lint)",
+      "title_en": "Frontend typecheck, unit tests, lint",
+      "implemented": true,
+      "workflow": "frontend-tests.yml",
+      "logs": [
+        "**/*.log"
+      ],
+      "provenance_steps": [
+        "Typecheck",
+        "Unit tests"
+      ],
+      "job": "frontend-tests",
+      "$comment": "The enforced workflow (15 Dec 2026). frontend-tests-nongating.yml still exists and also runs lint; this lane reads the gate."
+    },
+    {
+      "id": "ui",
+      "title_ar": "اختبارات المتصفح (Playwright)",
+      "title_en": "Browser tests (Playwright)",
+      "implemented": true,
+      "workflow": "e2e-browser.yml",
+      "playwright": [
+        "**/*.json"
+      ],
+      "job": "e2e"
+    },
+    {
+      "id": "stryker",
+      "title_ar": "اختبار الطفرات (Stryker.NET)",
+      "title_en": "Mutation testing (Stryker.NET)",
+      "implemented": true,
+      "workflow": "stryker-nongating.yml",
+      "stryker": [
+        "**/mutation-report.json"
+      ],
+      "job": "mutate"
+    },
+    {
+      "id": "load",
+      "title_ar": "الحمل والاتساق (NBomber)",
+      "title_en": "Load and consistency (NBomber)",
+      "implemented": true,
+      "workflow": "load-test.yml",
+      "load": [
+        "**/load-report.json"
+      ],
+      "job": "load"
+    },
+    {
+      "id": "sonar",
+      "title_ar": "تحليل SonarQube",
+      "title_en": "SonarQube analysis",
+      "implemented": false,
+      "reason_ar": "مفيش سيرفر SonarQube شغّال: قرارك إن مفيش سيرفر يتأجر ومفيش كود يترفع على خدمة سحابية. SonarAnalyzer شغّال جوه البيلد، لكن تحليل SonarQube الكامل محتاج سيرفر.",
+      "reason_en": "No runnable SonarQube server: the owner's decision was no rented server and no cloud upload of the code. SonarAnalyzer still runs inside the build, but a full SonarQube analysis needs a server."
+    }
+  ]
+}

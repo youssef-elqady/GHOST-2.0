@@ -33,6 +33,8 @@ env:
   SQL_IMAGE: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # One coverage configuration for every suite: see docs/qa/COVERAGE-POLICY.md.
+  RUNSETTINGS: backend/tests/coverlet.runsettings
 
 jobs:
   sqlserver:
@@ -153,7 +155,8 @@ jobs:
           export GHOST_SCRATCH_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=$IT_DB;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           export GHOST_AUTH02_TEST_CONNECTION_STRING="Server=127.0.0.1,1433;Database=GHOST_AUTH02_IT;User ID=sa;Password=$SQL_PW;Encrypt=True;TrustServerCertificate=True"
           dotnet test backend/tests/GHOST.SqlServer.Tests/GHOST.SqlServer.Tests.csproj --configuration Release --no-build \
-            --filter "FullyQualifiedName!~KnownDefect" --logger "trx;LogFileName=sqlserver.trx" --logger "console;verbosity=detailed" --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-console.log
+            --filter "FullyQualifiedName!~KnownDefect" --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --logger "trx;LogFileName=sqlserver.trx" --logger "console;verbosity=detailed" --results-directory ci-out/trx 2>&1 | sed "s/$SQL_PW/***/g" | tee ci-out/sql-test-console.log
           exit "${PIPESTATUS[0]}"
 
       - name: Check that no SQL Server test was skipped
@@ -161,6 +164,20 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/ci/check_sql_results.py --trx-glob 'ci-out/trx/*.trx' --min-sql 46 --summary ci-out/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Coverage of the SQL Server suite
+        if: always()
+        run: |
+          set -euo pipefail
+          # Reporting only: no threshold, no exit code that fails this job. The owner's decision on 7 Dec 2026 was a
+          # baseline with no minimum that fails a build; docs/qa/COVERAGE-POLICY.md holds the numbers and the proposal.
+          python3 scripts/ci/coverage_summary.py \
+            --reports 'ci-out/trx/**/coverage.cobertura.xml' \
+            --label 'SQL Server integration suite' \
+            --json-out ci-out/coverage-summary.json \
+            --md-out ci-out/coverage-summary.md \
+            --baseline docs/qa/coverage-baseline.json \
+            >> "$GITHUB_STEP_SUMMARY" || echo "coverage summary skipped: no coverage file was produced"
 
       - name: Run KNOWN DEFECT tests (none left after C1 and C2; kept for future findings; does not gate)
         if: always()
@@ -229,7 +246,21 @@ jobs:
         run: |
           dotnet restore backend/GHOST.slnx
           dotnet build backend/GHOST.slnx --configuration Release --no-restore
-          dotnet test backend/tests/GHOST.Tests/GHOST.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=unit.trx" --results-directory ci-out-unit/trx
+          dotnet test backend/tests/GHOST.Tests/GHOST.Tests.csproj --configuration Release --no-build \
+            --settings "$RUNSETTINGS" --collect:"XPlat Code Coverage" \
+            --logger "trx;LogFileName=unit.trx" --results-directory ci-out-unit/trx
+
+      - name: Coverage of the unit suite
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/coverage_summary.py \
+            --reports 'ci-out-unit/trx/**/coverage.cobertura.xml' \
+            --label 'unit suite' \
+            --json-out ci-out-unit/coverage-summary.json \
+            --md-out ci-out-unit/coverage-summary.md \
+            --baseline docs/qa/coverage-baseline.json \
+            >> "$GITHUB_STEP_SUMMARY" || echo "coverage summary skipped: no coverage file was produced"
       - name: Upload unit test results
         if: always()
         uses: actions/upload-artifact@v4
