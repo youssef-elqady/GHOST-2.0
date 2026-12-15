@@ -194,7 +194,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
 
       <section className={`admin-table-card ui-card ${styles.details}`} data-testid="profit-products">
         <h2>اللي اتباع، صنف صنف</h2>
-        <p className="subheading">الإيراد والتكلفة والربح لكل فئة ولكل منتج في الفترة. سطور الأنشطة فوق هي مجموع الجدولين دول.</p>
+        <p className="subheading">الإيراد والتكلفة والربح لكل فئة ولكل منتج في الفترة. سطور الأنشطة فوق هي مجموع الجدولين دول قبل الخصم والمرتجعات — الاتنين بيتخصموا بعد السطور، عشان كده مجمل الربح ممكن يكون أقل من مجموع الجدولين.</p>
         <h3>الهامش حسب الفئة</h3>
         {byCategory.length === 0 ? <p>لا توجد مبيعات منتجات في هذه الفترة.</p> : <div className="admin-table-scroll"><table className="admin-data-table" data-testid="category-margins">
           <thead><tr><th scope="col">الفئة</th><th scope="col">الوحدات</th><th scope="col">الإيراد</th><th scope="col">التكلفة</th><th scope="col">الربح</th><th scope="col">الهامش</th></tr></thead>
