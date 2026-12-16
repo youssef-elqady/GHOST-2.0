@@ -80,6 +80,10 @@ public sealed class DiscountTests
         var allowed = Input(DiscountType.Fixed, 10m, 10m, 50m);
         Assert.Equal(10m, Sale.ComputeDiscountAmount(allowed, 100m, 100m, 0m));
 
+        // The same limit as a percent: 10% of 100 at a 10% cap is exactly the cap and must pass, 15% is over it.
+        Assert.Equal(10m, Sale.ComputeDiscountAmount(Input(DiscountType.Percent, 10m, 10m, 0m), 100m, 100m, 0m));
+        Assert.Throws<BusinessRuleValidationException>(
+            () => Sale.ComputeDiscountAmount(Input(DiscountType.Percent, 15m, 10m, 0m), 100m, 100m, 0m));
         var above = Input(DiscountType.Fixed, 11m, 10m, 50m);
         Assert.Throws<BusinessRuleValidationException>(() => Sale.ComputeDiscountAmount(above, 100m, 100m, 0m));
     }

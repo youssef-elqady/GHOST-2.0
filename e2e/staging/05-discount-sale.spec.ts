@@ -80,6 +80,29 @@ test('@slow an admin sells with a fixed discount and every report explains the g
     expect(await refused.text()).toContain(expected)
   }
 
+  // The cap that matters is the one the settings carry, not a number written into the test. Set it to 10% and prove both
+  // sides of it: 15% is refused because it is above what the owner allows, and exactly 10% is accepted.
+  const setCap = await request.put(`${API}/api/settings/Sales:MaxProductDiscountPercent`, { headers: A, data: { value: '10' } })
+  expect(setCap.status(), `setting the discount cap answered ${setCap.status()}: ${(await setCap.text()).slice(0, 200)}`).toBeLessThan(300)
+
+  const overCap = await request.post(`${API}/api/sales/checkout`, {
+    headers: S,
+    data: { shiftId: shift.id, items: [{ productId: product.id, quantity: 1 }], discount: { type: 'Percent', value: 15, reason: 'قبول' }, amountReceived: 0, idempotencyKey: `stg-over-cap-${Date.now()}` },
+  })
+  expect(overCap.status(), `a 15% discount under a 10% cap answered ${overCap.status()}: ${(await overCap.text()).slice(0, 200)}`).toBeGreaterThanOrEqual(400)
+  expect(await overCap.text(), 'the refusal must name the cap it broke').toContain('above the maximum allowed')
+
+  const atCap = await request.post(`${API}/api/sales/checkout`, {
+    headers: S,
+    data: { shiftId: shift.id, items: [{ productId: product.id, quantity: 1 }], discount: { type: 'Percent', value: 10, reason: 'قبول' }, amountReceived: 90, idempotencyKey: `stg-at-cap-${Date.now()}` },
+  })
+  expect(atCap.status(), `a 10% discount at a 10% cap answered ${atCap.status()}: ${(await atCap.text()).slice(0, 200)}`).toBeLessThan(300)
+  const atCapBody = await atCap.json() as { discountAmount: number; total: number }
+  // 10% of 100 is 10, and the invoice exists: the cap is a limit, not a refusal of the limit itself.
+  expect(atCapBody.discountAmount).toBe(10)
+  expect(atCapBody.total).toBe(90)
+  noteMovement('in', atCapBody.total, 'بيع على السقف', 'sale-cap-1', shift.id)
+
   await ap.goto('/admin/profit')
   await assertScreenPeriod(ap, 'the profit screen')
   // A real picture of the screen, from the real stack. The owner reads these to see what the venue actually shows, so a
@@ -108,7 +131,13 @@ test('@slow an admin sells with a fixed discount and every report explains the g
   await expect(ap.getByRole('columnheader', { name: 'خصومات' })).toBeVisible()
   // The revenue the venue recorded is the daily table's own column - the one that is after the discount. The activity
   // lines on the profit page are before it, so reading revenue from there would compare two different definitions.
-  const todayRow = ap.locator('table.admin-data-table tbody tr').last()
+  // One day of window, so the table must carry exactly one row: reading "the last row" would read whatever a second day
+  // happened to leave at the bottom, which is how a report ends up comparing a figure nobody meant to compare.
+  const rows = ap.locator('table.admin-data-table tbody tr')
+  await expect(rows, 'the daily table must carry exactly one row for the one-day window').toHaveCount(1)
+  const todayRow = rows.first()
   record('period.revenue', 'ui', moneyFromText(await todayRow.locator('td').last().innerText()), 'core')
+  // The discount column on the same row, so the sign and the meaning are read where the owner reads them.
+  record('period.discounts.daily', 'ui', moneyFromText(await todayRow.locator('td').nth(4).innerText()))
   await ap.screenshot({ path: 'test-results/staging-05-daily-columns.png', fullPage: true })
 })

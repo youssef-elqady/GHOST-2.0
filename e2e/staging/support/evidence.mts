@@ -30,6 +30,8 @@ export const FIGURES: Record<string, Figure> = {
   'period.expenses.profit': { kind: 'diverge', sources: ['ui', 'api'] },
   // Read for the record; proven by the step's own assertion.
   'period.netProfit': { kind: 'extra', sources: ['ui', 'api'] },
+  // The same discount, read from the daily table's own column: the sign and the meaning as the owner sees them there.
+  'period.discounts.daily': { kind: 'extra', sources: ['ui'] },
   'salary.paid': { kind: 'extra', sources: ['api'] },
   'salary.remaining': { kind: 'extra', sources: ['api'] },
   'shift.expectedCash.afterSalary': { kind: 'extra', sources: ['api'] },
