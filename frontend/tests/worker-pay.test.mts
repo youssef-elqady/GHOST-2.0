@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fullSalaryHandover, salaryLeft, suggestedMonthly, PAY_MONTH_DAYS } from '../lib/worker-pay.ts'
+import { fullSalaryBody, fullSalaryHandover, salaryLeft, salaryMonthFor, suggestedMonthly, PAY_MONTH_DAYS } from '../lib/worker-pay.ts'
 
 // The owner's case: salary 9,000, advances 1,200, earned 282, nothing else paid.
 test('a full salary with 1,200 already advanced hands over 7,800 and leaves nothing against him', () => {
@@ -83,4 +83,27 @@ test('a month paid in full leaves nothing to hand over', () => {
 // Paying past the approved amount is allowed after the warning, and it shows as a negative remainder rather than hiding.
 test('paying past the approved amount reads negative instead of being clamped away', () => {
   assert.equal(salaryLeft({ monthlyAmount: 3000, paid: 3500, advances: 0 }), -500)
+})
+
+// Owner, 16 Dec 2026: the salary month travels with the payment. The full-salary button on the November page pays in
+// December, so a body built from the paid instant settles December and leaves November payable - it must carry the month
+// the page is showing.
+test('the full-salary body carries the month the page is showing, not the month it is paid in', () => {
+  const body = fullSalaryBody({ month: '2026-11', amount: 3000, staffUserId: 'staff-1', paidAt: '2026-12-01T00:30:00.000Z' })
+  assert.equal(body.salaryMonth, '2026-11')
+  assert.equal(body.category, 'مرتبات')
+  assert.equal(body.amount, 3000)
+  assert.equal(body.paidAt, '2026-12-01T00:30:00.000Z')   // the real instant the money left stays real
+  assert.equal(body.note, 'مرتب 2026-11')
+})
+
+// The expenses screen names the month for a salary only: an advance and every other heading are counted by the month
+// they were paid in, which is what the ledger does.
+test('only a salary on the expenses screen names a salary month', () => {
+  assert.equal(salaryMonthFor('مرتبات', '2026-12-16'), '2026-12')
+  assert.equal(salaryMonthFor(' مرتبات ', '2026-11-30'), '2026-11')
+  assert.equal(salaryMonthFor('سلف', '2026-12-16'), null)
+  assert.equal(salaryMonthFor('إيجار', '2026-12-16'), null)
+  assert.equal(salaryMonthFor('مرتبات', ''), null)          // not a calendar day: the server derives it instead
+  assert.equal(salaryMonthFor('مرتبات', '16/12/2026'), null)
 })

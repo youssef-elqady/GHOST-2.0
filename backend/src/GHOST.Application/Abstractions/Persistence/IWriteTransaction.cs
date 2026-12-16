@@ -14,6 +14,13 @@ public enum KeyLockResult
 /// </summary>
 public interface IWriteTransaction
 {
+    /// <summary>
+    /// True when the provider behind this transaction can take real locks. The in-memory provider has no transactions and
+    /// no application locks, so a caller that must still work there (unit tests, the API test host) skips the lock and
+    /// keeps the plain write; the lock itself is only ever proven on SQL Server.
+    /// </summary>
+    bool SupportsLocks { get; }
+
     Task BeginAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -38,6 +45,7 @@ public interface IWriteTransaction
 public sealed class NoWriteTransaction : IWriteTransaction
 {
     public static readonly NoWriteTransaction Instance = new();
+    public bool SupportsLocks => false;
     public Task BeginAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken cancellationToken = default) => Task.FromResult(KeyLockResult.Acquired);
     public Task LockShiftAsync(Guid shiftId, CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -56,4 +64,15 @@ public static class IdempotencyLockNames
     public static string Sale(string key) => "ghost:idem:sale:" + Digest(key);
 
     public static string StockReceipt(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:receipt:{createdById:N}:") + Digest(key);
+
+    /// <summary>The expense row a retry would duplicate: same admin, same key.</summary>
+    public static string Expense(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:expense:{createdById:N}:") + Digest(key);
+
+    /// <summary>
+    /// One salary payment at a time per person and month (owner, 16 Dec 2026). Two admins tapping "pay the full salary"
+    /// at the same moment both read the month's remaining before either wrote, so both were recorded and the month was
+    /// paid twice. The lock makes the second read happen after the first write, where the guard can refuse it.
+    /// </summary>
+    public static string SalaryMonth(Guid staffUserId, DateOnly month)
+        => FormattableString.Invariant($"ghost:salary:{staffUserId:N}:{month:yyyy-MM}");
 }

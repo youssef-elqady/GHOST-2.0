@@ -21,6 +21,9 @@ public sealed class SqlWriteTransaction : IWriteTransaction, IAsyncDisposable
 
     public SqlWriteTransaction(GHOSTDbContext db) => _db = db;
 
+    /// <summary>The in-memory provider answers a transaction with a no-op, and its connection cannot run sp_getapplock.</summary>
+    public bool SupportsLocks => _db.Database.IsRelational();
+
     public async Task BeginAsync(CancellationToken cancellationToken = default)
     {
         if (_transaction is not null)

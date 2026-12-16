@@ -60,8 +60,11 @@ public sealed class ExpensesHandler
     // The audit trail is required, not optional: a reversal that silently wrote no audit row left the record with no
     // trace of who gave the money back, and nothing failed. The compiler now refuses a handler built without one.
     private readonly IExpenseQueries? _queries;
+    // One explicit transaction around the write, and the two locks that keep concurrent writers in a fixed order:
+    // the idempotency key first, then the salary month. NoWriteTransaction when no real database is behind the handler.
+    private readonly IWriteTransaction _tx;
 
-    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, IAdminPayableStore payables, GHOST.Application.Cash.TreasuryHandler? treasury = null, IExpenseQueries? queries = null)
+    public ExpensesHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail audit, IAdminPayableStore payables, GHOST.Application.Cash.TreasuryHandler? treasury = null, IExpenseQueries? queries = null, IWriteTransaction? writeTransaction = null)
     {
         _queries = queries;
         _payables = payables;
@@ -70,6 +73,7 @@ public sealed class ExpensesHandler
         _unitOfWork = unitOfWork;
         _audit = audit;
         _treasury = treasury;
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
     }
 
     public async Task<Result<ExpenseEntrySnapshot>> RecordAsync(
@@ -83,13 +87,71 @@ public sealed class ExpensesHandler
         if (!staffCategory && command.StaffUserId is not null)
             return Result<ExpenseEntrySnapshot>.Failure("Only a salary or an advance can be tied to a staff member.");
 
+        // The instant the money moved, decided once: the salary month and the stored paid date have to be the same moment.
+        var paidAt = command.PaidAt == default ? GhostClock.UtcNow : command.PaidAt;
+
+        // Owner, 16 Dec 2026: a salary always carries the venue month it settles. It is never left absent - the month the
+        // caller named, or the venue's month of the instant it was paid, which is not the UTC month the browser's ISO
+        // string carries (00:30 in Cairo on the 1st is 22:30Z on the last day of the month before it).
+        var salaryMonth = category == "مرتبات"
+            ? command.SalaryMonth ?? GHOST.Application.Common.VenueClock.MonthOf(paidAt)
+            : (DateOnly?)null;
+
+        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+
+        // Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): the idempotency key, then the salary month. Rolled back on
+        // every exit that did not commit, so a refused payment writes nothing at all.
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            if (key is not null)
+            {
+                if (_tx.SupportsLocks
+                    && await _tx.AcquireKeyLockAsync(IdempotencyLockNames.Expense(command.ActorUserId, key), cancellationToken) == KeyLockResult.TimedOut)
+                    return Result<ExpenseEntrySnapshot>.Failure(
+                        "Another expense with the same idempotency key is still running. Wait a moment and send the same request again with the same idempotency key.");
+
+                // Same key again returns the row already written instead of recording it twice. Checked AFTER the key lock,
+                // so a request that waited for the first one sees its committed row and writes nothing.
+                var replay = await _ledger.ExpenseByIdempotencyKeyAsync(command.ActorUserId, key, cancellationToken);
+                if (replay is not null)
+                    return Result<ExpenseEntrySnapshot>.Success(new ExpenseEntrySnapshot(
+                        replay.Id, replay.Category, replay.Amount, replay.Source.ToString(), replay.ShiftId, replay.CashTransactionId));
+            }
+
+            // Two payments of the same salary month cannot both read the month's remaining before either writes: the
+            // second one waits here, then reads what the first committed, so the guard can refuse it.
+            if (_tx.SupportsLocks && salaryMonth is { } lockedMonth && command.StaffUserId is { } paidToStaff
+                && await _tx.AcquireKeyLockAsync(IdempotencyLockNames.SalaryMonth(paidToStaff, lockedMonth), cancellationToken) == KeyLockResult.TimedOut)
+                return Result<ExpenseEntrySnapshot>.Failure(
+                    "Another payment for this salary month is being recorded right now. Wait a moment and send it again.");
+
+            var result = await RecordLockedAsync(command, category, paidAt, salaryMonth, cancellationToken);
+            if (result.IsSuccess)
+                await _tx.CommitAsync(cancellationToken);
+            return result;
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ExpenseEntrySnapshot>> RecordLockedAsync(
+        RecordExpenseEntryCommand command,
+        string category,
+        DateTimeOffset paidAt,
+        DateOnly? salaryMonth,
+        CancellationToken cancellationToken)
+    {
         // Owner, 12 Dec 2026: the admin may pay more than what is left of the approved amount, but the screen warns him
         // first and the payment is recorded only after he confirms. Refused here before anything is written, and the
         // refusal carries no numbers of its own: the screen already has the row it shows.
+        // The month this guard reads is the same month the ledger will count the payment against (owner, 16 Dec 2026):
+        // it used to derive its own month from the caller's offset while the row kept none at all.
         if (category == "مرتبات" && command.StaffUserId is { } paidTo && _queries is not null && !command.OverApprovedAcknowledged)
         {
-            var salaryMonth = command.SalaryMonth ?? new DateOnly(command.PaidAt.Year, command.PaidAt.Month, 1);
-            var page = await _queries.GetSalariesAsync(salaryMonth, cancellationToken);
+            var page = await _queries.GetSalariesAsync(salaryMonth!.Value, cancellationToken);
             var row = page.Items.FirstOrDefault(item => item.StaffUserId == paidTo);
             if (row is not null && command.Amount > row.Remaining)
                 return Result<ExpenseEntrySnapshot>.Failure(SalaryPayPolicy.OverApprovedMessage);
@@ -115,7 +177,7 @@ public sealed class ExpensesHandler
             entry = ExpenseEntry.Record(
                 command.Category,
                 command.Amount,
-                command.PaidAt == default ? GhostClock.UtcNow : command.PaidAt,
+                paidAt,
                 command.Source,
                 command.ActorUserId,
                 shiftId: shift?.Id,
@@ -123,7 +185,7 @@ public sealed class ExpensesHandler
                 note: command.Note,
                 idempotencyKey: command.IdempotencyKey,
                 coveredMonths: command.CoveredMonths,
-                salaryMonth: category == "مرتبات" ? command.SalaryMonth : null);
+                salaryMonth: salaryMonth);
 
             if (entry.Source == MoneySource.Treasury)
             {
