@@ -14,6 +14,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatCurrency, formatDigits, todayYmd, type DigitMode } from '@/lib/admin-format'
+import { salaryMonthFor } from '@/lib/worker-pay'
 import {
   getExpenseCategories,
   getExpenses,
@@ -129,6 +130,10 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
       staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,
       coveredMonths: Math.min(36, Math.max(1, Math.floor(Number(form.coveredMonths)) || 1)),
+      // A salary always names the month it settles (owner, 16 Dec 2026): the venue month of the day it was paid. Without
+      // it the row carried no month and was counted against the month it was paid in, so the month it belonged to stayed
+      // payable. Every other heading, an advance included, stays on the month it was paid in.
+      salaryMonth: salaryMonthFor(form.category.trim(), form.paidAt),
     }), 'تم تسجيل المصروف.')
     if (done) setForm({ ...form, amount: '', note: '' })
   }
