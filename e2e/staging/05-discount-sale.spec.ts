@@ -53,7 +53,7 @@ test('@slow an admin sells with a fixed discount and every report explains the g
   await ap.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
   await expect(ap.getByText(/تم البيع/).first()).toBeVisible()
   // 100 less the 50 discount: 50 stays in the drawer.
-  noteMovement('in', 50, 'بيع بخصم')
+  noteMovement('in', 50, 'بيع بخصم', 'sale-discount-1', shift.id)
   await ap.screenshot({ path: 'test-results/staging-05-discounted-sale.png', fullPage: true })
 
   const { from, to } = window()
@@ -64,6 +64,21 @@ test('@slow an admin sells with a fixed discount and every report explains the g
   record('period.discounts', 'api', statement.discounts, 'core')
   record('period.revenue', 'api', statement.grossRevenue, 'core')
   record('period.netProfit', 'api', (statement as unknown as { netProfit: number }).netProfit)
+
+  // A discount above the limit is refused, and the refusal is a refusal: the invoice is not created and the reason is
+  // named. Two limits, both hard and neither dependent on a setting: a percent above 100, and a fixed discount larger
+  // than the subtotal.
+  for (const [label, discount, expected] of [
+    ['percent above 100', { type: 'Percent', value: 150, reason: 'قبول' }, 'cannot exceed 100'],
+    ['fixed above the subtotal', { type: 'Fixed', value: 500, reason: 'قبول' }, 'cannot exceed the subtotal'],
+  ] as const) {
+    const refused = await request.post(`${API}/api/sales/checkout`, {
+      headers: S,
+      data: { shiftId: shift.id, items: [{ productId: product.id, quantity: 1 }], discount, amountReceived: 0, idempotencyKey: `stg-bad-discount-${label}-${Date.now()}` },
+    })
+    expect(refused.status(), `${label} answered ${refused.status()}: ${(await refused.text()).slice(0, 200)}`).toBeGreaterThanOrEqual(400)
+    expect(await refused.text()).toContain(expected)
+  }
 
   await ap.goto('/admin/profit')
   await assertScreenPeriod(ap, 'the profit screen')

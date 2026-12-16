@@ -63,7 +63,7 @@ test('@slow a special price bills the agreed price, and a percentage discount ta
   await ap.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
   await expect(ap.getByText(/تم البيع/).first()).toBeVisible()
   await ap.screenshot({ path: 'test-results/staging-08-special-price-sale.png', fullPage: true })
-  noteMovement('in', 70, 'بيع بسعر خاص')
+  noteMovement('in', 70, 'بيع بسعر خاص', 'sale-special-1', shift.id)
 
   const sales = await (await request.get(`${API}/api/sales?pageSize=5`, { headers: A })).json() as { items: { id: string; isSpecialPrice?: boolean; total: number; subtotal: number; discountAmount: number }[] }
   const special = sales.items.find((s) => s.isSpecialPrice)
@@ -88,5 +88,5 @@ test('@slow a special price bills the agreed price, and a percentage discount ta
   expect(pctBody.discountAmount).toBe(10)
   expect(pctBody.total).toBe(pctBody.subtotal - 10)
   record('percent.discount', 'api', pctBody.discountAmount)
-  noteMovement('in', pctBody.total, 'بيع بنسبة خصم')
+  noteMovement('in', pctBody.total, 'بيع بنسبة خصم', 'sale-percent-1', shift.id)
 })

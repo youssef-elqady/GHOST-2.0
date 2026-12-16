@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { API, adminPage, pageReady, pw, staffPage } from '../tests/support/helpers'
 import { assertScreenPeriod, noteMovement, theOneOpenShift } from './support/day'
+import { window } from './support/numbers'
 
 /**
  * Step 2 of the accepted day: something is actually sold, and the reports agree with the sale.
@@ -51,13 +52,13 @@ test('@slow a product is sold for cash and the reports reconcile with the server
   await sp.getByRole('button', { name: 'تأكيد البيع نقدًا' }).click()
   await expect(sp.getByText(/تم البيع/).first()).toBeVisible()
   // One unit at 20, paid with 100 and 80 change: 20 is what stays in the drawer.
-  noteMovement('in', 20, 'بيع كاش')
+  noteMovement('in', 20, 'بيع كاش', 'sale-cash-1', shift.id)
   await sp.screenshot({ path: 'test-results/staging-02-pos-sold.png', fullPage: true })
 
   // The profit statement the screen prints has to be the server's own statement: the page carries a warning when the
   // two disagree, so the acceptance step is that the warning is absent and the net figure matches the API.
-  const from = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
-  const to = new Date(Date.now() + 24 * 3600 * 1000).toISOString()
+  // The run's own window, not "now plus or minus a day": a day of slack is a second day of sales in the comparison.
+  const { from, to } = window()
   const profit = await (await request.get(`${API}/api/reports/profit?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: A })).json() as { statement: { netProfit: number; grossProfit: number } }
   expect(profit.statement.grossProfit).toBeGreaterThanOrEqual(0)
 

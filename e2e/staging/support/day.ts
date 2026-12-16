@@ -1,7 +1,8 @@
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { window } from './numbers'
 import { venueToday } from './venue-window.mts'
+import { drawerLedger, readMovements, type Ledger } from './drawer.mts'
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:5153'
 export const pw = process.env.E2E_PASSWORD ?? ''
@@ -76,22 +77,27 @@ export async function theOneOpenShift(request: APIRequestContext) {
 }
 
 /**
- * Every movement the acceptance run makes on the drawer, recorded as it happens: cash in, cash out, and which step
- * made it. The close step computes what the drawer should hold from these numbers alone - not from a figure the
- * screen would have to show the cashier, which the blind rule forbids.
+ * Every movement the acceptance run makes on the drawer, recorded as it happens: cash in, cash out, which step made it,
+ * which shift it belongs to, and a reference of its own. The close step computes what the drawer should hold from these
+ * numbers alone - not from a figure the screen would have to show the cashier, which the blind rule forbids.
+ *
+ * The reference is what stops the same movement being counted twice, and the shift is what ties the money to the drawer
+ * it came out of: a movement without either is refused by the ledger rather than summed.
  */
-export type Movement = { kind: 'in' | 'out'; amount: number; what: string }
+export type Movement = { kind: 'in' | 'out'; amount: number; what: string; ref: string; shiftId: string }
 
-export function noteMovement(kind: Movement['kind'], amount: number, what: string) {
-  appendFileSync('staging-day.jsonl', JSON.stringify({ kind, amount: Math.round(amount * 100) / 100, what }) + '\n')
+export function noteMovement(kind: Movement['kind'], amount: number, what: string, ref: string, shiftId: string) {
+  appendFileSync('staging-day.jsonl', JSON.stringify({ kind, amount: Math.round(amount * 100) / 100, what, ref, shiftId }) + '\n')
 }
 
-/** What the drawer holds now: the opening, plus cash in, minus cash out. */
-export function expectedDrawer(opening: number): { expected: number; lines: Movement[] } {
-  const text = (() => { try { return readFileSync('staging-day.jsonl', 'utf8') } catch { return '' } })()
-  const lines: Movement[] = text.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as Movement)
-  const expected = lines.reduce((n, m) => n + (m.kind === 'in' ? m.amount : -m.amount), opening)
-  return { expected: Math.round(expected * 100) / 100, lines }
+/**
+ * What the drawer holds now: the opening, plus cash in, minus cash out - walked movement by movement, so the balance
+ * before and after each one is known. A missing movements file is refused: an absent file is not an empty drawer.
+ */
+export function expectedDrawer(opening: number): { expected: number; lines: Movement[]; ledger: Ledger } {
+  const lines = readMovements('staging-day.jsonl')
+  const ledger = drawerLedger(opening, lines)
+  return { expected: ledger.expected, lines, ledger }
 }
 
 /** The venue's calendar day that contains an instant, as yyyy-mm-dd, so a screen's own day can be held against the window. */

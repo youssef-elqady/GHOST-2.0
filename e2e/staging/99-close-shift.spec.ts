@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { API, adminPage, pageReady, pw, staffPage } from '../tests/support/helpers'
 import { expectedDrawer, theOneOpenShift } from './support/day'
+import { renderLedger } from './support/drawer.mts'
 import { record } from './support/numbers'
 
 /**
@@ -22,9 +23,13 @@ test('the cashier closes the shift without seeing the expected figure, and the a
   const asAdmin = await (await request.get(`http://localhost:5153/api/shifts/${before.id}`, { headers: adminHeaders })).json() as { openingCash: number }
   // What the drawer should hold, built from the movements this run made - never from a figure the screen would have
   // had to show the cashier. Then the count is 20 short, so the difference has to come back as exactly -20.
-  const { expected, lines } = expectedDrawer(asAdmin.openingCash)
+  const { expected, ledger } = expectedDrawer(asAdmin.openingCash)
+  // The ledger refuses a movement with no shift, no reference, or the same reference twice, so a scenario that counted
+  // anything twice would stop here rather than close against a total nobody produced.
+  expect(ledger.steps.length, 'the run must have recorded the drawer movements it made').toBeGreaterThan(0)
+  console.log(renderLedger(ledger))
   const counted = Math.round((expected - 20) * 100) / 100
-  console.log('drawer movements:', lines, 'expected', expected, 'counted', counted)
+  console.log('counted', counted, 'difference', Math.round((counted - expected) * 100) / 100)
 
   const { page: sp } = await staffPage(browser)
   await sp.getByRole('button', { name: 'شيفتي' }).first().click()
@@ -38,6 +43,24 @@ test('the cashier closes the shift without seeing the expected figure, and the a
   // The count is the drawer the movements predict, 20 short: the difference must come back as -20, not as a zero that
   // would hide a counting error.
   await sp.getByLabel('النقدية المعدودة (ج.م)').fill(String(counted))
+
+  // A difference with no reason is refused by the server, with its own code - not by a disabled button alone. The
+  // cashier's token is used on purpose: this is the rule the cashier meets, not a rule the admin meets.
+  const dayId = ((await (await request.get(`${API}/api/business-days/current`, { headers: S })).json()) as { id: string }).id
+  const noReason = await request.post(`${API}/api/business-days/${dayId}/shifts/${before.id}/close`, {
+    headers: S, data: { actualCash: counted, closingReason: null },
+  })
+  expect(noReason.status(), `a close with a difference and no reason answered ${noReason.status()}: ${(await noReason.text()).slice(0, 200)}`).toBe(400)
+  expect(((await noReason.json()) as { code?: string }).code).toBe('ReasonRequired')
+  // And the shift is still open: a refused close changes nothing.
+  const stillOpen = (await (await request.get(`${API}/api/shifts/${before.id}`, { headers: A })).json()) as { status: string }
+  expect(stillOpen.status).toBe('Open')
+
+  // The screen asks for the reason once the server says the count is short, and the button stays shut until it is given.
+  await sp.getByRole('button', { name: 'إغلاق الشيفت' }).click()
+  await expect(sp.getByLabel('سبب الفرق')).toBeVisible()
+  await expect(sp.getByRole('button', { name: 'إغلاق الشيفت' })).toBeDisabled()
+  await sp.getByLabel('سبب الفرق').fill('عجز في الدرج')
   await sp.getByRole('button', { name: 'إغلاق الشيفت' }).click()
   await expect(sp.getByText('تم إغلاق الشيفت')).toBeVisible()
   await sp.screenshot({ path: 'test-results/staging-04-closed.png', fullPage: true })
