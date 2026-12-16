@@ -50,8 +50,8 @@ test('the cashier closes the shift without seeing the expected figure, and the a
   expect(closed.expectedCash).toBe(expected)
   // And the count was 20 short, so the difference is -20 - not a zero that would hide a counting error.
   expect(closed.cashDifference).toBe(-20)
-  record('shift.expectedCash', 'api', closed.expectedCash)
-  record('shift.actualCash', 'api', closed.actualCash ?? 0)
+  record('shift.expectedCash.closed', 'api', closed.expectedCash)
+  record('shift.actualCash.closed', 'api', closed.actualCash ?? 0)
 
   const { page: ap } = await adminPage(browser)
   await ap.goto('/admin/shifts')

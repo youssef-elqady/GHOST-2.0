@@ -68,7 +68,9 @@ test('@slow a salary paid from the drawer moves the ledger and the drawer by the
   // The money: it left the drawer, so the drawer's expected cash is 1000 lower.
   const shiftAfter = await (await request.get(`http://localhost:5153/api/shifts/${shift.id}`, { headers: A })).json() as { expectedCash: number | null }
   expect(shiftAfter.expectedCash).toBe(Math.round((shiftBefore.expectedCash! - 1000) * 100) / 100)
-  record('shift.expectedCash', 'api', shiftAfter.expectedCash ?? 0)
+  // Its own name: the close step records the same figure again after the drawer is counted, and two readings under
+  // one name are two readings nobody can tell apart in the report.
+  record('shift.expectedCash.afterSalary', 'api', shiftAfter.expectedCash ?? 0)
 
   // Paying more than the month still owes is refused, and refused with the policy's own words.
   const over = await request.post('http://localhost:5153/api/expenses', {

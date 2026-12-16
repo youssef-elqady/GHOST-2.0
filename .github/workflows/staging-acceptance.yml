@@ -198,6 +198,11 @@ jobs:
             npx playwright test --config=playwright.staging.config.ts
           fi
 
+      - name: Run the gate's own tests
+        # The validator is what decides, so its own tests run here: a gate that cannot tell a missing figure from a
+        # complete one is worse than no gate, and a broken validator must fail the run that depends on it.
+        run: node --experimental-strip-types --test e2e/staging-verify/*.test.mts
+
       - name: Fail when the run produced no tests
         if: always()
         working-directory: e2e
@@ -251,133 +256,67 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # The validator that decides is the one from the ref that ran, so the code comes with the evidence.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: staging-evidence
           path: evidence
 
-      - name: Say what could not be proven
-        run: |
-          set -euo pipefail
-          missing=""
-          for f in evidence/staging-results.json evidence/staging-numbers.jsonl; do
-            [ -f "$f" ] || missing="$missing $f"
-          done
-          echo "STAGING_MISSING=$missing" >> "$GITHUB_ENV"
-          if [ -n "$missing" ]; then echo "::warning::missing evidence:$missing"
-          else echo "all evidence present"; fi
-
-      - name: Compare the three sources
-        id: compare
-        # Not allowed to stop the job: the report still has to be written, and it has to say FAILED rather than nothing.
+      - name: Verify the evidence (strict)
+        id: verify
+        # Not allowed to stop the job: the report still has to be written, and it has to say what was not proven.
         continue-on-error: true
-        run: |
-          set -euo pipefail
-          f=evidence/staging-numbers.jsonl
-          if [ ! -f "$f" ]; then echo "::error::no numbers file - the screen, the API and the database were never compared"; exit 1; fi
-          echo "figures recorded:"; cat "$f"
-          # core figures must arrive from all three sources and agree to the piaster. extra figures are printed with the
-          # sources that carried them and are proven by their own step's assertion, not here.
-          bad=$(jq -s -r 'group_by(.name)
-            | map({name: .[0].name, kind: (.[0].kind // "extra"), sources: (map(.source) | unique), spread: ((map(.value) | max) - (map(.value) | min))})
-            | map(select(.kind == "core" and ((.sources | length) < 3 or .spread > 0.01)))
-            | .[] | "\(.name) (sources: \(.sources | join(",")) / spread \(.spread))"' "$f" || true)
-          if [ -n "$bad" ]; then
-            echo "::error::core figures not proven by all three sources, or the sources disagree:"
-            printf '%s\n' "$bad"
-            exit 1
-          fi
-          echo "every core figure agrees across the screen, the API and the database"
-          # A figure the two sources define differently is reported, not judged: it is written out with both readings so
-          # the report can say what each side said. It never fails the run, and it is never counted as proven either.
-          jq -s -r 'group_by(.name)
-            | map({name: .[0].name, kind: (.[0].kind // "extra"), values: (map("\(.source)=\(.value)") | join(" · ")), spread: ((map(.value) | max) - (map(.value) | min))})
-            | map(select(.kind == "diverge" and .spread > 0.01))
-            | .[] | "\(.name): \(.values)"' "$f" > evidence/staging-diverged.txt || true
-          if [ -s evidence/staging-diverged.txt ]; then echo "reported, not proven:"; cat evidence/staging-diverged.txt; fi
-
-      - name: Write the acceptance report
-        id: report
         env:
           WINDOW_FROM: ${{ needs.staging.outputs.window_from }}
           WINDOW_TO: ${{ needs.staging.outputs.window_to }}
         run: |
           set -euo pipefail
-          f=evidence/staging-results.json
-          requested="${{ needs.staging.outputs.requested_ref }}"
-          ran="${{ needs.staging.outputs.ran_sha }}"
-          run_id="${{ github.run_id }}"
-          # A value that did not arrive is printed as unknown. The report is never allowed to disappear because a
-          # variable was missing: a missing figure is a NOT PROVEN line, not a crashed job.
-          window="${WINDOW_FROM:-unknown} .. ${WINDOW_TO:-unknown}"
-          verdict="ACCEPTED"
-          reason=""
-          if [ ! -f "$f" ]; then
-            verdict="NOT PROVEN"
-            reason="the run produced no results file, so no step of the day is proven"
-            total=0; passed=0; failed=0; skipped=0
+          # The artifact keeps the paths it was uploaded with, so the files are found rather than assumed: a path that
+          # is wrong must not read as "no evidence" when the evidence is sitting one directory down.
+          numbers="$(find evidence -name staging-numbers.jsonl -print -quit 2>/dev/null || true)"
+          results="$(find evidence -name staging-results.json -print -quit 2>/dev/null || true)"
+          echo "figures file: ${numbers:-missing}"
+          echo "results file: ${results:-missing}"
+          node --experimental-strip-types e2e/staging/support/evidence-cli.mts \
+            --numbers "${numbers:-}" \
+            --results "${results:-}" \
+            --staging-result "${{ needs.staging.result }}" \
+            --suite "${{ inputs.suite }}" \
+            --window "${WINDOW_FROM:-unknown} .. ${WINDOW_TO:-unknown}" \
+            --requested "${{ needs.staging.outputs.requested_ref }}" \
+            --ran "${{ needs.staging.outputs.ran_sha }}" \
+            --run-id "${{ github.run_id }}" \
+            --out verdict/staging-report.md \
+            --json verdict/verdict.json
+
+      - name: Publish the report
+        # The decision is the validator's, and this step only publishes it. A run whose validator never ran is published
+        # as NOT PROVEN with that reason: silence is not an acceptance.
+        run: |
+          set -euo pipefail
+          verdict="NOT PROVEN"
+          if [ -f verdict/staging-report.md ] && [ -f verdict/verdict.json ]; then
+            cat verdict/staging-report.md >> "$GITHUB_STEP_SUMMARY"
+            cp verdict/staging-report.md staging-report.md
+            verdict="$(jq -r '.verdict // "NOT PROVEN"' verdict/verdict.json)"
           else
-            read -r passed failed skipped < <(jq -r '[.stats.expected // 0, .stats.unexpected // 0, .stats.skipped // 0] | @tsv' "$f")
-            total=$((passed + failed + skipped))
-            if [ "$total" -lt 1 ]; then verdict="NOT PROVEN"; reason="the run reported zero tests"; fi
-            if [ "$failed" -gt 0 ]; then verdict="FAILED"; reason="$failed test(s) did not pass"; fi
-          fi
-          if [ "${{ steps.compare.outcome }}" != "success" ]; then
-            verdict="FAILED"
-            reason="${reason:+$reason; }the screen, the API and the database did not agree, or a core figure was missing from a source"
-          fi
-          # One figure read two ways: the profit screen and the expenses screen print different numbers for the same
-          # period because they build expenses from different ledgers. That is not a failure and it is not a pass, so the
-          # whole report says NOT PROVEN and names the figure. An admin who sees two numbers must never be told the run
-          # was accepted.
-          diverged=""
-          if [ -s evidence/staging-diverged.txt ]; then diverged="$(tr '\n' ';' < evidence/staging-diverged.txt)"; diverged="${diverged%;}"; fi
-          if [ -n "$diverged" ] && [ "$verdict" = "ACCEPTED" ]; then
-            verdict="NOT PROVEN"
-            reason="the same period has two readings of one figure ($diverged) - the profit screen and the expenses screen build expenses from different ledgers"
-          fi
-          if [ -n "${STAGING_MISSING:-}" ] && [ "$verdict" = "ACCEPTED" ]; then
-            verdict="NOT PROVEN"; reason="evidence missing:$STAGING_MISSING"
-          fi
-          {
-            echo "## Staging acceptance - $verdict"
-            echo ""
-            echo "- requested ref: \`$requested\`"
-            echo "- commit that ran: \`$ran\`"
-            echo "- run: $run_id"
-            echo "- tests: $total | passed: $passed | failed: $failed | skipped: $skipped"
-            echo "- window: $window"
-            echo ""
-            if [ "$verdict" = "ACCEPTED" ]; then
-              echo "Every step of the day passed and every core money figure agreed across the screen, the API and the database."
-            else
-              echo "**$verdict**: $reason"
-            fi
-            if [ -n "${STAGING_MISSING:-}" ]; then echo "- missing evidence:$STAGING_MISSING"; fi
-            echo ""
-            echo "| figure | kind | sources | values |"
-            echo "| --- | --- | --- | --- |"
-            if [ -f evidence/staging-numbers.jsonl ]; then
-              jq -s -r 'group_by(.name) | .[] | {name: .[0].name, kind: (.[0].kind // "extra"), sources: (map(.source) | unique | join(",")), values: (map("\(.source)=\(.value)") | join(" · "))} | "| \(.name) | \(.kind) | \(.sources) | \(.values) |"' evidence/staging-numbers.jsonl
-            fi
-            if [ -s evidence/staging-diverged.txt ]; then
+            {
+              echo "## Staging acceptance - NOT PROVEN"
               echo ""
-              echo "### Reported, not proven: one figure, two definitions"
-              echo ""
-              echo "These are read from both sources and printed. A difference is neither a failure nor a pass: the profit"
-              echo "statement builds the period's expenses from the cash ledger (by the time the cash moved) plus the"
-              echo "entries paid from outside the drawer, while the expenses screen and its API count the expense ledger"
-              echo "itself (by the time the expense was paid). Two honest readings of the same period, so the run records"
-              echo "both and leaves them at that."
-              echo ""
-              sed 's/^/- /' evidence/staging-diverged.txt
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          cp "$GITHUB_STEP_SUMMARY" staging-report.md
-          # The job fails on anything but ACCEPTED: a red run can never carry a green summary, and a green run can never
-          # carry a NOT PROVEN one. A figure the two sources read differently fails the run like everything else - a green
-          # tick next to "NOT PROVEN" is how "it passed" gets said about a run that proved nothing.
+              echo "**NOT PROVEN**: the evidence validator did not run, so nothing about this run was checked."
+            } >> "$GITHUB_STEP_SUMMARY"
+            cp "$GITHUB_STEP_SUMMARY" staging-report.md
+          fi
+          echo "verdict=$verdict"
+          # A green run can never carry a NOT PROVEN summary, and a NOT PROVEN summary is never a green run.
           if [ "$verdict" = "ACCEPTED" ]; then exit 0; fi
           echo "::error::the staging acceptance is $verdict"
           exit 1
