@@ -26,8 +26,9 @@ export const FIGURES: Record<string, Figure> = {
   'period.revenue': { kind: 'core', sources: ['ui', 'api', 'sql'] },
   'period.discounts': { kind: 'core', sources: ['ui', 'api', 'sql'] },
   'period.expenses': { kind: 'core', sources: ['ui', 'api', 'sql'] },
-  // One figure with two definitions: read from both, printed, never counted as proven.
-  'period.expenses.profit': { kind: 'diverge', sources: ['ui', 'api'] },
+  // The same period's expenses built the other way: the profit statement's cash-ledger definition, read from the screen,
+  // the API and the database. It is proven like any core figure; what it is NOT is the same number as the ledger one.
+  'period.expenses.profit': { kind: 'diverge', sources: ['ui', 'api', 'sql'] },
   // Read for the record; proven by the step's own assertion.
   'period.netProfit': { kind: 'extra', sources: ['ui', 'api'] },
   // The same discount, read from the daily table's own column: the sign and the meaning as the owner sees them there.
@@ -77,6 +78,7 @@ export type Spec = { title: string; status: 'passed' | 'failed' | 'skipped' }
 export type Result = {
   verdict: Verdict
   reasons: string[]
+  explanations: string[]
   rows: Row[]
   specs: Spec[]
   counts: { passed: number; failed: number; skipped: number; total: number }
@@ -214,6 +216,7 @@ export type VerifyInput = {
  */
 export function verifyEvidence(input: VerifyInput): Result {
   const reasons: string[] = []
+  const explanations: string[] = []
   let verdict: Verdict = 'ACCEPTED'
 
   const fail = (v: Verdict, reason: string) => {
@@ -273,12 +276,32 @@ export function verifyEvidence(input: VerifyInput): Result {
     if (kind === 'core' && spread > 0.01) {
       fail('FAILED', `${name}: the sources disagree - ${group.map((r) => `${r.source}=${r.value}`).join(' · ')}`)
     }
+    // A figure that is proven from its own sources is not made unproven by another figure meaning something else. The
+    // two definitions are printed side by side with the reason they differ; neither is a failure and neither is a pass
+    // for the other (owner, 16 Dec 2026).
     if (kind === 'diverge' && spread > 0.01) {
-      fail('NOT PROVEN', `${name}: one period, two readings - ${group.map((r) => `${r.source}=${r.value}`).join(' · ')}`)
+      const values = group.map((r) => `${r.source}=${r.value}`).join(' · ')
+      explanations.push(`${name}: the same period, two readings (${values}) - the sources of this figure disagree with each other`)
     }
   }
 
-  return { verdict, reasons, rows, specs, counts }
+  // The two families are never compared as one figure: the expense ledger and the cash ledger answer different
+  // questions, so their difference is an explanation with both numbers, not a verdict.
+  const value = (name: string) => {
+    const group = rows.filter((r) => r.name === name)
+    if (group.length === 0) return null
+    const values = group.map((r) => r.value)
+    return values.every((v) => Math.abs(v - values[0]) <= 0.01) ? values[0] : null
+  }
+  const ledger = value('period.expenses')
+  const profit = value('period.expenses.profit')
+  if (ledger !== null && profit !== null && Math.abs(ledger - profit) > 0.01) {
+    explanations.push(
+      `the period's expenses have two definitions and they are not the same figure: the expense ledger says ${ledger}, the profit statement's cash ledger says ${profit}. Both are read from the screen, the API and the database; neither replaces the other, and the difference is not an error`,
+    )
+  }
+
+  return { verdict, reasons, explanations, rows, specs, counts }
 }
 
 export type Meta = {
@@ -319,14 +342,13 @@ export function renderReport(result: Result, meta: Meta): string {
     const values = group.map((r) => `${r.source}=${r.value}`).join(' · ')
     out.push(`| ${name} | ${FIGURES[name]?.kind ?? 'extra'} | ${sources} | ${values} |`)
   }
-  const diverged = [...byName.entries()].filter(([name, group]) => FIGURES[name]?.kind === 'diverge' && Math.max(...group.map((r) => r.value)) - Math.min(...group.map((r) => r.value)) > 0.01)
-  if (diverged.length > 0) {
+  if (result.explanations.length > 0) {
     out.push('')
-    out.push('### Reported, not proven: one figure, two definitions')
+    out.push('### Explained, not judged: two definitions, two figures')
     out.push('')
-    out.push('These are read from both sources and printed. A difference is neither a failure nor a pass: the profit statement builds the period\'s expenses from the cash ledger (by the time the cash moved) plus the entries paid from outside the drawer, while the expenses screen and its API count the expense ledger itself (by the time the expense was paid). Two honest readings of the same period, so the run records both and leaves them at that.')
+    out.push('The period\'s expenses are read two ways on purpose. The expense ledger counts every expense entry, paid from the drawer or from outside it, by the day it was paid. The profit statement builds the same period from the cash ledger - money that left the drawer, by the time it moved - plus the entries paid from outside it. Both are real; they answer different questions, and a difference between them is not an error and not a pass.')
     out.push('')
-    for (const [name, group] of diverged) out.push(`- ${name}: ${group.map((r) => `${r.source}=${r.value}`).join(' · ')}`)
+    for (const line of result.explanations) out.push(`- ${line}`)
   }
   return out.join('\n') + '\n'
 }

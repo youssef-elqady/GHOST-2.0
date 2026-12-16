@@ -235,6 +235,11 @@ jobs:
             printf '{"name":"period.revenue","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(Total),0) FROM Sales WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO' AND Status IN (2,4)")"
             printf '{"name":"period.discounts","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(DiscountAmount),0) FROM Sales WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO' AND Status IN (2,4)")"
             printf '{"name":"period.expenses","source":"sql","value":%s,"kind":"core"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL(SUM(CASE WHEN ReversalOfId IS NULL THEN Amount ELSE -Amount END),0) FROM ExpenseEntries WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO'")"
+            # The profit statement's own definition, in its own figure: the cash ledger (Expense rows by the time the cash
+            # moved, less the Adjustment-In rows that give an expense back) plus the entries paid from outside the drawer
+            # or settled from the treasury with no shift open. ReportQueries.cs:60-69. It is proven from three sources
+            # like the ledger figure, and the two are explained side by side rather than compared as one number.
+            printf '{"name":"period.expenses.profit","source":"sql","value":%s,"kind":"diverge"}\n' "$(q "SET NOCOUNT ON; SELECT ISNULL((SELECT SUM(Amount) FROM CashTransactions WHERE Type = 3 AND CreatedAt >= '$STAGING_FROM' AND CreatedAt < '$STAGING_TO'),0) - ISNULL((SELECT SUM(Amount) FROM CashTransactions WHERE Type = 10 AND Direction = 1 AND SourceType = 'ExpenseEntry' AND CreatedAt >= '$STAGING_FROM' AND CreatedAt < '$STAGING_TO'),0) + ISNULL((SELECT SUM(CASE WHEN ReversalOfId IS NULL THEN Amount ELSE -Amount END) FROM ExpenseEntries WHERE PaidAt >= '$STAGING_FROM' AND PaidAt < '$STAGING_TO' AND (Source = 2 OR (Source = 3 AND CashTransactionId IS NULL))),0)")"
           } >> e2e/staging-numbers.jsonl
           cat e2e/staging-numbers.jsonl
 

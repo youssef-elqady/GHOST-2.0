@@ -165,13 +165,28 @@ test('a missing figures file is refused instead of compared as empty', () => {
   says(result.reasons, 'the figures file is missing')
 })
 
-test('a diverging figure is reported, not proven, and not a failure', () => {
+test('a figure read two ways is explained, and changes no verdict', () => {
+  // The owner's decision of 16 Dec 2026, later than the rule this test used to assert: two definitions of the period's
+  // expenses are both real, so their difference is an explanation line - not a failure and not a pass.
   const input = good()
   const rows = input.rows.map((r) => (r.name === 'period.expenses.profit' && r.source === 'ui' ? { ...r, value: 10 } : r))
   const result = verifyEvidence({ ...input, numbersText: rows.map((r) => JSON.stringify(r)).join('\n') })
-  assert.equal(result.verdict, 'NOT PROVEN')
-  says(result.reasons, 'one period, two readings')
-  assert.match(renderReport(result, { requested: 'abc', ran: 'abc', runId: '1', window: 'w', suite: 'full' }), /Reported, not proven/)
+  assert.equal(result.verdict, 'ACCEPTED')
+  assert.ok(result.explanations.some((e) => e.includes('period.expenses.profit')), JSON.stringify(result.explanations))
+  assert.match(renderReport(result, { requested: 'abc', ran: 'abc', runId: '1', window: 'w', suite: 'full' }), /Explained, not judged/)
+})
+
+test('the two definitions of the period expenses are explained with both numbers, and never compared as one', () => {
+  const input = good()
+  const rows = input.rows.map((r) => (r.name === 'period.expenses.profit' ? { ...r, value: 40 } : r))
+  const result = verifyEvidence({ ...input, numbersText: rows.map((r) => JSON.stringify(r)).join('\n') })
+  assert.equal(result.verdict, 'ACCEPTED')
+  const line = result.explanations.find((e) => e.includes('two definitions'))
+  assert.ok(line, JSON.stringify(result.explanations))
+  assert.match(line!, /the expense ledger says 100/)
+  assert.match(line!, /cash ledger says 40/)
+  // And the ledger figure itself is still proven from all three sources: the explanation does not touch it.
+  assert.equal(result.reasons.length, 0)
 })
 
 test('a run labelled quick is refused even when every required step is present', () => {

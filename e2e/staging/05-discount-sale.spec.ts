@@ -119,7 +119,8 @@ test('@slow an admin sells with a fixed discount and every report explains the g
   // The same three figures read off the screen, so the report can compare what the owner sees with what the API said
   // and what the database holds. A figure that is only in two of the three is not accepted.
   const discountCells = ap.getByTestId('profit-line-discounts').locator('td')
-  record('period.discounts', 'ui', moneyFromText(await discountCells.nth(3).innerText()), 'core')
+  const profitDiscount = moneyFromText(await discountCells.nth(3).innerText())
+  record('period.discounts', 'ui', profitDiscount, 'core')
   record('period.netProfit', 'ui', moneyFromText(await ap.getByTestId('profit-net').innerText()))
   await ap.screenshot({ path: 'test-results/staging-05-profit-discount-row.png', fullPage: true })
 
@@ -137,7 +138,12 @@ test('@slow an admin sells with a fixed discount and every report explains the g
   await expect(rows, 'the daily table must carry exactly one row for the one-day window').toHaveCount(1)
   const todayRow = rows.first()
   record('period.revenue', 'ui', moneyFromText(await todayRow.locator('td').last().innerText()), 'core')
-  // The discount column on the same row, so the sign and the meaning are read where the owner reads them.
-  record('period.discounts.daily', 'ui', moneyFromText(await todayRow.locator('td').nth(4).innerText()))
+  // The discount column on the same row, so the sign and the meaning are read where the owner reads them. A discount is
+  // a positive amount that is taken off the invoice, not a negative revenue hidden inside a total: the two places on the
+  // screen must show the same number with the same sign, and it must be above zero (there were two discounted sales).
+  const dailyDiscount = moneyFromText(await todayRow.locator('td').nth(4).innerText())
+  record('period.discounts.daily', 'ui', dailyDiscount)
+  expect(dailyDiscount, 'the daily column and the profit row must carry the same discount').toBe(profitDiscount)
+  expect(dailyDiscount, 'a discount is a positive amount taken off, not a negative number').toBeGreaterThan(0)
   await ap.screenshot({ path: 'test-results/staging-05-daily-columns.png', fullPage: true })
 })
