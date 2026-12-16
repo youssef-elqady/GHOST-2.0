@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs'
+import { venueWindow, windowProblems } from './venue-window.mts'
 
 /**
  * Every money figure the acceptance run checks is recorded three ways: what the screen said, what the API said, and
@@ -40,11 +41,21 @@ export function record(name: string, source: Source, value: number, kind: Kind =
   appendFileSync('staging-numbers.jsonl', JSON.stringify({ name, source, value: Math.round(value * 100) / 100, kind }) + '\n')
 }
 
-/** The window every source reads: the same two instants for the screen, the API and the database. */
-export const window = () => ({
-  from: process.env.STAGING_FROM ?? new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-  to: process.env.STAGING_TO ?? new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-})
+/**
+ * The window every source reads: the same two instants for the screen, the API and the database.
+ *
+ * The workflow publishes it, and this reads it back - but only after checking that the pair really is one Cairo day,
+ * end excluded. The fallback is the venue's day computed here, not "now plus or minus a day": a window guessed from
+ * the runner's clock is a window that can straddle two venue days and compare one day's money against another's.
+ */
+export const window = () => {
+  const envFrom = process.env.STAGING_FROM ?? ''
+  const envTo = process.env.STAGING_TO ?? ''
+  if (envFrom === '' && envTo === '') return { from: venueWindow().from, to: venueWindow().to }
+  const problems = windowProblems(envFrom, envTo)
+  if (problems.length > 0) throw new Error(`the run's window is not one Cairo day: ${problems.join('; ')}`)
+  return { from: envFrom, to: envTo }
+}
 
 /**
  * The figure as the screen prints it, back to a number. The venue prints Arabic-Indic digits when the owner asks for

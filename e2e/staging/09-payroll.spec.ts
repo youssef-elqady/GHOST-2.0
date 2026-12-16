@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { noteMovement, theOneOpenShift } from './support/day'
+import { venueMonth, venueToday } from './support/venue-window.mts'
 import { record } from './support/numbers'
 
 /**
@@ -20,8 +21,10 @@ test('@slow a salary paid from the drawer moves the ledger and the drawer by the
   const staffId = ((await (await request.get('http://localhost:5153/api/users?pageSize=50', { headers: A })).json()).items as
     { id: string; userName: string }[]).find((u) => u.userName === 'e2e_staff')!.id
 
-  const today = new Date().toISOString().slice(0, 10)
-  const month = today.slice(0, 7) + '-01'
+  // The venue's day and month, not UTC's: at 00:30 in Cairo the UTC date is still yesterday, and on the last night of
+  // a month it is still the previous month - a payroll month read from UTC asks the wrong question on that night.
+  const today = venueToday()
+  const month = venueMonth()
 
   // A month's salary of 3000, set for this month.
   const set = await request.put(`http://localhost:5153/api/salaries/${staffId}`, {

@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { window } from './numbers'
+import { venueToday } from './venue-window.mts'
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:5153'
 export const pw = process.env.E2E_PASSWORD ?? ''
@@ -21,7 +22,8 @@ export async function openTheDay(request: APIRequestContext) {
   const S = { Authorization: `Bearer ${await token(request, 'e2e_staff')}` }
 
   const day = await request.post(`${API}/api/business-days`, {
-    data: { businessDate: new Date().toISOString().slice(0, 10) }, headers: A,
+    // The venue's date, not UTC's: at 00:30 in Cairo a business day opened on the UTC date is the day before.
+    data: { businessDate: venueToday() }, headers: A,
   })
   // 409 means it is already open, which is the state this setup wants.
   expect([200, 201, 409], `opening the business day answered ${day.status()}: ${(await day.text()).slice(0, 200)}`).toContain(day.status())

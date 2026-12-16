@@ -145,24 +145,28 @@ jobs:
       - name: Fix the window every source will read
         id: window
         # The screen, the API and the database must be asked about the same two instants, or the report compares three
-        # different periods and calls the difference a bug. The window is the venue's own day, because that is what the
-        # screens open on: the profit page and the daily report default to the venue's today, not to UTC's.
-        # Computed into plain shell variables first and printed before they are exported - reading them back in the same
-        # step under `set -u` would fail, because GITHUB_ENV only reaches the next step.
+        # different periods and calls the difference a bug. The window is the venue's own day, and it is computed by the
+        # app's rule (frontend/lib/venue-day.ts) through the suite's one script - not by shell date arithmetic:
+        # `TZ=Africa/Cairo date -d 'today 00:00' -u` reads the wall time as UTC and returns a UTC midnight, which is a
+        # different day's money, and on the two change-over days of the year not even a 24-hour one.
         run: |
           set -euo pipefail
-          venue_from="$(TZ=Africa/Cairo date -d 'today 00:00' -u +%Y-%m-%dT%H:%M:%SZ)"
-          venue_to="$(TZ=Africa/Cairo date -d 'tomorrow 00:00' -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "window: $venue_from .. $venue_to (venue day, Africa/Cairo)"
+          node --experimental-strip-types e2e/staging/support/venue-window.mts > "$RUNNER_TEMP/window.txt"
+          cat "$RUNNER_TEMP/window.txt"
+          venue_day="$(sed -n 's/^day=//p' "$RUNNER_TEMP/window.txt")"
+          venue_from="$(sed -n 's/^from=//p' "$RUNNER_TEMP/window.txt")"
+          venue_to="$(sed -n 's/^to=//p' "$RUNNER_TEMP/window.txt")"
+          if [ -z "$venue_from" ] || [ -z "$venue_to" ]; then echo "::error::the venue window came back empty"; exit 1; fi
+          echo "window: $venue_day: $venue_from .. $venue_to (venue day, Africa/Cairo, end excluded)"
           {
             echo "STAGING_FROM=$venue_from"
             echo "STAGING_TO=$venue_to"
-            echo "from=$venue_from"
-            echo "to=$venue_to"
+            echo "STAGING_DAY=$venue_day"
           } >> "$GITHUB_ENV"
           {
             echo "from=$venue_from"
             echo "to=$venue_to"
+            echo "day=$venue_day"
           } >> "$GITHUB_OUTPUT"
 
       - name: Fail when the staging suite is missing or empty
