@@ -54,14 +54,17 @@ test('a withdrawal larger than the drawer is refused', () => {
   assert.throws(() => drawerLedger(100, [m('out', 101, 'مسحوبة', 'w1')]), /more than it holds/)
 })
 
-test('a supplier purchase on credit moves no cash, a cash one does', () => {
+test('a supplier purchase on credit moves no cash, a cash one does - and the missing movement is not missing evidence', () => {
   const base = [m('in', 20, 'بيع كاش', 'sale-1')]
   const withCredit = drawerLedger(500, base)
   const withCash = drawerLedger(500, [...base, m('out', 200, 'شراء مورد نقدًا', 'receipt-cash-1')])
-  // The credit receipt is not a drawer movement at all: the drawer is exactly what it was.
+  // The credit receipt is not a drawer movement at all: the drawer is exactly what it was, and the ledger is complete
+  // without it. A credit purchase is a debt, not a payment, so its absence from the ledger is the correct state - not a
+  // gap in the evidence, and nothing here or in the validator counts movements to look for one.
   assert.equal(withCredit.expected, 520)
   assert.equal(withCash.expected, 320)
   assert.equal(withCredit.steps.length, 1)
+  assert.equal(withCredit.steps.filter((s) => s.what.includes('مورد')).length, 0)
 })
 
 test('a supplier settlement later takes money out of the drawer', () => {
