@@ -58,9 +58,12 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
     }
 
     /// <summary>A business day whose one shift is already closed, so the pool answers from that closed drawer. The day is
-    /// closed with it: the schema allows one open day and one open shift in the whole database.</summary>
-    private static async Task<(Guid Staff, Guid ShiftId)> SeedClosedShiftAsync(decimal openingCash, decimal countedCash)
+    /// closed with it: the schema allows one open day and one open shift in the whole database. Returns the seeded admin
+    /// actor, the shift's staff member and the shift id - the same three values <see cref="ScratchDb.SeedOpenShiftAsync"/>
+    /// returns, so a caller can act as the admin without making the staff member the actor.</summary>
+    private static async Task<(Guid Admin, Guid Staff, Guid ShiftId)> SeedClosedShiftAsync(decimal openingCash, decimal countedCash)
     {
+        var admin = await ScratchDb.SeedUserAsync("adm");
         var staff = await ScratchDb.SeedUserAsync("stf");
         Guid shiftId;
         await using (var db = ScratchDb.NewContext())
@@ -89,7 +92,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
-        return (staff, shiftId);
+        return (admin, staff, shiftId);
     }
 
     private static async Task<decimal> PoolTotalAsync()
