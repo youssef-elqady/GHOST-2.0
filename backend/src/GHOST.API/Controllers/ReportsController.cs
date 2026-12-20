@@ -56,8 +56,8 @@ public sealed class ReportsController : ControllerBase
             start, end, TimeSpan.FromMinutes(utcOffsetMinutes ?? 120), cancellationToken,
             utcOffsetMinutes is null ? GHOST.Application.Reports.ReportDays.Cairo() : null);
         return IsCsv(format)
-            ? Csv("daily", new[] { "Date", "Invoices", "Revenue", "GamingRevenue", "ProductRevenue" },
-                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.Date, r.Invoices, r.Revenue, r.GamingRevenue, r.ProductRevenue }))
+            ? Csv("daily", new[] { "Date", "Invoices", "Revenue", "GamingRevenue", "ProductRevenue", "Refunds", "NetRevenue" },
+                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.Date, r.Invoices, r.Revenue, r.GamingRevenue, r.ProductRevenue, r.Refunds, r.NetRevenue }))
             : Ok(rows);
     }
 
@@ -102,8 +102,8 @@ public sealed class ReportsController : ControllerBase
         var rows = await _queries.GetEmployeeReportAsync(start, end, cancellationToken);
         return IsCsv(format)
             ? Csv("employees",
-                new[] { "Staff", "Shifts", "Invoices", "Revenue", "Expenses", "Withdrawals", "CashDifferences" },
-                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.StaffName, r.Shifts, r.Invoices, r.Revenue, r.Expenses, r.Withdrawals, r.CashDifferences }))
+                new[] { "Staff", "Shifts", "Invoices", "Revenue", "Refunds", "NetRevenue", "Expenses", "Withdrawals", "CashDifferences" },
+                rows.Select(r => (IReadOnlyList<object?>)new object?[] { r.StaffName, r.Shifts, r.Invoices, r.Revenue, r.Refunds, r.NetRevenue, r.Expenses, r.Withdrawals, r.CashDifferences }))
             : Ok(rows);
     }
 
