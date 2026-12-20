@@ -150,4 +150,65 @@ public sealed class RefundCostTests
         Assert.Equal(1000m, shift.ExpectedCash);
         Assert.Equal(10m, cola.StockQuantity);
     }
+
+    [Fact]
+    public async Task The_daily_row_and_the_employee_report_carry_the_refund_that_cancels_a_partly_paid_invoice()
+    {
+        // The two reports that had no refund line at all. Without one they showed the day and the person keeping 100 of a
+        // sale the shop had already undone (DEF-2, register of 19 Dec 2026).
+        var (db, shift, cola) = World();
+        await using var __ = db;
+
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-2026-9", new[] { new Sale.ProductLine(cola, 1m) }, null, null,
+            $"k-refund-partial-{Guid.NewGuid():N}", amountReceived: 30m, debtCustomerName: "عميل", allowDebt: true);
+        db.Sales.Add(sale);
+        await db.SaveChangesAsync();
+        sale.RefundAll(Admin, "العميل غيّر رأيه", true, shift, new Dictionary<Guid, Product> { [cola.Id] = cola });
+        await db.SaveChangesAsync();
+
+        var queries = new ReportQueries(db);
+
+        var day = Assert.Single(await queries.GetDailySeriesAsync(From, To, TimeSpan.Zero, default, TimeZoneInfo.Utc));
+        Assert.Equal(100m, day.Revenue);
+        Assert.Equal(100m, day.Refunds);
+        Assert.Equal(0m, day.NetRevenue);
+
+        var employee = Assert.Single(await queries.GetEmployeeReportAsync(From, To));
+        Assert.Equal(Staff, employee.StaffUserId);
+        Assert.Equal(100m, employee.Revenue);
+        Assert.Equal(100m, employee.Refunds);
+        Assert.Equal(0m, employee.NetRevenue);
+    }
+
+    [Fact]
+    public async Task A_day_whose_only_movement_is_a_refund_still_gets_a_row()
+    {
+        // A sale of yesterday refunded today: the day of the refund kept nothing, and a series built from sales alone
+        // would not show the day at all.
+        var (db, shift, cola) = World();
+        await using var __ = db;
+
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-2026-9", new[] { new Sale.ProductLine(cola, 1m) }, null, null,
+            $"k-refund-day-{Guid.NewGuid():N}");
+        db.Sales.Add(sale);
+        await db.SaveChangesAsync();
+
+        typeof(Sale).GetProperty(nameof(Sale.PaidAt))!.SetValue(sale, DateTimeOffset.UtcNow.AddDays(-1));
+        await db.SaveChangesAsync();
+
+        sale.RefundAll(Admin, "العميل غيّر رأيه", true, shift, new Dictionary<Guid, Product> { [cola.Id] = cola });
+        await db.SaveChangesAsync();
+
+        var rows = await new ReportQueries(db).GetDailySeriesAsync(
+            DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(1), TimeSpan.Zero, default, TimeZoneInfo.Utc);
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(100m, rows[0].Revenue);
+        Assert.Equal(0m, rows[0].Refunds);
+        Assert.Equal(100m, rows[0].NetRevenue);
+        Assert.Equal(0, rows[1].Invoices);
+        Assert.Equal(0m, rows[1].Revenue);
+        Assert.Equal(100m, rows[1].Refunds);
+        Assert.Equal(-100m, rows[1].NetRevenue);
+    }
 }

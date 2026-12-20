@@ -54,7 +54,14 @@ public sealed record DailyRow(
     decimal Revenue,
     decimal GamingRevenue,
     decimal ProductRevenue,
-    decimal Discounts);
+    decimal Discounts,
+    /// <summary>
+    /// What the refunds approved that day took back: the full value of every invoice they cancelled, dated on the refund.
+    /// It is not the cash handed over - a partly paid invoice gives back only what was paid and cancels the rest as debt.
+    /// </summary>
+    decimal Refunds = 0m,
+    /// <summary>Revenue minus refunds: what the day kept.</summary>
+    decimal NetRevenue = 0m);
 
 public sealed record ShiftReportRow(
     Guid ShiftId,
@@ -86,7 +93,11 @@ public sealed record EmployeeReportRow(
     decimal Revenue,
     decimal Expenses,
     decimal Withdrawals,
-    decimal CashDifferences);
+    decimal CashDifferences,
+    /// <summary>Value of the invoices this person sold that were refunded in the period (dated on the refund).</summary>
+    decimal Refunds = 0m,
+    /// <summary>Revenue minus refunds: what this person's sales actually kept.</summary>
+    decimal NetRevenue = 0m);
 
 public sealed record DeviceReportRow(
     Guid DeviceId,
