@@ -57,6 +57,13 @@ public sealed class GHOSTDbContext
     }
 
     /// <summary>
+    /// The treasury pool lock the operation in flight on this context holds, if any. One context is one operation, so
+    /// the lock lives here: the outermost money path takes it and commits it, and everything that path calls joins it
+    /// instead of opening a second transaction. Null when no money path is running on this context.
+    /// </summary>
+    internal TreasuryPoolGuardState? TreasuryPoolGuard { get; set; }
+
+    /// <summary>
     /// Our entities set their Guid key in the constructor. For an entity whose key is generated on add, EF reads a
     /// non-empty key on an entity it discovers through a tracked parent (a new pause, segment or shift added to a loaded
     /// session or business day) as an existing row, and sends UPDATE, which affects 0 rows. An entity that EF starts

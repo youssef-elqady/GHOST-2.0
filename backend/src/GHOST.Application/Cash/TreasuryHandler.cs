@@ -109,6 +109,14 @@ public sealed class TreasuryHandler
         _auditTrail = auditTrail;
     }
 
+    /// <summary>
+    /// Takes the one treasury pool lock for the operation in flight, so the pool this operation reads cannot move until
+    /// its movement is committed. The operation that takes it owns the commit: it calls CompleteAsync once its last save
+    /// has gone through, and anything it calls in the meantime (a settlement, a cash-in) joins the same hold.
+    /// </summary>
+    public Task<ITreasuryPoolLease> AcquirePoolAsync(CancellationToken cancellationToken = default)
+        => TreasuryPoolGuard.AcquireAsync(_shifts as ITreasuryPoolGuardHost, cancellationToken);
+
     public async Task<Result<TreasuryPool>> GetPoolAsync(CancellationToken cancellationToken = default)
     {
         var open = await _shifts.GetOpenShiftsWithCashAsync(cancellationToken);
@@ -149,6 +157,12 @@ public sealed class TreasuryHandler
     {
         if (command.ActorUserId == Guid.Empty)
             return Result<TreasuryCashInSnapshot>.Failure("The acting user is required.");
+
+        // The pool is read below (a refund is paid out of cash the venue holds), so the lock is taken first: no other
+        // movement can read or spend the pool until this cash-in is committed.
+        await using var poolLock = await AcquirePoolAsync(cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<TreasuryCashInSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
 
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
         if (key is not null && await _treasury.FindCashInByIdempotencyKeyAsync(key, cancellationToken) is { } already)
@@ -193,6 +207,7 @@ public sealed class TreasuryHandler
             command.ActorUserId, "Treasury.CashIn", "TreasuryCashIn", cashIn.Id.ToString(),
             JsonSerializer.Serialize(new { cashIn.Amount, purpose = cashIn.Purpose.ToString(), cashIn.SourceType, cashIn.SourceId }));
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await poolLock.CompleteAsync(cancellationToken);
 
         return Result<TreasuryCashInSnapshot>.Success(Snapshot(cashIn));
     }
@@ -200,6 +215,15 @@ public sealed class TreasuryHandler
     private static TreasuryCashInSnapshot Snapshot(TreasuryCashIn cashIn)
         => new(cashIn.Id, cashIn.Amount, cashIn.Purpose.ToString(), cashIn.SignedAmount);
 
+    /// <summary>
+    /// A settlement paid out of the treasury pool. Same pool guard as an owner collection; while a shift is open the
+    /// typed cash entry rides the drawer, after hours a draw part decreases the closed shift's remainder or the treasury
+    /// cash-in it came out of.
+    ///
+    /// The caller owns the pool lock and the save: it takes the lock before calling this (AcquirePoolAsync), stages the
+    /// draw here, saves it with its own business row, and only then commits. Nothing is taken here on purpose - a hold
+    /// opened and released inside this method would end before the caller's save and protect nothing.
+    /// </summary>
     public async Task<Result<TreasurySettlementSnapshot>> SettleAsync(
         TreasurySettlementCommand command,
         CancellationToken cancellationToken = default)
@@ -298,6 +322,12 @@ public sealed class TreasuryHandler
         if (command.ActorUserId == Guid.Empty)
             return Result<TreasuryCollectionSnapshot>.Failure("The collecting user is required.");
 
+        // One collection at a time: the lock is taken before the pool is read, and released only when the collection is
+        // committed. A second collection therefore reads the drawer after this one has left it.
+        await using var poolLock = await AcquirePoolAsync(cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<TreasuryCollectionSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
+
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
         if (key is not null)
         {
@@ -371,6 +401,7 @@ public sealed class TreasuryHandler
                 command.ActorUserId, "Treasury.OwnerCollected", "TreasuryDraw", draw.Id.ToString(),
                 JsonSerializer.Serialize(new { amount = draw.Amount, reason = draw.Reason, parts = draw.Parts.Select(p => new { p.ShiftId, p.CashInId, p.Amount, p.ShiftWasOpen }) }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await poolLock.CompleteAsync(cancellationToken);
 
             return Result<TreasuryCollectionSnapshot>.Success(new TreasuryCollectionSnapshot(
                 draw.Id, draw.Amount, pool.Value.PoolTotal - draw.Amount));

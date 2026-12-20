@@ -58,6 +58,12 @@ public sealed class SupplierPaymentsHandler
         RecordSupplierPaymentCommand command,
         CancellationToken cancellationToken = default)
     {
+        // A treasury payment settles against the pool below, and the balance owed is read in the same breath, so the
+        // whole payment is one money operation: the lock is taken first and released when the payment is committed.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<SupplierPaymentSnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         if (!await _ledger.SupplierHasReceiptsAsync(command.SupplierName, cancellationToken))
             return Result<SupplierPaymentSnapshot>.Failure("No receipt carries this supplier's name. Pick the supplier from the list.");
 
@@ -137,6 +143,7 @@ public sealed class SupplierPaymentsHandler
             System.Text.Json.JsonSerializer.Serialize(new { payment.SupplierName, payment.Amount, source = payment.Source.ToString(), payment.ShiftId, payment.ReceiptId }));
         await _ledger.AddPaymentAsync(payment, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await poolLock.CompleteAsync(cancellationToken);
 
         var balance = await _ledger.SupplierBalanceAsync(payment.SupplierName, cancellationToken);
         return Result<SupplierPaymentSnapshot>.Success(
@@ -147,6 +154,12 @@ public sealed class SupplierPaymentsHandler
         ReverseSupplierPaymentCommand command,
         CancellationToken cancellationToken = default)
     {
+        // A reversal puts money back into the drawers and the pool, and it must happen once: the lock is taken before the
+        // "already reversed" check so two reversals cannot both read "not reversed" and both pay the supplier back.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<SupplierPaymentSnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         var original = await _ledger.GetPaymentAsync(command.PaymentId, cancellationToken);
         if (original is null)
             return Result<SupplierPaymentSnapshot>.Failure("Payment not found.");
@@ -223,6 +236,8 @@ public sealed class SupplierPaymentsHandler
         {
             return Result<SupplierPaymentSnapshot>.Failure("This entry is already reversed.");
         }
+
+        await poolLock.CompleteAsync(cancellationToken);
 
         var balance = await _ledger.SupplierBalanceAsync(reversal.SupplierName, cancellationToken);
         return Result<SupplierPaymentSnapshot>.Success(
