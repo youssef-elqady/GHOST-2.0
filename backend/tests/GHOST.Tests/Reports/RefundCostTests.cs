@@ -111,4 +111,43 @@ public sealed class RefundCostTests
         Assert.Equal(40m, margin.Cost);
         _ = cola;
     }
+
+    [Fact]
+    public async Task A_partly_paid_invoice_takes_back_its_whole_value_when_it_is_refunded()
+    {
+        // DEF-2 (register, 19 Dec 2026): invoice 100, cost 40, paid 30, debt 70, refunded with the goods back.
+        // The customer gets 30 in cash and the 70 debt is cancelled, so the refund has to take 100 out of revenue.
+        // Until it does, the 70 stays a sale and a profit for good: refunds 30, net 70, profit 70.
+        var (db, shift, cola) = World();
+        await using var __ = db;
+
+        var sale = Sale.CheckoutCash(shift, Staff, "GS-2026-9", new[] { new Sale.ProductLine(cola, 1m) }, null, null,
+            $"k-refund-partial-{Guid.NewGuid():N}", amountReceived: 30m, debtCustomerName: "عميل", allowDebt: true);
+        db.Sales.Add(sale);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(100m, sale.Total);
+        Assert.Equal(30m, sale.PaidTotal);
+        Assert.Equal(70m, sale.DebtAmount);
+
+        sale.RefundAll(Admin, "العميل غيّر رأيه", true, shift, new Dictionary<Guid, Product> { [cola.Id] = cola });
+        await db.SaveChangesAsync();
+
+        var queries = new ReportQueries(db);
+        var dashboard = await queries.GetDashboardAsync(From, To);
+        Assert.Equal(100m, dashboard.GrossRevenue);
+        Assert.Equal(100m, dashboard.Refunds);
+        Assert.Equal(0m, dashboard.NetRevenue);
+        Assert.Equal(0m, dashboard.OutstandingDebt);
+
+        var statement = (await queries.GetProfitAsync(From, To)).Statement;
+        Assert.Equal(0m, statement.NetRevenue);
+        Assert.Equal(40m, statement.ProductCost);
+        Assert.Equal(40m, statement.ReturnedToStockCost);
+        Assert.Equal(0m, statement.NetProfit);
+
+        // The drawer only ever saw the 30 the customer paid, and the goods came back.
+        Assert.Equal(1000m, shift.ExpectedCash);
+        Assert.Equal(10m, cola.StockQuantity);
+    }
 }
