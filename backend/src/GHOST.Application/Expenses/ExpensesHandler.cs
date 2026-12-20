@@ -83,6 +83,13 @@ public sealed class ExpensesHandler
         if (!staffCategory && command.StaffUserId is not null)
             return Result<ExpenseEntrySnapshot>.Failure("Only a salary or an advance can be tied to a staff member.");
 
+        // An expense can take money out of the venue's safe (a treasury payment settles against the pool below), so the
+        // whole record is one money operation: the pool lock is taken before anything is read, and released once the
+        // expense and its settlement are committed.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<ExpenseEntrySnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         // Owner, 12 Dec 2026: the admin may pay more than what is left of the approved amount, but the screen warns him
         // first and the payment is recorded only after he confirms. Refused here before anything is written, and the
         // refusal carries no numbers of its own: the screen already has the row it shows.
@@ -192,6 +199,7 @@ public sealed class ExpensesHandler
                 }));
         await _ledger.AddExpenseAsync(entry, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await poolLock.CompleteAsync(cancellationToken);
 
         return Result<ExpenseEntrySnapshot>.Success(
             new ExpenseEntrySnapshot(entry.Id, entry.Category, entry.Amount, entry.Source.ToString(), entry.ShiftId, cashId));
@@ -201,6 +209,12 @@ public sealed class ExpensesHandler
         ReverseExpenseEntryCommand command,
         CancellationToken cancellationToken = default)
     {
+        // A reversal gives money back into the drawer, and it must happen once. The lock is taken before the "already
+        // reversed" check, so two reversals of one expense cannot both read "not reversed" and both pay it back.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<ExpenseEntrySnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         var original = await _ledger.GetExpenseAsync(command.ExpenseId, cancellationToken);
         if (original is null)
             return Result<ExpenseEntrySnapshot>.Failure("Expense not found.");
@@ -313,6 +327,8 @@ public sealed class ExpensesHandler
             return Result<ExpenseEntrySnapshot>.Failure(
                 "The drawer changed at the same moment this reversal was being saved. Nothing was written; reverse the expense again.");
         }
+
+        await poolLock.CompleteAsync(cancellationToken);
 
         return Result<ExpenseEntrySnapshot>.Success(
             new ExpenseEntrySnapshot(reversal.Id, reversal.Category, reversal.Amount, reversal.Source.ToString(), reversal.ShiftId, cashId));

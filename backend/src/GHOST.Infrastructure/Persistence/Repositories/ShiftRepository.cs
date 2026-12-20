@@ -1,18 +1,30 @@
 using GHOST.Application.Abstractions.Persistence;
+using GHOST.Application.Cash;
 using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace GHOST.Infrastructure.Persistence.Repositories;
 
-public sealed class ShiftRepository : IShiftRepository
+/// <summary>
+/// Shifts and the cash they hold. It is also where the treasury pool lock is hosted: the pool itself is computed from
+/// shift rows (the open drawer, then the latest closed drawer), and every handler that moves money already holds a
+/// shift repository, so hosting the lock here keeps it on the same database context as the writes it protects without
+/// adding a dependency to any handler's constructor.
+/// </summary>
+public sealed class ShiftRepository : IShiftRepository, ITreasuryPoolGuardHost
 {
     private readonly GHOSTDbContext _dbContext;
+    private readonly SqlTreasuryPoolGuard _poolGuard;
 
     public ShiftRepository(GHOSTDbContext dbContext)
     {
         _dbContext = dbContext;
+        _poolGuard = new SqlTreasuryPoolGuard(dbContext);
     }
+
+    public Task<ITreasuryPoolLease> AcquireTreasuryPoolAsync(CancellationToken cancellationToken = default)
+        => _poolGuard.AcquireTreasuryPoolAsync(cancellationToken);
 
     public Task<Shift?> GetWithCashAsync(
         Guid shiftId,
