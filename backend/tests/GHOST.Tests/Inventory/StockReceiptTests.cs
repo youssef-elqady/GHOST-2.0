@@ -75,7 +75,7 @@ public sealed class StockReceiptTests
         var receipt = StockReceipt.Receive(shift, Staff, null, new[] { Line(cola, 10, 12m) });
 
         receipt.Reject(Admin, "wrong goods", ReceiptRejectionOutcome.ReverseCash,
-            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift);
+            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift, 0m);
 
         Assert.Equal(StockReceiptStatus.Rejected, receipt.Status);
         Assert.Equal(0m, cola.StockQuantity);
@@ -90,7 +90,7 @@ public sealed class StockReceiptTests
         var receipt = StockReceipt.Receive(shift, Staff, null, new[] { Line(cola, 10, 12m) });
 
         receipt.Reject(Admin, "not authorised", ReceiptRejectionOutcome.ChargeToStaff,
-            new Dictionary<Guid, Product> { [cola.Id] = cola }, null);
+            new Dictionary<Guid, Product> { [cola.Id] = cola }, null, 0m);
 
         Assert.Equal(0m, cola.StockQuantity);
         Assert.Equal(380m, shift.ExpectedCash);
@@ -107,7 +107,7 @@ public sealed class StockReceiptTests
 
         Assert.Throws<BusinessRuleValidationException>(() =>
             receipt.Reject(Admin, "bad", ReceiptRejectionOutcome.ReverseCash,
-                new Dictionary<Guid, Product> { [cola.Id] = cola }, shift));
+                new Dictionary<Guid, Product> { [cola.Id] = cola }, shift, 0m));
         Assert.Equal(StockReceiptStatus.Approved, receipt.Status);
     }
 
@@ -120,8 +120,8 @@ public sealed class StockReceiptTests
         var receipt = StockReceipt.Receive(shift, Staff, null, new[] { Line(cola, 1, 5m) });
 
         Assert.Throws<BusinessRuleValidationException>(() =>
-            receipt.Reject(Admin, " ", ReceiptRejectionOutcome.ChargeToStaff, products, null));
+            receipt.Reject(Admin, " ", ReceiptRejectionOutcome.ChargeToStaff, products, null, 0m));
         Assert.Throws<BusinessRuleValidationException>(() =>
-            receipt.Reject(Admin, "x", ReceiptRejectionOutcome.ReverseCash, products, null));
+            receipt.Reject(Admin, "x", ReceiptRejectionOutcome.ReverseCash, products, null, 0m));
     }
 }

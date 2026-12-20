@@ -204,7 +204,7 @@ public sealed class InventoryTests
 
         Assert.Throws<BusinessRuleValidationException>(() =>
             receipt.Reject(TestWorld.Admin, "wrong supplier", ReceiptRejectionOutcome.ReverseCash,
-                new Dictionary<Guid, Product> { [cola.Id] = cola }, cashReturnShift: null));
+                new Dictionary<Guid, Product> { [cola.Id] = cola }, cashReturnShift: null, netLivePaymentsOnReceipt: 0m));
 
         // Refused for the missing shift, yet the goods already left stock while the receipt stays Approved:
         // a retry with a shift reverses them a second time.

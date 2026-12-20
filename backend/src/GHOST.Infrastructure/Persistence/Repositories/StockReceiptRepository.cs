@@ -34,4 +34,14 @@ public sealed class StockReceiptRepository : IStockReceiptRepository
 
     public async Task AddAsync(StockReceipt receipt, CancellationToken cancellationToken = default)
         => await _db.StockReceipts.AddAsync(receipt, cancellationToken);
+
+    public async Task<decimal> NetLivePaymentsOnReceiptAsync(Guid receiptId, CancellationToken cancellationToken = default)
+    {
+        // A payment counts with its own sign and its reversal row with the opposite one, so a fully reversed payment nets
+        // to zero and a partial one leaves exactly what is still live. Rounded like every other money figure in the ledger.
+        var net = await _db.SupplierPayments.AsNoTracking()
+            .Where(p => p.ReceiptId == receiptId)
+            .SumAsync(p => (decimal?)(p.ReversalOfId == null ? p.Amount : -p.Amount), cancellationToken) ?? 0m;
+        return decimal.Round(net, 2, MidpointRounding.AwayFromZero);
+    }
 }

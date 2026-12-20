@@ -40,7 +40,7 @@ public sealed class StockReceiptAutoApproveTests
         var receipt = StockReceipt.Receive(shift, Staff, "Supplier", new[] { Line(tea, 10, 12m) });
 
         receipt.Reject(Admin, "wrong quantity", ReceiptRejectionOutcome.ReverseCash,
-            new Dictionary<Guid, Product> { [tea.Id] = tea }, shift);
+            new Dictionary<Guid, Product> { [tea.Id] = tea }, shift, 0m);
 
         Assert.Equal(StockReceiptStatus.Rejected, receipt.Status);
         Assert.Equal(0m, tea.StockQuantity);
