@@ -79,6 +79,9 @@ public sealed class ExpensePaymentSourceSqlServerTests : IAsyncLifetime
         var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
 
         await using var db = ScratchDb.NewContext();
+        // The scratch database carries other tests' rows, so the treasury figure is measured as "did it move", not as a
+        // number that happens to be right only on an empty database.
+        var poolBefore = (await TreasuryFor(db).GetPoolAsync()).Value!.PoolTotal;
         var result = await ControllerFor(db, admin).Record(
             new ExpensesController.RecordExpenseRequest(
                 "إيجار", 300m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "CI: an expense from the treasury", null),
@@ -101,8 +104,8 @@ public sealed class ExpensePaymentSourceSqlServerTests : IAsyncLifetime
         Assert.DoesNotContain(shift.CashTransactions, c => c.Type == CashTransactionType.Expense);
         var pool = await TreasuryFor(db).GetPoolAsync();
         Assert.True(pool.IsSuccess, pool.Error);
-        Assert.Equal(1000m, pool.Value!.PoolTotal);
-        _output.WriteLine($"after the refusal: drawer {shift.ExpectedCash}, treasury pool {pool.Value.PoolTotal}, expense rows 0, treasury draws 0");
+        Assert.Equal(poolBefore, pool.Value!.PoolTotal);
+        _output.WriteLine($"after the refusal: drawer {shift.ExpectedCash}, treasury pool {poolBefore} -> {pool.Value.PoolTotal} (unmoved), expense rows 0, treasury draws 0");
     }
 
     /// <summary>The drawer path still works, and it is the one that moves cash: 1000 in, a 300 expense out, 700 left.</summary>
