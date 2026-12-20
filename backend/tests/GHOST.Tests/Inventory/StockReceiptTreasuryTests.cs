@@ -28,6 +28,8 @@ public sealed class StockReceiptTreasuryTests
         public Task<StockReceipt?> GetByIdempotencyKeyAsync(Guid createdById, string key, CancellationToken ct = default)
             => Task.FromResult(Saved.FirstOrDefault(r => r.CreatedById == createdById && r.IdempotencyKey == key));
         public Task AddAsync(StockReceipt receipt, CancellationToken ct = default) { Pending.Add(receipt); return Task.CompletedTask; }
+        // These fakes hold receipts only: no supplier payment is ever linked to them, so the live net is always zero.
+        public Task<decimal> NetLivePaymentsOnReceiptAsync(Guid receiptId, CancellationToken ct = default) => Task.FromResult(0m);
     }
 
     private sealed class FakeUnitOfWork(FakeReceipts receipts) : IUnitOfWork
@@ -160,7 +162,7 @@ public sealed class StockReceiptTreasuryTests
             paymentTerms: StockReceiptPaymentTerms.PaidFromTreasury);
 
         receipt.Reject(Admin, "الفاتورة غلط", ReceiptRejectionOutcome.ReverseCash,
-            new Dictionary<Guid, Product> { [cola.Id] = cola }, receivingShift);
+            new Dictionary<Guid, Product> { [cola.Id] = cola }, receivingShift, 0m);
 
         Assert.Equal(StockReceiptStatus.Rejected, receipt.Status);
         Assert.Equal(0m, cola.StockQuantity);

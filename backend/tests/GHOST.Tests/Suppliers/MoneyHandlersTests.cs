@@ -24,6 +24,7 @@ public sealed class MoneyHandlersTests
         public Task<decimal> SupplierBalanceAsync(string n, CancellationToken ct = default) => Task.FromResult(Balance);
         public Task AddPaymentAsync(SupplierPayment p, CancellationToken ct = default) { Payments.Add(p); return Task.CompletedTask; }
         public Task<SupplierPayment?> GetPaymentAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Payments.FirstOrDefault(p => p.Id == id));
+        public Task<GHOST.Domain.Enums.StockReceiptStatus?> ReceiptStatusAsync(Guid receiptId, CancellationToken ct = default) => Task.FromResult<GHOST.Domain.Enums.StockReceiptStatus?>(GHOST.Domain.Enums.StockReceiptStatus.Approved);
         public Task<bool> PaymentAlreadyReversedAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Payments.Any(p => p.ReversalOfId == id));
         public Task AddExpenseAsync(ExpenseEntry e, CancellationToken ct = default) { Expenses.Add(e); return Task.CompletedTask; }
         public Task<ExpenseEntry?> GetExpenseAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Expenses.FirstOrDefault(e => e.Id == id));

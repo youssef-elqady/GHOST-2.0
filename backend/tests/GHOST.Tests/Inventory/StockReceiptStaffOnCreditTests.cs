@@ -56,7 +56,7 @@ public sealed class StockReceiptStaffOnCreditTests
             paymentTerms: StockReceiptPaymentTerms.OnCredit);
 
         receipt.Reject(Admin, "خطأ", ReceiptRejectionOutcome.ReverseCash,
-            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift);
+            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift, 0m);
 
         Assert.Equal(StockReceiptStatus.Rejected, receipt.Status);
         Assert.Equal(0m, cola.StockQuantity);
@@ -71,7 +71,7 @@ public sealed class StockReceiptStaffOnCreditTests
         Assert.Equal(380m, shift.ExpectedCash);
 
         receipt.Reject(Admin, "خطأ", ReceiptRejectionOutcome.ReverseCash,
-            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift);
+            new Dictionary<Guid, Product> { [cola.Id] = cola }, shift, 0m);
 
         Assert.Equal(500m, shift.ExpectedCash);
     }

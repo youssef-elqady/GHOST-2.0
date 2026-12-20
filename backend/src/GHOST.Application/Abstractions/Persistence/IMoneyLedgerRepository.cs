@@ -1,4 +1,5 @@
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 
 namespace GHOST.Application.Abstractions.Persistence;
 
@@ -12,6 +13,13 @@ public interface IMoneyLedgerRepository
     Task<decimal> SupplierBalanceAsync(string supplierName, CancellationToken cancellationToken = default);
 
     Task AddPaymentAsync(SupplierPayment payment, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The state of the receipt a payment would settle, read inside the same lock the rejection takes (QA-AX03, owner
+    /// 20 Dec 2026), or null when the receipt does not exist. It sits next to the payment rows on purpose: the guard that
+    /// keeps a payment off a rejected receipt belongs with the payments that point at receipts.
+    /// </summary>
+    Task<StockReceiptStatus?> ReceiptStatusAsync(Guid receiptId, CancellationToken cancellationToken = default);
 
     Task<SupplierPayment?> GetPaymentAsync(Guid paymentId, CancellationToken cancellationToken = default);
 

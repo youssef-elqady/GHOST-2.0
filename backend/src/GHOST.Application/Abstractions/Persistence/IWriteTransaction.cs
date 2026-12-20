@@ -56,4 +56,11 @@ public static class IdempotencyLockNames
     public static string Sale(string key) => "ghost:idem:sale:" + Digest(key);
 
     public static string StockReceipt(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:receipt:{createdById:N}:") + Digest(key);
+
+    /// <summary>
+    /// One lock per receipt's payments (QA-AX03, owner 20 Dec 2026). The rejection and the payment both take it before
+    /// they read anything, so a payment can never slip in between the check and the write, and a payment that waited for
+    /// a rejection sees the receipt already rejected. It names the receipt, not the supplier: the rule is per receipt.
+    /// </summary>
+    public static string StockReceiptPayments(Guid receiptId) => "ghost:receipt:payments:" + receiptId.ToString("N");
 }

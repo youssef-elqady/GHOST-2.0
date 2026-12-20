@@ -43,9 +43,11 @@ public sealed class SupplierPaymentsHandler
     private readonly GHOST.Application.Abstractions.Auditing.IAuditTrail? _audit;
     private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
     private readonly GHOST.Application.Cash.ITreasuryRepository? _treasuryRepository;
+    private readonly IWriteTransaction _tx;
 
-    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null, GHOST.Application.Cash.TreasuryHandler? treasury = null, GHOST.Application.Cash.ITreasuryRepository? treasuryRepository = null)
+    public SupplierPaymentsHandler(IMoneyLedgerRepository ledger, IShiftRepository shifts, IUnitOfWork unitOfWork, GHOST.Application.Abstractions.Auditing.IAuditTrail? audit = null, GHOST.Application.Cash.TreasuryHandler? treasury = null, GHOST.Application.Cash.ITreasuryRepository? treasuryRepository = null, IWriteTransaction? writeTransaction = null)
     {
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _treasuryRepository = treasuryRepository;
         _ledger = ledger;
         _shifts = shifts;
@@ -57,6 +59,44 @@ public sealed class SupplierPaymentsHandler
     public async Task<Result<SupplierPaymentSnapshot>> RecordAsync(
         RecordSupplierPaymentCommand command,
         CancellationToken cancellationToken = default)
+    {
+        // QA-AX03 (owner, 20 Dec 2026): a payment that settles a receipt takes the same lock the rejection takes, inside
+        // one transaction, and refuses a receipt that is already rejected. Without it a payment and a rejection of the
+        // same receipt could both land, which is exactly how a rejected receipt ends up carrying a live payment. A
+        // payment on account has no receipt, so it needs no lock and keeps its old shape.
+        var guarded = command.ReceiptId is not null;
+        if (guarded)
+            await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            if (command.ReceiptId is { } guardedReceiptId)
+            {
+                if (await _tx.AcquireKeyLockAsync(IdempotencyLockNames.StockReceiptPayments(guardedReceiptId), cancellationToken) == KeyLockResult.TimedOut)
+                    return Result<SupplierPaymentSnapshot>.Failure("Another operation on this receipt's payments is still running. Wait a moment and try again.");
+
+                // Read after the lock: a rejection that committed while this payment waited is visible here.
+                var receiptStatus = await _ledger.ReceiptStatusAsync(guardedReceiptId, cancellationToken);
+                if (receiptStatus is null)
+                    return Result<SupplierPaymentSnapshot>.Failure("Receipt was not found.");
+                if (receiptStatus == StockReceiptStatus.Rejected)
+                    return Result<SupplierPaymentSnapshot>.Failure("This receipt was rejected, so no supplier payment can be recorded against it. Record a new receipt instead.");
+            }
+
+            var result = await RecordLockedAsync(command, cancellationToken);
+            if (result.IsSuccess && guarded)
+                await _tx.CommitAsync(cancellationToken);
+            return result;
+        }
+        finally
+        {
+            if (guarded)
+                await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<SupplierPaymentSnapshot>> RecordLockedAsync(
+        RecordSupplierPaymentCommand command,
+        CancellationToken cancellationToken)
     {
         if (!await _ledger.SupplierHasReceiptsAsync(command.SupplierName, cancellationToken))
             return Result<SupplierPaymentSnapshot>.Failure("No receipt carries this supplier's name. Pick the supplier from the list.");
