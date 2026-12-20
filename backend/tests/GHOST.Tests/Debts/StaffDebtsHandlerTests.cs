@@ -60,7 +60,7 @@ public sealed class StaffDebtsHandlerTests
         await using var db = new GHOSTDbContext(options);
         var (customerId, _) = await Setup(db);
 
-        var list = await Handler(db).ListAsync();
+        var list = await Handler(db).ListAsync("رضا");
 
         var row = Assert.Single(list.Items);
         Assert.Equal(customerId, row.CustomerId);

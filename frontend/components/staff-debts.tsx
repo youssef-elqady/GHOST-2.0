@@ -1,21 +1,21 @@
 'use client'
 
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Drawer } from '@/components/drawer'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/ui/empty'
 import { Status, useLoad } from '@/components/admin-common'
 import { ErrorDetails } from '@/components/error-details'
 import { useToast } from '@/components/toast'
-import { foldName } from '@/lib/customer-search'
 import { getStaffDebts, recordStaffDebtPayment, type StaffDebt } from '@/lib/api-v2'
 import { newIdempotencyKey } from '@/lib/ghost-api'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatMoney as money, parseMoney } from '@/lib/money'
 
 /**
- * Debts as staff see them: one line per customer with the name and what is still owed. No payment history, no invoice
- * details, no drawer figures, and customers who paid in full are not listed. A payment goes into this staff member's open shift.
+ * Debts as staff see them: the debt of the person whose name is typed, with what is still owed. No payment history, no
+ * invoice details, no drawer figures, and no list of everyone who owes (the server answers one name at a time). Customers
+ * who paid in full are not returned. A payment goes into this staff member's open shift.
  */
 export function StaffDebts({ token, shiftId, onOpenShift }: { token: string; shiftId: string | null; onOpenShift: () => void }) {
   const [tick, setTick] = useState(0)
@@ -28,8 +28,12 @@ export function StaffDebts({ token, shiftId, onOpenShift }: { token: string; shi
   const [errorDetails, setErrorDetails] = useState<string | undefined>()
   const keyRef = useRef(newIdempotencyKey())
   const toast = useToast()
-  const list = useLoad(() => getStaffDebts(token), [tick, token])
-  const rows = useMemo(() => (list.data?.items ?? []).filter((d) => foldName(d.customerName).includes(foldName(search))), [list.data, search])
+  // The server answers for the name it is given and never with the register, so nothing is asked until a name is typed,
+  // and the typing is debounced so one keystroke is not one request.
+  const [asked, setAsked] = useState('')
+  useEffect(() => { const timer = setTimeout(() => setAsked(search.trim()), 250); return () => clearTimeout(timer) }, [search])
+  const list = useLoad(() => (asked ? getStaffDebts(token, asked) : Promise.resolve({ items: [] as StaffDebt[] })), [tick, token, asked])
+  const rows = list.data?.items ?? []
   const selected = list.data?.items.find((d) => d.customerId === openId)
   const value = parseMoney(amount)
   const valid = amount.trim() !== '' && Number.isFinite(value) && value > 0 && selected !== undefined && value <= selected.remaining
@@ -50,11 +54,11 @@ export function StaffDebts({ token, shiftId, onOpenShift }: { token: string; shi
 
   return (
     <section className="panel" aria-label="الديون">
-      <div className="panel-heading"><div><h2>الديون</h2><p>العملاء الذين عليهم باقي. اضغط «سداد» عند استلام مبلغ منهم.</p></div></div>
+      <div className="panel-heading"><div><h2>الديون</h2><p>ابحث باسم العميل لتعرف المتبقي عليه، ثم «سداد» عند استلام مبلغ منه.</p></div></div>
       {!shiftId && <p className="modal-note">لا يوجد شيفت مفتوح. <button type="button" className="link-button" onClick={onOpenShift}>افتح شيفتك أولًا ←</button></p>}
       <input className="staff-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم العميل" aria-label="بحث في الديون" />
       <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
-      {list.data && (rows.length === 0 ? <Empty title={search ? 'لا توجد نتيجة' : 'لا توجد ديون'} description={search ? 'جرّب اسمًا آخر.' : 'تظهر هنا أسماء العملاء الذين عليهم باقي.'} /> : rows.map((d) => (
+      {list.data && (rows.length === 0 ? <Empty title={asked ? 'لا توجد نتيجة' : 'ابحث باسم العميل'} description={asked ? 'جرّب اسمًا آخر.' : 'اكتب اسم العميل لتعرف المتبقي عليه.'} /> : rows.map((d) => (
         <div key={d.customerId} className="invoice-row debt-row" data-testid="staff-debt-row">
           <strong>{d.customerName}</strong>
           <span className="calm-device-rate"><strong>{money(d.remaining)}</strong></span>

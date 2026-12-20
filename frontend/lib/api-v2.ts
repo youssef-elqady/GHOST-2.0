@@ -16,9 +16,9 @@ export function setCustomerActive(token: string, id: string, active: boolean) { 
 /** Same normalized name returns the existing customer instead of a duplicate. */
 export function createCustomer(token: string, input: { name: string; phone?: string }) { return apiRequest<Customer>('/api/customers', json(input), token) }
 
-/** Staff view of debts: one row per customer, name and remaining only. Settled customers are not returned. */
+/** Staff view of one named person's debt: the name is the question, and there is no register to list. */
 export type StaffDebt = { customerId: string; customerName: string; remaining: number }
-export function getStaffDebts(token: string) { return apiRequest<{ items: StaffDebt[] }>('/api/staff/debts', undefined, token) }
+export function getStaffDebts(token: string, search: string) { return apiRequest<{ items: StaffDebt[] }>(`/api/staff/debts?search=${enc(search)}`, undefined, token) }
 /** Paid against the customer's oldest open invoices first, into the caller's open shift. Never above the remaining. */
 export function recordStaffDebtPayment(token: string, customerId: string, input: { amount: number; note?: string; idempotencyKey: string }) {
   return apiRequest<StaffDebt>(`/api/staff/debts/${enc(customerId)}/payments`, json(input), token)

@@ -160,14 +160,21 @@ public sealed class ShiftCashController : ControllerBase
         return BadRequest(new { error });
     }
 
-    /// <summary>Staff: what you recorded against your own open shift (advances and purchases). No balance, no totals.</summary>
+    /// <summary>
+    /// Staff: what you recorded against your own open shift (advances and purchases). No balance, no totals, and not the
+    /// Admin's entries on the same drawer. Admin: every entry on the shift.
+    /// </summary>
     [HttpGet("withdrawals")]
     public async Task<IActionResult> ListWithdrawals(Guid shiftId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
-        var result = await _handler.GetWithdrawalsAsync(shiftId, cancellationToken);
+        var result = await _handler.GetWithdrawalsAsync(
+            shiftId, cancellationToken, _currentUser.IsAdmin ? null : actorId);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
     }
 

@@ -18,8 +18,11 @@ public sealed record RecordStaffDebtPaymentCommand(Guid CustomerId, decimal Amou
 
 public interface IStaffDebtStore
 {
-    /// <summary>One row per customer with a positive remaining over all their unrefunded invoices. Settled customers are not returned.</summary>
-    Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The named people with a positive remaining over all their unrefunded invoices, and nobody else. Settled customers are
+    /// not returned, and an empty name returns nothing: the register of everyone who owes is the Admin's, not a cashier's read.
+    /// </summary>
+    Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(string? search, CancellationToken cancellationToken = default);
     Task<StaffDebtDto?> GetOpenAsync(Guid customerId, CancellationToken cancellationToken = default);
     /// <summary>The customer's invoices that still owe money, oldest first, tracked for update.</summary>
     Task<IReadOnlyList<Sale>> OpenSalesOldestFirstAsync(Guid customerId, CancellationToken cancellationToken = default);
@@ -50,8 +53,12 @@ public sealed class StaffDebtsHandler
         _audit = audit;
     }
 
-    public async Task<StaffDebtList> ListAsync(CancellationToken cancellationToken = default)
-        => new(await _debts.ListOpenAsync(cancellationToken));
+    /// <summary>
+    /// A cashier asks about a person, never about the register (owner, 4 Dec 2026: "staff search a person's name and see
+    /// only how much he owes - no register, no list of all debtors"). With no name there is nothing to answer.
+    /// </summary>
+    public async Task<StaffDebtList> ListAsync(string? search, CancellationToken cancellationToken = default)
+        => new(await _debts.ListOpenAsync(search, cancellationToken));
 
     public async Task<Result<StaffDebtDto>> RecordPaymentAsync(RecordStaffDebtPaymentCommand command, CancellationToken cancellationToken = default)
     {

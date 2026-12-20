@@ -53,7 +53,9 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   // Partial payment against the customer: staff see name + remaining only
   const debtSale = await request.post(`${API}/api/sales/checkout`, { headers: S, data: { shiftId: shift.id, items: [{ productId: prod.id, quantity: 1 }], amountReceived: 40, allowDebt: true, customerId: c1.id, idempotencyKey: 'zz14-c-' + unique } })
   expect(debtSale.status()).toBe(201)
-  const list = await (await request.get(`${API}/api/staff/debts`, { headers: S })).json()
+  // The server answers for the name it is given: there is no register for a cashier to read.
+  const ask = encodeURIComponent(`أحمد ${unique}`)
+  const list = await (await request.get(`${API}/api/staff/debts?search=${ask}`, { headers: S })).json()
   const mine = list.items.find((d: { customerId: string }) => d.customerId === c1.id)
   expect(mine.remaining).toBe(60) // 100 invoice - 40 received
   expect(Object.keys(mine).sort()).toEqual(['customerId', 'customerName', 'remaining'])
@@ -63,7 +65,7 @@ test('v2: customers, staff debts, special price, worker withdrawal', async ({ re
   expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 60, idempotencyKey: payKey } })).status()).toBe(201)
   expect((await request.post(`${API}/api/staff/debts/${c1.id}/payments`, { headers: S, data: { amount: 60, idempotencyKey: payKey } })).status()).toBeLessThan(300)
   expect(await cashOf()).toBe(before + 60)
-  const after = await (await request.get(`${API}/api/staff/debts`, { headers: S })).json()
+  const after = await (await request.get(`${API}/api/staff/debts?search=${ask}`, { headers: S })).json()
   expect(after.items.some((d: { customerId: string }) => d.customerId === c1.id)).toBe(false) // settled customers are hidden
 
   // Worker withdrawal comes out of the drawer; staff cannot see balances; admin reverses with a reason

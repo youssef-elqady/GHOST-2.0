@@ -24,8 +24,17 @@ public sealed class StaffDebtsController : ControllerBase
 
     public sealed record RecordPaymentRequest(decimal? Amount, string? Note, string? IdempotencyKey);
 
+    /// <summary>
+    /// The debt of the person the cashier names, and only that. No name is not an empty answer but a missing one: the list of
+    /// everyone who owes is the Admin's register at /api/debts, and a cashier never reads it (owner, 4 Dec 2026).
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct) => Ok(await _handler.ListAsync(ct));
+    public async Task<IActionResult> List([FromQuery] string? search, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return BadRequest(new { error = "search is required: a cashier reads the debt of the person he names, not the register." });
+        return Ok(await _handler.ListAsync(search, ct));
+    }
 
     [HttpPost("{customerId:guid}/payments")]
     public async Task<IActionResult> RecordPayment(Guid customerId, [FromBody] RecordPaymentRequest request, CancellationToken ct)
