@@ -79,6 +79,9 @@ public sealed class BackupRestoreSqlServerTests : IAsyncLifetime
             var restored = RestoreTarget.ConnectionStringFor(target, source);
 
             // 4. The restored copy IS this database: same schema version, same invoice sequence, same shift figures.
+            // Note (20 Dec 2026): this count is read before the backup and compared after the restore, so it also fails if
+            // another class in this assembly applies migrations to the shared test database while this test is running.
+            // It failed that way once on a head that carries no migration at all; the number is the race, not the schema.
             Assert.Equal(migrationsBefore, await MigrationsAsync(restored));
             Assert.Equal(invoiceSequenceBefore, await SequenceValueAsync(restored, SqlSequence.InvoiceNumbers));
 
