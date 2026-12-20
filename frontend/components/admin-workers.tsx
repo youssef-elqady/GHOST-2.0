@@ -207,7 +207,7 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
     <PageHeader title="العاملون" description="ساعات كل شخص في الشهر المختار ومرتبه، وما سحبه، والباقي له أو عليه." />
     <p className="subheading" data-testid="worker-attendance-source">ساعات العمل بتتسجل من الشيفتات، والمرتب بيتحسب عليها. اللي على يومية بتتسجل أيامه وتتصحح من كارت «حضور يوم» اللي تحت.</p>
     <div className="workers-top">
-    <AdminAttendanceDay token={token} digits={digits} timezone={timezone} />
+    <AdminAttendanceDay token={token} timezone={timezone} />
     <form className="panel worker-add" aria-label="إضافة شخص" onSubmit={(e) => { e.preventDefault(); addEmployee() }}>
       <h3>إضافة شخص</h3>
       <p className="subheading">الموظف له حساب: اختاره من القائمة والاسم بيتكتب لوحده. الاسم المكتوب بإيدك لحاجة واحدة بس: حد بياخد من الدرج وملوش حساب موظف.</p>

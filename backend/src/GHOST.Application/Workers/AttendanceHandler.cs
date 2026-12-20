@@ -12,7 +12,13 @@ using GHOST.Domain.Exceptions;
 namespace GHOST.Application.Workers;
 
 /// <summary>One worker on the day's attendance card. Status is Present, Absent, or NotAnswered when nobody has answered yet.</summary>
-public sealed record AttendanceRowDto(Guid WorkerId, string Name, decimal DayRate, string Status, string? AnsweredByName, DateTimeOffset? AnsweredAt);
+/// <summary>
+/// One person on the day's card. The card asks one question - did he come - and the answer is what it carries.
+/// The day rate is a pay figure and pay is the Admin's (owner, 4 Dec 2026 and 20 Dec 2026): it is not in this payload at
+/// all, for any caller, rather than blanked per role. The rate stays readable where it belongs, on the Admin's workers
+/// money screen and its balances endpoint, and it still drives the month's earned figure there.
+/// </summary>
+public sealed record AttendanceRowDto(Guid WorkerId, string Name, string Status, string? AnsweredByName, DateTimeOffset? AnsweredAt);
 
 /// <summary>
 /// The card itself: the venue day it belongs to, whether a shift is open, whether the card may show yet, and one row per
@@ -129,7 +135,7 @@ public sealed class AttendanceHandler
             if (rate is null) continue; // not on a day rate: the monthly salary path owns this person
             answered.TryGetValue(worker.Id, out var row);
             rows.Add(new AttendanceRowDto(
-                worker.Id, worker.Name, rate.Value,
+                worker.Id, worker.Name,
                 row is null ? "NotAnswered" : row.IsPresent ? "Present" : "Absent",
                 row is null ? null : await _names.GetNameAsync(row.RecordedById, cancellationToken),
                 row?.UpdatedAt ?? row?.CreatedAt));
@@ -227,7 +233,7 @@ public sealed class AttendanceHandler
                 JsonSerializer.Serialize(new { day = day.ToString("yyyy-MM-dd"), status = status.ToString(), rate }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
-                worker.Id, worker.Name, rate.Value, status.ToString(), await _names.GetNameAsync(actorUserId, cancellationToken), now));
+                worker.Id, worker.Name, status.ToString(), await _names.GetNameAsync(actorUserId, cancellationToken), now));
         }
         catch (BusinessRuleValidationException ex) { return Result<AttendanceRowDto>.Failure(ex.Message); }
         catch (PersistenceConflictException) { return Result<AttendanceRowDto>.Failure("Another answer was saved at the same moment. Refresh and try again."); }
@@ -282,7 +288,7 @@ public sealed class AttendanceHandler
                 }));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<AttendanceRowDto>.Success(new AttendanceRowDto(
-                worker.Id, worker.Name, rate.Value, row.Status.ToString(), await _names.GetNameAsync(adminUserId, cancellationToken), now));
+                worker.Id, worker.Name, row.Status.ToString(), await _names.GetNameAsync(adminUserId, cancellationToken), now));
         }
         catch (BusinessRuleValidationException ex) { return Result<AttendanceRowDto>.Failure(ex.Message); }
         catch (PersistenceConflictException) { return Result<AttendanceRowDto>.Failure("Another answer was saved at the same moment. Refresh and try again."); }

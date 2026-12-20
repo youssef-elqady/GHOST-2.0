@@ -10,7 +10,8 @@ const json = (v: unknown): RequestInit => ({ method: 'POST', body: JSON.stringif
 const put = (v: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(v) })
 
 export type WorkerAttendanceStatus = 'Present' | 'Absent' | 'NotAnswered'
-export type WorkerAttendanceRow = { workerId: string; name: string; dayRate: number; status: WorkerAttendanceStatus; answeredByName: string | null; answeredAt: string | null }
+/** The card asks who came. It carries no wage: pay figures are the Admin's and stay on the workers money screen. */
+export type WorkerAttendanceRow = { workerId: string; name: string; status: WorkerAttendanceStatus; answeredByName: string | null; answeredAt: string | null }
 export type WorkerAttendanceDay = { day: string; shiftOpen: boolean; available: boolean; unanswered: number; rows: WorkerAttendanceRow[] }
 
 export function getAttendanceDay(token: string, day?: string) {
