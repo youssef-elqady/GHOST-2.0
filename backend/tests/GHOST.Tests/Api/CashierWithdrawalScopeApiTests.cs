@@ -172,12 +172,18 @@ public sealed class CashierWithdrawalScopeTests
         Assert.False(await db.CashTransactions.AsNoTracking().AnyAsync(t => t.IdempotencyKey == "case2-other-shift-w" || t.IdempotencyKey == "case2-other-shift-e"));
     }
 
+    private static Task<HttpResponseMessage> Send(HttpClient client, (HttpMethod Method, string Path) probe)
+    {
+        var request = new HttpRequestMessage(probe.Method, probe.Path);
+        if (probe.Method != HttpMethod.Delete) request.Content = JsonContent.Create(new { amount = 1m, reason = "x" });
+        return client.SendAsync(request);
+    }
+
     [Fact]
     public async Task No_route_edits_or_deletes_a_drawer_entry()
     {
         using var factory = new CashierWithdrawalScopeFactory();
         var seeded = Seed(factory);
-        using var client = Client(factory, seeded.Cashier.Token);
 
         var entryId = Guid.NewGuid();
         var probes = new (HttpMethod Method, string Path)[]
@@ -194,18 +200,34 @@ public sealed class CashierWithdrawalScopeTests
             (HttpMethod.Delete, $"/api/staff/debts/{entryId}")
         };
 
-        foreach (var probe in probes)
+        // The Admin's probe is what proves no route exists: the framework answers 404 for an unknown path and 405 when
+        // the path is real and the verb is not. A cashier token would get the fallback policy's 403 before that, which
+        // is why the same probe is run with both tokens.
+        using (var admin = Client(factory, seeded.Admin.Token))
         {
-            var request = new HttpRequestMessage(probe.Method, probe.Path);
-            if (probe.Method != HttpMethod.Delete) request.Content = JsonContent.Create(new { amount = 1m, reason = "x" });
-            var response = await client.SendAsync(request);
-            // No route exists: the framework answers 404, or 405 when the path is real and the verb is not.
-            Assert.True(
-                response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
-                $"{probe.Method} {probe.Path} answered {(int)response.StatusCode}; a route that edits or deletes a drawer entry must not exist.");
+            foreach (var probe in probes)
+            {
+                var response = await Send(admin, probe);
+                Assert.True(
+                    response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
+                    $"{probe.Method} {probe.Path} answered {(int)response.StatusCode} for the Admin; a route that edits or deletes a drawer entry must not exist.");
+            }
         }
 
-        // And the entry that was there is still there, untouched.
+        // And the cashier cannot reach one either, whatever the answer is called.
+        using (var client = Client(factory, seeded.Cashier.Token))
+        {
+            foreach (var probe in probes)
+            {
+                var response = await Send(client, probe);
+                Assert.True(
+                    response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized
+                        or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
+                    $"{probe.Method} {probe.Path} answered {(int)response.StatusCode} for a cashier.");
+            }
+        }
+
+        // The entry that was there is still there, untouched.
         using var verify = factory.Services.CreateScope();
         var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
         var expense = await db.CashTransactions.AsNoTracking().SingleAsync(t => t.ShiftId == seeded.CashierShiftId && t.Type == CashTransactionType.Expense);
