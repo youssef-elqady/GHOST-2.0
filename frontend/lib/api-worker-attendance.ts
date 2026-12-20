@@ -14,6 +14,12 @@ export type WorkerAttendanceStatus = 'Present' | 'Absent' | 'NotAnswered'
 export type WorkerAttendanceRow = { workerId: string; name: string; status: WorkerAttendanceStatus; answeredByName: string | null; answeredAt: string | null }
 export type WorkerAttendanceDay = { day: string; shiftOpen: boolean; available: boolean; unanswered: number; rows: WorkerAttendanceRow[] }
 
+/** Admin only: the day rate in force per person. The card a cashier reads carries no wage, so the Admin reads it apart. */
+export type WorkerAttendanceRate = { workerId: string; dailyRate: number }
+export function getAttendanceRates(token: string, day?: string) {
+  return apiRequest<WorkerAttendanceRate[]>(`/api/worker-attendance/rates${day ? `?day=${enc(day)}` : ''}`, undefined, token)
+}
+
 export function getAttendanceDay(token: string, day?: string) {
   return apiRequest<WorkerAttendanceDay>(`/api/worker-attendance/day${day ? `?day=${enc(day)}` : ''}`, undefined, token)
 }

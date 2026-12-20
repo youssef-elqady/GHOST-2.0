@@ -193,6 +193,12 @@ public sealed class ShiftCashController : ControllerBase
         if (request.Category is not { } category)
             return RequestField.Missing("category");
 
+        // A cashier binds the advance to himself. A request that names somebody else is refused outright rather than
+        // quietly re-pointed at the caller (owner, 20 Dec 2026), and nothing is written. Only the Admin may name a person.
+        if (!_currentUser.IsAdmin && request.BeneficiaryUserId is { } named && named != actorId.Value)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "A cashier can only record an advance for himself." });
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 

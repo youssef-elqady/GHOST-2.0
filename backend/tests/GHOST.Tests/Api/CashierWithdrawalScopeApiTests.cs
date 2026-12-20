@@ -127,21 +127,29 @@ public sealed class CashierWithdrawalScopeTests
         var seeded = Seed(factory);
         using var client = Client(factory, seeded.Cashier.Token);
 
-        var response = await Withdraw(client, seeded.CashierShiftId, 50m, seeded.Other.User.Id, "case2-name");
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        // Owner, 20 Dec 2026: naming another employee is refused outright and nothing is written - it is not quietly
+        // re-pointed at the cashier who asked.
+        var named = await Withdraw(client, seeded.CashierShiftId, 50m, seeded.Other.User.Id, "case2-name");
+        Assert.Equal(HttpStatusCode.Forbidden, named.StatusCode);
 
-        // The reply carries the movement and no drawer figure, as before.
-        using (var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
-            Assert.Equal(new[] { "amount", "transactionId", "type" },
-                document.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        using (var verify = factory.Services.CreateScope())
+        {
+            var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
+            Assert.False(await db.CashTransactions.AsNoTracking().AnyAsync(t => t.IdempotencyKey == "case2-name"));
+            Assert.False(await db.CashTransactions.AsNoTracking()
+                .AnyAsync(t => t.ShiftId == seeded.CashierShiftId && t.Type == CashTransactionType.Withdrawal));
+        }
 
-        // What matters is who the money was booked against: the cashier who asked, never the person he named.
-        using var verify = factory.Services.CreateScope();
-        var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
-        var row = await db.CashTransactions.AsNoTracking().SingleAsync(t => t.IdempotencyKey == "case2-name");
-        Assert.Equal(seeded.Cashier.User.Id, row.CreatedById);
-        Assert.Equal(seeded.Cashier.User.Id, row.BeneficiaryUserId);
-        Assert.NotEqual(seeded.Other.User.Id, row.BeneficiaryUserId);
+        // His own advance is still his to take, and it binds to him.
+        var own = await Withdraw(client, seeded.CashierShiftId, 50m, seeded.Cashier.User.Id, "case2-own");
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
+        using (var verify = factory.Services.CreateScope())
+        {
+            var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
+            var row = await db.CashTransactions.AsNoTracking().SingleAsync(t => t.IdempotencyKey == "case2-own");
+            Assert.Equal(seeded.Cashier.User.Id, row.CreatedById);
+            Assert.Equal(seeded.Cashier.User.Id, row.BeneficiaryUserId);
+        }
     }
 
     [Fact]

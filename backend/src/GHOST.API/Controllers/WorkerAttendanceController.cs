@@ -52,6 +52,18 @@ public sealed class WorkerAttendanceController : ControllerBase
     }
 
     /// <summary>
+    /// Admin only. The day rate in force per person, read apart from the card the cashier fetches: the card carries no
+    /// wage, and the Admin's own attendance table gets its rate from here (owner, 20 Dec 2026).
+    /// </summary>
+    [HttpGet("rates")]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
+    public async Task<IActionResult> Rates([FromQuery] string? day, CancellationToken ct)
+    {
+        var result = await _handler.RatesAsync(day, GhostClock.UtcNow, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { error = result.Error });
+    }
+
+    /// <summary>
     /// Admin only. Moves a wrong day's answer to the day it belongs to. One shift records one day per person, so there is no
     /// second row to add; the row moves and the move is audited (owner, 4 Dec 2026).
     /// </summary>

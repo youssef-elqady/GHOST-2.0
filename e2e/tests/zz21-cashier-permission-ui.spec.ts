@@ -5,8 +5,8 @@ import { adminPage, API, openShiftWithDrawer, pw, realClock, settle, setVenueHou
 // browser against the real API:
 // 1. the cashier's attendance card carries no wage (the day rate left the shared payload, so there is nothing to print);
 // 2. the debts screen answers nothing until a name is typed, and answers that name;
-// 3. the Admin's own screens are unchanged, including the attendance table, which has no day-rate column because the
-//    field left the response. That column is his open decision: this test reads the state as it stands.
+// 3. the Admin's own screens are unchanged, including the attendance table's day-rate column, which he asked back on
+//    20 Dec 2026 from a separate Admin-only read so the card a cashier fetches still carries no wage.
 const H = { 'X-GHOST-Request': '1' }
 
 test('cashier: no wage on the attendance card, and the debts screen needs a name', async ({ browser, request }) => {
@@ -80,12 +80,25 @@ test('cashier: no wage on the attendance card, and the debts screen needs a name
     await expect(debtRow, 'with what is still owed').toContainText('60')
     await expect(page.getByTestId('staff-debt-row'), 'and nobody else').toHaveCount(1)
     await page.screenshot({ path: 'test-results/zz21-cashier-debts-named-result.png', fullPage: true })
+
+    // 4. The Admin's own expense on the same drawer is not the cashier's to read (owner, 20 Dec 2026).
+    const adminExpense = await request.post(`${API}/api/shifts/${shiftId}/cash/expenses`, {
+      headers: admin,
+      data: { amount: 300, category: 'مشتريات للمكان', reason: 'إيجار', idempotencyKey: `zz21-e-${stamp}` }
+    })
+    expect(adminExpense.status(), `the Admin records an expense on the same drawer: ${await adminExpense.text()}`).toBeLessThan(300)
+    await page.getByTestId('nav-shift').click()
+    await settle(page)
+    await expect(page.getByTestId('drawer-withdrawals'), 'the drawer panel is open').toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('list', { name: 'ما سجلته في هذا الشيفت' }), 'the list holds only what he recorded').toHaveCount(0)
+    await expect(page.getByTestId('drawer-withdrawals'), 'and the Admin expense is not on his screen').not.toContainText('300')
+    await page.screenshot({ path: 'test-results/zz21-cashier-no-admin-expense.png', fullPage: true })
   } finally {
     await realClock(request, admin)
     await staffCtx.ctx.close()
   }
 
-  // 3. The Admin's own screens: unchanged, and the attendance table carries no day-rate column.
+  // 3. The Admin's own screens: unchanged, and the attendance table's day-rate column is his again.
   const adminCtx = await adminPage(browser)
   try {
     const page = adminCtx.page
@@ -93,9 +106,12 @@ test('cashier: no wage on the attendance card, and the debts screen needs a name
     await settle(page)
     const dayCard = page.getByTestId('admin-attendance-day')
     await expect(dayCard, 'the admin attendance card is on the page').toBeVisible({ timeout: 30_000 })
-    await expect(page.getByTestId('admin-attendance-day-row').filter({ hasText: workerName }), 'with the person listed').toBeVisible()
-    await expect(page.getByRole('columnheader', { name: 'اليومية' }), 'the day-rate column is gone with the field').toHaveCount(0)
-    await page.screenshot({ path: 'test-results/zz21-admin-attendance-no-rate-column.png', fullPage: true })
+    const adminRow = page.getByTestId('admin-attendance-day-row').filter({ hasText: workerName })
+    await expect(adminRow, 'with the person listed').toBeVisible()
+    // His decision of 20 Dec 2026: the column is back for the Admin only, from the Admin-only rates read.
+    await expect(page.getByRole('columnheader', { name: 'اليومية' }), 'the day-rate column is on the Admin table').toBeVisible()
+    await expect(adminRow.getByTestId('admin-attendance-day-rate'), 'with the rate in force for this person').toContainText('70')
+    await page.screenshot({ path: 'test-results/zz21-admin-attendance-rate-column.png', fullPage: true })
 
     // The rate is still the Admin's, on the money screen where he sets it.
     const workerCard = page.getByTestId('worker-card').filter({ hasText: workerName })

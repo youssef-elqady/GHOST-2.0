@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { answerAttendance, getAttendanceDay, moveAttendance, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
-import { todayYmd } from '@/lib/admin-format'
+import { answerAttendance, getAttendanceDay, getAttendanceRates, moveAttendance, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
+import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { translateServerMessage } from '@/lib/server-messages'
 import { Status, useLoad } from '@/components/admin-common'
 import { adminDayCardVisible } from '@/lib/attendance-card'
@@ -16,7 +16,7 @@ import { adminDayCardVisible } from '@/lib/attendance-card'
  * Owner (5 Dec 2026): staff record حاضر or مجاش; the admin views and corrects. A person nobody answered on the open day
  * shows "waiting for staff" and no button. Exception (23:15 the same night): a passed day with no answer can be added here.
  */
-export function AdminAttendanceDay({ token, timezone }: { token: string; timezone: string }) {
+export function AdminAttendanceDay({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const [day, setDay] = useState(() => todayYmd(timezone))
   const [tick, setTick] = useState(0)
   const [busy, setBusy] = useState('')
@@ -27,6 +27,8 @@ export function AdminAttendanceDay({ token, timezone }: { token: string; timezon
   const [moveDay, setMoveDay] = useState('')
   const [moveReason, setMoveReason] = useState('')
   const list = useLoad<WorkerAttendanceDay>(() => getAttendanceDay(token, day), [day, tick])
+  // The card carries no wage (owner, 20 Dec 2026), so the Admin's own table reads the rates from the Admin-only read.
+  const rates = useLoad(() => getAttendanceRates(token, day), [day, tick])
   const data = list.data ?? null
 
   async function change(workerId: string, status: 'Present' | 'Absent') {
@@ -46,6 +48,8 @@ export function AdminAttendanceDay({ token, timezone }: { token: string; timezon
     finally { setBusy('') }
   }
 
+  const money = (v: number) => formatCurrency(v, digits)
+  const rateOf = (workerId: string) => rates.data?.find((r) => r.workerId === workerId)?.dailyRate
   const statusLabel = (status: string) => status === 'Present' ? 'حاضر' : status === 'Absent' ? 'مجاش' : 'لسه ما اتسجلش'
 
   // Owner, 12 Dec 2026: the card is for the people paid by the day, and a venue with none of them shows no card instead
@@ -65,9 +69,10 @@ export function AdminAttendanceDay({ token, timezone }: { token: string; timezon
       : !data || data.rows.length === 0
         ? <p className="subheading" data-testid="admin-attendance-empty">مفيش حد على يومية في اليوم ده.</p>
         : <div className="record-table-wrap"><table className="record-table" aria-label="حضور اليوم">
-            <thead><tr><th scope="col">الاسم</th><th scope="col">الحالة</th><th scope="col">سجّله</th><th scope="col">إجراء</th></tr></thead>
+            <thead><tr><th scope="col">الاسم</th><th scope="col">اليومية</th><th scope="col">الحالة</th><th scope="col">سجّله</th><th scope="col">إجراء</th></tr></thead>
             <tbody>{data.rows.map((row) => <tr key={row.workerId} data-testid="admin-attendance-day-row" data-worker={row.name}>
               <td><strong>{row.name}</strong></td>
+              <td className="num" data-testid="admin-attendance-day-rate">{rateOf(row.workerId) != null ? money(rateOf(row.workerId)!) : '—'}</td>
               <td data-testid="admin-attendance-day-status">{statusLabel(row.status)}</td>
               <td>{row.answeredByName ?? '—'}</td>
               <td className="rec-actions">

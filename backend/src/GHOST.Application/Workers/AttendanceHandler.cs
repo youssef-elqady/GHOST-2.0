@@ -11,14 +11,19 @@ using GHOST.Domain.Exceptions;
 
 namespace GHOST.Application.Workers;
 
-/// <summary>One worker on the day's attendance card. Status is Present, Absent, or NotAnswered when nobody has answered yet.</summary>
 /// <summary>
 /// One person on the day's card. The card asks one question - did he come - and the answer is what it carries.
 /// The day rate is a pay figure and pay is the Admin's (owner, 4 Dec 2026 and 20 Dec 2026): it is not in this payload at
-/// all, for any caller, rather than blanked per role. The rate stays readable where it belongs, on the Admin's workers
-/// money screen and its balances endpoint, and it still drives the month's earned figure there.
+/// all, for any caller, rather than blanked per role. The Admin reads the rates beside the card from the Admin-only
+/// <see cref="AttendanceRateDto"/> read, and the month's earned figure still comes from the same rate row.
 /// </summary>
 public sealed record AttendanceRowDto(Guid WorkerId, string Name, string Status, string? AnsweredByName, DateTimeOffset? AnsweredAt);
+
+/// <summary>
+/// The day rate in force on one day, per person - the Admin's own read, kept apart from the card so the payload a cashier
+/// fetches never carries a wage (owner, 20 Dec 2026: "restore the column from a separate Admin-only source").
+/// </summary>
+public sealed record AttendanceRateDto(Guid WorkerId, decimal DailyRate);
 
 /// <summary>
 /// The card itself: the venue day it belongs to, whether a shift is open, whether the card may show yet, and one row per
@@ -117,10 +122,31 @@ public sealed class AttendanceHandler
 
     /// <summary>One day for the admin: the same rows, for any date the admin picks.</summary>
     public async Task<Result<AttendanceDayDto>> DayForAdminAsync(string? day, DateTimeOffset now, CancellationToken cancellationToken = default)
-    {
-        if (!TryParseDay(day, out var wanted))
+    {        if (!TryParseDay(day, out var wanted))
             return Result<AttendanceDayDto>.Failure("The date must look like 2026-12-04.");
         return Result<AttendanceDayDto>.Success(await BuildAsync(wanted, now, cancellationToken));
+    }
+
+    /// <summary>
+    /// Admin only: the day rate in force on a day, per person on the card. Kept apart from the card's own payload because
+    /// pay figures are the Admin's (owner, 20 Dec 2026): the card a cashier reads carries no wage, and this read does.
+    /// With no day it answers for the same venue day the card is on.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<AttendanceRateDto>>> RatesAsync(
+        string? day, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        DateOnly wanted;
+        if (string.IsNullOrWhiteSpace(day))
+            wanted = await CurrentDayAsync(now, cancellationToken);
+        else if (!TryParseDay(day, out wanted))
+            return Result<IReadOnlyList<AttendanceRateDto>>.Failure("The date must look like 2026-12-04.");
+
+        var rates = await _attendance.DayRatesAsync(wanted, cancellationToken);
+        var rows = new List<AttendanceRateDto>();
+        foreach (var worker in await _workers.ListActiveAsync(cancellationToken))
+            if (RateOn(rates, worker.Id, wanted) is { } rate)
+                rows.Add(new AttendanceRateDto(worker.Id, rate));
+        return Result<IReadOnlyList<AttendanceRateDto>>.Success(rows);
     }
 
     private async Task<AttendanceDayDto> BuildAsync(DateOnly day, DateTimeOffset now, CancellationToken cancellationToken, bool onlyUnanswered = false)

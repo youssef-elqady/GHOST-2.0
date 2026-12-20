@@ -205,6 +205,38 @@ public sealed class AttendanceWageScopeTests
     }
 
     [Fact]
+    public async Task The_admin_reads_the_day_rates_apart_and_a_cashier_cannot()
+    {
+        using var factory = new AttendanceWageScopeFactory();
+        var seeded = Seed(factory);
+        var day = seeded.Day.ToString("yyyy-MM-dd");
+
+        // His decision of 20 Dec 2026: the column comes back for the Admin, from its own Admin-only read, while the card
+        // the cashier fetches still carries no wage.
+        using (var admin = Client(factory, seeded.Admin.Token))
+        {
+            var forTheDay = await admin.GetAsync($"/api/worker-attendance/rates?day={day}");
+            Assert.Equal(HttpStatusCode.OK, forTheDay.StatusCode);
+            using (var document = JsonDocument.Parse(await forTheDay.Content.ReadAsStringAsync()))
+            {
+                var row = document.RootElement.EnumerateArray().Single(r => r.GetProperty("workerId").GetGuid() == seeded.WorkerId);
+                Assert.Equal(50m, row.GetProperty("dailyRate").GetDecimal());
+            }
+            // With no day it answers for the venue day the card is on.
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/worker-attendance/rates")).StatusCode);
+        }
+
+        using (var cashier = Client(factory, seeded.Cashier.Token))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync($"/api/worker-attendance/rates?day={day}")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/worker-attendance/rates")).StatusCode);
+        }
+
+        using (var anonymous = Client(factory, null))
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/worker-attendance/rates?day={day}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Every_wage_route_refuses_the_cashier_directly_without_a_screen()
     {
         using var factory = new AttendanceWageScopeFactory();
