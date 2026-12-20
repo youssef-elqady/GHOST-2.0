@@ -163,6 +163,7 @@ public sealed class AttendanceWageScopeTests
     {
         using var factory = new AttendanceWageScopeFactory();
         var seeded = Seed(factory);
+        var month = seeded.Day.ToString("yyyy-MM");
 
         using (var staff = Client(factory, seeded.Cashier.Token))
         {
@@ -174,14 +175,23 @@ public sealed class AttendanceWageScopeTests
             Assert.Empty(document.RootElement.GetProperty("rows").EnumerateArray());
         }
 
-        // The month still pays the day: one present day at the 50 in force is 50 earned, from the same rate row.
         using var admin = Client(factory, seeded.Admin.Token);
-        var month = seeded.Day.ToString("yyyy-MM");
+
+        // The payroll path he settled on 12 Dec 2026: a monthly salary over the days the admin enters. The day rate is
+        // the calculator beside it, not a second pay path, so it is set here and the money comes from the salary.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/workers/{seeded.WorkerId}/wage",
+            new { monthlySalary = 3000m, effectiveFrom = seeded.Day.ToString("yyyy-MM-dd") })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/workers/{seeded.WorkerId}/days",
+            new { month, daysWorked = 10m })).StatusCode);
+
         using (var document = JsonDocument.Parse(await (await admin.GetAsync($"/api/workers/balances?month={month}")).Content.ReadAsStringAsync()))
         {
             var row = document.RootElement.EnumerateArray().Single(w => w.GetProperty("workerId").GetGuid() == seeded.WorkerId);
+            // The answer is still counted as a present day, and the calculator still reads the rate in force.
             Assert.Equal(1m, row.GetProperty("daysPresent").GetDecimal());
-            Assert.Equal(50m, row.GetProperty("earned").GetDecimal());
+            Assert.Equal(50m, row.GetProperty("dayRate").GetDecimal());
+            // The month's money is the salary over the entered days: 3,000 / 30 x 10.
+            Assert.Equal(1000m, row.GetProperty("earned").GetDecimal());
         }
 
         // The Admin's own day view still lists the person and the answer that was recorded.
