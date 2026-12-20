@@ -229,6 +229,18 @@ public sealed class CatalogHandler
         var lines = await _store.GetRecipeAsync(productId, cancellationToken);
         if (lines.Count == 0)
             return Result<RecipeDto>.Failure("This drink has no recipe lines to approve.");
+        // The same rule the line already carries, applied to every line: a component that does not track stock and has no
+        // recipe of its own would leave the drink unsellable the moment the recipe starts deducting. Refused before the
+        // recipe reaches the till, with the component named so the Admin can fix it (defect register DEF-5).
+        var components = (await _products.GetManyAsync(lines.Select(l => l.IngredientId).Distinct().ToList(), cancellationToken)).ToDictionary(p => p.Id);
+        foreach (var line in lines)
+        {
+            if (!components.TryGetValue(line.IngredientId, out var component))
+                continue;
+            var untracked = await UntrackedComponentProblemAsync(component, cancellationToken);
+            if (untracked is not null)
+                return Result<RecipeDto>.Failure(untracked);
+        }
         if (product.RecipeStatus == GHOST.Domain.Enums.RecipeStatus.Approved)
             return Result<RecipeDto>.Success(await BuildRecipeAsync(product, cancellationToken));
         try
@@ -259,6 +271,11 @@ public sealed class CatalogHandler
         // A product that is sold on its own may also be poured into a drink, so it has one stock row.
         if (ingredient is null || (!ingredient.IsIngredient && !ingredient.IsSellable))
             return Result<RecipeDto>.Failure("The ingredient was not found.");
+        // Checked here, at the line, and again at approval: a component whose own row a sale would deduct must track
+        // stock, or the sale of the drink stops at the till with a database error (defect register DEF-5).
+        var untracked = await UntrackedComponentProblemAsync(ingredient, cancellationToken);
+        if (untracked is not null)
+            return Result<RecipeDto>.Failure(untracked);
         try
         {
             var lines = await _store.GetRecipeAsync(productId, cancellationToken);
@@ -319,6 +336,21 @@ public sealed class CatalogHandler
         _audit.Record(actorUserId, "Recipe.LineRemoved", "Product", productId.ToString(), JsonSerializer.Serialize(new { ingredientId }));
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<RecipeDto>.Success(await BuildRecipeAsync(drink, cancellationToken));
+    }
+
+    /// <summary>
+    /// What is wrong with a component a recipe names, or null when it is fine. A component whose own stock row a sale
+    /// deducts must track stock; a made drink with a recipe of its own never gets deducted (the sale walks it down to its
+    /// materials), so it may stay untracked - that is the mixed cup that names two juices.
+    /// </summary>
+    private async Task<string?> UntrackedComponentProblemAsync(Product component, CancellationToken cancellationToken)
+    {
+        if (component.TrackStock)
+            return null;
+        var ownRecipe = await _store.GetRecipeIncludingInactiveAsync(component.Id, cancellationToken);
+        if (ownRecipe.Count > 0)
+            return null;
+        return $"'{component.Name}' does not track stock, so a sale that pours it would stop at the till. Turn stock tracking on for it, or give it a recipe of its own.";
     }
 
     private async Task<RecipeDto> BuildRecipeAsync(Product product, CancellationToken cancellationToken)
