@@ -90,12 +90,12 @@ public sealed class RecipeStockIntegritySqlServerTests : IAsyncLifetime
         await using var db = ScratchDb.NewContext();
         foreach (var (ingredientId, quantity) in lines)
             db.RecipeLines.Add(RecipeLine.Create(drinkId, ingredientId, quantity));
+        var drink = await db.Products.SingleAsync(p => p.Id == drinkId);
+        // The state the recipe screen would have left: writing a line makes a draft (RecipeLine written straight into
+        // the table skips that, so the seed states it), and an approved recipe is one that went through the approval.
+        drink.MarkRecipeDraft();
         if (approve)
-        {
-            var drink = await db.Products.SingleAsync(p => p.Id == drinkId);
-            drink.MarkRecipeDraft();
             drink.ApproveRecipe(approvedBy);
-        }
         await db.SaveChangesAsync();
     }
 
@@ -155,6 +155,9 @@ public sealed class RecipeStockIntegritySqlServerTests : IAsyncLifetime
         var drink = await SeedMadeDrinkAsync(admin, "لاتيه");
         var loose = await SeedUntrackedItemAsync(admin, "صوص كراميل");
         await SeedRecipeRowsAsync(drink.Id, admin, false, (loose.Id, 1m));
+
+        await using (var db = ScratchDb.NewContext())
+            Assert.Equal(RecipeStatus.Draft, (await db.Products.AsNoTracking().SingleAsync(p => p.Id == drink.Id)).RecipeStatus);
 
         await using (var db = ScratchDb.NewContext())
         {
