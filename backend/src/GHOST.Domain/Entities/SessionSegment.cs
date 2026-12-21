@@ -22,6 +22,16 @@ public sealed class SessionSegment : BaseEntity
     }
 
     internal SessionSegment(Guid sessionId, Guid deviceId, PlayType playType, decimal appliedHourlyRate)
+        : this(sessionId, deviceId, playType, appliedHourlyRate, GhostClock.UtcNow)
+    {
+    }
+
+    /// <summary>
+    /// Starts the segment at an explicit instant. The session passes its own start here so the countdown, the bill and
+    /// the time limit all read one timestamp: two clock reads a microsecond apart were two references, and at the
+    /// half-pound boundary that was two different pounds for the same session (owner, 21 Dec 2026).
+    /// </summary>
+    internal SessionSegment(Guid sessionId, Guid deviceId, PlayType playType, decimal appliedHourlyRate, DateTimeOffset startedAt)
     {
         if (sessionId == Guid.Empty)
             throw new BusinessRuleValidationException("Session ID cannot be empty.");
@@ -34,7 +44,7 @@ public sealed class SessionSegment : BaseEntity
         DeviceId = deviceId;
         PlayType = playType;
         AppliedHourlyRate = appliedHourlyRate;
-        StartedAt = GhostClock.UtcNow;
+        StartedAt = startedAt;
     }
 
     internal void End()
@@ -42,11 +52,9 @@ public sealed class SessionSegment : BaseEntity
         if (!IsActive)
             throw new BusinessRuleValidationException("Segment is already ended.");
 
-        var activePause = _pauses.FirstOrDefault(p => p.IsActive);
-        activePause?.Resume();
-
-        EndedAt = GhostClock.UtcNow;
-        MarkAsUpdated();
+        // One timestamp for the end and for closing the open pause: two reads left a sliver of a second that was
+        // neither played nor paused.
+        EndAt(GhostClock.UtcNow);
     }
 
     internal void Pause(string? reason)
@@ -128,10 +136,52 @@ public sealed class SessionSegment : BaseEntity
     }
 
     /// <summary>
+    /// The stretches of this segment the player was really playing, in order: the segment minus the union of its
+    /// pauses, clipped to the segment. One source for both the bill and the chosen time limit, so the two can never
+    /// disagree about which minutes were played (owner, 21 Dec 2026).
+    /// </summary>
+    public IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> GetRunningIntervals(DateTimeOffset upTo)
+    {
+        var end = upTo;
+        if (EndedAt.HasValue && end > EndedAt.Value)
+            end = EndedAt.Value;
+        if (end <= StartedAt)
+            return Array.Empty<(DateTimeOffset From, DateTimeOffset To)>();
+
+        var running = new List<(DateTimeOffset From, DateTimeOffset To)>();
+        var cursor = StartedAt;
+        foreach (var (from, to) in GetPauseIntervals(end))
+        {
+            if (from > cursor)
+                running.Add((cursor, from));
+            if (to > cursor)
+                cursor = to;
+        }
+
+        if (cursor < end)
+            running.Add((cursor, end));
+
+        return running;
+    }
+
+    /// <summary>
     /// C1: the union of all pause intervals clipped to [segment start, end]. Overlapping pauses are deducted once.
     /// An active pause counts up to <paramref name="end"/>. Stored pause rows are never changed.
     /// </summary>
     private TimeSpan GetDeductedPauseDuration(DateTimeOffset end)
+    {
+        var intervals = GetPauseIntervals(end);
+        if (intervals.Count == 0)
+            return TimeSpan.Zero;
+
+        long ticks = 0;
+        foreach (var (from, to) in intervals)
+            ticks += (to - from).Ticks;
+
+        return TimeSpan.FromTicks(ticks);
+    }
+
+    private List<(DateTimeOffset From, DateTimeOffset To)> GetPauseIntervals(DateTimeOffset end)
     {
         var intervals = new List<(DateTimeOffset From, DateTimeOffset To)>();
         foreach (var pause in _pauses)
@@ -145,11 +195,11 @@ public sealed class SessionSegment : BaseEntity
         }
 
         if (intervals.Count == 0)
-            return TimeSpan.Zero;
+            return intervals;
 
         intervals.Sort((a, b) => a.From.CompareTo(b.From));
 
-        long ticks = 0;
+        var merged = new List<(DateTimeOffset From, DateTimeOffset To)>(intervals.Count);
         var curFrom = intervals[0].From;
         var curTo = intervals[0].To;
         for (var i = 1; i < intervals.Count; i++)
@@ -162,13 +212,13 @@ public sealed class SessionSegment : BaseEntity
             }
             else
             {
-                ticks += (curTo - curFrom).Ticks;
+                merged.Add((curFrom, curTo));
                 curFrom = f;
                 curTo = t;
             }
         }
-        ticks += (curTo - curFrom).Ticks;
 
-        return TimeSpan.FromTicks(ticks);
+        merged.Add((curFrom, curTo));
+        return merged;
     }
 }

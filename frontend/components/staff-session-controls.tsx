@@ -7,6 +7,7 @@ import { Gamepad2, Pause, Play, X } from 'lucide-react'
 import { useConfirm } from '@/components/confirm-dialog'
 import { SessionItemsPanel } from '@/components/session-items-panel'
 import { LiveTimer, computeUsage, formatElapsed, formatMoney, useSessionDetail } from '@/components/session-live'
+import { remainingLimitSeconds } from '@/lib/session-usage'
 import { cancelSecondsLeft as secondsLeftInWindow } from '@/lib/duration'
 import { cancelSession, changePlayType, completeSession, pauseSession, resumeSession, transferSession, type PlayTypeName, type SessionCancelReason } from '@/lib/ghost-api'
 import { ErrorDetails } from '@/components/error-details'
@@ -46,17 +47,16 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   const ended = endedAt !== null || closedByServer
   const detail = useSessionDetail(token, ended ? sessionId : null)
   const limitSeconds = liveDetail?.timeLimitMinutes ? liveDetail.timeLimitMinutes * 60 : null
-  const atLimit = !ended && limitSeconds !== null && (limitSeconds - computeUsage(liveDetail!, nowTick).seconds) <= 0
+  // Play time left, from the same pause union the server bills with: a pause holds the countdown instead of eating it.
+  const playedSeconds = liveDetail ? computeUsage(liveDetail, nowTick).seconds : 0
+  const atLimit = !ended && limitSeconds !== null && (remainingLimitSeconds(liveDetail?.timeLimitMinutes, playedSeconds) ?? 1) <= 0
   useEffect(() => {
     if (!atLimit) return
     const t = setInterval(() => setTlRefresh((k) => k + 1), 5000)
     return () => clearInterval(t)
   }, [atLimit])
-  // The five-minute warning follows the wall-clock end (start + chosen minutes), which is the moment the server closes
-  // the session; the countdown above it keeps showing played time, which excludes pauses.
-  const limitEndsIn = !ended && liveDetail?.timeLimitMinutes
-    ? Math.ceil((new Date(liveDetail.startedAt).getTime() + liveDetail.timeLimitMinutes * 60_000 - nowTick) / 1000)
-    : null
+  // The five-minute warning follows the play time left, which is the moment the server closes the session.
+  const limitEndsIn = !ended && limitSeconds !== null ? remainingLimitSeconds(liveDetail?.timeLimitMinutes, playedSeconds) : null
   // The transfer starts from the session's current play type, so a transfer does not silently change it.
   const currentType = liveDetail?.segments[liveDetail.segments.length - 1]?.playType as PlayTypeName | undefined
   const playType: PlayTypeName = playTypeChoice ?? currentType ?? 'Single'

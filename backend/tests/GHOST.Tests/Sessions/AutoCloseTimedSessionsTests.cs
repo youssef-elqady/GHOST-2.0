@@ -52,19 +52,18 @@ public sealed class AutoCloseTimedSessionsTests
     }
 
     [Fact]
-    public void A_paused_session_still_closes_at_the_end_time_and_the_open_pause_closes_with_it()
+    public void A_session_paused_from_the_start_does_not_close_at_the_wall_clock_end()
     {
         var session = NewSession(60);
         var t0 = session.StartedAt;
         session.PauseActiveDevice();
 
-        session.CloseAtTimeLimit(Guid.NewGuid(), t0.AddMinutes(60));
-
-        Assert.Equal(SessionStatus.Completed, session.Status);
-        Assert.Equal(t0.AddMinutes(60), session.Segments.Single().EndedAt);
-        // The whole hour was paused, so the bill is the time before the pause: nothing but the instant it started.
+        // The limit counts play time, so a session that has played nothing has no end to reach (owner, 21 Dec 2026).
+        Assert.Throws<BusinessRuleValidationException>(() =>
+            session.CloseAtTimeLimit(Guid.NewGuid(), t0.AddMinutes(60)));
+        Assert.Equal(SessionStatus.Active, session.Status);
         Assert.Equal(0m, session.GetTotalAmount(t0.AddMinutes(61)));
-        Assert.False(session.Segments.Single().Pauses.Single().IsActive);
+        Assert.True(session.Segments.Single().Pauses.Single().IsActive);
     }
 
     [Fact]

@@ -1,0 +1,82 @@
+{
+  "about": "Item 8 (owner, 21 Dec 2026): the play time and the running cost the staff screen shows, and the billable time the server charges, on identical input. Both sides read this file so the two implementations are compared against each other, not only tested on their own. Every case is one session with one segment; pauses are absolute instants and a pause with no end is still running at \"now\".",
+  "cases": [
+    {
+      "name": "no pause",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [],
+      "expectedSeconds": 3600,
+      "expectedCost": 60.0
+    },
+    {
+      "name": "one ten minute pause",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T10:10:00Z", "to": "2026-12-20T10:20:00Z" }
+      ],
+      "expectedSeconds": 3000,
+      "expectedCost": 50.0
+    },
+    {
+      "name": "overlapping pauses are deducted once",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T10:10:00Z", "to": "2026-12-20T10:20:00Z" },
+        { "from": "2026-12-20T10:15:00Z", "to": "2026-12-20T10:25:00Z" }
+      ],
+      "expectedSeconds": 2700,
+      "expectedCost": 45.0
+    },
+    {
+      "name": "an open pause counts up to now",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T10:40:00Z", "to": null }
+      ],
+      "expectedSeconds": 2400,
+      "expectedCost": 40.0
+    },
+    {
+      "name": "a pause that starts before the session is clipped to the session start",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T09:30:00Z", "to": "2026-12-20T10:20:00Z" }
+      ],
+      "expectedSeconds": 2400,
+      "expectedCost": 40.0
+    },
+    {
+      "name": "a pause that outlasts the session leaves no play time",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T10:00:00Z", "to": "2026-12-20T11:30:00Z" }
+      ],
+      "expectedSeconds": 0,
+      "expectedCost": 0.0
+    },
+    {
+      "name": "two separate pauses are both deducted",
+      "rate": 60,
+      "start": "2026-12-20T10:00:00Z",
+      "now": "2026-12-20T11:00:00Z",
+      "pauses": [
+        { "from": "2026-12-20T10:10:00Z", "to": "2026-12-20T10:20:00Z" },
+        { "from": "2026-12-20T10:40:00Z", "to": "2026-12-20T10:50:00Z" }
+      ],
+      "expectedSeconds": 2400,
+      "expectedCost": 40.0
+    }
+  ]
+}

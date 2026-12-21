@@ -99,7 +99,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
   const [mode, setMode] = useState<'single' | 'multi' | 'movie'>('single')
   const [mobileNav, setMobileNav] = useState(false)
   const [shift, setShift] = useState<ApiShift | null>(null)
-  const [activeSessions, setActiveSessions] = useState<ApiSessionSummary[]>([])
+  const [activeSessions, setActiveSessions] = useState<(ApiSessionSummary & { billableAsOf?: number })[]>([])
   const [alarmMin, setAlarmMin] = useState('')
   const [sessionsKnown, setSessionsKnown] = useState(false)
   const [warnNow, setWarnNow] = useState(() => Date.now())
@@ -115,7 +115,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
   useEffect(() => {
     let cancelled = false
     Promise.all([getCurrentShift(token), listSessions(token, { status: 'Active', pageSize: 100 })])
-      .then(([currentShift, sessions]) => { if (!cancelled) { setShift(currentShift); setActiveSessions(sessions.items); setSessionsKnown(true); setShiftError(false) } })
+      .then(([currentShift, sessions]) => { if (!cancelled) { setShift(currentShift); const readAt = Date.now(); setActiveSessions(sessions.items.map((item) => ({ ...item, billableAsOf: readAt }))); setSessionsKnown(true); setShiftError(false) } })
       .catch(() => { if (!cancelled) setShiftError(true) })
     return () => { cancelled = true }
   }, [token, refreshKey])
@@ -197,13 +197,19 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
   const status = { available: { label: 'متاح', cls: 'available' }, playing: { label: 'قيد التشغيل', cls: 'playing' }, maintenance: { label: 'صيانة', cls: 'maintenance' } }
 
   const deviceNameOf = (deviceId: string | null | undefined) => devices.find((d) => d.id === deviceId)?.name ?? 'غير معروف'
-  const warnings = dueWarnings(activeSessions, warnNow, dismissals)
+  // The device state decides whether the play time is extrapolated between list refreshes: a paused session is not.
+  const pausedStateOf = (deviceId: string | null | undefined): boolean | null => {
+    const device = devices.find((d) => d.id === deviceId)
+    return device ? (device.apiStatus ?? '').toLowerCase() === 'paused' : null
+  }
+  const timedSessions = activeSessions.map((session) => ({ ...session, paused: pausedStateOf(session.currentDeviceId) }))
+  const warnings = dueWarnings(timedSessions, warnNow, dismissals)
   const liveSession = selectedDevice ? activeSessions.find((x) => x.currentDeviceId === selectedDevice.id) : undefined
   // The live id wins; the pinned one keeps the panel of a session that has just ended.
   const panelSession = liveSession?.id ?? panelSessionId
-  function answerWarning(sessionId: string, endIso: string) {
+  function answerWarning(sessionId: string, limitKey: string) {
     setDismissals((previous) => {
-      const next = dismissWarning(previous, sessionId, endIso)
+      const next = dismissWarning(previous, sessionId, limitKey)
       saveDismissals(window.localStorage, next)
       return next
     })
@@ -211,7 +217,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
 
   return (
     <main className="app-shell" dir="rtl">
-      <SessionAlarmHost sessions={activeSessions} sessionsKnown={sessionsKnown} />
+      <SessionAlarmHost sessions={timedSessions} sessionsKnown={sessionsKnown} />
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand-row">
           <div className="brand-mark"><GhostMark size={22} /></div>
@@ -241,7 +247,7 @@ export function StaffDashboard({ token, userId, userName, welcomeName = null, is
         {activeNav === 'overview' && <>
           <StaffTasks token={token} />
           <div className="page-heading"><div><p className="eyebrow">لوحة التشغيل اليومية</p><h1>{greetingText({ fullName: userName, welcomeName })}</h1><p className="subheading">أنت على الشيفت الآن. هذه نظرة سريعة على ما يحتاج انتباهك.</p></div><div className="shift-pill"><span className="live-pulse" /><div><b>شيفتك الحالية</b><strong>{shift ? 'مفتوحة' : 'غير مفتوحة'}</strong></div><ArrowLeftRight size={17} /></div></div>
-          {warnings.map((warning) => { const session = activeSessions.find((item) => item.id === warning.sessionId); return session ? <SessionEndWarning key={warning.sessionId} token={token} sessionId={warning.sessionId} deviceName={deviceNameOf(session.currentDeviceId)} remainingSeconds={warning.remainingSeconds} onDismiss={() => answerWarning(warning.sessionId, warning.endIso)} onChanged={refresh} /> : null })}
+          {warnings.map((warning) => { const session = activeSessions.find((item) => item.id === warning.sessionId); return session ? <SessionEndWarning key={warning.sessionId} token={token} sessionId={warning.sessionId} deviceName={deviceNameOf(session.currentDeviceId)} remainingSeconds={warning.remainingSeconds} onDismiss={() => answerWarning(warning.sessionId, warning.limitKey)} onChanged={refresh} /> : null })}
           <div className="section-header"><div><h2>الأجهزة والجلسات</h2><p>إدارة سريعة لحالة الأجهزة في مساحتك</p></div><div className="legend"><span><i className="dot green" /> متاح <b>{devices.filter((d) => d.status === 'available').length}</b></span><span><i className="dot amber" /> قيد التشغيل <b>{devices.filter((d) => d.status === 'playing').length}</b></span><span><i className="dot red" /> صيانة <b>{devices.filter((d) => d.status === 'maintenance').length}</b></span></div></div>
           {devicesLoading && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>جاري تحميل الأجهزة</strong><p>يرجى الانتظار.</p></div></div>}{devicesError && <div className="notice-bar"><div className="notice-icon"><ShieldCheck size={17} /></div><div><strong>تعذر تحميل الأجهزة</strong><p>{devicesError}</p></div></div>}{!devicesLoading && !devicesError && devices.length === 0 && <div className="notice-bar"><div className="notice-icon"><Gamepad2 size={17} /></div><div><strong>لا توجد أجهزة مسجلة</strong><p>أضف الأجهزة من النظام ثم أعد تحميل الصفحة.</p></div></div>}<div className="device-groups">{Object.entries(grouped).map(([room, roomDevices]) => <section className="room-section" key={room}><div className="room-title"><div><h3>{room}</h3><span>{devicesCount(roomDevices.length)} · <b>{roomDevices.filter(d => d.status === 'available').length} متاحة الآن</b></span></div></div><div className="device-grid">{roomDevices.map((device) => <button className={`device-card ${device.status}`} key={device.id} onClick={() => device.status !== 'maintenance' && setSelectedDevice(device)} disabled={device.status === 'maintenance'}><div className="device-card-top"><span className={`status-label ${status[device.status].cls}`}><i />{deviceLabel(device)}</span></div><div className="device-icon"><Gamepad2 size={23} /></div><h4>{device.name}</h4><p>{device.type}</p>{device.status === 'playing' && <div className="session-info"><span><Clock3 size={14} /> قيد التشغيل</span></div>}{device.status === 'playing' && <span className="start-hint">فتح الجلسة الجارية <Zap size={14} /></span>}{device.status === 'available' && <span className="start-hint">عرض إعدادات الجلسة <Zap size={14} /></span>}{device.status === 'maintenance' && <span className="maintenance-note">غير متاح مؤقتاً</span>}</button>)}</div></section>)}</div>
           
