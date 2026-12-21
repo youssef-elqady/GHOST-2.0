@@ -705,6 +705,7 @@ public sealed class SaleHandler
         // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
         // from inside another money operation joins that operation's transaction and commits nothing of its own.
         var ownsTransaction = !_tx.IsOpen;
+        Console.WriteLine($"[diag] {nameof(RefundAsync)} ownsTransaction={ownsTransaction} IsOpen={_tx.IsOpen} tx={_tx.GetType().Name}");
         if (ownsTransaction)
             await _tx.BeginAsync(cancellationToken);
         try
