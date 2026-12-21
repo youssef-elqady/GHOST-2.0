@@ -53,14 +53,15 @@ public sealed class StaffDebtsSearchSqlServerTests : IAsyncLifetime
         {
             var store = new StaffDebtStore(db);
 
-            // The shared word answers both people, on this server's own LIKE and collation.
-            var word = await store.ListOpenAsync(token);
+            // The part of the name the two of them share answers both, on this server's own LIKE and collation, and not the
+            // person whose name carries the token alone.
+            var word = await store.ListOpenAsync(token + " ر");
             Assert.Equal(2, word.Count);
             Assert.Contains(word, d => d.CustomerId == first);
             Assert.Contains(word, d => d.CustomerId == second);
 
             // A piece of a name is a real question too: the names it fits come back, and the API answers those as names only.
-            Assert.Equal(2, (await store.ListOpenAsync(token[..^1])).Count);
+            Assert.Equal(2, (await store.ListOpenAsync(token + " رض")).Count);
 
             // The stored name carries أ and the cashier types ا: the fold is what makes them the same person.
             var foldedRows = await store.ListOpenAsync("احمد " + token);
