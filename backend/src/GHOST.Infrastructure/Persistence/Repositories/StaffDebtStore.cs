@@ -14,36 +14,38 @@ public sealed class StaffDebtStore : IStaffDebtStore
     private IQueryable<Sale> OpenSales()
         => _db.Sales.Where(s => s.CustomerId != null && s.DebtAmount > s.DebtPaid && s.Status != SaleStatus.Refunded);
 
-    /// <summary>One person's open debt is a short answer; a search that matches everyone is still a search, not a register.</summary>
-    private const int MaxRows = 50;
+    /// <summary>
+    /// The people whose stored name holds this text. A partial name is a real question - the cashier may know only the first
+    /// word - and the answer to it is a list of names to pick from, never a list of balances (owner, 20 Dec 2026).
+    /// </summary>
+    private IQueryable<Customer> NamedPeople(string folded)
+        => _db.Customers.AsNoTracking().Where(c => c.NormalizedName.Contains(folded));
 
-    public async Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(string? search, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(string? search, int take = StaffDebtsHandler.MaxNameMatches + 1,
+        CancellationToken cancellationToken = default)
     {
         // The name is the whole question (owner, 4 Dec 2026). No name, no answer: the list of everyone who owes is the
         // Admin's register at /api/debts, and a cashier never reads it.
         var folded = NameNormalizer.Fold(search ?? string.Empty);
-        if (folded.Length == 0)
+        if (folded.Length == 0 || folded.IndexOfAny(StaffDebtsHandler.Wildcards) >= 0)
             return Array.Empty<StaffDebtDto>();
 
-        var people = await _db.Customers.AsNoTracking()
-            .Where(c => c.NormalizedName.Contains(folded))
-            .OrderBy(c => c.Name)
-            .Take(MaxRows)
-            .Select(c => new { c.Id, c.Name })
-            .ToListAsync(cancellationToken);
-        if (people.Count == 0)
-            return Array.Empty<StaffDebtDto>();
-
-        var wanted = people.Select(p => p.Id).ToList();
-        var totals = await OpenSales().AsNoTracking()
-            .Where(s => wanted.Contains(s.CustomerId!.Value))
+        // Who still owes is decided first, and only then does the cap apply: a person who has paid in full must never take a
+        // slot from somebody who has not. Taking the first 50 names and then joining their open invoices lost the debtor who
+        // sorted past the cut, with nothing in the answer to say so.
+        var open = OpenSales().AsNoTracking()
             .GroupBy(s => s.CustomerId!.Value)
             .Select(g => new { CustomerId = g.Key, Remaining = g.Sum(x => x.DebtAmount - x.DebtPaid) })
+            .Where(t => t.Remaining > 0);
+
+        var rows = await (from c in NamedPeople(folded)
+                          join t in open on c.Id equals t.CustomerId
+                          orderby c.Name
+                          select new StaffDebtDto(c.Id, c.Name, t.Remaining))
+            .Take(take)
             .ToListAsync(cancellationToken);
-        var names = people.ToDictionary(p => p.Id, p => p.Name);
-        return totals.Where(t => t.Remaining > 0)
-            .Select(t => new StaffDebtDto(t.CustomerId, names.GetValueOrDefault(t.CustomerId, string.Empty), t.Remaining))
-            .OrderBy(d => d.CustomerName).ToList();
+
+        return rows;
     }
 
     public async Task<StaffDebtDto?> GetOpenAsync(Guid customerId, CancellationToken cancellationToken = default)

@@ -35,7 +35,8 @@ public sealed class EndpointRoleMatrixTests
         ["CustomersController.List"] = S, ["CustomersController.Create"] = S, ["CustomersController.Update"] = A, ["CustomersController.Deactivate"] = A, ["CustomersController.Reactivate"] = A,
         ["CategoriesController.List"] = S, ["CategoriesController.Create"] = A, ["CategoriesController.Update"] = A, ["CategoriesController.MoveProducts"] = A, ["CategoriesController.SetPrepSteps"] = A, ["CategoriesController.Delete"] = A,
         ["RecipesController.CreateIngredient"] = A, ["RecipesController.Get"] = A, ["RecipesController.ListCosts"] = A, ["RecipesController.SetLine"] = A, ["RecipesController.RemoveLine"] = A,
-        ["StaffDebtsController.List"] = S, ["StaffDebtsController.RecordPayment"] = S,
+        // The balance of the person the cashier picked from the names the search answered with (owner, 20 Dec 2026).
+        ["StaffDebtsController.List"] = S, ["StaffDebtsController.Person"] = S, ["StaffDebtsController.RecordPayment"] = S,
         ["SpecialPricesController.List"] = A, ["SpecialPricesController.SetProduct"] = A, ["SpecialPricesController.SetRate"] = A, ["SpecialPricesController.Uses"] = A,
         // Attendance on a fixed day rate (owner, 4 Dec 2026): everyone in the venue answers, only the admin changes a rate.
         ["WorkerAttendanceController.Day"] = S, ["WorkerAttendanceController.Answer"] = S, ["WorkerAttendanceController.Move"] = A,

@@ -19,10 +19,13 @@ public sealed record RecordStaffDebtPaymentCommand(Guid CustomerId, decimal Amou
 public interface IStaffDebtStore
 {
     /// <summary>
-    /// The named people with a positive remaining over all their unrefunded invoices, and nobody else. Settled customers are
-    /// not returned, and an empty name returns nothing: the register of everyone who owes is the Admin's, not a cashier's read.
+    /// The people whose name holds this text and who still owe something, with the whole remaining over their unrefunded
+    /// invoices - and nobody else. The people who owe are decided before the limit is applied, so a settled customer never
+    /// takes a slot from a debtor. An empty name, or one made only of the marks folding drops, returns nothing: the register of
+    /// everyone who owes is the Admin's, not a cashier's read.
     /// </summary>
-    Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(string? search, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StaffDebtDto>> ListOpenAsync(string? search, int take = StaffDebtsHandler.MaxNameMatches + 1,
+        CancellationToken cancellationToken = default);
     Task<StaffDebtDto?> GetOpenAsync(Guid customerId, CancellationToken cancellationToken = default);
     /// <summary>The customer's invoices that still owe money, oldest first, tracked for update.</summary>
     Task<IReadOnlyList<Sale>> OpenSalesOldestFirstAsync(Guid customerId, CancellationToken cancellationToken = default);
@@ -40,6 +43,18 @@ public sealed class StaffDebtsHandler
     // Each invoice gets its own DebtPayment row keyed "{key}:{n}" so the key length rule still holds.
     public const int MaxClientKeyLength = 56;
 
+    /// <summary>
+    /// How many people one search may answer with. Past this the answer is refused and asks for the full name, rather than
+    /// dropping the people who came after the cut.
+    /// </summary>
+    public const int MaxNameMatches = 50;
+
+    /// <summary>
+    /// The characters a LIKE pattern reads as instructions rather than as text. Nobody is called one, and left in the search
+    /// they turn a name into "every name with two words" - the register again, through a different door.
+    /// </summary>
+    public static ReadOnlySpan<char> Wildcards => "%_[";
+
     private readonly IStaffDebtStore _debts;
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
@@ -55,10 +70,18 @@ public sealed class StaffDebtsHandler
 
     /// <summary>
     /// A cashier asks about a person, never about the register (owner, 4 Dec 2026: "staff search a person's name and see
-    /// only how much he owes - no register, no list of all debtors"). With no name there is nothing to answer.
+    /// only how much he owes - no register, no list of all debtors"). With no name there is nothing to answer. One row past
+    /// the cap is returned so the caller can tell a full answer from a cut one (owner, 20 Dec 2026).
     /// </summary>
     public async Task<StaffDebtList> ListAsync(string? search, CancellationToken cancellationToken = default)
-        => new(await _debts.ListOpenAsync(search, cancellationToken));
+        => new(await _debts.ListOpenAsync(search, MaxNameMatches + 1, cancellationToken));
+
+    /// <summary>
+    /// One person's open debt, read by the id the cashier picked from the names the search answered with. Null when that
+    /// person has nothing left to pay, which is not an error but the same answer as a settled customer anywhere else.
+    /// </summary>
+    public Task<StaffDebtDto?> GetAsync(Guid customerId, CancellationToken cancellationToken = default)
+        => _debts.GetOpenAsync(customerId, cancellationToken);
 
     public async Task<Result<StaffDebtDto>> RecordPaymentAsync(RecordStaffDebtPaymentCommand command, CancellationToken cancellationToken = default)
     {
