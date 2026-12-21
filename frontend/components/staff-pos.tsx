@@ -31,9 +31,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [products, setProducts] = useState<ApiProduct[]>([])
   // The staff card sheet: what goes into a serving and how it is made. Read-only, never a sale.
   const [cardFor, setCardFor] = useState<ApiProduct | null>(null)
-  // Live amount of the running session: the server's quote (time so far + the items added), refreshed on a timer.
-  const [liveQuote, setLiveQuote] = useState<ApiSaleQuote | null>(null)
-  const [liveQuoteError, setLiveQuoteError] = useState(false)
+  // Live amount of the running session: the server's quote (time so far + the items added), refreshed on a timer. It is
+  // stored with the session and shift it was fetched for, so a quote fetched for another session is never on screen, not
+  // even in the render where the cashier switches sessions (owner, 21 Dec 2026).
+  const [liveQuoteFor, setLiveQuoteFor] = useState<{ sessionId: string; shiftId: string; quote: ApiSaleQuote | null; failed: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
@@ -263,18 +264,20 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // While products are being added to a running session, show what that session costs right now. The number is the
   // server's quote (gaming time so far plus the session's items), never a figure computed here, and it is only a
   // preview: the invoice is made when the session ends.
+  const liveQuoteShown = liveQuoteFor && liveQuoteFor.sessionId === runningId && liveQuoteFor.shiftId === shiftId ? liveQuoteFor : null
+  const liveQuote = liveQuoteShown?.quote ?? null
+  const liveQuoteError = liveQuoteShown?.failed ?? false
   useEffect(() => {
-    // Nothing to quote with no running session or no open shift: the panel shows the session's own products total, and the
-    // previous session's quote and its error banner are cleared (lib/live-quote.ts).
+    // Nothing to quote with no running session or no open shift: the panel shows the session's own products total
+    // (lib/live-quote.ts). The quote itself is read through the session it belongs to, so no stale total has to be cleared.
     const scope = liveQuoteScope(runningId, shiftId)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!scope.load) { setLiveQuote(null); setLiveQuoteError(false); return }
+    if (!scope.load) return
     let live = true
     let timer: ReturnType<typeof setInterval> | null = null
     const load = () => {
       quoteSale(token, { shiftId: scope.shiftId, items: [], sessionId: scope.sessionId })
-        .then((q) => { if (live) { setLiveQuote(q); setLiveQuoteError(false) } })
-        .catch(() => { if (live) setLiveQuoteError(true) })
+        .then((q) => { if (live) setLiveQuoteFor({ sessionId: scope.sessionId, shiftId: scope.shiftId, quote: q, failed: false }) })
+        .catch(() => { if (live) setLiveQuoteFor((current) => current && current.sessionId === scope.sessionId && current.shiftId === scope.shiftId ? { ...current, failed: true } : { sessionId: scope.sessionId, shiftId: scope.shiftId, quote: null, failed: true }) })
     }
     load()
     timer = setInterval(load, 30000)
