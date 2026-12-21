@@ -173,19 +173,6 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
         Assert.Equal(RefreshOutcome.Rotated, rotated.Outcome);
     }
 
-    /// <summary>
-    /// Takes the family lock by hand, exactly as RefreshTokenService does, so a test can hold a family open and decide
-    /// who goes first. Returns the sp_getapplock return code: 0 granted, 1 granted after waiting, -1 timeout.
-    /// </summary>
-    private static async Task<int> TakeFamilyLockAsync(
-        GHOST.Infrastructure.Persistence.GHOSTDbContext db,
-        Guid familyId,
-        int timeoutMilliseconds = 0)
-        => await db.Database.SqlQueryRaw<int>(
-            "DECLARE @r int; EXEC @r = sp_getapplock @Resource = {0}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = {1}; SELECT CAST(@r AS int) AS [Value]",
-            RefreshTokenService.FamilyLockResource(familyId),
-            timeoutMilliseconds).SingleAsync();
-
     private static async Task AssertNoLiveTokenAsync(Guid userId, Guid familyId)
     {
         var now = DateTimeOffset.UtcNow;
@@ -244,8 +231,17 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
         await Task.Delay(TimeSpan.FromMilliseconds(300));
         await transaction.CommitAsync();
 
-        // A deadlock or a lock timeout on the logout surfaces here as a thrown task, not as a surviving session.
-        var revoked = await logout;
+        // The logout's own outcome is asserted, not just the family: a logout that threw is a different finding from a
+        // rotation that left a token behind, and the log has to say which one happened.
+        RevokedSession? revoked = null;
+        Exception? thrown = null;
+        try { revoked = await logout; }
+        catch (Exception exception) { thrown = exception; }
+
+        _output.WriteLine("logout: " + (thrown is null
+            ? "returned " + (revoked is null ? "null (nothing revoked)" : "revoked family " + revoked.FamilyId)
+            : "threw " + thrown.GetType().FullName + ": " + thrown.Message));
+        Assert.True(thrown is null, "the logout itself failed: " + thrown);
         Assert.NotNull(revoked);
         Assert.Equal(start.FamilyId, revoked!.FamilyId);
 
@@ -260,16 +256,12 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// DEF-2, direction two, and the direction that fails without the fix. Another writer already holds the family lock
-    /// (a rotation in flight, which is what the fixed rotation does from its first read to its commit), the replacement
-    /// row is committed while the logout is still waiting for that lock, and only then does the logout get in.
-    ///
-    /// Without the family lock the logout took no lock at all: it revoked the family before the replacement existed,
-    /// reported success, and the replacement stayed live behind a logged-out device. This test fails there. With the
-    /// lock, the logout's revoke can only run after the replacement is committed, so it revokes that row too.
+    /// DEF-2, direction two, the order that would have been dangerous if the rotation were free to write: the logout
+    /// commits first, then the rotation presents the token it already read. It must not issue a replacement - the family
+    /// is dead, and the grace window never resurrects a dead session.
     /// </summary>
     [ScratchFact]
-    public async Task A_rotation_that_commits_while_the_logout_is_waiting_leaves_no_live_token()
+    public async Task A_rotation_that_arrives_after_the_logout_committed_does_not_issue_a_replacement()
     {
         var userId = await ScratchDb.SeedUserAsync("rtl2");
 
@@ -277,51 +269,65 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
         await using (var seed = ScratchDb.NewContext())
             start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
 
-        var replacementRaw = RefreshTokenService.GenerateRawToken();
-
-        await using var inFlight = ScratchDb.NewContext();
-        await using var inFlightTransaction = await inFlight.Database.BeginTransactionAsync();
-        var code = await TakeFamilyLockAsync(inFlight, start.FamilyId);
-        Assert.True(code is 0 or 1, "the test could not take the family lock, sp_getapplock returned " + code);
-
-        var logout = Task.Run(async () =>
+        await using (var logout = ScratchDb.NewContext())
         {
-            await using var loggingOut = ScratchDb.NewContext();
-            return await NewService(loggingOut).RevokeFamilyByTokenAsync(
+            var revoked = await NewService(logout).RevokeFamilyByTokenAsync(
                 start.RawValue, RefreshTokenService.LogoutReason, CancellationToken.None);
-        });
-
-        // Long enough for the logout to reach the family lock and wait there, so the order below is the one the race
-        // produces rather than an accident of timing.
-        await Task.Delay(TimeSpan.FromMilliseconds(500));
-
-        // The rotation commits its replacement while the logout is waiting: the row the revoke must not miss.
-        await using (var rotating = ScratchDb.NewContext())
-        {
-            rotating.RefreshTokens.Add(GHOST.Domain.Entities.RefreshToken.Issue(
-                userId,
-                start.FamilyId,
-                RefreshTokenService.Hash(replacementRaw),
-                DateTimeOffset.UtcNow,
-                TimeSpan.FromMinutes(15),
-                start.ExpiresAtUtc));
-            await rotating.SaveChangesAsync();
+            Assert.NotNull(revoked);
         }
 
-        // Releasing the family lock lets the logout in: everything below is what it did after it got there.
-        await inFlightTransaction.CommitAsync();
-
-        var revoked = await logout;
-        Assert.NotNull(revoked);
-        Assert.Equal(start.FamilyId, revoked!.FamilyId);
-
-        await AssertNoLiveTokenAsync(userId, start.FamilyId);
-
         await using var replay = ScratchDb.NewContext();
-        var after = await NewService(replay).RotateAsync(replacementRaw, CancellationToken.None);
+        var after = await NewService(replay).RotateAsync(start.RawValue, CancellationToken.None);
         _output.WriteLine("outcome after the logout: " + after.Outcome);
         Assert.NotEqual(RefreshOutcome.Rotated, after.Outcome);
         Assert.Null(after.Replacement);
+
+        await AssertNoLiveTokenAsync(userId, start.FamilyId);
+    }
+
+    /// <summary>
+    /// The reason a family lock is not needed, pinned as a test. The rotation consumes its parent and inserts the
+    /// replacement in one save, and that save updates the parent row guarded by its row version. So the order "rotation
+    /// read first, logout commits, rotation writes" cannot happen: the logout's set-based UPDATE moves the row version,
+    /// the rotation's save matches no row and throws DbUpdateConcurrencyException, and no replacement row is written.
+    ///
+    /// This test drives that exact order by hand - the rotation's read and its pending change, then the logout, then the
+    /// rotation's save - because the window is otherwise a matter of timing.
+    /// </summary>
+    [ScratchFact]
+    public async Task A_rotation_that_loses_the_parent_row_to_a_logout_never_writes_its_replacement()
+    {
+        var userId = await ScratchDb.SeedUserAsync("rtl4");
+
+        IssuedRefreshToken start;
+        await using (var seed = ScratchDb.NewContext())
+            start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
+
+        // The rotation: read the token and build the change it is about to save, without saving it yet.
+        await using var rotating = ScratchDb.NewContext();
+        var hash = RefreshTokenService.Hash(start.RawValue);
+        var parent = await rotating.RefreshTokens.SingleAsync(t => t.TokenHash == hash);
+        var replacement = GHOST.Domain.Entities.RefreshToken.Issue(
+            userId,
+            start.FamilyId,
+            RefreshTokenService.Hash(RefreshTokenService.GenerateRawToken()),
+            DateTimeOffset.UtcNow,
+            TimeSpan.FromMinutes(15),
+            start.ExpiresAtUtc);
+        parent.MarkConsumed(replacement.Id, DateTimeOffset.UtcNow);
+        rotating.RefreshTokens.Add(replacement);
+
+        // The logout commits in between.
+        await using (var logout = ScratchDb.NewContext())
+            Assert.NotNull(await NewService(logout).RevokeFamilyByTokenAsync(
+                start.RawValue, RefreshTokenService.LogoutReason, CancellationToken.None));
+
+        // The rotation's save now loses: its UPDATE matches no row because the logout moved the row version.
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => rotating.SaveChangesAsync());
+
+        await using var check = ScratchDb.NewContext();
+        Assert.False(await check.RefreshTokens.AnyAsync(t => t.Id == replacement.Id, CancellationToken.None));
+        await AssertNoLiveTokenAsync(userId, start.FamilyId);
     }
 
     [ScratchFact]
@@ -367,7 +373,9 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
             Assert.False(active, $"iteration {iteration}: a logout that raced a rotation left the session alive");
         }
 
-        Assert.Empty(failures);
+        // Under load this is where a deadlock victim shows up: as a thrown rotate or logout, named with its type and
+        // message rather than scored as "the session survived".
+        Assert.True(failures.IsEmpty, "a racing call threw: " + string.Join(" | ", failures));
     }
 
     [ScratchFact]
