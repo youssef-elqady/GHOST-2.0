@@ -74,4 +74,16 @@ public static class VenueClock
     /// <summary>The venue's wall-clock reading for a moment in time.</summary>
     public static DateTimeOffset LocalTime(DateTimeOffset utcNow)
         => TimeZoneInfo.ConvertTime(utcNow, Zone);
+
+    /// <summary>
+    /// The venue's calendar month for a moment in time, as its first day (owner, 16 Dec 2026). A month read off the
+    /// caller's own offset is the UTC month whenever the browser sends an ISO string, and 00:30 in Cairo on the 1st is
+    /// 22:30Z on the last day of the month before it - so a salary paid in that first hour was settled against the wrong
+    /// month. Anything that decides "which month is this" reads it here.
+    /// </summary>
+    public static DateOnly MonthOf(DateTimeOffset moment)
+    {
+        var day = Today(moment);
+        return new DateOnly(day.Year, day.Month, 1);
+    }
 }

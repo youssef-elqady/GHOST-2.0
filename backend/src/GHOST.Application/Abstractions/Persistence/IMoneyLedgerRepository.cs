@@ -33,6 +33,10 @@ public interface IMoneyLedgerRepository
     Task<ExpenseEntry?> ExpenseForCashTransactionAsync(Guid cashTransactionId, CancellationToken cancellationToken = default)
         => Task.FromResult<ExpenseEntry?>(null);
 
+    /// <summary>The expense this admin already recorded with this idempotency key, so a replayed request returns it.</summary>
+    Task<ExpenseEntry?> ExpenseByIdempotencyKeyAsync(Guid createdById, string idempotencyKey, CancellationToken cancellationToken = default)
+        => Task.FromResult<ExpenseEntry?>(null);
+
     Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default);
 
     Task<bool> StaffExistsAsync(Guid userId, CancellationToken cancellationToken = default);

@@ -73,6 +73,14 @@ public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
     public Task<ExpenseEntry?> ExpenseForCashTransactionAsync(Guid cashTransactionId, CancellationToken cancellationToken = default)
         => _dbContext.ExpenseEntries.AsNoTracking().FirstOrDefaultAsync(e => e.CashTransactionId == cashTransactionId, cancellationToken);
 
+    public Task<ExpenseEntry?> ExpenseByIdempotencyKeyAsync(Guid createdById, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var key = (idempotencyKey ?? string.Empty).Trim();
+        if (key.Length == 0) return Task.FromResult<ExpenseEntry?>(null);
+        return _dbContext.ExpenseEntries.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.CreatedById == createdById && e.IdempotencyKey == key, cancellationToken);
+    }
+
     public Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default)
         => _dbContext.ExpenseEntries.AsNoTracking().AnyAsync(e => e.ReversalOfId == expenseId, cancellationToken);
 

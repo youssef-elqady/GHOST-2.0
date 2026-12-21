@@ -125,6 +125,7 @@ public sealed class SaleHandlerIdempotencyTests
 
     private sealed class RecordingTx : IWriteTransaction
     {
+        public bool SupportsLocks => true;
         public List<string> Calls = new();
         public KeyLockResult KeyResult = KeyLockResult.Acquired;
         public Exception? CommitError;

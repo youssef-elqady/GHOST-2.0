@@ -161,6 +161,8 @@ const RULES: [RegExp, string][] = [
   [/^This invoice has debt payments recorded against it/, 'لا يمكن استرجاع هذه الفاتورة لأن عليها سدادات دين مسجلة. يُسوّى الأمر يدويًا مع المدير.'],
   [/^A salary or an advance needs a staff member/, 'المرتب أو السلفة يحتاج اختيار الموظف.'],
   [/^Only a salary or an advance can be tied to a staff member/, 'اختيار الموظف خاص بالمرتبات والسلف فقط.'],
+  [/^Another payment for this salary month is being recorded right now/, 'فيه صرف تاني لشهر المرتب ده بيتسجل في نفس اللحظة. استنى لحظة وابعته تاني.'],
+  [/^Another expense with the same idempotency key is still running/, 'نفس المصروف لسه بيتسجل. استنى لحظة وابعته تاني بنفس المفتاح.'],
   [/^Debt was not found/, 'الدين غير موجود.'],
   [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
   [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],
