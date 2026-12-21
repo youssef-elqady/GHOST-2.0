@@ -52,8 +52,8 @@ public sealed class SessionTimingSqlServerTests : IAsyncLifetime
         var (_, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
         var (sessionId, start) = await CiSupport.NewSessionStartedAsync(shiftId, TimeSpan.FromMinutes(60));
 
-        // The staff paused the session for ten minutes, then the PC died twenty minutes in. The customer played
-        // fifteen minutes and is charged fifteen; the Admin's notice must say fifteen, not twenty.
+        // The staff paused the session for ten minutes, then the PC died twenty minutes in: five minutes played before
+        // the pause and five after, so ten minutes are owed. The Admin's notice must say ten, not twenty.
         await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(5), start.AddMinutes(15));
         await CiSupport.ClearOutageReviewAsync(sessionId);
         await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(20), start.AddMinutes(50));
@@ -65,8 +65,8 @@ public sealed class SessionTimingSqlServerTests : IAsyncLifetime
         var notices = await handler.ListNoticesAsync(CancellationToken.None);
 
         var notice = notices.Single(n => n.SessionId == sessionId);
-        Assert.Equal(TimeSpan.FromMinutes(15).TotalSeconds, notice.BillableSeconds);
-        Assert.Equal(15m, notice.TotalAmount);
+        Assert.Equal(TimeSpan.FromMinutes(10).TotalSeconds, notice.BillableSeconds);
+        Assert.Equal(10m, notice.TotalAmount);
     }
 
     [ScratchFact]
@@ -75,10 +75,11 @@ public sealed class SessionTimingSqlServerTests : IAsyncLifetime
         var (_, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
         var (sessionId, start) = await CiSupport.NewSessionStartedAsync(shiftId, TimeSpan.FromMinutes(60));
 
-        // A twenty-minute pause inside the hour: forty minutes played, forty pounds at the hourly rate of 60.
+        // A twenty-minute pause inside the hour: the session ends at its normal end, so forty minutes were played and
+        // forty pounds are owed at the hourly rate of 60.
         await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(10), start.AddMinutes(30));
         await CiSupport.ClearOutageReviewAsync(sessionId);
-        await CiSupport.CloseAfterOutageAsync(sessionId, shiftId);
+        await CiSupport.CompleteSessionAsync(sessionId, shiftId);
 
         Guid deviceId;
         await using (var db = ScratchDb.NewContext())

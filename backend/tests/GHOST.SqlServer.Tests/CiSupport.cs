@@ -53,6 +53,15 @@ internal static class CiSupport
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Ends a session normally, the way a cashier does at the counter.</summary>
+    internal static async Task CompleteSessionAsync(Guid sessionId, Guid endShiftId)
+    {
+        await using var db = ScratchDb.NewContext();
+        var s = await LoadSessionAsync(db, sessionId);
+        s.CompleteSession(endShiftId);
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>
     /// Test-only seeding on the throwaway CI database: clears the outage review flag after an outage window was used to
     /// write a closed pause with exact instants, so the session is an ordinary running session again.
