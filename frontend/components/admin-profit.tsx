@@ -14,7 +14,7 @@ import { sumMoney, toMoney2 } from '@/lib/money-sum'
 import { percentText } from '@/lib/span'
 import { formatCurrency, formatDate, formatDigits, type DigitMode } from '@/lib/admin-format'
 import { activityLines, settleStatement, type ActivityLine } from '@/lib/profit-blocks'
-import { getMargins, getProductSalesByCategory, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
+import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, type MarginRow, type ProfitReport } from '@/lib/api-profit'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
@@ -29,15 +29,14 @@ const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a
 export function AdminProfit({ token, digits, timezone }: Props) {
   const r = useRange(timezone, digits)
 
-  const state = useLoad<{ profit: ProfitReport; margins: MarginRow[]; categories: { category: string; units: number; revenue: number; cost: number }[]; byActivity: ActivityProfitRow[] } | null>(async () => {
+  const state = useLoad<{ profit: ProfitReport; margins: MarginRow[]; byActivity: ActivityProfitRow[] } | null>(async () => {
     if (!r.valid) return null
-    const [profit, margins, categories, byActivity] = await Promise.all([
+    const [profit, margins, byActivity] = await Promise.all([
       getProfit(token, r.rangeFrom, r.rangeTo),
       getMargins(token, r.rangeFrom, r.rangeTo),
-      getProductSalesByCategory(token, r.rangeFrom, r.rangeTo),
       getProfitByActivity(token, r.rangeFrom, r.rangeTo),
     ])
-    return { profit, margins, categories, byActivity }
+    return { profit, margins, byActivity }
   }, [token, r.rangeFrom, r.rangeTo])
 
   const d = state.data
@@ -47,7 +46,8 @@ export function AdminProfit({ token, digits, timezone }: Props) {
   const s = d?.profit.statement
   const rows = useMemo(() => d?.margins ?? [], [d])
 
-  const lines = useMemo<ActivityLine[]>(() => (s ? activityLines({ gamingRevenue: s.gamingRevenue, categories: d?.categories ?? [] }) : []), [s, d])
+  // The activity lines are the server's own, read off the profit report; nothing here adds two reports together.
+  const lines = useMemo<ActivityLine[]>(() => (d ? activityLines(d.profit) : []), [d])
   const settle = useMemo(() => (s ? settleStatement(lines, {
     discount: s.discounts,
     refunds: s.refunds,
@@ -124,10 +124,6 @@ export function AdminProfit({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
 
     {s && d && settle && <>
-      {!settle.reconciles && <Alert variant="warning" data-testid="profit-does-not-reconcile">
-        <strong>الأرقام مش مظبوطة: </strong>سطور الأنشطة مش موصّلة لصافي الربح اللي حسابه السيرفر. متعتمدش على الصفحة دي لحد ما تتراجع.
-      </Alert>}
-
       {!s.productCostKnown && (s.productRevenue + s.staffRevenue) > 0 && <Alert variant="warning" data-testid="profit-cost-unknown">
         <strong>التكلفة مش مسجلة: </strong>المنتجات اتباعت بـ{m(s.productRevenue + s.staffRevenue)} ج.م ومفيش تكلفة شراء مسجلة للخامات، فالهامش اللي ظاهر مش حقيقي. سجّل توريد الخامات بتكلفتها وبعدها الأرقام دي تبقى صح.
       </Alert>}
@@ -162,7 +158,9 @@ export function AdminProfit({ token, digits, timezone }: Props) {
               <td>مجمل الربح</td>
               <td className="admin-mono">{m(settle.revenue)}</td>
               <td className="admin-mono">{m(settle.cost)}</td>
-              <td className="admin-mono">{m(settle.grossProfit)}</td>
+              {/* A total the server cannot reach is not printed: the safety net stays in the arithmetic, the screen just
+                  does not show a number it could not stand behind. */}
+              <td className="admin-mono">{settle.reconciles ? m(settle.grossProfit) : '—'}</td>
               <td /><td />
             </tr>
 
@@ -180,7 +178,7 @@ export function AdminProfit({ token, digits, timezone }: Props) {
 
       <div className={styles.hero} data-testid="profit-net-hero">
         <span className={styles.heroLabel}>صافي الربح · {periodLabel}</span>
-        <strong className={`${styles.heroValue} admin-mono`} data-testid="profit-net">{m(settle.netProfit)}</strong>
+        <strong className={`${styles.heroValue} admin-mono`} data-testid="profit-net">{settle.reconciles ? m(settle.netProfit) : '—'}</strong>
         <Link className={styles.heroArrow} href="/admin/reports" aria-label="تفاصيل صافي الربح">←</Link>
       </div>
 
