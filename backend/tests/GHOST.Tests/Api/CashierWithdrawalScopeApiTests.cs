@@ -111,10 +111,14 @@ public sealed class CashierWithdrawalScopeTests
     }
 
     private static Task<HttpResponseMessage> Withdraw(HttpClient client, Guid shiftId, decimal amount, Guid? beneficiary, string key) =>
+        WithdrawAs(client, shiftId, amount, 1, beneficiary, key);
+
+    /// <summary>1 is Advance (the only kind that records a beneficiary), 2 is Other (where the handler discards it).</summary>
+    private static Task<HttpResponseMessage> WithdrawAs(HttpClient client, Guid shiftId, decimal amount, int category, Guid? beneficiary, string key) =>
         client.PostAsJsonAsync($"/api/shifts/{shiftId}/cash/withdrawals", new
         {
             amount,
-            category = 1, // WithdrawalCategory.Advance, the only kind that can carry a beneficiary
+            category,
             reason = "سلفة",
             beneficiaryUserId = beneficiary,
             idempotencyKey = key
@@ -150,6 +154,42 @@ public sealed class CashierWithdrawalScopeTests
             Assert.Equal(seeded.Cashier.User.Id, row.CreatedById);
             Assert.Equal(seeded.Cashier.User.Id, row.BeneficiaryUserId);
         }
+    }
+
+    [Fact]
+    public async Task An_empty_beneficiary_is_the_cashiers_own_and_is_not_refused()
+    {
+        using var factory = new CashierWithdrawalScopeFactory();
+        var seeded = Seed(factory);
+        using var client = Client(factory, seeded.Cashier.Token);
+
+        // Owner, 21 Dec 2026: an empty GUID is how "nobody named" arrives from a client that always sends the field. It is not
+        // a person, so the withdrawal is the cashier's own and is recorded, with the system naming him as the beneficiary.
+        var own = await Withdraw(client, seeded.CashierShiftId, 25m, Guid.Empty, "empty-guid-own");
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
+
+        using var verify = factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
+        var row = await db.CashTransactions.AsNoTracking().SingleAsync(t => t.IdempotencyKey == "empty-guid-own");
+        Assert.Equal(seeded.Cashier.User.Id, row.CreatedById);
+        Assert.Equal(seeded.Cashier.User.Id, row.BeneficiaryUserId);
+    }
+
+    [Fact]
+    public async Task A_withdrawal_naming_another_person_is_refused_in_every_category()
+    {
+        using var factory = new CashierWithdrawalScopeFactory();
+        var seeded = Seed(factory);
+        using var client = Client(factory, seeded.Cashier.Token);
+
+        // Owner, 21 Dec 2026: the refusal is not narrowed to advances. An "other" withdrawal throws the beneficiary away, and
+        // naming a person there is still refused outright, because a request that names another employee is not his to make.
+        var other = await WithdrawAs(client, seeded.CashierShiftId, 30m, 2, seeded.Other.User.Id, "other-category-named");
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+
+        using var verify = factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<GHOSTDbContext>();
+        Assert.False(await db.CashTransactions.AsNoTracking().AnyAsync(t => t.IdempotencyKey == "other-category-named"));
     }
 
     [Fact]
