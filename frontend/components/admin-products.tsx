@@ -22,6 +22,7 @@ import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format
 import { foldName } from '@/lib/customer-search'
 import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, setProductTrackStock, setProductStockThreshold, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName, setProductPack } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
+import { categoryToAdopt, recipeForSelection } from '@/lib/products-panel'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 const productStatus = (s: string) => s === 'Active' ? 'نشط' : s === 'PendingPricing' ? 'بانتظار التسعير' : s === 'Disabled' ? 'معطل' : s
@@ -52,10 +53,10 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const openProduct = state.data?.find((p) => p.id === selectedId) ?? null
   const openIsDrink = openProduct ? !openProduct.isIngredient : false
   useEffect(() => {
-    // Clearing the recipe when the selection changes is a state reset the compiler flags. Making it derived would change
-    // when the panel empties, so it is left here with a suppression for the owner to rule on (21 Dec 2026).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!selectedId || !openIsDrink) { setRecipe(null); return }
+    // A recipe is fetched for the drink in front of the admin and for nothing else. The panel shows a recipe only for the
+    // product it was fetched for (recipeForSelection), so there is nothing to clear here when the selection changes, and
+    // no state is set on this path at all (21 Dec 2026).
+    if (!selectedId || !openIsDrink) return
     let live = true
     getRecipe(token, selectedId).then(
       (data) => { if (live) setRecipe({ id: selectedId, data }) },
@@ -91,10 +92,11 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const categoryOptions = (cats.data ?? []).filter((c) => !c.isHidden).map((c) => c.name)
   const categories = categoryOptions.length > 0 ? categoryOptions : ALL_CATEGORIES
   useEffect(() => {
-    // The default category comes from the server's own list; moving it into the render would rewrite what the admin typed
-    // on every keystroke elsewhere. Suppressed for the owner's ruling (21 Dec 2026).
+    // The default category comes from the server's own list (lib/products-panel.ts). Adopting it here, once per change of
+    // that list, keeps it from rewriting what the admin typed on every keystroke elsewhere.
+    const adopt = categoryToAdopt(np.category, categoryOptions)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (categoryOptions.length > 0 && !categoryOptions.includes(np.category)) setNp((current) => ({ ...current, category: categoryOptions[0] }))
+    if (adopt) setNp((current) => ({ ...current, category: adopt }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryOptions.join('|')])
   const items = state.data ?? []
@@ -129,12 +131,13 @@ export function AdminProducts({ token, digits, timezone }: Props) {
         <h3>مكوناته وتكلفته</h3>
         {(() => {
           // His 3 Dec 22:46(b): opening any drink shows what is in it, how much of each, and what the drink costs.
-          if (!recipe || recipe.id !== selected.id) return <p className="subheading">جارٍ تحميل المكونات…</p>
-          if (recipe.data.lines.length === 0) return <p className="subheading">المشروب ده مالهوش وصفة. ضيف مكوناته من «الأقسام والخامات» ← «مكونات المشروبات».</p>
+          const shown = recipeForSelection(recipe, selected.id)
+          if (!shown) return <p className="subheading">جارٍ تحميل المكونات…</p>
+          if (shown.lines.length === 0) return <p className="subheading">المشروب ده مالهوش وصفة. ضيف مكوناته من «الأقسام والخامات» ← «مكونات المشروبات».</p>
           return <>
             <div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th scope="col">المكوّن</th><th scope="col">الكمية في الكوب</th><th scope="col">تكلفته</th></tr></thead>
-              <tbody>{recipe.data.lines.map((l) => <tr key={l.ingredientId}><td>{l.ingredientName}</td><td>{`${formatDigits(String(Math.round(l.quantity * 1000) / 1000), digits)} ${l.unit}`}</td><td className="admin-mono">{formatCurrency(l.lineCost, digits)}</td></tr>)}</tbody></table></div>
-            <p data-testid="product-recipe-cost"><strong>تكلفة المشروب: {formatCurrency(recipe.data.totalCost, digits)}</strong></p>
+              <tbody>{shown.lines.map((l) => <tr key={l.ingredientId}><td>{l.ingredientName}</td><td>{`${formatDigits(String(Math.round(l.quantity * 1000) / 1000), digits)} ${l.unit}`}</td><td className="admin-mono">{formatCurrency(l.lineCost, digits)}</td></tr>)}</tbody></table></div>
+            <p data-testid="product-recipe-cost"><strong>تكلفة المشروب: {formatCurrency(shown.totalCost, digits)}</strong></p>
           </>
         })()}
       </section>}
