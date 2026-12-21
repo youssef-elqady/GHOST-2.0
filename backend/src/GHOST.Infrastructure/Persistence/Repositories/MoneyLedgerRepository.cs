@@ -52,6 +52,12 @@ public sealed class MoneyLedgerRepository : IMoneyLedgerRepository
     public async Task AddPaymentAsync(SupplierPayment payment, CancellationToken cancellationToken = default)
         => await _dbContext.SupplierPayments.AddAsync(payment, cancellationToken);
 
+    public Task<StockReceiptStatus?> ReceiptStatusAsync(Guid receiptId, CancellationToken cancellationToken = default)
+        => _dbContext.StockReceipts.AsNoTracking()
+            .Where(r => r.Id == receiptId)
+            .Select(r => (StockReceiptStatus?)r.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<SupplierPayment?> GetPaymentAsync(Guid paymentId, CancellationToken cancellationToken = default)
         => _dbContext.SupplierPayments.FirstOrDefaultAsync(p => p.Id == paymentId, cancellationToken);
 

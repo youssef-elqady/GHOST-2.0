@@ -337,6 +337,11 @@ const RULES: [RegExp, string][] = [
   [/^Only an ingredient is measured this way/, 'تعريف الوحدة للخامات بس. المنتج بيتباع بوحدته.'],
   [/^The ingredient's unit kind is not valid/, 'نوع وحدة الخامة غير صحيح.'],
   [/^The ingredient unit kind is invalid/, 'نوع وحدة الخامة غير صحيح.'],
+  // QA-AX03 (owner, 20 Dec 2026): a receipt is not rejected while a supplier payment is still live on it, and a
+  // rejected receipt takes no payment. Both are refusals the admin has to act on, so both say what to do next.
+  [/^This receipt carries a live supplier payment of/, 'على التوريد ده دفعة مورد مسجلة لسه. اعكس الدفعة الأول من صفحة المدفوعات، وبعدها ارفض التوريد.'],
+  [/^This receipt was rejected, so no supplier payment can be recorded/, 'التوريد ده مرفوض، فمينفعش تتسجل عليه دفعة. سجّل توريد جديد بدل ده.'],
+  [/^Another operation on this receipt's payments is still running/, 'فيه عملية تانية على دفعات التوريد ده لسه شغالة. استنى لحظة وجرب تاني.'],
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null

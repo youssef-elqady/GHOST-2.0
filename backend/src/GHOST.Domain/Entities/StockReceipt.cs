@@ -189,12 +189,20 @@ public sealed class StockReceipt : BaseEntity
     /// Rejects the receipt: stock is reversed per line and, for <see cref="ReceiptRejectionOutcome.ReverseCash"/>,
     /// the money returns to the given open shift. Fails as a whole if any product has already been sold.
     /// </summary>
+    /// <param name="netLivePaymentsOnReceipt">
+    /// What the supplier payments still live on this receipt come to: the payments linked to it minus their reversal rows,
+    /// read by the caller inside the same locked transaction that decides the rejection. A rejection removes the purchase
+    /// side of a credit receipt but leaves its payments counted, so a live payment here would drop the supplier's balance
+    /// below zero (QA-AX03). Owner, 20 Dec 2026: the receipt is not rejected until that net is zero, for every payment
+    /// term; the original payment is never changed, only a reversal row added through the existing reversal path.
+    /// </param>
     public void Reject(
         Guid adminId,
         string reason,
         ReceiptRejectionOutcome outcome,
         IReadOnlyDictionary<Guid, Product> products,
-        Shift? cashReturnShift)
+        Shift? cashReturnShift,
+        decimal netLivePaymentsOnReceipt)
     {
         EnsureReversible();
 
@@ -203,6 +211,13 @@ public sealed class StockReceipt : BaseEntity
 
         if (!Enum.IsDefined(outcome))
             throw new BusinessRuleValidationException("Rejection outcome is invalid.");
+
+        // Owner, 20 Dec 2026: no rejection while a live payment is still linked to this receipt. Refused before anything
+        // is touched - no status change, no stock back, no cash movement, no payment row - so a refusal writes nothing.
+        var livePayment = decimal.Round(netLivePaymentsOnReceipt, 2, MidpointRounding.AwayFromZero);
+        if (livePayment != 0m)
+            throw new BusinessRuleValidationException(
+                $"This receipt carries a live supplier payment of {livePayment:N2}. Reverse the payment before rejecting the receipt.");
 
         // Every refusal first (owner, 6 Dec 2026): no stock moves unless every product can be reversed and the cash can return.
         // Only a drawer-paid receipt puts cash back into a drawer. A treasury-paid one is returned to the treasury by the
