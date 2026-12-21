@@ -13,11 +13,6 @@ export function formatElapsed(totalSeconds: number) {
   return formatSpan(totalSeconds)
 }
 
-/** Seconds actually played and the running cost estimate (rate x played time; the server computes the final bill). */
-export function formatElapsed(totalSeconds: number) {
-  return formatSpan(totalSeconds)
-}
-
 export function useSessionDetail(token: string, sessionId: string | null, refreshKey = 0) {
   return useSessionDetailState(token, sessionId, refreshKey).detail
 }
