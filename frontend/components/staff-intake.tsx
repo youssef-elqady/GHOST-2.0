@@ -13,6 +13,7 @@ import { rawErrorDetails } from '@/lib/error-details'
 import { formatDayTime, VENUE_TZ } from '@/lib/dates'
 import { INTAKE_TABS, intakeEffectiveTab, intakeMatches, intakeTabCounts, intakeTabRows, nextIntakeOption, otherIntakeTab, type IntakeTab } from '@/lib/intake-picker'
 import { rawPackageEntry, rawTotalWeightEntry, rawPieceEntry, receiptKind, receiptBelongsToTab } from '@/lib/intake-raw'
+import { foldName } from '@/lib/customer-search'
 
 const qty = (v: number) => new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 3, signDisplay: 'negative' }).format(v)
 const when = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -65,7 +66,7 @@ export function StaffIntake({ token, shiftId, onOpenShift, isAdmin = false }: { 
     e.preventDefault()
     setError(''); setErrorDetails(undefined)
     if (!np.name.trim() || !np.category.trim() || !np.unit.trim()) { setError('اكتب اسم المنتج وفئته ووحدته.'); return }
-    const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
+    const norm = foldName
     const dup = products.find((x) => norm(x.name) === norm(np.name) || (np.barcode.trim() !== '' && x.barcode === np.barcode.trim()))
     if (dup) { setError(`المنتج موجود بالفعل: ${dup.name}. اخترْه من القائمة بدل إضافته مرة ثانية.`); return }
     setBusy(true)

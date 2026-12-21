@@ -341,5 +341,8 @@ export function translateServerMessage(message: string | undefined): string | nu
   if (drawerLess) return `راجع اللي معاك في الدرج: الدرج فيه ${drawerLess[1]} ج.م، أقل من اللي بتحاول تفتح بيه.`
   const short = /^Received amount is less than the invoice total\. Remaining: ([\d.]+)/.exec(message)
   if (short) return `لسه باقي ${short[1]} جنيه. اختر «دين» لتسجيل الباقي على العميل.`
+  // One item, one row: the server names the item that already has this name (DEF-1).
+  const duplicateItem = /^An item with this name already exists: (.+?)\. Pick it from the list/.exec(message)
+  if (duplicateItem) return `الاسم ده موجود بالفعل: ${duplicateItem[1]}. اختَرْه من القائمة بدل ما تضيفه تاني.`
   return RULES.find(([pattern]) => pattern.test(message))?.[1] ?? null
 }

@@ -19,6 +19,7 @@ import { getRecipe, type Recipe } from '@/lib/api-v2'
 import { getCategories, type ApiCategory, renameProduct } from '@/lib/api-v2'
 import { Status, useLoad, when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, type DigitMode } from '@/lib/admin-format'
+import { foldName } from '@/lib/customer-search'
 import { createProduct, deleteProduct, getCurrentShift, getProductMovements, listAllProducts, listUsers, listStockReceipts, rejectReceipt, setProductEnabled, setProductPrice, setProductStaffPrice, setProductTrackStock, setProductStockThreshold, type ApiProduct, type ApiReceipt, type ApiStockMovement, type ReceiptRejectionOutcomeName, setProductPack } from '@/lib/ghost-api'
 import { useConfirm } from '@/components/confirm-dialog'
 
@@ -75,6 +76,10 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   async function addProduct(e: React.FormEvent) {
     e.preventDefault()
     if (!validNew) return
+    // Same rule the server enforces: a name the venue already has is refused before the call. The list here may be
+    // narrowed by the search box, so this is a shortcut for the Admin, never the guarantee - the server refuses it too.
+    const duplicate = (state.data ?? []).find((p) => foldName(p.name) === foldName(np.name))
+    if (duplicate) { setError(`الاسم ده موجود بالفعل: ${duplicate.name}. اختَرْه من القائمة بدل ما تضيفه تاني.`); setErrorDetails(undefined); return }
     if (await run(() => createProduct(token, { name: np.name.trim(), barcode: np.barcode.trim() || undefined, category: np.category.trim(), unit: np.unit.trim(), salePrice: Number(np.price), minStock: Number(np.minStock), trackStock: true }), 'تمت إضافة المنتج.')) setNp({ ...np, name: '', barcode: '', price: '' })
   }
   const users = useLoad<Record<string, string>>(async () => { try { const r = await listUsers(token, { pageSize: 200 }); return Object.fromEntries(r.items.map((u) => [u.id, u.fullName || u.userName])) } catch { return {} } }, [token])
@@ -149,7 +154,11 @@ export function AdminProducts({ token, digits, timezone }: Props) {
           <Button variant="secondary" size="sm" onClick={() => { getProductMovements(token, p.id).then((rows) => setMoves({ id: p.id, rows }), (e) => setError(e instanceof Error ? e.message : 'تعذر تحميل الحركات.')) }}>حركات</Button>
           {nameFor === p.id && <div>
             <label>الاسم الجديد <input value={newName} maxLength={150} onChange={(e) => setNewName(e.target.value)} aria-label={`اسم ${p.name} الجديد`} /></label>{' '}
-            <Button variant="secondary" size="sm" disabled={busy || newName.trim() === '' || newName.trim() === p.name} onClick={() => void run(() => renameProduct(token, p.id, newName.trim()), 'اتحفظ الاسم الجديد').then((ok) => { if (ok) setNameFor(null) })}>حفظ الاسم</Button>
+            <Button variant="secondary" size="sm" disabled={busy || newName.trim() === '' || newName.trim() === p.name} onClick={() => {
+              const taken = items.find((x) => x.id !== p.id && foldName(x.name) === foldName(newName))
+              if (taken) { setError(`الاسم ده موجود بالفعل: ${taken.name}. اختار اسم تاني.`); setErrorDetails(undefined); return }
+              void run(() => renameProduct(token, p.id, newName.trim()), 'اتحفظ الاسم الجديد').then((ok) => { if (ok) setNameFor(null) })
+            }}>حفظ الاسم</Button>
           </div>}
           {thresholdFor === p.id && <div>
             <label>حد تحذير المخزون <input inputMode="decimal" dir="ltr" value={threshold} onChange={(e) => setThreshold(e.target.value)} aria-label={`حد التحذير ${p.name}`} /></label>{' '}

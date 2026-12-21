@@ -124,6 +124,12 @@ public sealed class InventoryHandler
                 return Result<ProductDto>.Failure("A product with this barcode already exists.");
             }
 
+            // One item, one row: a name the venue already has is refused before anything is written, and the refusal
+            // names that item (DEF-1, 20 Dec 2026).
+            var duplicateName = await _products.ExistingNameErrorAsync(command.Name, null, cancellationToken);
+            if (duplicateName is not null)
+                return Result<ProductDto>.Failure(duplicateName);
+
             Product product;
             if (command.ActorIsAdmin && command.SalePrice is not null)
             {
@@ -222,6 +228,10 @@ public sealed class InventoryHandler
         var product = await _products.GetAsync(id, cancellationToken);
         if (product is null)
             return Result<ProductDto>.Failure("The product was not found.");
+        // Renaming onto another item's name would leave the venue with two rows for one item, so it is refused here too.
+        var duplicateName = await _products.ExistingNameErrorAsync(name, id, cancellationToken);
+        if (duplicateName is not null)
+            return Result<ProductDto>.Failure(duplicateName);
         try
         {
             product.Rename(name ?? string.Empty);
