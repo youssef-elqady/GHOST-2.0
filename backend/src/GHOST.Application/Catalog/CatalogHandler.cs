@@ -154,6 +154,12 @@ public sealed class CatalogHandler
     {
         try
         {
+            // An ingredient and a product share one namespace: a name the venue already has is the same item, and a second
+            // row would split its stock (DEF-1, 20 Dec 2026).
+            var duplicateName = await _products.ExistingNameErrorAsync(name, null, cancellationToken);
+            if (duplicateName is not null)
+                return Result<ProductDto2>.Failure(duplicateName);
+
             var ingredient = Product.CreateIngredient(name ?? string.Empty, unit ?? string.Empty, actorUserId, unitKind);
             await _products.AddAsync(ingredient, cancellationToken);
             _audit.Record(actorUserId, "Ingredient.Created", "Product", ingredient.Id.ToString(), JsonSerializer.Serialize(new { ingredient.Name, ingredient.Unit, unitKind = ingredient.UnitKind?.ToString() }));
