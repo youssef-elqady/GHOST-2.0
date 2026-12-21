@@ -127,7 +127,7 @@ public sealed class ProfitActivityLinesSqlServerTests : IAsyncLifetime
         // A drawer expense, and one cola taken by a staff member at the staff price.
         await using (var db = ScratchDb.NewContext())
         {
-            var expense = await new ExpensesHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db))
+            var expense = await new ExpensesHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), writeTransaction: new SqlWriteTransaction(db))
                 .RecordAsync(new RecordExpenseEntryCommand(admin, "مستلزمات", 40m, DateTimeOffset.UtcNow, MoneySource.Drawer, null, "ci", "lines-exp-" + Guid.NewGuid()));
             Assert.True(expense.IsSuccess, expense.Error);
         }

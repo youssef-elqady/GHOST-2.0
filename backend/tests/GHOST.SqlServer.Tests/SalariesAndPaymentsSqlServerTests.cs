@@ -80,7 +80,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
 
         await using (var db = ScratchDb.NewContext())
         {
-            var handler = new ExpensesHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db));
+            var handler = new ExpensesHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), writeTransaction: new SqlWriteTransaction(db));
             var salary = await handler.SetSalaryAsync(new SetSalaryCommand(admin, staff, 3000m, new DateOnly(month.Year, month.Month, 1)));
             Assert.True(salary.IsSuccess, salary.Error);
             var paid = await handler.RecordAsync(new RecordExpenseEntryCommand(
@@ -145,7 +145,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
         Guid paymentId;
         await using (var db = ScratchDb.NewContext())
         {
-            var pay = await new SupplierPaymentsHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db))
+            var pay = await new SupplierPaymentsHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), writeTransaction: new SqlWriteTransaction(db))
                 .RecordAsync(new RecordSupplierPaymentCommand(admin, supplier, 20m, DateTimeOffset.UtcNow, MoneySource.Outside, null, null, "ci", "ci-pay-" + Guid.NewGuid()));
             Assert.True(pay.IsSuccess, pay.Error);
             paymentId = pay.Value!.PaymentId;
@@ -156,7 +156,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             try
             {
-                var r = await new SupplierPaymentsHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db))
+                var r = await new SupplierPaymentsHandler(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), writeTransaction: new SqlWriteTransaction(db))
                     .ReverseAsync(new ReverseSupplierPaymentCommand(admin, paymentId, "ci"));
                 return r.IsSuccess;
             }

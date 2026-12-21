@@ -42,7 +42,8 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
     // ---------------------------------------------------------------------------------------------------------------
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db, ITreasuryRepository? treasury = null, IUnitOfWork? unitOfWork = null)
-        => new(new ShiftRepository(db), treasury ?? new TreasuryRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db));
+        => new(new ShiftRepository(db), treasury ?? new TreasuryRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db),
+            new SqlWriteTransaction(db));
 
     private static RendezvousTreasuryRepository RendezvousFor(GHOSTDbContext db, PoolRendezvous rendezvous)
         => new(new TreasuryRepository(db), rendezvous);
@@ -204,7 +205,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new ExpensesHandler(
                 new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                new AdminPayableStore(db), TreasuryFor(db, RendezvousFor(db, rendezvous)));
+                new AdminPayableStore(db), TreasuryFor(db, RendezvousFor(db, rendezvous)), writeTransaction: new SqlWriteTransaction(db));
             try
             {
                 var result = await handler.RecordAsync(new RecordExpenseEntryCommand(
@@ -498,7 +499,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new SupplierPaymentsHandler(
                 new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                TreasuryFor(db, RendezvousFor(db, rendezvous)));
+                TreasuryFor(db, RendezvousFor(db, rendezvous)), writeTransaction: new SqlWriteTransaction(db));
             try
             {
                 var result = await handler.RecordAsync(new RecordSupplierPaymentCommand(
@@ -838,7 +839,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             {
                 await using var db = ScratchDb.NewContext();
                 var handler = new SupplierPaymentsHandler(
-                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
                 try
                 {
                     var result = await handler.RecordAsync(new RecordSupplierPaymentCommand(
@@ -960,7 +961,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             {
                 await using var db = ScratchDb.NewContext();
                 var handler = new SupplierPaymentsHandler(
-                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
                 try
                 {
                     var result = await handler.RecordAsync(new RecordSupplierPaymentCommand(

@@ -65,9 +65,13 @@ public sealed class SqlTreasuryPoolGuard : ITreasuryPoolGuardHost
         _db.TreasuryPoolGuard = state;
         try
         {
-            // Join the transaction the operation already opened, or open the one this movement commits in.
+            // The lock belongs to the operation's own transaction and is released by its COMMIT or ROLLBACK (owner,
+            // 21 Dec 2026). There is no transaction of this guard's own: one that opened its own would be committed by
+            // nobody when the caller had no write transaction, and the movement would report success while being rolled
+            // back. A path that reaches here without a transaction is a defect and says so.
             if (_db.Database.CurrentTransaction is null)
-                state.OwnedTransaction = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+                throw new InvalidOperationException(
+                    "The treasury pool lock must be taken inside the operation's write transaction (IWriteTransaction.BeginAsync), because that transaction's COMMIT is what releases it.");
 
             var code = await TakeAppLockAsync(cancellationToken);
             switch (code)
