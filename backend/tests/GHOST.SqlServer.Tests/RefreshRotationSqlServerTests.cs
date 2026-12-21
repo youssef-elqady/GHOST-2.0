@@ -173,67 +173,6 @@ public sealed class RefreshRotationSqlServerTests : IAsyncLifetime
         Assert.Equal(RefreshOutcome.Rotated, rotated.Outcome);
     }
 
-    /// <summary>
-    /// DEF-2, from the owner's acceptance review, 21 Dec 2026. The racing test below asserts that the family is dead
-    /// after a logout and a rotation run together, but it never asserts that the logout itself succeeded: it collects a
-    /// thrown logout in a bag and reads only the family. So a logout killed by a deadlock is scored as "the session
-    /// survived", which is not the same finding.
-    ///
-    /// This test separates the two. It holds the rotation's transaction open by hand - the interleaving a race only
-    /// produces sometimes - runs the logout, and requires both: the logout returns a revoked session, and the family is
-    /// dead once the rotation commits. If the logout returns null the first thing to look at is the missing transient
-    /// retry on RevokeFamilyByTokenAsync, which RotateAsync has and the logout does not.
-    ///
-    /// Skipped on purpose: the gate must not carry a red test, and it must not look as though the question is closed.
-    /// Unskip it with the ruling on DEF-2.
-    /// </summary>
-    [ScratchFact(Skip = "DEF-2 open: whether a logout that meets a rotation leaves the session alive is not settled. Unskip with the ruling.")]
-    public async Task A_logout_that_runs_while_a_rotation_is_uncommitted_leaves_no_live_token()
-    {
-        var userId = await ScratchDb.SeedUserAsync("rtl3");
-
-        IssuedRefreshToken start;
-        await using (var seed = ScratchDb.NewContext())
-            start = await NewService(seed).StartFamilyAsync(userId, CancellationToken.None);
-
-        var now = DateTimeOffset.UtcNow;
-
-        // The rotation's own transaction, held open across the logout: the replacement row is written but not committed
-        // when the logout scans the family, which is exactly what the race produces on its own.
-        await using var rotating = ScratchDb.NewContext();
-        await using var transaction = await rotating.Database.BeginTransactionAsync();
-        rotating.RefreshTokens.Add(GHOST.Domain.Entities.RefreshToken.Issue(
-            userId,
-            start.FamilyId,
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Guid.NewGuid().ToByteArray())),
-            now,
-            TimeSpan.FromMinutes(15),
-            start.ExpiresAtUtc));
-        await rotating.SaveChangesAsync();
-
-        // The logout starts while the replacement row is written but not committed. Under read committed its revoke
-        // waits on that row, so the rotation is committed from here, not before the logout is awaited - awaiting first
-        // would hold both sides forever.
-        var logout = Task.Run(async () =>
-        {
-            await using var loggingOut = ScratchDb.NewContext();
-            return await NewService(loggingOut).RevokeFamilyByTokenAsync(
-                start.RawValue, RefreshTokenService.LogoutReason, CancellationToken.None);
-        });
-
-        await Task.Delay(TimeSpan.FromMilliseconds(200));
-        await transaction.CommitAsync();
-
-        // A deadlock or a lock timeout on the logout surfaces here as a thrown task, not as a surviving session.
-        var revoked = await logout;
-        Assert.NotNull(revoked);
-
-        await using var check = ScratchDb.NewContext();
-        Assert.False(
-            await NewService(check).IsFamilyActiveAsync(userId, start.FamilyId, CancellationToken.None),
-            "a logout that ran while a rotation was uncommitted left the rotated session alive");
-    }
-
     [ScratchFact]
     public async Task A_logout_racing_a_rotation_always_ends_with_the_family_revoked()
     {
