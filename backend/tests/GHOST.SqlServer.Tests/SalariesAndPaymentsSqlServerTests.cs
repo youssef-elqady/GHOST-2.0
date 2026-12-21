@@ -278,10 +278,16 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
     /// here: a reversal walks the drawer movements the payment really produced (owner, 12 Dec 2026), and without it the
     /// handler cannot see which drawer paid, so the money would go to the treasury instead of back to that drawer.
     /// </summary>
-    private static SupplierPaymentsHandler TreasuryPaymentsHandlerFor(GHOSTDbContext db) =>
-        new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db),
-            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db), new SqlWriteTransaction(db)),
-            new TreasuryRepository(db));
+    private static SupplierPaymentsHandler TreasuryPaymentsHandlerFor(GHOSTDbContext db)
+    {
+        // One transaction for the whole operation: the supplier payment and the treasury call it makes are the same
+        // write, so whichever of them starts it owns it and the other joins. Two separate instances would make the
+        // treasury call believe it owns a transaction that the payment already opened.
+        var tx = new SqlWriteTransaction(db);
+        return new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db),
+            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db), tx),
+            new TreasuryRepository(db), writeTransaction: tx);
+    }
 
     /// <summary>
     /// One payroll path on a real SQL Server (owner, 12 Dec 2026): the day rate is a calculator, the approved monthly
