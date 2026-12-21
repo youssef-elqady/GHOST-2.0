@@ -21,6 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Item 8: the same case file the staff screen's own test reads, so the screen's figure and the server's bill
+         are compared on identical input. -->
+    <None Include="../../../shared/session-usage-cases.json" Link="session-usage-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\GHOST.API\GHOST.API.csproj" />
     <ProjectReference Include="..\..\src\GHOST.Application\GHOST.Application.csproj" />
     <ProjectReference Include="..\..\src\GHOST.Infrastructure\GHOST.Infrastructure.csproj" />

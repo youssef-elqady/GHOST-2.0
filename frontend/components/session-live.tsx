@@ -5,28 +5,17 @@ import { getSession, type ApiSessionDetail } from '@/lib/ghost-api'
 
 import { formatMoney } from '@/lib/money'
 import { formatSpan } from '@/lib/span'
+import { computeUsage } from '@/lib/session-usage'
 export { formatMoney }
+export { computeUsage }
 /** An elapsed length of play, in the product's one time shape (owner, 4 Dec 2026): "5 س 12 د", never a bare "02:13". */
 export function formatElapsed(totalSeconds: number) {
   return formatSpan(totalSeconds)
 }
 
 /** Seconds actually played and the running cost estimate (rate x played time; the server computes the final bill). */
-export function computeUsage(detail: ApiSessionDetail, nowMs: number) {
-  let seconds = 0
-  let cost = 0
-  for (const seg of detail.segments) {
-    const end = seg.endedAt ? Date.parse(seg.endedAt) : nowMs
-    let played = Math.max(0, end - Date.parse(seg.startedAt))
-    for (const p of seg.pauses) {
-      const pe = p.endedAt ? Date.parse(p.endedAt) : Math.min(nowMs, end)
-      played -= Math.max(0, pe - Date.parse(p.startedAt))
-    }
-    played = Math.max(0, played) / 1000
-    seconds += played
-    cost += (played / 3600) * seg.appliedHourlyRate
-  }
-  return { seconds, cost }
+export function formatElapsed(totalSeconds: number) {
+  return formatSpan(totalSeconds)
 }
 
 export function useSessionDetail(token: string, sessionId: string | null, refreshKey = 0) {

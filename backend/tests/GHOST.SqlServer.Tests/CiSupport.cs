@@ -8,7 +8,7 @@ namespace GHOST.SqlServer.Tests;
 internal static class CiSupport
 {
     /// <summary>A new Active session whose first segment and the session itself started <paramref name="ago"/> before now.</summary>
-    internal static async Task<(Guid SessionId, DateTimeOffset Start)> NewSessionStartedAsync(Guid shiftId, TimeSpan ago)
+    internal static async Task<(Guid SessionId, DateTimeOffset Start)> NewSessionStartedAsync(Guid shiftId, TimeSpan ago, int? timeLimitMinutes = null)
     {
         var start = DateTimeOffset.UtcNow - ago;
         Guid sessionId;
@@ -16,7 +16,7 @@ internal static class CiSupport
         {
             var device = new Device("CI-" + Guid.NewGuid().ToString("N")[..8], "PS5");
             db.Devices.Add(device);
-            var session = new Session(shiftId, device.Id, PlayType.Single, 60m);
+            var session = new Session(shiftId, device.Id, PlayType.Single, 60m, timeLimitMinutes);
             db.Sessions.Add(session);
             await db.SaveChangesAsync();
             sessionId = session.Id;
@@ -42,6 +42,17 @@ internal static class CiSupport
         var s = await LoadSessionAsync(db, sessionId);
         s.MarkPowerOutage(last, recovered);
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Test-only seeding on the throwaway CI database: clears the outage review flag after an outage window was used to
+    /// write a closed pause with exact instants, so the session is an ordinary running session again.
+    /// </summary>
+    internal static async Task ClearOutageReviewAsync(Guid sessionId)
+    {
+        await using var db = ScratchDb.NewContext();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE dbo.Sessions SET NeedsReview = 0, OutageStartedAt = NULL, OutageEndedAt = NULL WHERE Id = {sessionId}");
     }
 
     internal static async Task<(int Pauses, TimeSpan Billable)> ReadAsync(Guid sessionId, DateTimeOffset upTo)
