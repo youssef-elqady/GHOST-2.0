@@ -129,6 +129,10 @@ public sealed class ScheduledBackupServiceTests
         var failed = Assert.Single(wiring.Records.Snapshot());
         Assert.Equal(BackupStatus.Failed, failed.Status);
         Assert.Contains("not enough space", failed.Error);
+        // The service saves the record first and logs the failure after it, so the record count does not mean the line
+        // is there yet: wait for the line itself, then assert it. RecordingLogger enqueues on the logging thread.
+        await FakeBackupGateway.WaitForAsync(() =>
+            wiring.Log.Entries.Any(e => e.Level == LogLevel.Error && e.Message.Contains("Scheduled backup failed")));
         Assert.Contains(wiring.Log.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("Scheduled backup failed"));
 
         wiring.Time.Advance(TimeSpan.FromHours(24));
@@ -170,6 +174,9 @@ public sealed class ScheduledBackupServiceTests
         await wiring.Gateway.WaitForBackupsAsync(1);
         await FakeBackupGateway.WaitForAsync(() => wiring.Records.Snapshot().Count == 1);
 
+        // Same as above: the record is saved inside the handler, the external-copy line is logged after it returns.
+        await FakeBackupGateway.WaitForAsync(() =>
+            wiring.Log.Entries.Any(e => e.Level == LogLevel.Error && e.Message.Contains("external copy")));
         Assert.Contains(wiring.Log.Entries,
             e => e.Level == LogLevel.Error && e.Message.Contains("external copy"));
         Assert.Empty(wiring.Gateway.Copied);
