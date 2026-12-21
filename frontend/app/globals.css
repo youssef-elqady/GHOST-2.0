@@ -919,8 +919,12 @@ body.receipt-printing .print-only.invoice-sheet {position:absolute;top:0;inset-i
 .invoice-id em {font-style:normal;border:1px solid #000;color:#000;border-radius:99px;padding:0 8px;font-size:12px}
 .invoice-block {margin:0 0 8px;padding:6px 0;border-top:1px dashed #000}
 .invoice-block h3 {margin:0 0 4px;font-size:12px;color:#000}
+.invoice-sheet .invoice-block h3{font-size:15px;line-height:1.5}
 .invoice-seg {margin-bottom:4px;padding-bottom:2px}
-.invoice-sheet .invoice-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0;break-inside:avoid;page-break-inside:avoid}
+.invoice-sheet .invoice-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0;break-inside:avoid;page-break-inside:avoid;font-size:14px;line-height:21px}
+/* The slip's own type metrics, pinned here so the box that is measured and the box that prints are the same box
+   (owner, 21 Dec 2026). Unpinned, the rows took 12px on screen and 14px in print and the block headings 12px
+   against 15px, so every measured height came out 18mm short and a roll printer clipped the closing lines. */
 .invoice-sheet .invoice-row span{color:#000}
 .invoice-sheet .invoice-row b{font-weight:600}
 .invoice-sheet .invoice-row.strong{margin-top:3px;padding-top:3px;border-top:1px solid #000}

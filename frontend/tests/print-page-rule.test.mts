@@ -59,3 +59,13 @@ test('a long slip gets a page as tall as itself, not a fixed number', async () =
   assert.equal(receiptPageRuleCss(pageHeightMm(812.5)), '@page { size: 80mm 215mm; margin: 0; }')
   assert.equal(receiptPageRuleCss(pageHeightMm(300)), '@page { size: 80mm 80mm; margin: 0; }')
 })
+
+test('the slip pins its own type metrics, so the measured box and the printed box are the same box', () => {
+  // Unpinned, the rows laid out at 12px on screen and 14px in print (and the block headings 12px against 15px), which
+  // made every measured height 18mm short and clipped the closing lines on a roll printer. The slip's own rules now
+  // carry the size, so no media query decides it.
+  const css = readFileSync(path.join(here, '..', 'app', 'globals.css'), 'utf8')
+  assert.match(css, /\.invoice-sheet \.invoice-row\{[^}]*font-size:14px/)
+  assert.match(css, /\.invoice-sheet \.invoice-row\{[^}]*line-height:21px/)
+  assert.match(css, /\.invoice-sheet \.invoice-block h3\{[^}]*font-size:15px/)
+})
