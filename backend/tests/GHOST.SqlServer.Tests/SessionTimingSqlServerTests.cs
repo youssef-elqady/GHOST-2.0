@@ -90,7 +90,9 @@ public sealed class SessionTimingSqlServerTests : IAsyncLifetime
         var row = rows.Single(r => r.DeviceId == deviceId);
 
         Assert.Equal(0.67m, row.Hours);
-        Assert.Equal(40m, row.Revenue);
+        // The session ends a fraction of a second past the minute (the test's own database round trips take that long),
+        // so the money is asserted with that tolerance rather than pretending the clock stopped.
+        Assert.InRange(row.Revenue, 40m, 40.05m);
     }
 
     [ScratchFact]
