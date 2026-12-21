@@ -115,7 +115,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
         <button disabled={busy || !shiftId} title={shiftId ? undefined : 'افتح شيفتك أولًا'} onClick={() => void endSession()}><Gamepad2 size={18} /><strong>إنهاء الجلسة</strong></button>
       </div>
       {currentType && (types ?? []).filter((t) => t !== currentType).length > 0 && <div className="mode-buttons">
-        {(types ?? []).filter((t) => t !== currentType).map((t) => <button key={t} disabled={busy || paused} data-testid={`switch-${t.toLowerCase()}`} onClick={() => run(() => changePlayType(token, sessionId, t))}><strong>{t === 'Movie' ? 'تحويل إلى فيلم' : t === 'Multi' ? 'تحويل إلى متعددة' : 'تحويل إلى فردية'}</strong></button>)}
+        {(types ?? []).filter((t) => t !== currentType).map((t) => <button key={t} disabled={busy || paused} data-testid={`switch-${t.toLowerCase()}`} onClick={() => run(() => changePlayType(token, sessionId, t))}><strong>{t === 'Movie' ? 'تحويل إلى فيلم' : t === 'Multi' ? 'تحويل إلى مالتي' : 'تحويل إلى فردية'}</strong></button>)}
       </div>}
       {canCancelFree
         ? <div className="cancel-session-box" data-testid="cancel-session-box">
@@ -139,7 +139,7 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
         <div><label>نقل إلى جهاز متاح</label>
           <select value={target} onChange={(e) => setTarget(e.target.value)}><option value="">اختر جهازًا</option>{targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
         <div><label>نوع الجلسة بعد النقل</label>
-          <select value={playType} onChange={(e) => setPlayType(e.target.value as PlayTypeName)}><option value="Single">فردية</option><option value="Multi">متعددة</option><option value="Movie">فيلم</option></select></div>
+          <select value={playType} onChange={(e) => setPlayType(e.target.value as PlayTypeName)}><option value="Single">فردية</option><option value="Multi">مالتي</option><option value="Movie">فيلم</option></select></div>
       </div>
       <button className="primary-button" disabled={busy || !target} onClick={() => run(() => transferSession(token, sessionId, target, playType))}>نقل الجلسة</button>
     </>}

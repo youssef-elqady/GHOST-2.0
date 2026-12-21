@@ -11,7 +11,7 @@ const stamp = (iso: string) => formatDayTime(iso, VENUE_TZ)
 const clock = (iso: string) => formatClock(iso, VENUE_TZ)
 import { mmss, playedSeconds } from '@/lib/duration'
 import { formatClock, formatDayTime, VENUE_TZ } from '@/lib/dates'
-const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
+const MODE: Record<string, string> = { Single: 'فردي', Multi: 'مالتي', Movie: 'فيلم' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 
 /**

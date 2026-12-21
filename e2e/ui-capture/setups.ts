@@ -54,7 +54,7 @@ export const SETUPS: Record<string, Setup> = {
       await page.getByLabel('اسم الجهاز').fill(d.name)
       await page.getByLabel('الفئة').fill(d.category)
       await page.getByLabel('سعر الساعة الفردية (ج.م)').first().fill(d.single)
-      await page.getByLabel('سعر الساعة المتعددة (ج.م)').first().fill(d.multi)
+      await page.getByLabel('سعر الساعة مالتي (ج.م)').first().fill(d.multi)
       await page.getByRole('button', { name: 'إنشاء الجهاز' }).click()
       await expect(page.getByText(/تم إنشاء الجهاز/)).toBeVisible()
     }

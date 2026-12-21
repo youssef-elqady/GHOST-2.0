@@ -25,7 +25,7 @@ export function ReceiptTestSheet() {
         <ReceiptRow k="بداية الوقت" v="08:00 PM" />
         <ReceiptRow k="نهاية الوقت" v="09:30 PM" />
         <ReceiptRow k="المدة (دقيقة:ثانية)" v="01:30" />
-        <ReceiptRow k="نوع اللعب" v="متعدد" />
+        <ReceiptRow k="نوع اللعب" v="مالتي" />
         <ReceiptRow k="سعر الساعة" v="40.00 ج.م" />
       </div>
       <ReceiptRow k="إجمالي اللعب" v="60.00 ج.م" strong />

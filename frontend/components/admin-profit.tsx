@@ -18,7 +18,7 @@ import { getMargins, getProfit, getProfitByActivity, type ActivityProfitRow, typ
 
 type Props = { token: string; digits: DigitMode; timezone: string }
 
-const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a === 'Multi' ? 'ألعاب متعددة' : a === 'Movie' ? 'أفلام' : a === 'Products' ? 'منتجات' : a
+const activityName = (a: string) => a === 'Single' ? 'ألعاب فردية' : a === 'Multi' ? 'ألعاب مالتي' : a === 'Movie' ? 'أفلام' : a === 'Products' ? 'منتجات' : a
 
 /**
  * The profit page (owner, 8 Dec 2026: "مش عاجباني حاسسها تتوه صاحب المكان"). It opens on today, and reads top to bottom as

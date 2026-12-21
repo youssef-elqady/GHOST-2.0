@@ -16,7 +16,7 @@ import { parseMoney } from '@/lib/money'
 import { rawErrorDetails } from '@/lib/error-details'
 
 type Props = { token: string; digits: DigitMode; timezone: string }
-const playLabel: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
+const playLabel: Record<string, string> = { Single: 'فردي', Multi: 'مالتي', Movie: 'فيلم' }
 
 /** Special prices for close people and the owners. The daily page is the first tab: who got a special price, when, and what it cost. */
 export function AdminSpecialPrices({ token, digits, timezone }: Props) {

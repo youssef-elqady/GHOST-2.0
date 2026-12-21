@@ -62,7 +62,7 @@ function rateOf(device: ApiDevice, playType: 'single' | 'multi' | 'movie') {
 }
 /** Every configured rate in one cell, so checking a device's pricing no longer needs the drawer (audit D-02). */
 function rateCell(device: ApiDevice) {
-  return ([['فردي', 'single'], ['متعدد', 'multi'], ['فيلم', 'movie']] as const)
+  return ([['فردي', 'single'], ['مالتي', 'multi'], ['فيلم', 'movie']] as const)
     .map(([label, playType]) => { const value = rateOf(device, playType); return `${label} ${value === undefined ? '—' : rateFormat.format(value)}` })
     .join(' · ')
 }
@@ -216,7 +216,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         <label>اسم الجهاز<input {...form.register('name')} data-testid="devices-create-name" aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? 'device-name-error' : undefined} placeholder="مثال: PS5 — 1" maxLength={100} />{form.formState.errors.name && <small id="device-name-error" role="alert">{form.formState.errors.name.message}</small>}</label>
         <label>الفئة<input {...form.register('category')} data-testid="devices-create-category" aria-invalid={Boolean(form.formState.errors.category)} aria-describedby={form.formState.errors.category ? 'device-category-error' : undefined} placeholder="Room" maxLength={100} />{form.formState.errors.category && <small id="device-category-error" role="alert">{form.formState.errors.category.message}</small>}</label>
         <label>سعر الساعة الفردية (ج.م)<input {...form.register('Single')} data-testid="devices-create-single" inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Single)} aria-describedby={form.formState.errors.Single ? 'device-single-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Single && <small id="device-single-error" role="alert">{form.formState.errors.Single.message}</small>}</label>
-        <label>سعر الساعة المتعددة (ج.م)<input {...form.register('Multi')} data-testid="devices-create-multi" inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Multi)} aria-describedby={form.formState.errors.Multi ? 'device-multi-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Multi && <small id="device-multi-error" role="alert">{form.formState.errors.Multi.message}</small>}</label>
+        <label>سعر الساعة مالتي (ج.م)<input {...form.register('Multi')} data-testid="devices-create-multi" inputMode="decimal" type="number" step="any" min="0.01" aria-invalid={Boolean(form.formState.errors.Multi)} aria-describedby={form.formState.errors.Multi ? 'device-multi-error' : undefined} placeholder="غير محدد" />{form.formState.errors.Multi && <small id="device-multi-error" role="alert">{form.formState.errors.Multi.message}</small>}</label>
         <label>سعر ساعة الفيلم (ج.م)<input {...form.register('Movie')} data-testid="devices-create-movie" inputMode="decimal" type="number" step="any" min="0.01" placeholder="غير محدد" /></label>
         <button className="admin-primary-button" data-testid="devices-create-submit" type="submit" disabled={saving !== null || Boolean(requestError)}><Plus aria-hidden="true" />{saving === 'create' ? 'جارٍ الإنشاء…' : 'إنشاء الجهاز'}</button>
       </form>
@@ -244,7 +244,7 @@ function DeviceManagerContent({ token, deviceId, revision, onRefresh, message, o
         {error && <div role="alert" className="calm-danger">{error}<ErrorDetails text={errorDetails} /></div>}
         <div className="calm-device-fields">
         <label>سعر الساعة الفردية (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-single" value={draft.Single} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Single: event.target.value } }))} /></label>
-        <label>سعر الساعة المتعددة (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-multi" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} /></label>
+        <label>سعر الساعة مالتي (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-multi" value={draft.Multi} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Multi: event.target.value } }))} /></label>
         <label>سعر ساعة الفيلم (ج.م)<input inputMode="decimal" type="number" step="any" data-testid="device-rate-movie" value={draft.Movie} onChange={(event) => setRatesDraft((current) => ({ ...current, [device.id]: { ...draft, Movie: event.target.value } }))} /></label>
         <small className="admin-device-rate-note">اترك الحقل فارغًا للاحتفاظ بالسعر الحالي.</small>
         <Button data-testid="device-rate-save" onClick={() => void saveRates(device)} disabled={saving !== null || Boolean(requestError)} leadingIcon={<Save aria-hidden="true" />}>{saving === device.id ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>
