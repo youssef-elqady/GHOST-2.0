@@ -5,28 +5,12 @@ import { getSession, type ApiSessionDetail } from '@/lib/ghost-api'
 
 import { formatMoney } from '@/lib/money'
 import { formatSpan } from '@/lib/span'
+import { computeUsage, remainingLimitSeconds } from '@/lib/session-usage'
 export { formatMoney }
+export { computeUsage }
 /** An elapsed length of play, in the product's one time shape (owner, 4 Dec 2026): "5 س 12 د", never a bare "02:13". */
 export function formatElapsed(totalSeconds: number) {
   return formatSpan(totalSeconds)
-}
-
-/** Seconds actually played and the running cost estimate (rate x played time; the server computes the final bill). */
-export function computeUsage(detail: ApiSessionDetail, nowMs: number) {
-  let seconds = 0
-  let cost = 0
-  for (const seg of detail.segments) {
-    const end = seg.endedAt ? Date.parse(seg.endedAt) : nowMs
-    let played = Math.max(0, end - Date.parse(seg.startedAt))
-    for (const p of seg.pauses) {
-      const pe = p.endedAt ? Date.parse(p.endedAt) : Math.min(nowMs, end)
-      played -= Math.max(0, pe - Date.parse(p.startedAt))
-    }
-    played = Math.max(0, played) / 1000
-    seconds += played
-    cost += (played / 3600) * seg.appliedHourlyRate
-  }
-  return { seconds, cost }
 }
 
 export function useSessionDetail(token: string, sessionId: string | null, refreshKey = 0) {
@@ -63,10 +47,9 @@ export function LiveTimer({ token, sessionId, paused = false, compact = false, r
     ? <small dir="rtl" role="status" data-testid="live-timer-retry">تعذر قراءة وقت الجلسة الآن. <button type="button" className="link-button" onClick={() => setRetry((n) => n + 1)}>إعادة المحاولة</button></small>
     : null
   const { seconds, cost } = computeUsage(detail, now)
-  const limitSeconds = detail.timeLimitMinutes ? detail.timeLimitMinutes * 60 : null
-  // The limit is measured from the session start on the wall clock (pauses are not deducted), which is also the moment
-  // the server now closes the session; showing played time here made the countdown run late after a pause.
-  const remaining = limitSeconds !== null ? Math.max(0, Math.ceil(limitSeconds - (now - Date.parse(detail.startedAt)) / 1000)) : null
+  // The limit counts the player's play time, so a pause holds the countdown and it carries on when the session does
+  // (owner, 21 Dec 2026). The wall clock is not used: it said the session was ending while it was paused.
+  const remaining = remainingLimitSeconds(detail.timeLimitMinutes, seconds)
   return (
     /* Right-to-left, not left-to-right: the figure is "51 د 01 ث", and in an LTR box the bidi algorithm
        puts each unit before its number ("د 51 ث 1"), which reads as one second and fifty-one minutes

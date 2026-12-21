@@ -29,14 +29,10 @@ public sealed class SaleGamingQueries : ISaleGamingQueries
     }
 
     /// <summary>
-    /// The seconds a played segment really took. The domain figure is used when it is positive; otherwise the segment's
-    /// own start and end are used, so a receipt can never print a zero duration for time that was actually played and
-    /// charged (owner's receipt, 21:58: one minute played, 2.00 EGP charged, duration shown as 00:00).
+    /// The seconds the segment was really played and billed. There is no wall-clock fallback: a segment whose play time
+    /// is zero used to print its wall-clock length on the receipt, so a fully paused session showed an hour of play it
+    /// was never charged for (owner, 21 Dec 2026). The invoice prints the play time that was billed, and nothing else.
     /// </summary>
     private static long BillableSeconds(GHOST.Domain.Entities.SessionSegment segment)
-    {
-        var billed = (long)segment.GetBillableDuration().TotalSeconds;
-        if (billed > 0 || segment.EndedAt is null) return billed;
-        return Math.Max(0, (long)(segment.EndedAt.Value - segment.StartedAt).TotalSeconds);
-    }
+        => (long)segment.GetBillableDuration().TotalSeconds;
 }
