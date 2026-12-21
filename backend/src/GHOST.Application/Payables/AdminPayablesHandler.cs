@@ -39,144 +39,165 @@ public sealed class AdminPayablesHandler
     private readonly TreasuryHandler _treasury;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IWriteTransaction _tx;
 
     public AdminPayablesHandler(
         IAdminPayableStore payables,
         TreasuryHandler treasury,
         IUnitOfWork unitOfWork,
-        IAuditTrail audit)
+        IAuditTrail audit,
+        IWriteTransaction? writeTransaction = null)
     {
         _payables = payables;
         _treasury = treasury;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        // The real transaction in the API; a no-op in the unit tests that build this handler without one.
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
     }
 
     public async Task<Result<AdminPayableSettlementSnapshot>> SettleAsync(
         SettleAdminPayableCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (command.ActorUserId == Guid.Empty)
-            return Result<AdminPayableSettlementSnapshot>.Failure("The acting user is required.");
-
-        // The repayment settles against the treasury pool below, so it takes the one pool lock before it reads anything
-        // and holds it until the repayment is committed. The treasury handler lends the lock so this handler does not
-        // need a second dependency to reach it.
-        await using var poolLock = await _treasury.AcquirePoolAsync(cancellationToken);
-        if (!poolLock.Acquired)
-            return Result<AdminPayableSettlementSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
-
-        var payable = await _payables.GetAsync(command.PayableId, cancellationToken);
-        if (payable is null)
-            return Result<AdminPayableSettlementSnapshot>.Failure("The payable was not found.");
-
-        // An expense reversed after it was recorded leaves nothing owed, so its payable is closed: paying it would take
-        // money out of the treasury for a cost the books no longer carry.
-        if (payable.ExpenseEntryId is { } expenseId && await _payables.ExpenseReversedAsync(expenseId, cancellationToken))
-            return Result<AdminPayableSettlementSnapshot>.Failure(
-                "The expense behind this payable was reversed, so the venue no longer owes it.");
-
-        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
-
-        // A retry of the same tap returns the repayment it already made: this is money leaving the treasury.
-        if (key is not null)
+        // The treasury lock is transaction-owned (owner, 21 Dec 2026): it is taken inside this operation's own
+        // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
+        // from inside another money operation joins that operation's transaction and commits nothing of its own.
+        var ownsTransaction = !_tx.IsOpen;
+        if (ownsTransaction)
+            await _tx.BeginAsync(cancellationToken);
+        try
         {
-            var already = await _payables.SettlementByKeyAsync(key, cancellationToken);
-            if (already is not null)
+            if (command.ActorUserId == Guid.Empty)
+                return Result<AdminPayableSettlementSnapshot>.Failure("The acting user is required.");
+
+            // The repayment settles against the treasury pool below, so it takes the one pool lock before it reads anything
+            // and holds it until the repayment is committed. The treasury handler lends the lock so this handler does not
+            // need a second dependency to reach it.
+            await using var poolLock = await _treasury.AcquirePoolAsync(cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<AdminPayableSettlementSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
+
+            var payable = await _payables.GetAsync(command.PayableId, cancellationToken);
+            if (payable is null)
+                return Result<AdminPayableSettlementSnapshot>.Failure("The payable was not found.");
+
+            // An expense reversed after it was recorded leaves nothing owed, so its payable is closed: paying it would take
+            // money out of the treasury for a cost the books no longer carry.
+            if (payable.ExpenseEntryId is { } expenseId && await _payables.ExpenseReversedAsync(expenseId, cancellationToken))
+                return Result<AdminPayableSettlementSnapshot>.Failure(
+                    "The expense behind this payable was reversed, so the venue no longer owes it.");
+
+            var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+
+            // A retry of the same tap returns the repayment it already made: this is money leaving the treasury.
+            if (key is not null)
             {
-                // The key is unique across every repayment, so one already used on another payable is not this tap
-                // repeated: answering with that repayment would tell the admin a payable was paid when it was not.
-                if (already.PayableId != payable.Id)
-                    return Result<AdminPayableSettlementSnapshot>.Failure(
-                        "This idempotency key was already used for a repayment on another payable.");
-                if (already.Amount != command.Amount)
-                    return Result<AdminPayableSettlementSnapshot>.Failure(
-                        "This idempotency key was already used for a different repayment.");
-                return Result<AdminPayableSettlementSnapshot>.Success(new AdminPayableSettlementSnapshot(
-                    payable.Id, already.Id, already.Amount, payable.SettledAmount, payable.Remaining,
-                    already.CashTransactionId, already.DrawId));
+                var already = await _payables.SettlementByKeyAsync(key, cancellationToken);
+                if (already is not null)
+                {
+                    // The key is unique across every repayment, so one already used on another payable is not this tap
+                    // repeated: answering with that repayment would tell the admin a payable was paid when it was not.
+                    if (already.PayableId != payable.Id)
+                        return Result<AdminPayableSettlementSnapshot>.Failure(
+                            "This idempotency key was already used for a repayment on another payable.");
+                    if (already.Amount != command.Amount)
+                        return Result<AdminPayableSettlementSnapshot>.Failure(
+                            "This idempotency key was already used for a different repayment.");
+                    return Result<AdminPayableSettlementSnapshot>.Success(new AdminPayableSettlementSnapshot(
+                        payable.Id, already.Id, already.Amount, payable.SettledAmount, payable.Remaining,
+                        already.CashTransactionId, already.DrawId));
+                }
             }
-        }
 
-        if (command.Amount <= 0 || decimal.Round(command.Amount, 2) != command.Amount)
-            return Result<AdminPayableSettlementSnapshot>.Failure(
-                "A repayment must be greater than zero with at most two decimal places.");
-        if (command.Amount > payable.Remaining)
-            return Result<AdminPayableSettlementSnapshot>.Failure(
-                $"The amount is more than what is still owed on this payable ({payable.Remaining:N2}).");
+            if (command.Amount <= 0 || decimal.Round(command.Amount, 2) != command.Amount)
+                return Result<AdminPayableSettlementSnapshot>.Failure(
+                    "A repayment must be greater than zero with at most two decimal places.");
+            if (command.Amount > payable.Remaining)
+                return Result<AdminPayableSettlementSnapshot>.Failure(
+                    $"The amount is more than what is still owed on this payable ({payable.Remaining:N2}).");
 
-        var note = string.IsNullOrWhiteSpace(command.Note) ? null : command.Note.Trim();
-        var reason = SettlementReason(payable.Reason, note);
+            var note = string.IsNullOrWhiteSpace(command.Note) ? null : command.Note.Trim();
+            var reason = SettlementReason(payable.Reason, note);
 
-        var settlement = await _treasury.SettleAsync(
-            new TreasurySettlementCommand(
-                command.ActorUserId,
-                command.Amount,
-                reason,
-                CashTransactionType.AdminPayableRepayment,
-                "مستحقات الأدمن",
-                BeneficiaryUserId: payable.CreatedById,
-                SourceType: nameof(AdminPayable),
-                SourceId: payable.Id,
-                IdempotencyKey: key is null ? null : $"payable:{key}"),
-            cancellationToken);
-        if (!settlement.IsSuccess)
-            return Result<AdminPayableSettlementSnapshot>.Failure(settlement.Error!);
+            var settlement = await _treasury.SettleAsync(
+                new TreasurySettlementCommand(
+                    command.ActorUserId,
+                    command.Amount,
+                    reason,
+                    CashTransactionType.AdminPayableRepayment,
+                    "مستحقات الأدمن",
+                    BeneficiaryUserId: payable.CreatedById,
+                    SourceType: nameof(AdminPayable),
+                    SourceId: payable.Id,
+                    IdempotencyKey: key is null ? null : $"payable:{key}"),
+                cancellationToken);
+            if (!settlement.IsSuccess)
+                return Result<AdminPayableSettlementSnapshot>.Failure(settlement.Error!);
 
-        AdminPayableSettlement row;
-        try
-        {
-            // While a shift is open the repayment rides that drawer and the settlement names the drawer movement; after
-            // hours it comes off the closed shift's remainder and the settlement names the treasury draw instead. One
-            // of the two, exactly as the approved design says, so a repayment can never point at two different pools.
-            row = payable.Settle(
-                command.Amount,
-                settlement.Value!.CashTransactionId,
-                settlement.Value.CashTransactionId is null ? settlement.Value.DrawId : null,
-                Domain.Common.GhostClock.UtcNow,
-                key);
-        }
-        catch (BusinessRuleValidationException exception)
-        {
-            // The treasury already added the draw and its cash movement to this unit of work. The payable refused the
-            // repayment, so those rows are detached: nothing this request built may be written by a later save.
-            if (_unitOfWork is ITrackedChangeCleanup cleanup)
-                cleanup.DiscardAddedChanges();
-            return Result<AdminPayableSettlementSnapshot>.Failure(exception.Message);
-        }
-
-        _audit.Record(command.ActorUserId, "AdminPayable.Settled", nameof(AdminPayable), payable.Id.ToString(),
-            JsonSerializer.Serialize(new
+            AdminPayableSettlement row;
+            try
             {
-                payableId = payable.Id,
-                amount = row.Amount,
-                settled = payable.SettledAmount,
-                remaining = payable.Remaining,
-                cashTransactionId = row.CashTransactionId,
-                drawId = row.DrawId,
-                note
-            }));
+                // While a shift is open the repayment rides that drawer and the settlement names the drawer movement; after
+                // hours it comes off the closed shift's remainder and the settlement names the treasury draw instead. One
+                // of the two, exactly as the approved design says, so a repayment can never point at two different pools.
+                row = payable.Settle(
+                    command.Amount,
+                    settlement.Value!.CashTransactionId,
+                    settlement.Value.CashTransactionId is null ? settlement.Value.DrawId : null,
+                    Domain.Common.GhostClock.UtcNow,
+                    key);
+            }
+            catch (BusinessRuleValidationException exception)
+            {
+                // The treasury already added the draw and its cash movement to this unit of work. The payable refused the
+                // repayment, so those rows are detached: nothing this request built may be written by a later save.
+                if (_unitOfWork is ITrackedChangeCleanup cleanup)
+                    cleanup.DiscardAddedChanges();
+                return Result<AdminPayableSettlementSnapshot>.Failure(exception.Message);
+            }
 
-        try
-        {
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _audit.Record(command.ActorUserId, "AdminPayable.Settled", nameof(AdminPayable), payable.Id.ToString(),
+                JsonSerializer.Serialize(new
+                {
+                    payableId = payable.Id,
+                    amount = row.Amount,
+                    settled = payable.SettledAmount,
+                    remaining = payable.Remaining,
+                    cashTransactionId = row.CashTransactionId,
+                    drawId = row.DrawId,
+                    note
+                }));
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (PersistenceConflictException)
+            {
+                // The save failed, so nothing was written - but the draw, the cash movement and the settlement are still
+                // tracked as Added on this unit of work. They are detached so a later save in the same scope cannot write
+                // a repayment the admin was told did not happen.
+                if (_unitOfWork is ITrackedChangeCleanup cleanup)
+                    cleanup.DiscardAddedChanges();
+                return Result<AdminPayableSettlementSnapshot>.Failure(
+                    "The payable changed at the same moment this repayment was being saved. Nothing was written; try again.");
+            }
+
+            // Commits only when this call opened the transaction. A nested call joins the operation above it, and that
+            // operation's COMMIT is what releases the locks both of them hold.
+            if (ownsTransaction)
+                await _tx.CommitAsync(cancellationToken);
+
+            return Result<AdminPayableSettlementSnapshot>.Success(new AdminPayableSettlementSnapshot(
+                payable.Id, row.Id, row.Amount, payable.SettledAmount, payable.Remaining,
+                row.CashTransactionId, row.DrawId));
         }
-        catch (PersistenceConflictException)
+        finally
         {
-            // The save failed, so nothing was written - but the draw, the cash movement and the settlement are still
-            // tracked as Added on this unit of work. They are detached so a later save in the same scope cannot write
-            // a repayment the admin was told did not happen.
-            if (_unitOfWork is ITrackedChangeCleanup cleanup)
-                cleanup.DiscardAddedChanges();
-            return Result<AdminPayableSettlementSnapshot>.Failure(
-                "The payable changed at the same moment this repayment was being saved. Nothing was written; try again.");
+            if (ownsTransaction)
+                await _tx.RollbackAsync();
         }
-
-        await poolLock.CompleteAsync(cancellationToken);
-
-        return Result<AdminPayableSettlementSnapshot>.Success(new AdminPayableSettlementSnapshot(
-            payable.Id, row.Id, row.Amount, payable.SettledAmount, payable.Remaining,
-            row.CashTransactionId, row.DrawId));
     }
 
     /// <summary>

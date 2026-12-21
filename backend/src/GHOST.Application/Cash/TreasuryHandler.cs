@@ -100,19 +100,24 @@ public sealed class TreasuryHandler
     private readonly ITreasuryRepository _treasury;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _auditTrail;
+    private readonly IWriteTransaction _tx;
 
-    public TreasuryHandler(IShiftRepository shifts, ITreasuryRepository treasury, IUnitOfWork unitOfWork, IAuditTrail auditTrail)
+    public TreasuryHandler(IShiftRepository shifts, ITreasuryRepository treasury, IUnitOfWork unitOfWork, IAuditTrail auditTrail,
+        IWriteTransaction? writeTransaction = null)
     {
         _shifts = shifts;
         _treasury = treasury;
         _unitOfWork = unitOfWork;
         _auditTrail = auditTrail;
+        // The real transaction in the API; a no-op in the unit tests that build this handler without one.
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
     }
 
     /// <summary>
     /// Takes the one treasury pool lock for the operation in flight, so the pool this operation reads cannot move until
-    /// its movement is committed. The operation that takes it owns the commit: it calls CompleteAsync once its last save
-    /// has gone through, and anything it calls in the meantime (a settlement, a cash-in) joins the same hold.
+    /// its movement is committed. The lock is owned by the operation's transaction (owner, 21 Dec 2026): the COMMIT or
+    /// the ROLLBACK of that transaction is what releases it, and nothing in this class releases it by hand. Anything the
+    /// operation calls in the meantime joins the same hold.
     /// </summary>
     public Task<ITreasuryPoolLease> AcquirePoolAsync(CancellationToken cancellationToken = default)
         => TreasuryPoolGuard.AcquireAsync(_shifts as ITreasuryPoolGuardHost, cancellationToken);
@@ -155,61 +160,78 @@ public sealed class TreasuryHandler
         RecordTreasuryCashInCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (command.ActorUserId == Guid.Empty)
-            return Result<TreasuryCashInSnapshot>.Failure("The acting user is required.");
-
-        // The pool is read below (a refund is paid out of cash the venue holds), so the lock is taken first: no other
-        // movement can read or spend the pool until this cash-in is committed.
-        await using var poolLock = await AcquirePoolAsync(cancellationToken);
-        if (!poolLock.Acquired)
-            return Result<TreasuryCashInSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
-
-        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
-        if (key is not null && await _treasury.FindCashInByIdempotencyKeyAsync(key, cancellationToken) is { } already)
-        {
-            if (already.Amount != command.Amount || already.Purpose != command.Purpose)
-                return Result<TreasuryCashInSnapshot>.Failure("This idempotency key was already used for a different cash movement.");
-            return Result<TreasuryCashInSnapshot>.Success(Snapshot(already));
-        }
-
-        TreasuryCashIn cashIn;
+        // The treasury lock is transaction-owned (owner, 21 Dec 2026): it is taken inside this operation's own
+        // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
+        // from inside another money operation joins that operation's transaction and commits nothing of its own.
+        var ownsTransaction = !_tx.IsOpen;
+        if (ownsTransaction)
+            await _tx.BeginAsync(cancellationToken);
         try
         {
-            // A named source wins over the debt link: a reversal points at the movement it gives back.
-            var (sourceType, sourceId) = command.SourceId is { } linked
-                ? (command.SourceType, (Guid?)linked)
-                : (command.ManualDebtId is null ? null : nameof(ManualDebt), command.ManualDebtId);
-            cashIn = TreasuryCashIn.Create(
-                command.Amount,
-                command.Purpose,
-                command.ActorUserId,
-                sourceType,
-                sourceId,
-                key);
+            if (command.ActorUserId == Guid.Empty)
+                return Result<TreasuryCashInSnapshot>.Failure("The acting user is required.");
+
+            // The pool is read below (a refund is paid out of cash the venue holds), so the lock is taken first: no other
+            // movement can read or spend the pool until this cash-in is committed.
+            await using var poolLock = await AcquirePoolAsync(cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<TreasuryCashInSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
+
+            var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+            if (key is not null && await _treasury.FindCashInByIdempotencyKeyAsync(key, cancellationToken) is { } already)
+            {
+                if (already.Amount != command.Amount || already.Purpose != command.Purpose)
+                    return Result<TreasuryCashInSnapshot>.Failure("This idempotency key was already used for a different cash movement.");
+                return Result<TreasuryCashInSnapshot>.Success(Snapshot(already));
+            }
+
+            TreasuryCashIn cashIn;
+            try
+            {
+                // A named source wins over the debt link: a reversal points at the movement it gives back.
+                var (sourceType, sourceId) = command.SourceId is { } linked
+                    ? (command.SourceType, (Guid?)linked)
+                    : (command.ManualDebtId is null ? null : nameof(ManualDebt), command.ManualDebtId);
+                cashIn = TreasuryCashIn.Create(
+                    command.Amount,
+                    command.Purpose,
+                    command.ActorUserId,
+                    sourceType,
+                    sourceId,
+                    key);
+            }
+            catch (BusinessRuleValidationException exception)
+            {
+                return Result<TreasuryCashInSnapshot>.Failure(exception.Message);
+            }
+
+            // A refund is paid out of cash the venue really holds: the pool must cover it before anything is written.
+            if (cashIn.IsOutflow)
+            {
+                var pool = await GetPoolAsync(cancellationToken);
+                if (!pool.IsSuccess)
+                    return Result<TreasuryCashInSnapshot>.Failure(pool.Error!);
+                if (command.Amount > pool.Value!.PoolTotal)
+                    return Result<TreasuryCashInSnapshot>.Failure("The treasury does not hold enough cash for this refund.");
+            }
+
+            await _treasury.AddCashInAsync(cashIn, cancellationToken);
+            _auditTrail.Record(
+                command.ActorUserId, "Treasury.CashIn", "TreasuryCashIn", cashIn.Id.ToString(),
+                JsonSerializer.Serialize(new { cashIn.Amount, purpose = cashIn.Purpose.ToString(), cashIn.SourceType, cashIn.SourceId }));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // Commits only when this call opened the transaction. A nested call joins the operation above it, and that
+            // operation's COMMIT is what releases the locks both of them hold.
+            if (ownsTransaction)
+                await _tx.CommitAsync(cancellationToken);
+
+            return Result<TreasuryCashInSnapshot>.Success(Snapshot(cashIn));
         }
-        catch (BusinessRuleValidationException exception)
+        finally
         {
-            return Result<TreasuryCashInSnapshot>.Failure(exception.Message);
+            if (ownsTransaction)
+                await _tx.RollbackAsync();
         }
-
-        // A refund is paid out of cash the venue really holds: the pool must cover it before anything is written.
-        if (cashIn.IsOutflow)
-        {
-            var pool = await GetPoolAsync(cancellationToken);
-            if (!pool.IsSuccess)
-                return Result<TreasuryCashInSnapshot>.Failure(pool.Error!);
-            if (command.Amount > pool.Value!.PoolTotal)
-                return Result<TreasuryCashInSnapshot>.Failure("The treasury does not hold enough cash for this refund.");
-        }
-
-        await _treasury.AddCashInAsync(cashIn, cancellationToken);
-        _auditTrail.Record(
-            command.ActorUserId, "Treasury.CashIn", "TreasuryCashIn", cashIn.Id.ToString(),
-            JsonSerializer.Serialize(new { cashIn.Amount, purpose = cashIn.Purpose.ToString(), cashIn.SourceType, cashIn.SourceId }));
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-        await poolLock.CompleteAsync(cancellationToken);
-
-        return Result<TreasuryCashInSnapshot>.Success(Snapshot(cashIn));
     }
 
     private static TreasuryCashInSnapshot Snapshot(TreasuryCashIn cashIn)
@@ -319,100 +341,117 @@ public sealed class TreasuryHandler
         CollectFromTreasuryCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (command.ActorUserId == Guid.Empty)
-            return Result<TreasuryCollectionSnapshot>.Failure("The collecting user is required.");
-
-        // One collection at a time: the lock is taken before the pool is read, and released only when the collection is
-        // committed. A second collection therefore reads the drawer after this one has left it.
-        await using var poolLock = await AcquirePoolAsync(cancellationToken);
-        if (!poolLock.Acquired)
-            return Result<TreasuryCollectionSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
-
-        var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
-        if (key is not null)
+        // The treasury lock is transaction-owned (owner, 21 Dec 2026): it is taken inside this operation's own
+        // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
+        // from inside another money operation joins that operation's transaction and commits nothing of its own.
+        var ownsTransaction = !_tx.IsOpen;
+        if (ownsTransaction)
+            await _tx.BeginAsync(cancellationToken);
+        try
         {
-            var existing = await _treasury.FindDrawByIdempotencyKeyAsync(key, cancellationToken);
-            if (existing is not null)
+            if (command.ActorUserId == Guid.Empty)
+                return Result<TreasuryCollectionSnapshot>.Failure("The collecting user is required.");
+
+            // One collection at a time: the lock is taken before the pool is read, and released only when the collection is
+            // committed. A second collection therefore reads the drawer after this one has left it.
+            await using var poolLock = await AcquirePoolAsync(cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<TreasuryCollectionSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
+
+            var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
+            if (key is not null)
             {
-                if (existing.Amount != command.Amount)
-                    return Result<TreasuryCollectionSnapshot>.Failure("This idempotency key was already used for a different cash movement.");
-                var poolNow = await GetPoolAsync(cancellationToken);
+                var existing = await _treasury.FindDrawByIdempotencyKeyAsync(key, cancellationToken);
+                if (existing is not null)
+                {
+                    if (existing.Amount != command.Amount)
+                        return Result<TreasuryCollectionSnapshot>.Failure("This idempotency key was already used for a different cash movement.");
+                    var poolNow = await GetPoolAsync(cancellationToken);
+                    return Result<TreasuryCollectionSnapshot>.Success(new TreasuryCollectionSnapshot(
+                        existing.Id, existing.Amount, poolNow.IsSuccess ? poolNow.Value!.PoolTotal : 0m));
+                }
+            }
+
+            TreasuryDraw draw;
+            try
+            {
+                draw = TreasuryDraw.Create(command.ActorUserId, command.Amount, command.Reason ?? string.Empty, key);
+            }
+            catch (BusinessRuleValidationException exception)
+            {
+                return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
+            }
+
+            var pool = await GetPoolAsync(cancellationToken);
+            if (!pool.IsSuccess)
+                return Result<TreasuryCollectionSnapshot>.Failure(pool.Error!);
+
+            if (command.Amount > pool.Value!.PoolTotal)
+                return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
+
+            var allocation = TreasuryPoolCalculator.Allocate(pool.Value, command.Amount);
+            if (allocation.Count == 0 || allocation.Sum(part => part.Amount) != command.Amount)
+                return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
+
+            try
+            {
+                var index = 0;
+                foreach (var part in allocation)
+                {
+                    index++;
+                    if (part.CashInId is { } cashInId)
+                    {
+                        draw.AddCashInPart(cashInId, part.Amount);
+                        continue;
+                    }
+
+                    if (part.ShiftId is not { } partShiftId)
+                        return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
+
+                    if (!part.ShiftWasOpen)
+                    {
+                        draw.AddPart(partShiftId, part.Amount, shiftWasOpen: false);
+                        continue;
+                    }
+
+                    var shift = await _shifts.GetWithCashAsync(partShiftId, cancellationToken);
+                    if (shift is null)
+                        return Result<TreasuryCollectionSnapshot>.Failure("Shift was not found.");
+
+                    shift.RecordCash(
+                        CashTransactionType.OwnerCollection, CashDirection.Out, part.Amount,
+                        command.ActorUserId, draw.Reason, "OwnerCollection",
+                        sourceType: "TreasuryDraw", sourceId: draw.Id,
+                        idempotencyKey: key is null ? null : $"treasury:{key}:{index}");
+                    draw.AddPart(shift.Id, part.Amount, shiftWasOpen: true);
+                }
+
+                await _treasury.AddDrawAsync(draw, cancellationToken);
+                _auditTrail.Record(
+                    command.ActorUserId, "Treasury.OwnerCollected", "TreasuryDraw", draw.Id.ToString(),
+                    JsonSerializer.Serialize(new { amount = draw.Amount, reason = draw.Reason, parts = draw.Parts.Select(p => new { p.ShiftId, p.CashInId, p.Amount, p.ShiftWasOpen }) }));
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                // Commits only when this call opened the transaction. A nested call joins the operation above it, and that
+            // operation's COMMIT is what releases the locks both of them hold.
+            if (ownsTransaction)
+                await _tx.CommitAsync(cancellationToken);
+
                 return Result<TreasuryCollectionSnapshot>.Success(new TreasuryCollectionSnapshot(
-                    existing.Id, existing.Amount, poolNow.IsSuccess ? poolNow.Value!.PoolTotal : 0m));
+                    draw.Id, draw.Amount, pool.Value.PoolTotal - draw.Amount));
             }
-        }
-
-        TreasuryDraw draw;
-        try
-        {
-            draw = TreasuryDraw.Create(command.ActorUserId, command.Amount, command.Reason ?? string.Empty, key);
-        }
-        catch (BusinessRuleValidationException exception)
-        {
-            return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
-        }
-
-        var pool = await GetPoolAsync(cancellationToken);
-        if (!pool.IsSuccess)
-            return Result<TreasuryCollectionSnapshot>.Failure(pool.Error!);
-
-        if (command.Amount > pool.Value!.PoolTotal)
-            return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
-
-        var allocation = TreasuryPoolCalculator.Allocate(pool.Value, command.Amount);
-        if (allocation.Count == 0 || allocation.Sum(part => part.Amount) != command.Amount)
-            return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
-
-        try
-        {
-            var index = 0;
-            foreach (var part in allocation)
+            catch (BusinessRuleValidationException exception)
             {
-                index++;
-                if (part.CashInId is { } cashInId)
-                {
-                    draw.AddCashInPart(cashInId, part.Amount);
-                    continue;
-                }
-
-                if (part.ShiftId is not { } partShiftId)
-                    return Result<TreasuryCollectionSnapshot>.Failure("The treasury does not hold enough cash for this collection.");
-
-                if (!part.ShiftWasOpen)
-                {
-                    draw.AddPart(partShiftId, part.Amount, shiftWasOpen: false);
-                    continue;
-                }
-
-                var shift = await _shifts.GetWithCashAsync(partShiftId, cancellationToken);
-                if (shift is null)
-                    return Result<TreasuryCollectionSnapshot>.Failure("Shift was not found.");
-
-                shift.RecordCash(
-                    CashTransactionType.OwnerCollection, CashDirection.Out, part.Amount,
-                    command.ActorUserId, draw.Reason, "OwnerCollection",
-                    sourceType: "TreasuryDraw", sourceId: draw.Id,
-                    idempotencyKey: key is null ? null : $"treasury:{key}:{index}");
-                draw.AddPart(shift.Id, part.Amount, shiftWasOpen: true);
+                return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
             }
-
-            await _treasury.AddDrawAsync(draw, cancellationToken);
-            _auditTrail.Record(
-                command.ActorUserId, "Treasury.OwnerCollected", "TreasuryDraw", draw.Id.ToString(),
-                JsonSerializer.Serialize(new { amount = draw.Amount, reason = draw.Reason, parts = draw.Parts.Select(p => new { p.ShiftId, p.CashInId, p.Amount, p.ShiftWasOpen }) }));
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            await poolLock.CompleteAsync(cancellationToken);
-
-            return Result<TreasuryCollectionSnapshot>.Success(new TreasuryCollectionSnapshot(
-                draw.Id, draw.Amount, pool.Value.PoolTotal - draw.Amount));
+            catch (PersistenceConflictException exception)
+            {
+                return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
+            }
         }
-        catch (BusinessRuleValidationException exception)
+        finally
         {
-            return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
-        }
-        catch (PersistenceConflictException exception)
-        {
-            return Result<TreasuryCollectionSnapshot>.Failure(exception.Message);
+            if (ownsTransaction)
+                await _tx.RollbackAsync();
         }
     }
 }

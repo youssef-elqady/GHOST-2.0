@@ -21,6 +21,12 @@ public interface IWriteTransaction
     /// </summary>
     bool SupportsLocks { get; }
 
+    /// <summary>
+    /// True when this context already has a write transaction open. A nested call then joins the operation that opened it
+    /// instead of starting a second one, because a second BeginAsync throws by design.
+    /// </summary>
+    bool IsOpen { get; }
+
     Task BeginAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -46,6 +52,7 @@ public sealed class NoWriteTransaction : IWriteTransaction
 {
     public static readonly NoWriteTransaction Instance = new();
     public bool SupportsLocks => false;
+    public bool IsOpen => false;
     public Task BeginAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken cancellationToken = default) => Task.FromResult(KeyLockResult.Acquired);
     public Task LockShiftAsync(Guid shiftId, CancellationToken cancellationToken = default) => Task.CompletedTask;

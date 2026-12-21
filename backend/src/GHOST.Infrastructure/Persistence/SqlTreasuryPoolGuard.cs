@@ -183,9 +183,13 @@ public sealed class SqlTreasuryPoolGuard : ITreasuryPoolGuardHost
 
         public async Task CompleteAsync(CancellationToken cancellationToken = default)
         {
-            // The operation that took the lock is the one that commits it, and it does that at its own end.
+            // The pool lock is transaction-owned (owner, 21 Dec 2026): the COMMIT or the ROLLBACK of the transaction that
+            // holds it is what releases it, never a call from the code path. A hold that joined another operation's
+            // transaction therefore must not commit or release anything, and reaching here is a programming error rather
+            // than a harmless no-op - that no-op is what let a hand release sit unnoticed in two money paths.
             if (_joined)
-                return;
+                throw new InvalidOperationException(
+                    "The treasury pool lock is owned by the operation's transaction. Commit it with IWriteTransaction.CommitAsync; do not release it by hand.");
             if (Interlocked.Exchange(ref _ended, 1) == 1)
                 return;
             await _guard.ReleaseAsync(commit: true, cancellationToken);

@@ -22,6 +22,7 @@ public sealed class DeadlockProtocolSqlServerTests : IAsyncLifetime
         private readonly int[] _calls;
         public VictimOnce(SqlWriteTransaction inner, int[] calls) { _inner = inner; _calls = calls; }
         public bool SupportsLocks => _inner.SupportsLocks;
+        public bool IsOpen => _inner.IsOpen;
         public Task BeginAsync(CancellationToken ct = default) => _inner.BeginAsync(ct);
         public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken ct = default) => _inner.AcquireKeyLockAsync(resource, ct);
         public async Task LockShiftAsync(Guid shiftId, CancellationToken ct = default)

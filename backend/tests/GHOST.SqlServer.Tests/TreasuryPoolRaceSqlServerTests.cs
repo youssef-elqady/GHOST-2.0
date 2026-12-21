@@ -772,4 +772,244 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         Assert.True(returnedToDrawer <= 400m, $"the expense was 400 and {returnedToDrawer} was put back");
         Assert.True(shift.ExpectedCash <= 1000m, $"the drawer held 1000 and is now {shift.ExpectedCash}");
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T12 - the lock ORDER, across two different paths.
+    //
+    // Until 21 Dec 2026 these two took the same two locks in opposite orders: a treasury-paid stock receipt took the
+    // treasury pool first and its idempotency key second, while a supplier payment took its key first and the pool
+    // second. Two requests that crossed in that window form the textbook cycle, and no single-path race test can see
+    // it because each path on its own is consistent. After the fix both take: key, treasury, Shift, Products by Id.
+    //
+    // There is no rendezvous here on purpose. The pool lock is what serialises them; a request that cannot get it
+    // within the 10-second timeout is refused, and a real deadlock arrives as an exception. So the test asserts the
+    // two things that matter: nothing deadlocked, and the closed drawer was never overdrawn.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [ScratchFact]
+    public async Task T12_a_treasury_receipt_and_a_supplier_payment_started_together_never_deadlock()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
+        var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 0);
+        const string supplier = "مورد ترتيب الأقفال";
+
+        // A credit receipt is what puts a balance on the supplier's account, so a payment is allowed at all.
+        await using (var seed = ScratchDb.NewContext())
+        {
+            var receipts = new StockReceiptHandler(
+                new StockReceiptRepository(seed), new ProductRepository(seed), new ShiftRepository(seed),
+                new UnitOfWork(seed), new AuditTrail(seed), new SqlWriteTransaction(seed));
+            var credit = await receipts.CreateAsync(new CreateReceiptCommand(
+                shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 40m, 100m, null) },
+                IdempotencyKey: NewKey("t12-credit"), PaymentTerms: StockReceiptPaymentTerms.OnCredit));
+            Assert.True(credit.IsSuccess, credit.Error);
+        }
+
+        await CloseShiftAsync(shiftId, 1000m);
+
+        var outcomes = new ConcurrentBag<string>();
+        var deadlocks = new ConcurrentBag<string>();
+
+        for (var round = 0; round < 5; round++)
+        {
+            var n = round;
+
+            async Task ReceiptAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var handler = new StockReceiptHandler(
+                    new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
+                    new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+                try
+                {
+                    var result = await handler.CreateAsync(new CreateReceiptCommand(
+                        shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 1m, 100m, null) },
+                        IdempotencyKey: NewKey($"t12-r{n}"), PaymentTerms: StockReceiptPaymentTerms.PaidFromTreasury));
+                    outcomes.Add(result.IsSuccess ? $"r{n} receipt: paid {result.Value!.TotalCost}" : $"r{n} receipt: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} receipt: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} receipt: {exception.GetType().Name}");
+                }
+            }
+
+            async Task PaymentAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var handler = new SupplierPaymentsHandler(
+                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+                try
+                {
+                    var result = await handler.RecordAsync(new RecordSupplierPaymentCommand(
+                        admin, supplier, 100m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, null,
+                        "CI: ترتيب الأقفال", NewKey($"t12-p{n}")));
+                    outcomes.Add(result.IsSuccess ? $"r{n} payment: paid {result.Value!.Amount}" : $"r{n} payment: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} payment: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} payment: {exception.GetType().Name}");
+                }
+            }
+
+            await RunBothAsync(ReceiptAsync, PaymentAsync);
+        }
+
+        PrintOutcomes(outcomes);
+
+        await using var check = ScratchDb.NewContext();
+        var taken = await check.Set<TreasuryDrawPart>().AsNoTracking()
+            .Where(p => p.ShiftId == shiftId && !p.ShiftWasOpen)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m;
+        _output.WriteLine($"taken from the closed drawer: {taken}");
+
+        Assert.Empty(deadlocks);
+        Assert.Contains(outcomes, o => o.Contains("paid", StringComparison.Ordinal));
+        Assert.True(taken <= 1000m, $"the drawer held 1000 and {taken} was taken out of it");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // T13 - four different money paths in one storm: collection, expense, treasury receipt, supplier payment.
+    // Every one of them takes the same four locks in the same order, so a storm of different paths must end with
+    // refusals or successes and never with a deadlock or a drawer that went below zero.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    [ScratchFact]
+    public async Task T13_four_money_paths_started_together_never_deadlock_or_overdraw()
+    {
+        var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync(1000m);
+        var productId = await ScratchDb.SeedProductAsync(admin, 10m, stock: 0);
+        const string supplier = "مورد العاصفة";
+
+        await using (var seed = ScratchDb.NewContext())
+        {
+            var receipts = new StockReceiptHandler(
+                new StockReceiptRepository(seed), new ProductRepository(seed), new ShiftRepository(seed),
+                new UnitOfWork(seed), new AuditTrail(seed), new SqlWriteTransaction(seed));
+            var credit = await receipts.CreateAsync(new CreateReceiptCommand(
+                shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 40m, 100m, null) },
+                IdempotencyKey: NewKey("t13-credit"), PaymentTerms: StockReceiptPaymentTerms.OnCredit));
+            Assert.True(credit.IsSuccess, credit.Error);
+        }
+
+        await CloseShiftAsync(shiftId, 1000m);
+
+        var outcomes = new ConcurrentBag<string>();
+        var deadlocks = new ConcurrentBag<string>();
+
+        for (var round = 0; round < 3; round++)
+        {
+            var n = round;
+
+            async Task CollectAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                try
+                {
+                    var result = await TreasuryFor(db).CollectAsync(new CollectFromTreasuryCommand(admin, 100m, "CI: عاصفة تحصيل", NewKey($"t13-c{n}")));
+                    outcomes.Add(result.IsSuccess ? $"r{n} collect: took {result.Value!.Amount}" : $"r{n} collect: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} collect: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} collect: {exception.GetType().Name}");
+                }
+            }
+
+            async Task ExpenseAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var handler = new ExpensesHandler(
+                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
+                    new AdminPayableStore(db), TreasuryFor(db));
+                try
+                {
+                    var result = await handler.RecordAsync(new RecordExpenseEntryCommand(
+                        admin, "كهرباء", 100m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "CI: عاصفة مصروف", NewKey($"t13-e{n}")));
+                    outcomes.Add(result.IsSuccess ? $"r{n} expense: recorded {result.Value!.Amount}" : $"r{n} expense: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} expense: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} expense: {exception.GetType().Name}");
+                }
+            }
+
+            async Task ReceiptAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var handler = new StockReceiptHandler(
+                    new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
+                    new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+                try
+                {
+                    var result = await handler.CreateAsync(new CreateReceiptCommand(
+                        shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 1m, 100m, null) },
+                        IdempotencyKey: NewKey($"t13-r{n}"), PaymentTerms: StockReceiptPaymentTerms.PaidFromTreasury));
+                    outcomes.Add(result.IsSuccess ? $"r{n} receipt: paid {result.Value!.TotalCost}" : $"r{n} receipt: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} receipt: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} receipt: {exception.GetType().Name}");
+                }
+            }
+
+            async Task PaymentAsync()
+            {
+                await using var db = ScratchDb.NewContext();
+                var handler = new SupplierPaymentsHandler(
+                    new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), TreasuryFor(db));
+                try
+                {
+                    var result = await handler.RecordAsync(new RecordSupplierPaymentCommand(
+                        admin, supplier, 100m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, null,
+                        "CI: عاصفة دفع", NewKey($"t13-p{n}")));
+                    outcomes.Add(result.IsSuccess ? $"r{n} payment: paid {result.Value!.Amount}" : $"r{n} payment: refused {result.Error}");
+                }
+                catch (Exception exception)
+                {
+                    outcomes.Add($"r{n} payment: threw {exception.GetType().Name}");
+                    if (IsDeadlock(exception)) deadlocks.Add($"r{n} payment: {exception.GetType().Name}");
+                }
+            }
+
+            await RunTogetherAsync(CollectAsync, ExpenseAsync, ReceiptAsync, PaymentAsync);
+        }
+
+        PrintOutcomes(outcomes);
+
+        await using var check = ScratchDb.NewContext();
+        var taken = await check.Set<TreasuryDrawPart>().AsNoTracking()
+            .Where(p => p.ShiftId == shiftId && !p.ShiftWasOpen)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m;
+        _output.WriteLine($"taken from the closed drawer: {taken}");
+
+        Assert.Empty(deadlocks);
+        Assert.Contains(outcomes, o => o.Contains("took", StringComparison.Ordinal) || o.Contains("paid", StringComparison.Ordinal) || o.Contains("recorded", StringComparison.Ordinal));
+        Assert.True(taken <= 1000m, $"the drawer held 1000 and {taken} was taken out of it");
+    }
+
+    /// <summary>A deadlock reaches a caller either as the retryable app-lock victim or as SQL Server error 1205 inside a
+    /// database exception. Both mean the same thing here: the lock order was not one order.</summary>
+    private static bool IsDeadlock(Exception exception)
+        => exception.GetType().Name.Contains("Deadlock", StringComparison.Ordinal)
+           || exception.ToString().Contains("1205", StringComparison.Ordinal)
+           || exception.ToString().Contains("deadlock", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Starts every call in the same instant and waits for all of them, the way a storm of tills would.</summary>
+    private static async Task RunTogetherAsync(params Func<Task>[] calls)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task Wrap(Func<Task> work)
+        {
+            await gate.Task;
+            await work();
+        }
+
+        var running = calls.Select(Wrap).ToArray();
+        gate.SetResult();
+        await Task.WhenAll(running);
+    }
 }

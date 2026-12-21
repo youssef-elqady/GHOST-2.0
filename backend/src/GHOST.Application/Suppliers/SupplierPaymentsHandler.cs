@@ -62,11 +62,12 @@ public sealed class SupplierPaymentsHandler
     {
         // QA-AX03 (owner, 20 Dec 2026): a payment that settles a receipt takes the same lock the rejection takes, inside
         // one transaction, and refuses a receipt that is already rejected. Without it a payment and a rejection of the
-        // same receipt could both land, which is exactly how a rejected receipt ends up carrying a live payment. A
-        // payment on account has no receipt, so it needs no lock and keeps its old shape.
-        var guarded = command.ReceiptId is not null;
-        if (guarded)
-            await _tx.BeginAsync(cancellationToken);
+        // same receipt could both land, which is exactly how a rejected receipt ends up carrying a live payment.
+        //
+        // The transaction is opened for every payment, with or without a receipt (owner, 21 Dec 2026): the treasury lock
+        // is taken inside it and released by its COMMIT, never by a hand release, so a payment on account that took cash
+        // from the pool must run inside one too.
+        await _tx.BeginAsync(cancellationToken);
         try
         {
             if (command.ReceiptId is { } guardedReceiptId)
@@ -92,18 +93,12 @@ public sealed class SupplierPaymentsHandler
 
             var result = await RecordLockedAsync(command, cancellationToken);
             if (result.IsSuccess)
-            {
-                // A hold that joined this operation's own transaction commits nothing here; the commit below ends it.
-                await poolLock.CompleteAsync(cancellationToken);
-                if (guarded)
-                    await _tx.CommitAsync(cancellationToken);
-            }
+                await _tx.CommitAsync(cancellationToken);
             return result;
         }
         finally
         {
-            if (guarded)
-                await _tx.RollbackAsync();
+            await _tx.RollbackAsync();
         }
     }
 
@@ -191,7 +186,6 @@ public sealed class SupplierPaymentsHandler
             System.Text.Json.JsonSerializer.Serialize(new { payment.SupplierName, payment.Amount, source = payment.Source.ToString(), payment.ShiftId, payment.ReceiptId }));
         await _ledger.AddPaymentAsync(payment, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        await poolLock.CompleteAsync(cancellationToken);
 
         var balance = await _ledger.SupplierBalanceAsync(payment.SupplierName, cancellationToken);
         return Result<SupplierPaymentSnapshot>.Success(
@@ -202,93 +196,110 @@ public sealed class SupplierPaymentsHandler
         ReverseSupplierPaymentCommand command,
         CancellationToken cancellationToken = default)
     {
-        // A reversal puts money back into the drawers and the pool, and it must happen once: the lock is taken before the
-        // "already reversed" check so two reversals cannot both read "not reversed" and both pay the supplier back.
-        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
-        if (!poolLock.Acquired)
-            return Result<SupplierPaymentSnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
-
-        var original = await _ledger.GetPaymentAsync(command.PaymentId, cancellationToken);
-        if (original is null)
-            return Result<SupplierPaymentSnapshot>.Failure("Payment not found.");
-        if (original.IsReversal)
-            return Result<SupplierPaymentSnapshot>.Failure("A reversal cannot itself be reversed.");
-        if (await _ledger.PaymentAlreadyReversedAsync(original.Id, cancellationToken))
-            return Result<SupplierPaymentSnapshot>.Failure("This payment is already reversed.");
-
-        // Owner, 12 Dec 2026: the reversal returns the amount to the source the payment actually came out of, not into
-        // whichever drawer happens to be open. A payment can be split across drawers, a closed shift's counted cash and
-        // treasury cash-ins, so the reversal walks the drawer movements the payment really produced and gives each part
-        // back to its own drawer. Whatever did not leave a drawer goes back to the treasury as a named return.
-        var reversal = SupplierPayment.Reverse(original, command.ActorUserId, command.Reason, original.ShiftId);
-        Guid? cashId = null;
-        Guid? drawerThatTookItBack = null;
-
-        async Task<decimal> GiveBackAsync(Guid shiftId, decimal amount)
-        {
-            var shift = await _shifts.GetAsync(shiftId, cancellationToken);
-            if (shift is null || shift.Status != ShiftStatus.Open)
-                return 0m; // a closed drawer cannot take cash: the part is returned to the treasury below
-            var movement = shift.RecordCash(
-                CashTransactionType.Adjustment,
-                CashDirection.In,
-                amount,
-                command.ActorUserId,
-                reason: reversal.Note ?? "عكس دفعة مورد",
-                category: original.SupplierName,
-                sourceType: nameof(SupplierPayment),
-                sourceId: reversal.Id,
-                idempotencyKey: $"spr:{reversal.Id:N}:{shiftId.ToString("N")[..8]}");
-            cashId ??= movement.Id;
-            drawerThatTookItBack ??= shift.Id;
-            return amount;
-        }
-
-        var returnedToDrawers = 0m;
-        if (original.Source is MoneySource.Drawer or MoneySource.Treasury)
-        {
-            var parts = original.Source == MoneySource.Treasury && _treasuryRepository is not null
-                ? await _treasuryRepository.CashOutByShiftForSourceAsync(nameof(SupplierPayment), original.Id, cancellationToken)
-                : Array.Empty<(Guid ShiftId, decimal Amount)>();
-
-            if (parts.Count == 0 && original.ShiftId is { } paidFrom)
-                parts = new[] { (paidFrom, original.Amount) };
-
-            foreach (var part in parts)
-                returnedToDrawers += await GiveBackAsync(part.ShiftId, part.Amount);
-        }
-
-        // Whatever the drawers did not take back - a closed shift's counted cash, money that came in at the treasury
-        // level, or a payment made outside the venue - returns to the treasury under its own purpose. It is never posted
-        // into an open drawer that did not pay it.
-        var toTreasury = decimal.Round(reversal.Amount - returnedToDrawers, 2, MidpointRounding.AwayFromZero);
-        if (toTreasury > 0m && _treasuryRepository is not null)
-        {
-            await _treasuryRepository.AddCashInAsync(
-                TreasuryCashIn.Create(
-                    toTreasury,
-                    TreasuryCashPurpose.SupplierPaymentReversal,
-                    command.ActorUserId,
-                    nameof(SupplierPayment),
-                    reversal.Id,
-                    $"spr:{reversal.Id:N}:t"),
-                cancellationToken);
-        }
-
-        await _ledger.AddPaymentAsync(reversal, cancellationToken);
+        // The treasury lock is transaction-owned (owner, 21 Dec 2026): it is taken inside this operation's own
+        // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
+        // from inside another money operation joins that operation's transaction and commits nothing of its own.
+        var ownsTransaction = !_tx.IsOpen;
+        if (ownsTransaction)
+            await _tx.BeginAsync(cancellationToken);
         try
         {
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // A reversal puts money back into the drawers and the pool, and it must happen once: the lock is taken before the
+            // "already reversed" check so two reversals cannot both read "not reversed" and both pay the supplier back.
+            await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<SupplierPaymentSnapshot>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
+            var original = await _ledger.GetPaymentAsync(command.PaymentId, cancellationToken);
+            if (original is null)
+                return Result<SupplierPaymentSnapshot>.Failure("Payment not found.");
+            if (original.IsReversal)
+                return Result<SupplierPaymentSnapshot>.Failure("A reversal cannot itself be reversed.");
+            if (await _ledger.PaymentAlreadyReversedAsync(original.Id, cancellationToken))
+                return Result<SupplierPaymentSnapshot>.Failure("This payment is already reversed.");
+
+            // Owner, 12 Dec 2026: the reversal returns the amount to the source the payment actually came out of, not into
+            // whichever drawer happens to be open. A payment can be split across drawers, a closed shift's counted cash and
+            // treasury cash-ins, so the reversal walks the drawer movements the payment really produced and gives each part
+            // back to its own drawer. Whatever did not leave a drawer goes back to the treasury as a named return.
+            var reversal = SupplierPayment.Reverse(original, command.ActorUserId, command.Reason, original.ShiftId);
+            Guid? cashId = null;
+            Guid? drawerThatTookItBack = null;
+
+            async Task<decimal> GiveBackAsync(Guid shiftId, decimal amount)
+            {
+                var shift = await _shifts.GetAsync(shiftId, cancellationToken);
+                if (shift is null || shift.Status != ShiftStatus.Open)
+                    return 0m; // a closed drawer cannot take cash: the part is returned to the treasury below
+                var movement = shift.RecordCash(
+                    CashTransactionType.Adjustment,
+                    CashDirection.In,
+                    amount,
+                    command.ActorUserId,
+                    reason: reversal.Note ?? "عكس دفعة مورد",
+                    category: original.SupplierName,
+                    sourceType: nameof(SupplierPayment),
+                    sourceId: reversal.Id,
+                    idempotencyKey: $"spr:{reversal.Id:N}:{shiftId.ToString("N")[..8]}");
+                cashId ??= movement.Id;
+                drawerThatTookItBack ??= shift.Id;
+                return amount;
+            }
+
+            var returnedToDrawers = 0m;
+            if (original.Source is MoneySource.Drawer or MoneySource.Treasury)
+            {
+                var parts = original.Source == MoneySource.Treasury && _treasuryRepository is not null
+                    ? await _treasuryRepository.CashOutByShiftForSourceAsync(nameof(SupplierPayment), original.Id, cancellationToken)
+                    : Array.Empty<(Guid ShiftId, decimal Amount)>();
+
+                if (parts.Count == 0 && original.ShiftId is { } paidFrom)
+                    parts = new[] { (paidFrom, original.Amount) };
+
+                foreach (var part in parts)
+                    returnedToDrawers += await GiveBackAsync(part.ShiftId, part.Amount);
+            }
+
+            // Whatever the drawers did not take back - a closed shift's counted cash, money that came in at the treasury
+            // level, or a payment made outside the venue - returns to the treasury under its own purpose. It is never posted
+            // into an open drawer that did not pay it.
+            var toTreasury = decimal.Round(reversal.Amount - returnedToDrawers, 2, MidpointRounding.AwayFromZero);
+            if (toTreasury > 0m && _treasuryRepository is not null)
+            {
+                await _treasuryRepository.AddCashInAsync(
+                    TreasuryCashIn.Create(
+                        toTreasury,
+                        TreasuryCashPurpose.SupplierPaymentReversal,
+                        command.ActorUserId,
+                        nameof(SupplierPayment),
+                        reversal.Id,
+                        $"spr:{reversal.Id:N}:t"),
+                    cancellationToken);
+            }
+
+            await _ledger.AddPaymentAsync(reversal, cancellationToken);
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
+            {
+                return Result<SupplierPaymentSnapshot>.Failure("This entry is already reversed.");
+            }
+
+            // Commits only when this call opened the transaction. A nested call joins the operation above it, and that
+            // operation's COMMIT is what releases the locks both of them hold.
+            if (ownsTransaction)
+                await _tx.CommitAsync(cancellationToken);
+
+            var balance = await _ledger.SupplierBalanceAsync(reversal.SupplierName, cancellationToken);
+            return Result<SupplierPaymentSnapshot>.Success(
+                new SupplierPaymentSnapshot(reversal.Id, reversal.SupplierName, reversal.Amount, balance, reversal.ShiftId, cashId));
         }
-        catch (GHOST.Application.Common.Exceptions.PersistenceConflictException)
+        finally
         {
-            return Result<SupplierPaymentSnapshot>.Failure("This entry is already reversed.");
+            if (ownsTransaction)
+                await _tx.RollbackAsync();
         }
-
-        await poolLock.CompleteAsync(cancellationToken);
-
-        var balance = await _ledger.SupplierBalanceAsync(reversal.SupplierName, cancellationToken);
-        return Result<SupplierPaymentSnapshot>.Success(
-            new SupplierPaymentSnapshot(reversal.Id, reversal.SupplierName, reversal.Amount, balance, reversal.ShiftId, cashId));
     }
 }
