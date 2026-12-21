@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 
-import { MAX_TABS, nextTabs, tabAfterClose, type AdminTab } from '@/lib/admin-tabs-state'
+import { MAX_TABS, nextTabs, parseStoredTabs, tabAfterClose, type AdminTab } from '@/lib/admin-tabs-state'
 
 /** One open admin page. Tabs are the admin's own: staff screens never render this bar. */
 export type { AdminTab }
@@ -18,13 +18,7 @@ const NEW_KEY = 'ghost-admin-tabs-new'
 
 function readTabs(): AdminTab[] {
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter((t): t is AdminTab => typeof t === 'object' && t !== null && typeof (t as AdminTab).href === 'string' && typeof (t as AdminTab).label === 'string' && (t as AdminTab).href.startsWith('/admin'))
-      .slice(0, MAX_TABS)
+    return parseStoredTabs(window.sessionStorage.getItem(STORAGE_KEY))
   } catch {
     return []
   }

@@ -35,6 +35,25 @@ export function nextTabs({ stored, current, label, opened, active }: TabStep): A
   return [{ href: current, label }]
 }
 
+/**
+ * What the strip restores from storage on arrival (components/admin-tabs.tsx:19-31 and :80, suppression 3 of 7,
+ * 21 Dec 2026). The stored value is whatever an earlier page of this tab wrote, so nothing about it is trusted: malformed
+ * JSON, a value that is not a list, an entry that is not an admin page, and anything past the strip's limit are all dropped.
+ */
+export function parseStoredTabs(raw: string | null): AdminTab[] {
+  if (!raw) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(parsed)) return []
+  return parsed
+    .filter((t): t is AdminTab => typeof t === 'object' && t !== null && typeof (t as AdminTab).href === 'string' && typeof (t as AdminTab).label === 'string' && (t as AdminTab).href.startsWith('/admin'))
+    .slice(0, MAX_TABS)
+}
+
 /** After a tab is closed: what is left, and the tab to fall back to. Null fallback means the admin home. */
 export function tabAfterClose(stored: AdminTab[], closed: string): { tabs: AdminTab[]; fallback: string | null } {
   const tabs = stored.filter((t) => t.href !== closed)

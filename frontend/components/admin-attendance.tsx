@@ -20,6 +20,7 @@ import {
 } from '@/lib/api-attendance'
 import styles from '@/components/admin-attendance.module.css'
 import { pageCount } from '@/lib/pagination'
+import { staffFilterFromSearch } from '@/lib/attendance-filter'
 
 const PAGE_SIZE = 50
 
@@ -137,7 +138,7 @@ export function AdminAttendance({ token, digits, timezone }: Props) {
   // One sync from the address bar on arrival, not a render-time derivation: the server has no window to read, and a value
   // that differs between the two renders would be a hydration mismatch.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('staff')
+    const wanted = staffFilterFromSearch(window.location.search)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of the URL, the rule's cascade does not apply
     if (wanted) setStaffUserId(wanted)
   }, [])

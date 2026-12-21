@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react'
 
+import { paintedTheme } from '@/lib/theme-bootstrap'
+
 export type GhostTheme = 'light' | 'dark'
 
 type ThemeContextValue = {
@@ -26,9 +28,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
-    const currentTheme = document.documentElement.classList.contains('dark')
-      ? 'dark'
-      : 'light'
+    const currentTheme = paintedTheme(document.documentElement.classList.contains('dark'))
 
     // Mirror the pre-hydration theme bootstrap into context after the first client render.
     // eslint-disable-next-line react-hooks/set-state-in-effect

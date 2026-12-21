@@ -21,6 +21,8 @@ import { cartFingerprint, checkoutKeyFor, clearCheckoutKey, touchCheckoutKey } f
 import { confirmBlockedReason } from '@/lib/confirm-gate'
 import { addSessionItem, removeSessionItem, checkout, quoteSale, getDiscountPolicy, type ApiSaleQuote, listSessionItems, type ApiSessionItem, getDevices, getProducts, listSessions, newIdempotencyKey, printInvoice, type ApiSaleGaming, type ApiProduct, type ApiSale, type ApiSessionSummary, listCarriedDrinks, type ApiCarriedDrink } from '@/lib/ghost-api'
 import { formatClock, VENUE_TZ } from '@/lib/dates'
+import { debtAmountKey } from '@/lib/pos-debt'
+import { liveQuoteScope } from '@/lib/live-quote'
 import styles from '@/components/staff-pos.module.css'
 
 
@@ -219,10 +221,10 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // The key follows the sale, not the click (reviewer #2, 4 Dec 2026): it is rotated by the fingerprint effect above.
   function touchCheckout() { setReceipt(null); setError('') }
   // The debt choice is explicit and only holds for the amounts on screen: any change of received amount or total clears it.
-  // The debt checkbox is cleared whenever the amount or the total changes. That is a payment-screen behaviour: it is
-  // suppressed, not rewritten, until the owner rules on it (21 Dec 2026).
+  // The key is those two amounts themselves, so a render that leaves them alone keeps the tick (lib/pos-debt.ts).
+  const debtKey = debtAmountKey(received, dueTotal)
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setAllowDebt(false) }, [received, dueTotal])
+  useEffect(() => { setAllowDebt(false) }, [debtKey])
 
   async function doPrint(saleId: string) {
     setPrinting(true)
@@ -257,13 +259,15 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // server's quote (gaming time so far plus the session's items), never a figure computed here, and it is only a
   // preview: the invoice is made when the session ends.
   useEffect(() => {
-    // Clearing the running session's quote when the selection changes; the same reset-on-change pattern as above.
+    // Nothing to quote with no running session or no open shift: the panel shows the session's own products total, and the
+    // previous session's quote and its error banner are cleared (lib/live-quote.ts).
+    const scope = liveQuoteScope(runningId, shiftId)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!runningId || !shiftId) { setLiveQuote(null); setLiveQuoteError(false); return }
+    if (!scope.load) { setLiveQuote(null); setLiveQuoteError(false); return }
     let live = true
     let timer: ReturnType<typeof setInterval> | null = null
     const load = () => {
-      quoteSale(token, { shiftId, items: [], sessionId: runningId })
+      quoteSale(token, { shiftId: scope.shiftId, items: [], sessionId: scope.sessionId })
         .then((q) => { if (live) { setLiveQuote(q); setLiveQuoteError(false) } })
         .catch(() => { if (live) setLiveQuoteError(true) })
     }
