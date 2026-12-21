@@ -81,6 +81,18 @@ if (adminId is null)
 
 var devices = await db.Devices.ToListAsync();
 var products = await db.Products.ToListAsync();
+
+// One item, one row (DEF-1, 21 Dec 2026): a database that already holds the same name twice is reported and the run
+// stops before anything is planned or written. The alternative was the duplicate-key exception this lookup used to throw.
+var duplicateNames = VenueSeedPlanner.FindDuplicateNames(products.Select(p => p.Name));
+if (duplicateNames.Count > 0)
+{
+    foreach (var duplicate in duplicateNames)
+        Console.Error.WriteLine($"  duplicate name: '{duplicate.Name}' ({duplicate.Rows} rows)");
+    Console.Error.WriteLine("The database already has product names that repeat. Two rows with the same name split one item's stock and price. Nothing was changed. Rename or disable the extra row in the products screen, then run the seed again.");
+    return Invalid;
+}
+
 var categories = await db.ProductCategories.ToListAsync();
 var lines = await db.RecipeLines.AsNoTracking().ToListAsync();
 var byId = products.ToDictionary(p => p.Id);

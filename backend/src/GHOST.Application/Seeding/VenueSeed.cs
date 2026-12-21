@@ -91,6 +91,22 @@ public static class VenueSeedPlanner
         return refresh;
     }
 
+    /// <summary>A name the database holds more than once under the same folded name (DEF-1).</summary>
+    public sealed record DuplicateName(string Name, int Rows);
+
+    /// <summary>
+    /// The names the database already holds twice under the same folded name. The seed refuses to run on such a database
+    /// instead of throwing on its own lookup (DEF-1, 21 Dec 2026), and it never merges, renames or deletes anything: the
+    /// report is the whole of its answer, and resolving the rows is the owner's decision.
+    /// </summary>
+    public static IReadOnlyList<DuplicateName> FindDuplicateNames(IEnumerable<string> names)
+        => names
+            .GroupBy(NameNormalizer.Fold)
+            .Where(group => group.Key.Length > 0 && group.Count() > 1)
+            .Select(group => new DuplicateName(group.First().Trim(), group.Count()))
+            .OrderBy(duplicate => duplicate.Name, StringComparer.Ordinal)
+            .ToList();
+
     public static SeedPlan Plan(
         VenueSeed seed,
         IReadOnlySet<string> existingDeviceNames,
