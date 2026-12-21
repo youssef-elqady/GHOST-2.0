@@ -334,7 +334,7 @@ public sealed class StocktakeGateSqlServerTests
             var refused = await SalesFor(db, ShortTimeout).CheckoutCashAsync(Sale(shiftId, staff, productId, 1m, key));
             Assert.False(refused.IsSuccess);
             Assert.Equal(StockGateMessages.Busy, refused.Error);
-            Assert.Contains("جرّب تاني", refused.Error);
+            Assert.Contains("لم يتم تسجيل الحركة", refused.Error);
         }
 
         await using (var check = ScratchDb.NewContext())

@@ -24,10 +24,12 @@ public static class StockGateMessages
     public const string Waiting = "جاري التحقق من حالة المخزون...";
 
     /// <summary>
-    /// Returned when the gate could not be taken in time. Nothing was written, so the cashier can simply retry; the sale
-    /// is never completed with an unknown outcome.
+    /// Returned when the gate could not be taken in time, meaning a count is starting right now. This is deliberately a
+    /// different sentence from the open-count refusal (<see cref="GHOST.Application.Abstractions.Persistence.IStocktakeOpenGuard.Message"/>):
+    /// one says "wait a moment, nothing was recorded", the other says "a count is open, finish it first". The gate never
+    /// returns one in place of the other.
     /// </summary>
-    public const string Busy = "التحقق من حالة المخزون أخد وقت أطول من المتوقع، ومفيش حاجة اتسجلت. جرّب تاني بعد لحظة.";
+    public const string Busy = "جاري بدء جرد المخزون حاليًا. حاول مرة أخرى بعد لحظات. لم يتم تسجيل الحركة.";
 }
 
 /// <summary>

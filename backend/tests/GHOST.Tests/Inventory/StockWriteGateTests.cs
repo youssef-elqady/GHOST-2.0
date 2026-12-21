@@ -109,4 +109,28 @@ public sealed class StockWriteGateTests
 
         Assert.Empty(offenders);
     }
+
+    /// <summary>
+    /// Two situations, two sentences, and neither is the other's fallback: an open count says the count is running,
+    /// a gate that could not be taken says a count is starting and nothing was recorded.
+    /// </summary>
+    [Fact]
+    public async Task The_open_count_refusal_and_the_busy_refusal_are_different_messages()
+    {
+        Assert.NotEqual(IStocktakeOpenGuard.Message, StockGateMessages.Busy);
+        Assert.NotEqual(StockGateMessages.Waiting, StockGateMessages.Busy);
+
+        await using var db = Db();
+        var admin = Guid.NewGuid();
+        var product = Stocked(admin, 10m);
+        db.Products.Add(product);
+        db.Stocktakes.Add(Stocktake.Start(admin, new[] { product }));
+        await db.SaveChangesAsync();
+
+        // With a count open the movement gets the count message, not the busy one.
+        var result = await Gate(db).EnterAsync(StockWriteKind.Movement);
+
+        Assert.Equal(IStocktakeOpenGuard.Message, result.Error);
+        Assert.NotEqual(StockGateMessages.Busy, result.Error);
+    }
 }
