@@ -150,6 +150,94 @@ public sealed class CashierReadScopeTests
     }
 
     [Fact]
+    public async Task A_single_letter_or_a_name_fragment_answers_nobody()
+    {
+        using var factory = new CashierReadScopeFactory();
+        var seeded = Seed(factory);
+        using var client = Client(factory, seeded.StaffToken);
+
+        // A letter on its own, and a piece of each name in the register. Both used to come back with up to fifty debtors,
+        // which is the register read one keystroke at a time.
+        foreach (var fragment in new[] { "ر", "رض", "سل", "لم" })
+        {
+            var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString(fragment));
+            Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+            using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+            Assert.Empty(document.RootElement.GetProperty("items").EnumerateArray());
+        }
+
+        // The whole name still answers: the rule is against fragments, not against the cashier reading the person he names.
+        var named = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("سلمى"));
+        Assert.Equal(HttpStatusCode.OK, named.StatusCode);
+        using var namedDocument = JsonDocument.Parse(await named.Content.ReadAsStringAsync());
+        Assert.Single(namedDocument.RootElement.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_search_made_only_of_marks_is_refused_the_same_way_as_no_name()
+    {
+        using var factory = new CashierReadScopeFactory();
+        var seeded = Seed(factory);
+        using var client = Client(factory, seeded.StaffToken);
+
+        var blank = await client.GetAsync("/api/staff/debts");
+        Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        using var blankDocument = JsonDocument.Parse(await blank.Content.ReadAsStringAsync());
+        var blankError = blankDocument.RootElement.GetProperty("error").GetString();
+
+        // Tatweel and diacritics are what folding drops, so a search made only of them is no name at all: it is refused,
+        // not answered with an empty list that reads as "this person owes nothing".
+        // A LIKE wildcard is not a name either: "%" or "_" would otherwise be read by the query as "any name with two words".
+        foreach (var marks in new[] { "\u0640\u0640\u0640", "\u064B\u064C\u064D", "\u200B\u200F", "%", "_", "%_" })
+        {
+            var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString(marks));
+            Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+            using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+            Assert.Equal(blankError, document.RootElement.GetProperty("error").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task More_people_who_owe_than_one_answer_may_carry_is_refused_rather_than_cut_short()
+    {
+        using var factory = new CashierReadScopeFactory();
+        string staffToken;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<GHOSTDbContext>();
+            var admin = MakeActor(sp, "adm", "Admin");
+            var staff = MakeActor(sp, "stf", "Staff");
+            staffToken = staff.Token;
+
+            var day = new BusinessDay(new DateOnly(2200, 4, 2));
+            var shift = day.OpenShift(staff.User.Id, 500m);
+            db.BusinessDays.Add(day);
+            var cola = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 100m, admin.User.Id);
+            cola.ApplyMovement(StockMovementType.Purchase, 200m, admin.User.Id, "رصيد", unitCost: 1m);
+            db.Products.Add(cola);
+
+            // One more person who owes than one answer may carry (fifty), all sharing the name word the cashier types.
+            for (var i = 0; i <= 50; i++)
+            {
+                var person = Customer.Create($"مدين أ{i:00}", null, admin.User.Id);
+                db.Customers.Add(person);
+                db.Sales.Add(Sale.CheckoutCash(shift, staff.User.Id, $"GS-CAP-{i:00}", new[] { new Sale.ProductLine(cola, 1m) },
+                    null, null, $"k-cap-{i:00}", amountReceived: 40m, debtCustomerName: person.Name, customerId: person.Id, allowDebt: true));
+            }
+            db.SaveChanges();
+        }
+
+        using var client = Client(factory, staffToken);
+        var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("مدين"));
+
+        // A cut answer would hide debtors with nothing on the screen to say so. The cashier is asked for the full name instead.
+        Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+        using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.Contains("Type the full name", document.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task The_cashier_reads_the_drawer_entries_he_recorded_and_not_the_admin_expense_on_the_same_shift()
     {
         using var factory = new CashierReadScopeFactory();

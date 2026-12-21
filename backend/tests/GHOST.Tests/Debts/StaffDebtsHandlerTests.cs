@@ -134,6 +134,93 @@ public sealed class StaffDebtsHandlerTests
         Assert.Empty(await verify.Set<DebtPayment>().ToListAsync());
     }
 
+    /// <summary>One person, and when <paramref name="owes"/> is given, one invoice that still owes that much.</summary>
+    private static async Task<Guid> AddPerson(GHOSTDbContext db, Shift shift, Product product, string name, decimal? owes)
+    {
+        var customer = Customer.Create(name, null, Admin);
+        await db.Customers.AddAsync(customer);
+        if (owes is { } debt)
+        {
+            var sale = Sale.CheckoutCash(shift, Cashier, "GS-" + Guid.NewGuid().ToString("N")[..10],
+                new[] { new Sale.ProductLine(product, 1m) }, null, null, "k-" + Guid.NewGuid().ToString("N")[..10],
+                amountReceived: 100m - debt, debtCustomerName: name, customerId: customer.Id, allowDebt: true);
+            await db.Sales.AddAsync(sale);
+        }
+        await db.SaveChangesAsync();
+        return customer.Id;
+    }
+
+    /// <summary>A drawer with one product priced at 100 and enough stock to invoice a crowd of people once each.</summary>
+    private static async Task<(Shift Shift, Product Product)> Crowd(GHOSTDbContext db, decimal stock = 400m)
+    {
+        var day = new BusinessDay(new DateOnly(2026, 12, 7));
+        var shift = day.OpenShift(Cashier, 500m);
+        await db.BusinessDays.AddAsync(day);
+        var product = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 100m, Admin);
+        product.ApplyMovement(StockMovementType.Purchase, stock, Admin, "رصيد", unitCost: 1m);
+        await db.Products.AddAsync(product);
+        await db.SaveChangesAsync();
+        return (shift, product);
+    }
+
+    [Fact]
+    public async Task A_single_letter_or_a_piece_of_a_word_finds_nobody()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+        await AddPerson(db, shift, product, "رضا", 60m);
+        await AddPerson(db, shift, product, "سلمى", 90m);
+        var handler = Handler(db);
+
+        // One letter, and a fragment of each name. Neither is a name anybody is called: answering them walks the register.
+        foreach (var fragment in new[] { "ر", "رض", "سل", "لم" })
+            Assert.Empty((await handler.ListAsync(fragment)).Items);
+
+        // The query's own wildcards are not a name either: "%" and "_" are refused rather than read as "any name with two words".
+        foreach (var wildcard in new[] { "%", "_", "%_" })
+            Assert.Empty((await handler.ListAsync(wildcard)).Items);
+
+        // The whole word still answers, so the refusal is about fragments and not about searching at all.
+        Assert.Single((await handler.ListAsync("رضا")).Items);
+    }
+
+    [Fact]
+    public async Task The_whole_word_finds_the_person_wherever_it_sits_in_the_name()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+        await AddPerson(db, shift, product, "محمد رضا", 30m);
+        await AddPerson(db, shift, product, "رضا أحمد", 20m);
+        await AddPerson(db, shift, product, "سلمى", 10m);
+
+        var page = await Handler(db).ListAsync("رضا");
+
+        // A first name alone has to find the person: the name a cashier knows is not always the first word of the record.
+        Assert.Equal(new[] { "رضا أحمد", "محمد رضا" }, page.Items.Select(d => d.CustomerName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task Settled_people_never_take_the_cap_slots_from_a_debtor()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+
+        // Fifty-one people called by the same name who owe nothing, all of them sorting before the one who does.
+        for (var i = 0; i < 51; i++)
+            await AddPerson(db, shift, product, $"ديون أ{i:00}", owes: null);
+        var debtor = await AddPerson(db, shift, product, "ديون ي", 60m);
+
+        var page = await Handler(db).ListAsync("ديون");
+
+        // The cap is a page size over the people who owe, not over everyone whose name matches.
+        var row = Assert.Single(page.Items);
+        Assert.Equal(debtor, row.CustomerId);
+        Assert.Equal(60m, row.Remaining);
+    }
+
     [Fact]
     public async Task Replaying_the_same_key_answers_the_debt_as_it_is_and_takes_no_second_payment()
     {
