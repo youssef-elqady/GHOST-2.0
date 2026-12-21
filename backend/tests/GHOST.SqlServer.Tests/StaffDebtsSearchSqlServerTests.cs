@@ -6,9 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace GHOST.SqlServer.Tests;
 
 /// <summary>
-/// The cashier's name search on a real SQL Server (CI scratch database only), because the rule lives in the query: the name
-/// must be a whole word of the stored folded name, the people who owe are decided before the cap applies, and none of that is
-/// proven by the in-memory provider. LIKE, collation and the folded column are the SQL Server's own behaviour here.
+/// The cashier's name search on a real SQL Server (CI scratch database only), because the rule lives in the query: a partial
+/// name finds the people it fits, the folded column is what makes أحمد and احمد the same person, the people who owe are
+/// decided before the cap applies, and none of that is proven by the in-memory provider. LIKE and collation are this
+/// server's own behaviour here.
 /// </summary>
 public sealed class StaffDebtsSearchSqlServerTests : IAsyncLifetime
 {
@@ -16,54 +17,58 @@ public sealed class StaffDebtsSearchSqlServerTests : IAsyncLifetime
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
     [ScratchFact]
-    public async Task The_name_must_be_a_whole_word_and_folding_still_reaches_the_stored_name()
+    public async Task A_partial_name_finds_the_people_on_sql_server_and_folding_reaches_the_stored_name()
     {
         var (admin, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
         var productId = await ScratchDb.SeedProductAsync(admin, 100m, stock: 10);
-        // A word no other scenario in this database carries, so the answer can only be these two people.
+        // A word no other scenario in this database carries, so the answer can only be these people.
         var token = "ز" + Guid.NewGuid().ToString("N")[..8];
 
-        Guid lastWord;
-        Guid firstWord;
+        Guid first;
+        Guid second;
+        Guid folded;
         await using (var db = ScratchDb.NewContext())
         {
             var shift = await new ShiftRepository(db).GetWithCashAsync(shiftId);
             var product = await db.Products.SingleAsync(p => p.Id == productId);
-            var trailing = Customer.Create($"{token} رضا", null, admin);
-            var leading = Customer.Create($"أحمد {token}", null, admin);
-            db.Customers.AddRange(trailing, leading);
-            db.Sales.Add(Sale.CheckoutCash(shift!, admin, "GS-CI-N1-" + Guid.NewGuid().ToString("N")[..6],
-                new[] { new Sale.ProductLine(product, 1m) }, null, null, "ci-n1a-" + Guid.NewGuid(), 40m, trailing.Name,
-                customerId: trailing.Id, allowDebt: true));
-            db.Sales.Add(Sale.CheckoutCash(shift!, admin, "GS-CI-N2-" + Guid.NewGuid().ToString("N")[..6],
-                new[] { new Sale.ProductLine(product, 1m) }, null, null, "ci-n1b-" + Guid.NewGuid(), 40m, leading.Name,
-                customerId: leading.Id, allowDebt: true));
+            var one = Customer.Create($"{token} رضا", null, admin);
+            var two = Customer.Create($"{token} رضوى", null, admin);
+            var hamza = Customer.Create($"أحمد {token}", null, admin);
+            db.Customers.AddRange(one, two, hamza);
+            var n = 0;
+            foreach (var person in new[] { one, two, hamza })
+            {
+                db.Sales.Add(Sale.CheckoutCash(shift!, admin, $"GS-CI-N{n}-" + Guid.NewGuid().ToString("N")[..6],
+                    new[] { new Sale.ProductLine(product, 1m) }, null, null, $"ci-n{n}-" + Guid.NewGuid(), 40m, person.Name,
+                    customerId: person.Id, allowDebt: true));
+                n++;
+            }
             await db.SaveChangesAsync();
-            lastWord = trailing.Id;
-            firstWord = leading.Id;
+            first = one.Id;
+            second = two.Id;
+            folded = hamza.Id;
         }
 
         await using (var db = ScratchDb.NewContext())
         {
             var store = new StaffDebtStore(db);
 
-            // The word answers both people, wherever it sits in the name.
+            // The shared word answers both people, on this server's own LIKE and collation.
             var word = await store.ListOpenAsync(token);
             Assert.Equal(2, word.Count);
-            Assert.Contains(word, d => d.CustomerId == lastWord);
-            Assert.Contains(word, d => d.CustomerId == firstWord);
+            Assert.Contains(word, d => d.CustomerId == first);
+            Assert.Contains(word, d => d.CustomerId == second);
 
-            // A piece of the word and a single letter are not a name: they answer nobody, on this server's collation too.
-            Assert.Empty(await store.ListOpenAsync(token[..^1]));
-            Assert.Empty(await store.ListOpenAsync(token[..1]));
+            // A piece of a name is a real question too: the names it fits come back, and the API answers those as names only.
+            Assert.Equal(2, (await store.ListOpenAsync(token[..^1])).Count);
+
+            // The stored name carries أ and the cashier types ا: the fold is what makes them the same person.
+            var foldedRows = await store.ListOpenAsync("احمد " + token);
+            Assert.Equal(folded, Assert.Single(foldedRows).CustomerId);
 
             // The query's wildcards are not a name: on this server "%" in a LIKE pattern would answer every two-word name.
             Assert.Empty(await store.ListOpenAsync("%"));
             Assert.Empty(await store.ListOpenAsync("_"));
-
-            // The stored name carries أ and the cashier types ا: the fold is what makes them the same person.
-            var folded = await store.ListOpenAsync("احمد " + token);
-            Assert.Equal(firstWord, Assert.Single(folded).CustomerId);
         }
     }
 

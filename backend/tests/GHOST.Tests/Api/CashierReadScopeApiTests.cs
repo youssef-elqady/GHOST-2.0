@@ -149,28 +149,116 @@ public sealed class CashierReadScopeTests
             row.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
     }
 
+    private sealed record Debtors(string StaffToken, string AdminToken, Guid ShiftId, Dictionary<string, Guid> People);
+
+    /// <summary>
+    /// One open drawer and the named people on it, each with one invoice that still owes the amount given (0 is a person who
+    /// paid in full). The names are chosen by the test so a fragment can fit several of them.
+    /// </summary>
+    private static Debtors SeedDebtors(CashierReadScopeFactory factory, params (string Name, decimal Owes)[] people)
+    {
+        using var scope = factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<GHOSTDbContext>();
+        var admin = MakeActor(sp, "adm", "Admin");
+        var staff = MakeActor(sp, "stf", "Staff");
+
+        var day = new BusinessDay(new DateOnly(2200, 6, 1));
+        var shift = day.OpenShift(staff.User.Id, 500m);
+        db.BusinessDays.Add(day);
+        var cola = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 100m, admin.User.Id);
+        cola.ApplyMovement(StockMovementType.Purchase, 200m, admin.User.Id, "رصيد", unitCost: 1m);
+        db.Products.Add(cola);
+
+        var ids = new Dictionary<string, Guid>();
+        var n = 0;
+        foreach (var (name, owes) in people)
+        {
+            var person = Customer.Create(name, null, admin.User.Id);
+            db.Customers.Add(person);
+            ids[name] = person.Id;
+            db.Sales.Add(Sale.CheckoutCash(shift, staff.User.Id, $"GS-P{n:00}", new[] { new Sale.ProductLine(cola, 1m) },
+                null, null, $"k-p{n:00}", amountReceived: 100m - owes, debtCustomerName: person.Name, customerId: person.Id, allowDebt: true));
+            n++;
+        }
+        db.SaveChanges();
+        return new Debtors(staff.Token, admin.Token, shift.Id, ids);
+    }
+
     [Fact]
-    public async Task A_single_letter_or_a_name_fragment_answers_nobody()
+    public async Task Several_people_by_the_same_name_answer_with_their_names_and_no_balance()
     {
         using var factory = new CashierReadScopeFactory();
-        var seeded = Seed(factory);
+        var seeded = SeedDebtors(factory, ("رضا", 60m), ("رضوى", 40m));
         using var client = Client(factory, seeded.StaffToken);
 
-        // A letter on its own, and a piece of each name in the register. Both used to come back with up to fifty debtors,
-        // which is the register read one keystroke at a time.
-        foreach (var fragment in new[] { "ر", "رض", "سل", "لم" })
-        {
-            var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString(fragment));
-            Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-            using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
-            Assert.Empty(document.RootElement.GetProperty("items").EnumerateArray());
-        }
+        var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("رض"));
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
 
-        // The whole name still answers: the rule is against fragments, not against the cashier reading the person he names.
-        var named = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("سلمى"));
-        Assert.Equal(HttpStatusCode.OK, named.StatusCode);
-        using var namedDocument = JsonDocument.Parse(await named.Content.ReadAsStringAsync());
-        Assert.Single(namedDocument.RootElement.GetProperty("items").EnumerateArray());
+        // Owner, 20 Dec 2026: more than one person by that name is a list of names to pick from, with no figure in it.
+        Assert.True(document.RootElement.GetProperty("needsChoice").GetBoolean());
+        var rows = document.RootElement.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.False(r.TryGetProperty("remaining", out _), "no balance before a person is picked"));
+        Assert.All(rows, r => Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("customerName").GetString())));
+    }
+
+    [Fact]
+    public async Task A_single_letter_that_fits_several_people_answers_names_only()
+    {
+        using var factory = new CashierReadScopeFactory();
+        var seeded = SeedDebtors(factory, ("رضا", 60m), ("رضوى", 40m), ("سلمى", 10m));
+        using var client = Client(factory, seeded.StaffToken);
+
+        // One letter is how the register used to be read a page at a time. It still finds people, and it still answers with
+        // nothing but their names.
+        var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("ر"));
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.True(document.RootElement.GetProperty("needsChoice").GetBoolean());
+        var rows = document.RootElement.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.False(r.TryGetProperty("remaining", out _), "no balance before a person is picked"));
+    }
+
+    [Fact]
+    public async Task One_person_answers_with_his_balance_and_no_choice()
+    {
+        using var factory = new CashierReadScopeFactory();
+        var seeded = SeedDebtors(factory, ("رضا", 60m), ("سلمى", 90m));
+        using var client = Client(factory, seeded.StaffToken);
+
+        var answer = await client.GetAsync("/api/staff/debts?search=" + Uri.EscapeDataString("سلمى"));
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.False(document.RootElement.GetProperty("needsChoice").GetBoolean());
+        var row = Assert.Single(document.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(90m, row.GetProperty("remaining").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_person_picked_is_read_alone_by_his_id()
+    {
+        using var factory = new CashierReadScopeFactory();
+        var seeded = SeedDebtors(factory, ("رضا", 60m), ("سلمى", 90m), ("مسدد", 0m));
+        using var client = Client(factory, seeded.StaffToken);
+
+        // The second step of the chooser: the balance of the person the cashier picked, and the same three fields as before.
+        var answer = await client.GetAsync($"/api/staff/debts/{seeded.People["رضا"]}");
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        using var document = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.Equal(60m, document.RootElement.GetProperty("remaining").GetDecimal());
+        Assert.Equal(new[] { "customerId", "customerName", "remaining" },
+            document.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+
+        // A person who paid in full has no open debt: not an error, an empty answer.
+        var settled = await client.GetAsync($"/api/staff/debts/{seeded.People["مسدد"]}");
+        Assert.Equal(HttpStatusCode.NotFound, settled.StatusCode);
+
+        // The Admin's own read of the same person is unchanged.
+        using var admin = Client(factory, seeded.AdminToken);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/staff/debts/{seeded.People["سلمى"]}")).StatusCode);
     }
 
     [Fact]

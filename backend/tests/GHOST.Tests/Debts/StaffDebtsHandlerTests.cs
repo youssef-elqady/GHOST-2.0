@@ -164,41 +164,34 @@ public sealed class StaffDebtsHandlerTests
     }
 
     [Fact]
-    public async Task A_single_letter_or_a_piece_of_a_word_finds_nobody()
+    public async Task A_partial_name_still_finds_the_people_who_owe()
     {
         var options = NewDatabase();
         await using var db = new GHOSTDbContext(options);
         var (shift, product) = await Crowd(db);
-        await AddPerson(db, shift, product, "رضا", 60m);
-        await AddPerson(db, shift, product, "سلمى", 90m);
-        var handler = Handler(db);
+        await AddPerson(db, shift, product, "رضا أحمد", 30m);
+        await AddPerson(db, shift, product, "رضوى", 20m);
+        await AddPerson(db, shift, product, "سلمى", 10m);
 
-        // One letter, and a fragment of each name. Neither is a name anybody is called: answering them walks the register.
-        foreach (var fragment in new[] { "ر", "رض", "سل", "لم" })
-            Assert.Empty((await handler.ListAsync(fragment)).Items);
+        // A cashier may know only the first letters of a name. A partial name is a real question; the answer to it is a list of
+        // names, and the balance is only ever read for the person he then picks (owner, 20 Dec 2026).
+        var list = await Handler(db).ListAsync("رض");
 
-        // The query's own wildcards are not a name either: "%" and "_" are refused rather than read as "any name with two words".
-        foreach (var wildcard in new[] { "%", "_", "%_" })
-            Assert.Empty((await handler.ListAsync(wildcard)).Items);
-
-        // The whole word still answers, so the refusal is about fragments and not about searching at all.
-        Assert.Single((await handler.ListAsync("رضا")).Items);
+        Assert.Equal(new[] { "رضا أحمد", "رضوى" }, list.Items.Select(d => d.CustomerName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        Assert.All(list.Items, d => Assert.True(d.Remaining > 0));
     }
 
     [Fact]
-    public async Task The_whole_word_finds_the_person_wherever_it_sits_in_the_name()
+    public async Task The_balance_is_the_whole_open_debt_over_every_invoice()
     {
         var options = NewDatabase();
         await using var db = new GHOSTDbContext(options);
-        var (shift, product) = await Crowd(db);
-        await AddPerson(db, shift, product, "محمد رضا", 30m);
-        await AddPerson(db, shift, product, "رضا أحمد", 20m);
-        await AddPerson(db, shift, product, "سلمى", 10m);
+        var (customerId, _) = await Setup(db);
 
-        var page = await Handler(db).ListAsync("رضا");
-
-        // A first name alone has to find the person: the name a cashier knows is not always the first word of the record.
-        Assert.Equal(new[] { "رضا أحمد", "محمد رضا" }, page.Items.Select(d => d.CustomerName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        // 60 left on the older invoice and 40 on the newer: one person, one figure, the whole of what he still owes.
+        var row = Assert.Single((await Handler(db).ListAsync("رضا")).Items);
+        Assert.Equal(customerId, row.CustomerId);
+        Assert.Equal(100m, row.Remaining);
     }
 
     [Fact]
@@ -213,12 +206,28 @@ public sealed class StaffDebtsHandlerTests
             await AddPerson(db, shift, product, $"ديون أ{i:00}", owes: null);
         var debtor = await AddPerson(db, shift, product, "ديون ي", 60m);
 
-        var page = await Handler(db).ListAsync("ديون");
+        var list = await Handler(db).ListAsync("ديون");
 
-        // The cap is a page size over the people who owe, not over everyone whose name matches.
-        var row = Assert.Single(page.Items);
+        // The cap counts the people who owe, not everyone whose name matches, so a debtor cannot be pushed out by people who
+        // have paid in full.
+        var row = Assert.Single(list.Items);
         Assert.Equal(debtor, row.CustomerId);
         Assert.Equal(60m, row.Remaining);
+    }
+
+    [Fact]
+    public async Task A_search_that_is_no_name_answers_nothing()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+        await AddPerson(db, shift, product, "رضا", 60m);
+
+        // Tatweel and diacritics fold away to nothing, and the query's wildcards are not part of anybody's name: neither is a
+        // name, and neither may answer with the people who owe.
+        var store = new StaffDebtStore(db);
+        foreach (var nothing in new[] { "\u0640\u0640\u0640", "\u064B\u064C", "%", "_", "%_" })
+            Assert.Empty(await store.ListOpenAsync(nothing));
     }
 
     [Fact]
