@@ -88,6 +88,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [special, setSpecial] = useState(false)
   const [allowDebt, setAllowDebt] = useState(false)
+  // The amounts the debt tick was given for. Kept beside allowDebt so the reset happens during render (see below).
+  const [debtFor, setDebtFor] = useState('')
   const [receiptGaming, setReceiptGaming] = useState<ApiSaleGaming | null>(null)
   const [deviceNames, setDeviceNames] = useState<Record<string, string>>({})
   const [discountType, setDiscountType] = useState<'None' | 'Fixed' | 'Percent'>('None')
@@ -221,10 +223,13 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // The key follows the sale, not the click (reviewer #2, 4 Dec 2026): it is rotated by the fingerprint effect above.
   function touchCheckout() { setReceipt(null); setError('') }
   // The debt choice is explicit and only holds for the amounts on screen: any change of received amount or total clears it.
-  // The key is those two amounts themselves, so a render that leaves them alone keeps the tick (lib/pos-debt.ts).
+  // This is React's own adjust-during-render reset rather than an effect, so the tick is gone in the same render that
+  // changed the amount and is never on screen against numbers it was not given for (owner, 21 Dec 2026).
   const debtKey = debtAmountKey(received, dueTotal)
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setAllowDebt(false) }, [debtKey])
+  if (debtFor !== debtKey) {
+    setDebtFor(debtKey)
+    setAllowDebt(false)
+  }
 
   async function doPrint(saleId: string) {
     setPrinting(true)
