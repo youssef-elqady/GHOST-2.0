@@ -60,7 +60,7 @@ public sealed class StaffDebtsHandlerTests
         await using var db = new GHOSTDbContext(options);
         var (customerId, _) = await Setup(db);
 
-        var list = await Handler(db).ListAsync();
+        var list = await Handler(db).ListAsync("رضا");
 
         var row = Assert.Single(list.Items);
         Assert.Equal(customerId, row.CustomerId);
@@ -132,6 +132,102 @@ public sealed class StaffDebtsHandlerTests
         Assert.Contains("open shift", result.Error);
         await using var verify = new GHOSTDbContext(options);
         Assert.Empty(await verify.Set<DebtPayment>().ToListAsync());
+    }
+
+    /// <summary>One person, and when <paramref name="owes"/> is given, one invoice that still owes that much.</summary>
+    private static async Task<Guid> AddPerson(GHOSTDbContext db, Shift shift, Product product, string name, decimal? owes)
+    {
+        var customer = Customer.Create(name, null, Admin);
+        await db.Customers.AddAsync(customer);
+        if (owes is { } debt)
+        {
+            var sale = Sale.CheckoutCash(shift, Cashier, "GS-" + Guid.NewGuid().ToString("N")[..10],
+                new[] { new Sale.ProductLine(product, 1m) }, null, null, "k-" + Guid.NewGuid().ToString("N")[..10],
+                amountReceived: 100m - debt, debtCustomerName: name, customerId: customer.Id, allowDebt: true);
+            await db.Sales.AddAsync(sale);
+        }
+        await db.SaveChangesAsync();
+        return customer.Id;
+    }
+
+    /// <summary>A drawer with one product priced at 100 and enough stock to invoice a crowd of people once each.</summary>
+    private static async Task<(Shift Shift, Product Product)> Crowd(GHOSTDbContext db, decimal stock = 400m)
+    {
+        var day = new BusinessDay(new DateOnly(2026, 12, 7));
+        var shift = day.OpenShift(Cashier, 500m);
+        await db.BusinessDays.AddAsync(day);
+        var product = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 100m, Admin);
+        product.ApplyMovement(StockMovementType.Purchase, stock, Admin, "رصيد", unitCost: 1m);
+        await db.Products.AddAsync(product);
+        await db.SaveChangesAsync();
+        return (shift, product);
+    }
+
+    [Fact]
+    public async Task A_partial_name_still_finds_the_people_who_owe()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+        await AddPerson(db, shift, product, "رضا أحمد", 30m);
+        await AddPerson(db, shift, product, "رضوى", 20m);
+        await AddPerson(db, shift, product, "سلمى", 10m);
+
+        // A cashier may know only the first letters of a name. A partial name is a real question; the answer to it is a list of
+        // names, and the balance is only ever read for the person he then picks (owner, 20 Dec 2026).
+        var list = await Handler(db).ListAsync("رض");
+
+        Assert.Equal(new[] { "رضا أحمد", "رضوى" }, list.Items.Select(d => d.CustomerName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        Assert.All(list.Items, d => Assert.True(d.Remaining > 0));
+    }
+
+    [Fact]
+    public async Task The_balance_is_the_whole_open_debt_over_every_invoice()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (customerId, _) = await Setup(db);
+
+        // 60 left on the older invoice and 40 on the newer: one person, one figure, the whole of what he still owes.
+        var row = Assert.Single((await Handler(db).ListAsync("رضا")).Items);
+        Assert.Equal(customerId, row.CustomerId);
+        Assert.Equal(100m, row.Remaining);
+    }
+
+    [Fact]
+    public async Task Settled_people_never_take_the_cap_slots_from_a_debtor()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+
+        // Fifty-one people called by the same name who owe nothing, all of them sorting before the one who does.
+        for (var i = 0; i < 51; i++)
+            await AddPerson(db, shift, product, $"ديون أ{i:00}", owes: null);
+        var debtor = await AddPerson(db, shift, product, "ديون ي", 60m);
+
+        var list = await Handler(db).ListAsync("ديون");
+
+        // The cap counts the people who owe, not everyone whose name matches, so a debtor cannot be pushed out by people who
+        // have paid in full.
+        var row = Assert.Single(list.Items);
+        Assert.Equal(debtor, row.CustomerId);
+        Assert.Equal(60m, row.Remaining);
+    }
+
+    [Fact]
+    public async Task A_search_that_is_no_name_answers_nothing()
+    {
+        var options = NewDatabase();
+        await using var db = new GHOSTDbContext(options);
+        var (shift, product) = await Crowd(db);
+        await AddPerson(db, shift, product, "رضا", 60m);
+
+        // Tatweel and diacritics fold away to nothing, and the query's wildcards are not part of anybody's name: neither is a
+        // name, and neither may answer with the people who owe.
+        var store = new StaffDebtStore(db);
+        foreach (var nothing in new[] { "\u0640\u0640\u0640", "\u064B\u064C", "%", "_", "%_" })
+            Assert.Empty(await store.ListOpenAsync(nothing));
     }
 
     [Fact]

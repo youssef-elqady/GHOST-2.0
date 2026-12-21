@@ -48,6 +48,10 @@ const RULES: [RegExp, string][] = [
   [/^Category was not found/, 'البند مش موجود.'],
   [/^That withdrawal category does not exist or is no longer offered/, 'البند ده مش متاح. اختر بند من القائمة.'],
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح الشيفت أولًا.'],
+  // The cashier's debt screen answers one named person: a blank search, a search of marks only, and a name that half the
+  // venue shares are all refusals with a next step, not empty lists (owner, 20 Dec 2026).
+  [/^search is required: a cashier reads the debt/, 'اكتب اسم العميل: الشاشة بتجاوب على اسم واحد، مش على كل اللي عليهم ديون.'],
+  [/^That name matches more than/, 'الاسم ده بيطابق ناس أكتر من اللي الشاشة تعرضهم مرة واحدة. اكتب الاسم كامل.'],
   [/^The person's name is required/, 'اكتب اسم الشخص.'],
   [/^The name cannot exceed/, 'الاسم طويل جدًا.'],
   [/^The amount is more than what is left on this debt/, 'المبلغ أكبر من المتبقي على هذا الدين.'],
