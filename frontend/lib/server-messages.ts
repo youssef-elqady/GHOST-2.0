@@ -81,6 +81,9 @@ const RULES: [RegExp, string][] = [
   [/^A payable reason cannot exceed/, 'سبب المستحق طويل جدًا.'],
   [/^The venue already repaid/, 'المكان ردّ لك جزء من المصروف ده قبل كده، فمش هينفع يتعكس دلوقتي.'],
   [/^Treasury payments are not available/, 'الدفع من الخزنة غير متاح حاليًا.'],
+  // Owner, 16 Dec 2026: the treasury is not a source for an expense. The screen no longer offers it, and the server
+  // refuses it for anyone who sends it anyway.
+  [/^An expense is not paid from the treasury/, 'المصروف مش بيتدفع من الخزنة. اختار درج الشيفت أو مالك الشخصي.'],
   [/^The settlement source is required/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^Covered months must be between/, 'عدد الشهور لازم يكون بين 1 و 36.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
