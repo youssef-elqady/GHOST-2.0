@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 
-import { MAX_TABS, nextTabs, parseStoredTabs, tabAfterClose, type AdminTab } from '@/lib/admin-tabs-state'
+import { nextTabs, parseStoredTabs, tabAfterClose, type AdminTab } from '@/lib/admin-tabs-state'
 
 /** One open admin page. Tabs are the admin's own: staff screens never render this bar. */
 export type { AdminTab }
