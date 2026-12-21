@@ -35,7 +35,7 @@ public sealed class StockThresholdTests
         db.Products.Add(can);
         await db.SaveChangesAsync();
         var audit = new Audit();
-        return (db, new InventoryHandler(new ProductRepository(db), new Uow(), audit, catalog: new CatalogStore(db)), can, audit);
+        return (db, new InventoryHandler(new ProductRepository(db), new Uow(), audit, StockGates.Open, catalog: new CatalogStore(db)), can, audit);
     }
 
     [Fact]

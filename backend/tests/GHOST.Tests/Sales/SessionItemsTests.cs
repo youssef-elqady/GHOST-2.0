@@ -102,7 +102,7 @@ public sealed class SessionItemsTests
             Chips = Product.CreateActive("Chips", null, null, "Snacks", "bag", 10m, Admin);
             Chips.ApplyMovement(StockMovementType.Purchase, 5, Admin, "seed", unitCost: 6m);
             Products.Map[Chips.Id] = Chips;
-            Sale = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, null, null, Items);
+            Sale = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, StockGates.Open, null, null, Items);
             Carried = new CarriedDrinksHandler(Items, Sessions, Products);
         }
 

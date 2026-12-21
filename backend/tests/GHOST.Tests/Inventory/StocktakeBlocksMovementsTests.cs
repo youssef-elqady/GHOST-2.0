@@ -33,8 +33,7 @@ public sealed class StocktakeBlocksMovementsTests
         can.ApplyMovement(StockMovementType.Purchase, 20m, admin, "opening", unitCost: 7m);
         db.Products.Add(can);
         await db.SaveChangesAsync();
-        var handler = new InventoryHandler(new ProductRepository(db), new Uow(db), new Audit(), catalog: new CatalogStore(db),
-            stocktakeGuard: new StocktakeOpenGuard(db));
+        var handler = new InventoryHandler(new ProductRepository(db), new Uow(db), new Audit(), StockGates.Guarded(db), catalog: new CatalogStore(db));
         return (db, handler, can, admin);
     }
 

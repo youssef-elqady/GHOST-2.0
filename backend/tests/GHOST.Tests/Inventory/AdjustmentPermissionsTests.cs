@@ -34,7 +34,7 @@ public sealed class AdjustmentPermissionsTests
         product.ApplyMovement(StockMovementType.Purchase, 20m, admin, "opening", unitCost: 7m);
         db.Products.Add(product);
         await db.SaveChangesAsync();
-        return (new InventoryHandler(new ProductRepository(db), new Uow(db), new Audit(), catalog: new CatalogStore(db)), product);
+        return (new InventoryHandler(new ProductRepository(db), new Uow(db), new Audit(), StockGates.Open, catalog: new CatalogStore(db)), product);
     }
 
     private static AdjustStockCommand Command(Product product, Guid actor, StockMovementType type, decimal quantity) =>

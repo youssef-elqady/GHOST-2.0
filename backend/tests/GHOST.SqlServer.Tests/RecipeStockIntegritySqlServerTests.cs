@@ -40,7 +40,7 @@ public sealed class RecipeStockIntegritySqlServerTests : IAsyncLifetime
 
     private static SaleHandler SaleFor(GHOSTDbContext db) => new(
         new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-        new UnitOfWork(db), new AuditTrail(db),
+        new UnitOfWork(db), new AuditTrail(db), StockGates.For(db),
         writeTransaction: new SqlWriteTransaction(db), catalog: new CatalogStore(db));
 
     // ---------- seeding ----------

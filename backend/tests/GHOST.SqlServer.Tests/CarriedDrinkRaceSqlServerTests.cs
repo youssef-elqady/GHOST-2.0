@@ -29,7 +29,7 @@ public sealed class CarriedDrinkRaceSqlServerTests : IAsyncLifetime
 
     private static SaleHandler NewHandler(GHOSTDbContext db) => new(
         new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-        new UnitOfWork(db), new AuditTrail(db), sessionItems: new SessionItemRepository(db),
+        new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), sessionItems: new SessionItemRepository(db),
         writeTransaction: new SqlWriteTransaction(db));
 
     [ScratchFact]

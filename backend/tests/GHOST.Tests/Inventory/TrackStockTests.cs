@@ -41,7 +41,7 @@ public sealed class TrackStockTests
         db.RecipeLines.Add(RecipeLine.Create(drink.Id, sugar.Id, 5m));
         await db.SaveChangesAsync();
         var audit = new Audit();
-        var handler = new InventoryHandler(new ProductRepository(db), new Uow(), audit, catalog: new CatalogStore(db));
+        var handler = new InventoryHandler(new ProductRepository(db), new Uow(), audit, StockGates.Open, catalog: new CatalogStore(db));
         return (handler, ready, drink, sugar, audit);
     }
 

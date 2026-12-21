@@ -21,7 +21,7 @@ public sealed class StaffConsumptionHandlerTests
         db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
         db.Products.Add(product);
         db.SaveChanges();
-        return (db, new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db)));
+        return (db, new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open));
     }
 
     private static Product Stocked(decimal price, decimal qty)
@@ -156,7 +156,7 @@ public sealed class StaffConsumptionHandlerTests
         var recipes = new Recipes();
         recipes.Lines.Add(RecipeLine.Create(drink.Id, beans.Id, 10m));
         recipes.Lines.Add(RecipeLine.Create(drink.Id, cup.Id, 1m));
-        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open, catalog: recipes);
         return (db, handler, recipes, beans, cup, drink);
     }
 
@@ -228,7 +228,7 @@ public sealed class StaffConsumptionHandlerTests
         db.SaveChanges();
         var recipes = new Recipes();
         recipes.Lines.Add(RecipeLine.Create(drink.Id, can.Id, 1m));
-        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open, catalog: recipes);
         await using var _ = db;
 
         var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));
@@ -261,7 +261,7 @@ public sealed class StaffConsumptionHandlerTests
         recipes.Lines.Add(RecipeLine.Create(mojito.Id, lime.Id, 10m));
         recipes.Lines.Add(RecipeLine.Create(cup.Id, mojito.Id, 1m));
         recipes.Lines.Add(RecipeLine.Create(cup.Id, mix.Id, 1m));
-        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open, catalog: recipes);
         await using var _ = db;
 
         // Two cups, so the cost can only read as a line total: a per-unit cost would give 3, not 6.
@@ -296,7 +296,7 @@ public sealed class StaffConsumptionHandlerTests
         var recipes = new Recipes();
         recipes.Lines.Add(RecipeLine.Create(mix.Id, lime.Id, 0.333m));
         recipes.Lines.Add(RecipeLine.Create(cup.Id, mix.Id, 0.333m));
-        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open, catalog: recipes);
         await using var _ = db;
 
         // What a sale of seven consumes: one expansion, one rounding at the end of the walk.
@@ -323,7 +323,7 @@ public sealed class StaffConsumptionHandlerTests
         db.SaveChanges();
         var recipes = new Recipes();
         recipes.Lines.Add(RecipeLine.Create(drink.Id, can.Id, 1m));
-        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), catalog: recipes);
+        var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open, catalog: recipes);
         await using var _ = db;
 
         var taken = await handler.RecordAsync(new RecordConsumptionCommand(Staff, Staff, drink.Id, 2m, null, null));

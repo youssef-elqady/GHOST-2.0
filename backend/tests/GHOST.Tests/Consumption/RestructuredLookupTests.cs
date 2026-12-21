@@ -25,7 +25,7 @@ public sealed class RestructuredLookupTests
         db.Users.Add(new ApplicationUser { Id = Staff, UserName = "s", FullName = "موظف" });
         db.Products.Add(product);
         db.SaveChanges();
-        return (db, new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db)));
+        return (db, new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.Open));
     }
 
     private static Product Stocked(decimal price, decimal qty)

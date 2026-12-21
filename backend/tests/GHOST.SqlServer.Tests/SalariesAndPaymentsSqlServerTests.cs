@@ -99,7 +99,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
 
         await using (var db = ScratchDb.NewContext())
         {
-            var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db));
+            var handler = new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.For(db));
             var taken = await handler.RecordAsync(new RecordConsumptionCommand(admin, staff, productId, 2m, DateTimeOffset.UtcNow, null));
             Assert.True(taken.IsSuccess, taken.Error);
         }

@@ -157,7 +157,7 @@ internal static partial class ScratchDb
         var db = NewContext();
         var handler = new GHOST.Application.Sales.SaleHandler(
             new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-            new UnitOfWork(db), new AuditTrail(db), writeTransaction: transaction ?? new SqlWriteTransaction(db));
+            new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), writeTransaction: transaction ?? new SqlWriteTransaction(db));
         return (handler, db);
     }
 
@@ -177,7 +177,7 @@ internal static partial class ScratchDb
                 await using var _ = db;
                 var handler = new GHOST.Application.Sales.SaleHandler(
                     new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-                    new UnitOfWork(db), new AuditTrail(db),
+                    new UnitOfWork(db), new AuditTrail(db), StockGates.For(db),
                     writeTransaction: transactionFor?.Invoke(db) ?? new SqlWriteTransaction(db));
                 return await handler.CheckoutCashAsync(command, ct);
             },
@@ -194,7 +194,7 @@ internal static partial class ScratchDb
                 var db = NewContext();
                 await using var _ = db;
                 var handler = new GHOST.Application.Inventory.StockReceiptHandler(
-                    new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
+                    new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), StockGates.For(db),
                     new SqlWriteTransaction(db));
                 return await handler.CreateAsync(command, ct);
             },

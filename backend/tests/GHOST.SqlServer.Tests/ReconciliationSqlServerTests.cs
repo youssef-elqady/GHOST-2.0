@@ -83,7 +83,7 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
                 new GHOST.Infrastructure.Persistence.Repositories.ProductRepository(db),
                 new GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository(db),
                 new GHOST.Infrastructure.Persistence.Repositories.ShiftRepository(db),
-                new GHOST.Infrastructure.Persistence.UnitOfWork(db),
+                new GHOST.Infrastructure.Persistence.UnitOfWork(db), StockGates.For(db),
                 catalog: new GHOST.Infrastructure.Persistence.Repositories.CatalogStore(db));
             var taken = await handler.RecordAsync(
                 new GHOST.Application.Consumption.RecordConsumptionCommand(staff, staff, product, 1m, DateTimeOffset.UtcNow, "ci", "ci-cons-" + Guid.NewGuid()),
@@ -120,7 +120,7 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
                 new GHOST.Infrastructure.Persistence.Repositories.ProductRepository(db),
                 new GHOST.Infrastructure.Persistence.Repositories.MoneyLedgerRepository(db),
                 new GHOST.Infrastructure.Persistence.Repositories.ShiftRepository(db),
-                new GHOST.Infrastructure.Persistence.UnitOfWork(db),
+                new GHOST.Infrastructure.Persistence.UnitOfWork(db), StockGates.For(db),
                 catalog: new GHOST.Infrastructure.Persistence.Repositories.CatalogStore(db));
             var taken = await handler.RecordAsync(
                 new GHOST.Application.Consumption.RecordConsumptionCommand(staff, staff, product, 1m, DateTimeOffset.UtcNow, "ci", "ci-cons-" + Guid.NewGuid()),

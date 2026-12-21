@@ -9,6 +9,7 @@ using GHOST.Domain.Entities;
 using GHOST.Domain.Enums;
 using GHOST.Domain.Exceptions;
 
+using GHOST.Application.Inventory;
 namespace GHOST.Application.Sales;
 
 public sealed record SaleLineInput(Guid ProductId, decimal Quantity);
@@ -72,7 +73,7 @@ public sealed class SaleHandler
     private readonly ISettingsRepository? _settings;
     private readonly ISessionItemRepository? _sessionItems;
     private readonly GHOST.Application.Customers.ICustomerStore? _customers;
-    private readonly IStocktakeOpenGuard? _stocktake;
+    private readonly IStockWriteGate _gate;
     private readonly IWriteTransaction _tx;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
     private readonly GHOST.Application.Cash.ITreasuryRepository? _treasury;
@@ -84,17 +85,17 @@ public sealed class SaleHandler
         ISessionRepository sessions,
         IUnitOfWork unitOfWork,
         IAuditTrail audit,
+        IStockWriteGate stockWriteGate,
         IRejectionAudit? rejections = null,
         ISettingsRepository? settings = null,
         ISessionItemRepository? sessionItems = null,
         GHOST.Application.Customers.ICustomerStore? customers = null,
         IWriteTransaction? writeTransaction = null,
         GHOST.Application.Catalog.ICatalogStore? catalog = null,
-        IStocktakeOpenGuard? stocktakeGuard = null,
         GHOST.Application.Cash.ITreasuryRepository? treasury = null)
     {
         _treasury = treasury;
-        _stocktake = stocktakeGuard;
+        _gate = stockWriteGate;
         _catalog = catalog;
         _customers = customers;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
@@ -301,8 +302,6 @@ public sealed class SaleHandler
         CheckoutCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
         var result = await CheckoutCoreAsync(command, cancellationToken);
         if (!result.IsSuccess)
             if (_rejections is not null) await _rejections.RejectedAsync(command.ActorUserId, "Sale.CheckoutRejected", "Shift", command.ShiftId, result.Error, cancellationToken);
@@ -351,6 +350,12 @@ public sealed class SaleHandler
         string? customerName,
         CancellationToken cancellationToken)
     {
+        // The stocktake gate first: shared, so sales keep running side by side, and a count start waits for this sale to
+        // commit before it reads the shelf. Nothing is written before it is granted.
+        var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+        if (!gate.Acquired)
+            return Result<SaleDto>.Failure(gate.Error!);
+
         var key = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim();
         if (key is not null)
         {
@@ -709,8 +714,9 @@ public sealed class SaleHandler
             await _tx.BeginAsync(cancellationToken);
         try
         {
-            if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-                return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
+            var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+            if (!gate.Acquired)
+                return Result<SaleDto>.Failure(gate.Error!);
 
             // A refund with no shift open is paid out of the treasury pool, so the whole refund is one money operation: the
             // one pool lock is taken before the pool is read and released when the refund is committed. A refusal rolls

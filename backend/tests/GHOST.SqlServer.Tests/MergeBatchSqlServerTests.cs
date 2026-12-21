@@ -25,7 +25,7 @@ public sealed class MergeBatchSqlServerTests : IAsyncLifetime
         {
             var db = sp.GetRequiredService<GHOSTDbContext>();
             return new SaleHandler(new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), writeTransaction: sp.GetRequiredService<IWriteTransaction>());
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), writeTransaction: sp.GetRequiredService<IWriteTransaction>());
         });
         services.AddSingleton<IDeadlockRetryRunner, DeadlockRetryRunner>();
         return services.BuildServiceProvider();

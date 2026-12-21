@@ -117,7 +117,7 @@ public sealed class ShortInvoiceNameTests
             Cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, new Sessions(), new Uow(), Audit,
+            Handler = new SaleHandler(Sales, Products, Shifts, new Sessions(), new Uow(), Audit, StockGates.Open,
                 customers: new People(person is null ? Array.Empty<Customer>() : new[] { person }), sessionItems: new Items());
         }
 

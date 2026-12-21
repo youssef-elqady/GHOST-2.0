@@ -70,6 +70,13 @@ public static class IdempotencyLockNames
 
     public static string Sale(string key) => "ghost:idem:sale:" + Digest(key);
 
+    /// <summary>
+    /// The stocktake gate (owner, 21 Dec 2026). One resource for the whole venue: every stock movement takes it shared,
+    /// starting a count takes it exclusive. It is not an idempotency key, but it is a named lock and it belongs beside the
+    /// others so the lock order stays written in one file.
+    /// </summary>
+    public static string StocktakeGate => "ghost:stocktake:gate";
+
     public static string StockReceipt(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:receipt:{createdById:N}:") + Digest(key);
 
     /// <summary>

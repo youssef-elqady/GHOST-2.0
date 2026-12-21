@@ -175,7 +175,7 @@ public sealed class DoubleDeductionTests
             Cola = Product.CreateActive("كولا", null, null, "مشروبات", "علبة", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "رصيد", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, SessionRepo, new Uow(), new Audit(), null, null, Items, null, new Tx(), Catalog);
+            Handler = new SaleHandler(Sales, Products, Shifts, SessionRepo, new Uow(), new Audit(), StockGates.Open, null, null, Items, null, new Tx(), Catalog);
         }
 
         /// <summary>A made drink with an approved recipe: it deducts its ingredients and never its own row.</summary>
@@ -357,7 +357,7 @@ public sealed class DoubleDeductionTests
         db.Users.Add(new ApplicationUser { Id = Staff, UserName = "staff", FullName = "موظف" });
         var handler = new StaffConsumptionHandler(
             new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db),
-            audit: null, writeTransaction: null, catalog: new CatalogStore(db));
+            StockGates.Open, audit: null, writeTransaction: null, catalog: new CatalogStore(db));
         return (db, handler);
     }
 

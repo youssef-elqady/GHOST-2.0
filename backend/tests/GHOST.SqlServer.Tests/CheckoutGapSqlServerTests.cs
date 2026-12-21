@@ -26,7 +26,7 @@ public sealed class CheckoutGapSqlServerTests : IAsyncLifetime
         var audit = new RejectionAudit(sp.GetRequiredService<IServiceScopeFactory>(), NullLogger<RejectionAudit>.Instance);
         var handler = new SaleHandler(
             new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-            new UnitOfWork(db), new AuditTrail(db), audit);
+            new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), audit);
         return (handler, db);
     }
 

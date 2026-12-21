@@ -109,7 +109,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         await using var db = ScratchDb.NewContext();
         var handler = new SaleHandler(
             new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-            new UnitOfWork(db), new AuditTrail(db), writeTransaction: new SqlWriteTransaction(db));
+            new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), writeTransaction: new SqlWriteTransaction(db));
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
             shiftId, actorUserId, false, new[] { new SaleLineInput(productId, 1m) }, null, null, key));
         Assert.True(result.IsSuccess, "the seed invoice was refused: " + result.Error);
@@ -325,7 +325,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new StockReceiptHandler(
                 new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db),
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db),
                 treasury: TreasuryFor(db, RendezvousFor(db, rendezvous)));
             try
             {
@@ -382,7 +382,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new StockReceiptHandler(
                 new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db),
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db),
                 treasury: TreasuryFor(db, RendezvousFor(db, rendezvous)));
             try
             {
@@ -481,7 +481,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         {
             var receipts = new StockReceiptHandler(
                 new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db));
             var receipt = await receipts.CreateAsync(new CreateReceiptCommand(
                 shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 20m, 100m, null) },
                 IdempotencyKey: NewKey("tp2-credit"), PaymentTerms: StockReceiptPaymentTerms.OnCredit));
@@ -685,7 +685,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new SaleHandler(
                 new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), writeTransaction: new SqlWriteTransaction(db),
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), writeTransaction: new SqlWriteTransaction(db),
                 treasury: RendezvousFor(db, rendezvous));
             try
             {
@@ -801,7 +801,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         {
             var receipts = new StockReceiptHandler(
                 new StockReceiptRepository(seed), new ProductRepository(seed), new ShiftRepository(seed),
-                new UnitOfWork(seed), new AuditTrail(seed), new SqlWriteTransaction(seed));
+                new UnitOfWork(seed), new AuditTrail(seed), StockGates.For(seed), new SqlWriteTransaction(seed));
             var credit = await receipts.CreateAsync(new CreateReceiptCommand(
                 shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 40m, 100m, null) },
                 IdempotencyKey: NewKey("t12-credit"), PaymentTerms: StockReceiptPaymentTerms.OnCredit));
@@ -822,7 +822,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
                 await using var db = ScratchDb.NewContext();
                 var handler = new StockReceiptHandler(
                     new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                    new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+                    new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
                 try
                 {
                     var result = await handler.CreateAsync(new CreateReceiptCommand(
@@ -889,7 +889,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         {
             var receipts = new StockReceiptHandler(
                 new StockReceiptRepository(seed), new ProductRepository(seed), new ShiftRepository(seed),
-                new UnitOfWork(seed), new AuditTrail(seed), new SqlWriteTransaction(seed));
+                new UnitOfWork(seed), new AuditTrail(seed), StockGates.For(seed), new SqlWriteTransaction(seed));
             var credit = await receipts.CreateAsync(new CreateReceiptCommand(
                 shiftId, admin, supplier, new[] { new ReceiptLineInput(productId, 40m, 100m, null) },
                 IdempotencyKey: NewKey("t13-credit"), PaymentTerms: StockReceiptPaymentTerms.OnCredit));
@@ -944,7 +944,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
                 await using var db = ScratchDb.NewContext();
                 var handler = new StockReceiptHandler(
                     new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                    new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+                    new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
                 try
                 {
                     var result = await handler.CreateAsync(new CreateReceiptCommand(

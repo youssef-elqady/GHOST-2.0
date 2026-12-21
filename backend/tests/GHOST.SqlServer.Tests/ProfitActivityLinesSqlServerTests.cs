@@ -133,7 +133,7 @@ public sealed class ProfitActivityLinesSqlServerTests : IAsyncLifetime
         }
         await using (var db = ScratchDb.NewContext())
         {
-            var taken = await new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db))
+            var taken = await new StaffConsumptionHandler(new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.For(db))
                 .RecordAsync(new RecordConsumptionCommand(admin, staff, cola, 1m, DateTimeOffset.UtcNow, null));
             Assert.True(taken.IsSuccess, taken.Error);
         }

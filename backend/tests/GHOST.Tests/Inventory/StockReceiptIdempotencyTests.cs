@@ -78,7 +78,7 @@ public sealed class StockReceiptIdempotencyTests
         var shift = new BusinessDay(new DateOnly(2026, 11, 25)).OpenShift(Staff, 500m);
         var cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
         var receipts = new FakeReceipts();
-        var handler = new StockReceiptHandler(receipts, new FakeProducts(cola), new FakeShifts(shift), new FakeUnitOfWork(receipts, conflictOnSave), new NoAudit());
+        var handler = new StockReceiptHandler(receipts, new FakeProducts(cola), new FakeShifts(shift), new FakeUnitOfWork(receipts, conflictOnSave), new NoAudit(), StockGates.Open);
         return (handler, receipts, shift, cola);
     }
 

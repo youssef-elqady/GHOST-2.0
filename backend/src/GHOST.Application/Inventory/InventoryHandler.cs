@@ -96,15 +96,17 @@ public sealed class InventoryHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
 
-    private readonly IStocktakeOpenGuard? _stocktake;
+    private readonly IStockWriteGate _gate;
+    private readonly IWriteTransaction _tx;
     private readonly IRejectionAudit? _rejections;
     private readonly GHOST.Application.Catalog.ICatalogStore? _catalog;
 
-    public InventoryHandler(IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null,
-        GHOST.Application.Catalog.ICatalogStore? catalog = null,
-        IStocktakeOpenGuard? stocktakeGuard = null)
+    public InventoryHandler(IProductRepository products, IUnitOfWork unitOfWork, IAuditTrail audit, IStockWriteGate stockWriteGate,
+        IWriteTransaction? writeTransaction = null, IRejectionAudit? rejections = null,
+        GHOST.Application.Catalog.ICatalogStore? catalog = null)
     {
-        _stocktake = stocktakeGuard;
+        _gate = stockWriteGate;
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _catalog = catalog;
         _rejections = rejections;
         _products = products;
@@ -415,9 +417,24 @@ public sealed class InventoryHandler
         bool actorIsAdmin,
         CancellationToken cancellationToken = default)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<StockMovementDto>.Failure(IStocktakeOpenGuard.Message);
-        var result = await AdjustStockCoreAsync(command, actorIsAdmin, cancellationToken);
+        // One transaction, the shared stocktake gate, then the product row: the same order every other stock write keeps.
+        await _tx.BeginAsync(cancellationToken);
+        Result<StockMovementDto> result;
+        try
+        {
+            var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+            if (!gate.Acquired)
+                return Result<StockMovementDto>.Failure(gate.Error!);
+
+            result = await AdjustStockCoreAsync(command, actorIsAdmin, cancellationToken);
+            if (result.IsSuccess)
+                await _tx.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+
         if (!result.IsSuccess)
             await _rejections.RejectedAsync(command.ActorUserId, "Stock.AdjustRejected", "Product", command.ProductId, result.Error, cancellationToken);
         return result;
@@ -450,6 +467,7 @@ public sealed class InventoryHandler
 
         try
         {
+            await _tx.LockProductsAsync(new[] { product.Id }, cancellationToken);
             var movement = product.ApplyMovement(
                 command.Type, command.Quantity, command.ActorUserId, command.Reason,
                 command.ShiftId, command.UnitCost);

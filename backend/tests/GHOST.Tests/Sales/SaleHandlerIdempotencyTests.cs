@@ -157,7 +157,7 @@ public sealed class SaleHandlerIdempotencyTests
             Cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, new NoSessions(), Uow, Audit, Rejections, writeTransaction: Tx);
+            Handler = new SaleHandler(Sales, Products, Shifts, new NoSessions(), Uow, Audit, StockGates.Open, Rejections, writeTransaction: Tx);
         }
 
         public CheckoutCommand Command(string? key, DiscountRequest? discount = null, bool admin = false) => new(
@@ -211,7 +211,7 @@ public sealed class SaleHandlerIdempotencyTests
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, milk.Id, 120m));
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, cup.Id, 1m));
         catalog.Approve(coffee);
-        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
             w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2), new SaleLineInput(w.Cola.Id, 1) }, null, null, "recipe-cost-1"));
@@ -247,7 +247,7 @@ public sealed class SaleHandlerIdempotencyTests
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, mint.Id, 10m));
         catalog.Approve(mojito);
-        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var drink = await handler.CheckoutCashAsync(new CheckoutCommand(
             w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(mojito.Id, 1) }, null, null, "can-in-recipe-1"));
@@ -286,7 +286,7 @@ public sealed class SaleHandlerIdempotencyTests
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
         catalog.Approve(coffee);
-        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
             w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2) }, null, null, "made-row-1"));
@@ -310,7 +310,7 @@ public sealed class SaleHandlerIdempotencyTests
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(mojito.Id, colaCan.Id, 1m));
         catalog.Approve(mojito);
-        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var result = await handler.CheckoutCashAsync(new CheckoutCommand(
             w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(mojito.Id, 1) }, null, null, "can-short-1"));
@@ -336,7 +336,7 @@ public sealed class SaleHandlerIdempotencyTests
         var catalog = new RecipeCatalog();
         catalog.Lines.Add(RecipeLine.Create(coffee.Id, beans.Id, 10m));
         coffee.MarkRecipeDraft(); // the importer's state: lines exist, nothing approved yet
-        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
+        var handler = new SaleHandler(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, writeTransaction: w.Tx, catalog: catalog);
 
         var draft = await handler.CheckoutCashAsync(new CheckoutCommand(
             w.Shifts.Shift.Id, Staff, false, new[] { new SaleLineInput(coffee.Id, 2) }, null, null, "draft-recipe-1"));
@@ -664,7 +664,7 @@ public sealed class SaleHandlerIdempotencyTests
     }
 
     private static SaleHandler HandlerWith(World w, ISettingsRepository settings)
-        => new(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, w.Rejections, settings);
+        => new(w.Sales, w.Products, w.Shifts, new NoSessions(), w.Uow, w.Audit, StockGates.Open, w.Rejections, settings);
 
     [Fact]
     public async Task AdminDiscount_AboveTheStoredCap_IsRefused_AndNothingChanges()

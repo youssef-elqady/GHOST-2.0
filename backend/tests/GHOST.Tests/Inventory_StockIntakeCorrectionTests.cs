@@ -73,7 +73,7 @@ public sealed class StockIntakeCorrectionTests
         var products = new Products { P = product };
         var audit = new Audit();
         var uow = new Uow();
-        return (new StockIntakeHandler(products, store, uow, audit), store, products, audit, uow, intake);
+        return (new StockIntakeHandler(products, store, uow, audit, StockGates.Open), store, products, audit, uow, intake);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class StockIntakeCorrectionTests
     {
         var w = Arrange();
         var rejections = new Rejections();
-        var handler = new StockIntakeHandler(w.Products, w.Store, w.Uow, w.Audit, rejections);
+        var handler = new StockIntakeHandler(w.Products, w.Store, w.Uow, w.Audit, StockGates.Open, rejections: rejections);
 
         var result = await handler.CorrectAsync(new CorrectIntakeCommand(w.Intake.Id, OtherStaff, false, 1m, "x", null));
 
@@ -166,7 +166,7 @@ public sealed class StockIntakeCorrectionTests
     {
         var w = Arrange();
         var rejections = new Rejections();
-        var handler = new StockIntakeHandler(w.Products, w.Store, w.Uow, w.Audit, rejections);
+        var handler = new StockIntakeHandler(w.Products, w.Store, w.Uow, w.Audit, StockGates.Open, rejections: rejections);
         Assert.True((await handler.CorrectAsync(new CorrectIntakeCommand(w.Intake.Id, Staff, false, 1m, "typo", null))).IsSuccess);
         Assert.Empty(rejections.Rows);
     }
