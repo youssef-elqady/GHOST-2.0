@@ -21,13 +21,16 @@
   --radius-md: 12px;
   --radius-pill: 999px;
 
-  /* Type sizes. Six steps: 12 13 14 16 20 28. Nothing below 12 exists. */
+  /* Type sizes. 12 13 14 16 20 22 28, plus the hero figure. Nothing below 12 exists. */
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
   --fs-16: 16px;
   --fs-20: 20px;
+  --fs-22: 22px;
   --fs-28: 28px;
+  /* The one figure a screen is built around (screen language, 21 Dec 2026). */
+  --fs-hero: 56px;
 
   /* Control heights. Two: a compact control, and the standard one. */
   --control-h-sm: 36px;

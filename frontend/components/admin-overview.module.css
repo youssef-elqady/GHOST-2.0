@@ -1,18 +1,84 @@
-/* Overview: one primary figure, and amounts that line up. Presentation only, no markup and no behaviour.
-   Every colour is an existing token; the one colour change is a raw #fff that made the selected period
-   unreadable in the dark theme. */
+/* نظرة عامة — التركيب الثابت: رقم واحد كبير، سطر تلات أرقام بخطوط رفيعة، رسم بياني واحد، جدول واحد.
+   مفيش كروت ولا صناديق ولا ظلال. الفصل بين الأقسام بخط 1px ومسافة، والذهبي بيتستخدم مرة واحدة على الرقم الكبير.
+   التفاصيل الكاملة في docs/design/GHOST-SCREEN-LANGUAGE.md. */
 
-/* The drawer figure is the one number the page is built around, so it takes two tracks and a bigger size,
-   and the four supporting figures sit beside it instead of competing with it. */
-.screen .ov-stats { grid-template-columns: repeat(6, minmax(170px, 1fr)); }
-.screen .ov-stats > :first-child { grid-column: span 2; }
-.screen .ov-stats > :first-child .ov-stat-value { font-size: 40px; }
+.screen { display: flex; flex-direction: column; }
 
-/* Amounts in a column line up: the stat figures, the panel amounts and the chart total. */
-.screen .ov-stat-value,
-.screen .ov-panel li b,
-.screen .ov-chart-total strong { font-variant-numeric: tabular-nums; }
+/* ---------- الرأس: سطر واحد هادي ---------- */
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.title { font-size: var(--fs-20); font-weight: 600; letter-spacing: -.3px; margin: 0; }
+.context { font-size: var(--fs-12); color: var(--muted); margin: 6px 0 0; }
+.stale { color: var(--amber); }
+.inlineAction { border: 0; background: none; padding: 0; font: inherit; color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.periods { display: flex; align-items: center; gap: 4px; }
+.periodOff, .periodOn { border: 0; background: none; font: inherit; font-size: var(--fs-12); padding: 6px 10px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.periodOn { color: var(--foreground); font-weight: 600; box-shadow: inset 0 -2px 0 var(--foreground); }
 
-/* The selected period was #fff with the theme's foreground on it: in the dark theme that is near-white text on
-   white. The card token is the surface it was meant to be. */
-.screen .ov-seg button.is-on { background: var(--card); }
+/* ---------- الرقم الواحد الكبير ---------- */
+.heroZone { padding-top: var(--space-3); }
+.heroLabel { font-size: var(--fs-13); color: var(--muted); margin: 0; }
+.heroDoor { display: inline-flex; align-items: center; gap: 12px; margin-top: var(--space-2); text-decoration: none; color: inherit; }
+.heroValue { font-size: var(--fs-hero); font-weight: 600; line-height: 1.02; letter-spacing: -1.5px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.chevron { width: 20px; height: 20px; color: var(--muted); opacity: 0; transition: opacity .12s ease; }
+.heroDoor:hover .chevron, .heroDoor:focus-visible .chevron { opacity: 1; }
+.heroDoor:hover .heroValue, .heroDoor:focus-visible .heroValue { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+.heroDoor:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 2px; }
+.heroNote { font-size: var(--fs-12); color: var(--muted); margin: var(--space-2) 0 0; }
+
+/* ---------- سطر التلاتة: خطوط رفيعة، مفيش صناديق ---------- */
+.screen dl.screen dl.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-5) 0 0; padding: var(--space-4) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.screen dl.trio > .trioCell { padding: 0 var(--space-5); background: none; border: 0; border-radius: 0; box-shadow: none; display: block; gap: 0; }
+.screen dl.trio > .trioCell:first-child { padding-inline-start: 0; }
+.screen dl.trio > .trioCell + .trioCell { border-inline-start: 1px solid var(--line); }
+.screen dl.trio > .trioCell dt { font-size: var(--fs-12); color: var(--muted); }
+.screen dl.trio > .trioCell dd { margin: var(--space-2) 0 0; font-size: var(--fs-22); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
+
+/* الباب: الرقم بيفضل رقم، والخط بيظهر وقت الوقوف بس */
+.door { color: inherit; text-decoration: none; }
+.door:hover, .door:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.door:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- الرسم البياني ---------- */
+.chartZone { padding-top: var(--space-4); }
+.zoneHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.zoneTitle { font-size: var(--fs-14); font-weight: 600; margin: 0; }
+.series { display: flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--muted); margin: 0; }
+.seriesGaming, .seriesProducts { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.seriesGaming { background: var(--chart-gaming); }
+.seriesProducts { background: var(--chart-products); }
+.chartTotal { font-size: var(--fs-12); color: var(--muted); margin: var(--space-2) 0 var(--space-3); font-variant-numeric: tabular-nums; }
+.chartBox { width: 100%; }
+
+/* ---------- الجدول ---------- */
+.tableZone { padding-top: var(--space-4); }
+.table { width: 100%; border-collapse: collapse; margin-top: var(--space-3); font-size: var(--fs-13); }
+.table thead th { height: 32px; font-size: var(--fs-12); font-weight: 500; color: var(--muted); text-align: right; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); }
+.table tbody th, .table tbody td { height: 40px; padding: 0 var(--space-3); text-align: right; border-bottom: 1px solid var(--line); }
+.table tbody tr:last-child th, .table tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+.rowName { font-weight: 500; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.openTag { color: var(--green); font-weight: 500; }
+.diff { color: var(--red); font-weight: 600; }
+.surplus { color: var(--green); font-weight: 600; }
+.table tfoot th, .table tfoot td { height: 48px; padding: 0 var(--space-3); text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
+.totalLabel { font-weight: 600; }
+
+/* ---------- سطر الانتباه: كل بند باب ---------- */
+.attention { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--muted); }
+.attention a { color: var(--foreground); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; font-variant-numeric: tabular-nums; }
+.attention a:hover, .attention a:focus-visible { border-bottom-color: var(--foreground); }
+.dot { color: var(--line); }
+
+.emptyLine { font-size: var(--fs-13); color: var(--muted); margin: var(--space-4) 0; }
+.errorLine { font-size: var(--fs-13); color: var(--red); margin: var(--space-4) 0; }
+
+/* ---------- التحميل بنفس الشكل: الصفحة ما تنطش لما الأرقام توصل ---------- */
+.skeleton { display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-7); }
+.skeleton span, .skeletonHero, .skeletonChart { display: block; background: var(--line); border-radius: var(--radius-sm); }
+.skeletonHero { width: 320px; height: 64px; }
+.skeletonTrio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+.skeletonTrio span { height: 44px; }
+.skeletonChart { height: 220px; }
+.skeletonRows { display: flex; flex-direction: column; gap: var(--space-2); }
+.skeletonRows span { height: 40px; }
