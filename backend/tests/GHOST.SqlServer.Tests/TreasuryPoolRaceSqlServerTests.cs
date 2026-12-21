@@ -663,7 +663,9 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         // Each refund is worth more than half the pool, so two of them cannot both be paid out of it. The figure is taken
         // from the pool this database really holds, because the check the refund makes is against the whole pool.
         var poolBeforeSales = await PoolTotalAsync();
-        var price = decimal.Round(poolBeforeSales * 0.6m, 2);
+        // A sale price has to be a whole number of EGP (BD-13), so the figure is rounded to the pound rather than to
+        // piastres: 60% of the pool still cannot be paid twice out of it.
+        var price = decimal.Round(poolBeforeSales * 0.6m, 0, MidpointRounding.AwayFromZero);
         Assert.True(price > 0m);
 
         var firstProduct = await ScratchDb.SeedProductAsync(admin, price, stock: 5);
