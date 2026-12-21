@@ -15,7 +15,7 @@
 .periodOn { color: var(--foreground); font-weight: 600; box-shadow: inset 0 -2px 0 var(--foreground); }
 
 /* ---------- الرقم الواحد الكبير ---------- */
-.heroZone { padding-top: var(--space-4); }
+.heroZone { padding-top: var(--space-3); }
 .heroLabel { font-size: var(--fs-13); color: var(--muted); margin: 0; }
 .heroDoor { display: inline-flex; align-items: center; gap: 12px; margin-top: var(--space-2); text-decoration: none; color: inherit; }
 .heroValue { font-size: var(--fs-hero); font-weight: 600; line-height: 1.02; letter-spacing: -1.5px; color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -65,7 +65,7 @@
 .totalLabel { font-weight: 600; }
 
 /* ---------- سطر الانتباه: كل بند باب ---------- */
-.attention { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-5) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--muted); }
+.attention { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--muted); }
 .attention a { color: var(--foreground); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; font-variant-numeric: tabular-nums; }
 .attention a:hover, .attention a:focus-visible { border-bottom-color: var(--foreground); }
 .dot { color: var(--line); }

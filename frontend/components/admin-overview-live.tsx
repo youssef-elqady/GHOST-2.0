@@ -194,7 +194,7 @@ export function AdminOverviewLive({ token, digits, timezone }: { token: string; 
           إجمالي الفترة {m(periodTotal)} · وقت اللعب {m(gamingTotal)} · المنتجات {m(productsTotal)}
         </p>
         {periodTotal > 0
-          ? <div className={s.chartBox} dir="ltr"><ResponsiveContainer width="100%" height={164}>
+          ? <div className={s.chartBox} dir="ltr"><ResponsiveContainer width="100%" height={150}>
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
                 <CartesianGrid vertical={false} stroke="var(--line)" />
                 <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: 'var(--muted)' }} />
