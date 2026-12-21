@@ -2,10 +2,9 @@
  "generated": {
   "date": "2026-12-21",
   "repo": "youssef-elqady/GHOST-2.0",
-  "branch": "HEAD",
-  "head": "246d2ee",
   "tool": "scripts/gen-ui-inventory.mjs (static extraction of frontend/app, frontend/components and e2e/tests) + scripts/ui-screen-map.json",
-  "note": "Every number below is produced by the script from the source at the head recorded here. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement."
+  "contentHash": "849aab26146a7c4673c4abd7a71839b242a5c5c8b363877cb85466b2d90f0fb3",
+  "note": "Every number below is produced by the script from the source tree. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement. contentHash is the SHA-256 of this file without the generated block."
  },
  "summary": {
   "routes": 35,
