@@ -1,9 +1,13 @@
 using Microsoft.AspNetCore.WebUtilities;
+using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using GHOST.Application.Common.Exceptions;
 using GHOST.Domain.Entities;
 using GHOST.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace GHOST.API.Authentication;
@@ -53,6 +57,29 @@ public sealed class RefreshTokenService
 
     /// <summary>How many times a grace request collapses the family's live token before it tells the caller to retry.</summary>
     private const int GraceSiblingAttempts = 2;
+
+    /// <summary>
+    /// 10 seconds, the same figure as the idempotency key lock and the treasury pool lock: a request that cannot enter
+    /// the family within it is told to retry, and never queues behind another writer of that family forever.
+    /// </summary>
+    public const int FamilyLockTimeoutMilliseconds = 10_000;
+
+    /// <summary>
+    /// The name of the application lock that serialises every writer of one session family. Rotation and the logout /
+    /// revoke path both take it as an exclusive lock owned by their transaction, before they read the family's rows for a
+    /// decision, and hold it until that transaction's COMMIT or ROLLBACK - there is no release call, exactly like the
+    /// treasury pool lock.
+    ///
+    /// Why it is needed: the revoke is one set-based UPDATE over the family's unrevoked rows. A rotation that read the
+    /// family before that UPDATE ran and wrote its replacement after the UPDATE had finished leaves a live token behind a
+    /// logged-out device, because the UPDATE never saw the row that did not exist yet. The lock removes the interleaving:
+    /// the second writer's read happens after the first writer's commit.
+    ///
+    /// Lock order: this lock is the only lock an auth path takes, and no money or stock path takes it, so it sits outside
+    /// the money order (key, treasury, shift, products) rather than in it - there is no path that holds a money lock and
+    /// then asks for a family lock, or the other way round.
+    /// </summary>
+    public static string FamilyLockResource(Guid familyId) => "ghost:refresh:family:" + familyId.ToString("N");
     public const string LogoutReason = "logout";
     public const string SessionsRevokedReason = "sessions_revoked";
 
@@ -117,6 +144,12 @@ public sealed class RefreshTokenService
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
+            // sp_getapplock -3 (chosen as a deadlock victim) is raised as this type, not as a DbException: the family
+            // lock request is the one place in the auth path that can lose a deadlock, and losing it means nothing was
+            // read for a decision and nothing was written, so a second attempt is safe.
+            if (current is RetryableDeadlockException)
+                return true;
+
             if (current is System.Data.Common.DbException { IsTransient: true })
                 return true;
         }
@@ -142,6 +175,28 @@ public sealed class RefreshTokenService
         await using var transaction = _dbContext.Database.IsRelational()
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
+
+        // The token names its family, and the family is what the lock is taken on. This read only resolves that name: it
+        // happens before the lock, so its answer is never used to decide anything (the decision below re-reads the token
+        // from inside the lock).
+        var located = await _dbContext.RefreshTokens
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
+
+        if (located is null)
+            return new RefreshResult(RefreshOutcome.Rejected, null, null, null);
+
+        if (transaction is not null)
+        {
+            if (!await TryTakeFamilyLockAsync(located.FamilyId, cancellationToken))
+            {
+                // Nothing was read for a decision and nothing was written: the caller keeps its cookie and retries.
+                return new RefreshResult(RefreshOutcome.Busy, located.UserId, located.FamilyId, null);
+            }
+
+            // Drop the pre-lock read so the token below is read again, from inside the family lock.
+            _dbContext.ChangeTracker.Clear();
+        }
 
         var token = await _dbContext.RefreshTokens
             .SingleOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
@@ -283,7 +338,10 @@ public sealed class RefreshTokenService
         }
     }
 
-    /// <summary>Revokes the family of the presented token. Idempotent; null when unknown.</summary>
+    /// <summary>
+    /// Revokes the family of the presented token. Idempotent; null when unknown. Takes the family lock, so a rotation
+    /// that is in flight either finishes before this revoke reads anything or waits until this revoke has committed.
+    /// </summary>
     public async Task<RevokedSession?> RevokeFamilyByTokenAsync(
         string? rawToken,
         string reason,
@@ -292,18 +350,90 @@ public sealed class RefreshTokenService
         if (string.IsNullOrWhiteSpace(rawToken) || rawToken.Length > 128)
             return null;
 
+        try
+        {
+            return await RevokeFamilyOnceAsync(rawToken, reason, cancellationToken);
+        }
+        catch (Exception exception) when (IsTransientFailure(exception))
+        {
+            // A deadlock or a dropped connection is not an answer to a logout: this attempt never reported the family
+            // revoked, so run the whole revoke once more. Nothing was committed by the attempt that failed.
+            _dbContext.ChangeTracker.Clear();
+            return await RevokeFamilyOnceAsync(rawToken, reason, cancellationToken);
+        }
+    }
+
+    private async Task<RevokedSession?> RevokeFamilyOnceAsync(
+        string rawToken,
+        string reason,
+        CancellationToken cancellationToken)
+    {
         var hash = Hash(rawToken);
-        var token = await _dbContext.RefreshTokens
+        var now = _timeProvider.GetUtcNow();
+
+        await using var transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        // Resolves the family the lock is taken on; the revoke below is set-based and re-reads the family itself.
+        var located = await _dbContext.RefreshTokens
             .AsNoTracking()
             .SingleOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
 
-        if (token is null)
+        if (located is null)
             return null;
 
-        await RevokeFamilyInternalAsync(
-            token.FamilyId, reason, _timeProvider.GetUtcNow(), cancellationToken);
+        if (transaction is not null && !await TryTakeFamilyLockAsync(located.FamilyId, cancellationToken))
+        {
+            // A logout that cannot enter the family must never report success while the session is still alive: the
+            // caller sees a failure and can ask again, instead of a cookie cleared over a live family.
+            throw new InvalidOperationException(
+                $"The session family lock was not granted within {FamilyLockTimeoutMilliseconds} ms, so nothing was revoked. The logout must not be reported as done.");
+        }
 
-        return new RevokedSession(token.UserId, token.FamilyId);
+        await RevokeFamilyInternalAsync(located.FamilyId, reason, now, cancellationToken);
+
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+
+        return new RevokedSession(located.UserId, located.FamilyId);
+    }
+
+    /// <summary>
+    /// Takes the family lock for this context's transaction. False when the lock was not granted in time (nothing was
+    /// read for a decision and nothing was written). Every sp_getapplock return code is handled explicitly; -3 is a
+    /// return code, not a SqlException, and becomes the retryable signal the money paths use.
+    /// </summary>
+    private async Task<bool> TryTakeFamilyLockAsync(Guid familyId, CancellationToken cancellationToken)
+    {
+        var connection = _dbContext.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = _dbContext.Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText =
+            "DECLARE @r int; EXEC @r = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeout; SELECT @r;";
+
+        var resource = command.CreateParameter();
+        resource.ParameterName = "@resource";
+        resource.Value = FamilyLockResource(familyId);
+        command.Parameters.Add(resource);
+
+        var timeout = command.CreateParameter();
+        timeout.ParameterName = "@timeout";
+        timeout.Value = FamilyLockTimeoutMilliseconds;
+        command.Parameters.Add(timeout);
+
+        var scalar = await command.ExecuteScalarAsync(cancellationToken);
+        return Convert.ToInt32(scalar, CultureInfo.InvariantCulture) switch
+        {
+            0 or 1 => true,   // granted now / granted after waiting
+            -1 => false,      // timeout: the caller refuses or retries, and nothing was written
+            -3 => throw new RetryableDeadlockException("The session family lock request was chosen as a deadlock victim (sp_getapplock -3)."),
+            -2 => throw new OperationCanceledException("The session family lock request was canceled (sp_getapplock -2)."),
+            var code => throw new InvalidOperationException($"sp_getapplock failed with code {code}.")
+        };
     }
 
     /// <summary>Revokes every session of a user (password change, reset, account disable).</summary>
