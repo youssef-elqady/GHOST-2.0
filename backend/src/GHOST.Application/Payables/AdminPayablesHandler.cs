@@ -59,6 +59,13 @@ public sealed class AdminPayablesHandler
         if (command.ActorUserId == Guid.Empty)
             return Result<AdminPayableSettlementSnapshot>.Failure("The acting user is required.");
 
+        // The repayment settles against the treasury pool below, so it takes the one pool lock before it reads anything
+        // and holds it until the repayment is committed. The treasury handler lends the lock so this handler does not
+        // need a second dependency to reach it.
+        await using var poolLock = await _treasury.AcquirePoolAsync(cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<AdminPayableSettlementSnapshot>.Failure(TreasuryPoolGuard.BusyMessage);
+
         var payable = await _payables.GetAsync(command.PayableId, cancellationToken);
         if (payable is null)
             return Result<AdminPayableSettlementSnapshot>.Failure("The payable was not found.");
@@ -164,6 +171,8 @@ public sealed class AdminPayablesHandler
             return Result<AdminPayableSettlementSnapshot>.Failure(
                 "The payable changed at the same moment this repayment was being saved. Nothing was written; try again.");
         }
+
+        await poolLock.CompleteAsync(cancellationToken);
 
         return Result<AdminPayableSettlementSnapshot>.Success(new AdminPayableSettlementSnapshot(
             payable.Id, row.Id, row.Amount, payable.SettledAmount, payable.Remaining,

@@ -190,6 +190,12 @@ public sealed class StockReceiptHandler
         await _tx.BeginAsync(cancellationToken);
         try
         {
+            // A receipt paid out of the treasury settles against the pool, so the one pool lock is taken here, inside
+            // the transaction above: it is held until this receipt is committed and released if it is rolled back.
+            await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<ReceiptDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
             return await CreateLockedAsync(command, cancellationToken);
         }
         finally
@@ -344,6 +350,28 @@ public sealed class StockReceiptHandler
     public async Task<Result<ReceiptDto>> RejectAsync(
         RejectReceiptCommand command,
         CancellationToken cancellationToken = default)
+    {
+        // The rejection returns the money to the treasury as its own movement and moves the receipt out of Approved.
+        // Both have to happen together or not at all: without the transaction the money came back while the receipt
+        // stayed approved whenever the second save failed (T-P5).
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<ReceiptDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
+            return await RejectLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ReceiptDto>> RejectLockedAsync(
+        RejectReceiptCommand command,
+        CancellationToken cancellationToken)
     {
         if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
             return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);

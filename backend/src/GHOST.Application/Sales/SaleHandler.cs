@@ -703,8 +703,18 @@ public sealed class SaleHandler
     {
         if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
             return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
+
+        // A refund with no shift open is paid out of the treasury pool, so the whole refund is one money operation: the
+        // one pool lock is taken before the pool is read and released when the refund is committed. A refusal rolls
+        // back and leaves the lock free.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<SaleDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, actorIsAdmin, cancellationToken);
-        if (!result.IsSuccess)
+        if (result.IsSuccess)
+            await poolLock.CompleteAsync(cancellationToken);
+        else
             if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
         return result;
     }
