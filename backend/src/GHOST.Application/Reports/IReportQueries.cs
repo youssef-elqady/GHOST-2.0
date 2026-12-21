@@ -125,7 +125,13 @@ public sealed record ProfitReport(
     IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory,
     ProfitSpreadReport? Spread = null,
     /// <summary>Who took what, at what price and at what cost. Staff consumption is a sale, so it is named here.</summary>
-    IReadOnlyList<StaffConsumptionRow>? StaffConsumptions = null);
+    IReadOnlyList<StaffConsumptionRow>? StaffConsumptions = null,
+    /// <summary>
+    /// The activity lines the page prints (play time, films, drinks, products, staff consumption), each with its revenue
+    /// and its cost, from the same sale scope as the statement. They settle into the statement's own gross and net profit
+    /// to the piaster, so no screen has to rebuild them from a second report.
+    /// </summary>
+    IReadOnlyList<ProfitActivityLine>? ActivityLines = null);
 
 /// <summary>One line of what an employee took: the person, the product, the units, the price and what it cost the shop.</summary>
 public sealed record StaffConsumptionRow(

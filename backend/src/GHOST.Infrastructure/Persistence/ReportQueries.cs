@@ -243,6 +243,9 @@ public sealed class ReportQueries : IReportQueries
             .OrderBy(r => r.StaffName)
             .ToList();
 
+        var staffRevenue = staff.Sum(x => x.Amount);
+        var staffCost = staff.Sum(x => x.Cost);
+
         var statement = ProfitMath.Compute(new ProfitInputs(
             dashboard.GrossRevenue,
             dashboard.Refunds,
@@ -253,10 +256,14 @@ public sealed class ReportQueries : IReportQueries
             dashboard.Expenses,
             dashboard.Withdrawals,
             dashboard.StockPurchases,
-            staff.Sum(x => x.Amount),
-            staff.Sum(x => x.Cost),
+            staffRevenue,
+            staffCost,
             dashboard.ReturnedToStockCost,
             dashboard.OutstandingDebt));
+
+        // The lines the page prints, from the same sale scope as the statement above: one definition of what each
+        // activity earned and what it cost, so the page adds nothing together itself and prints no unreachable total.
+        var activityLines = await ActivityLinesAsync(from, to, staffRevenue, staffCost, cancellationToken);
 
         // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
         var spreadRows = await _db.ExpenseEntries.AsNoTracking()
@@ -307,7 +314,112 @@ public sealed class ReportQueries : IReportQueries
                 .OrderByDescending(e => e.Amount)
                 .ToList(),
             spread,
-            staffRows);
+            staffRows,
+            activityLines);
+    }
+
+    /// <summary>
+    /// The activity lines of the statement (see <see cref="ProfitActivityLines"/>), read from the statement's own sale
+    /// scope: the same paid/refunded invoices the dashboard counts, the gaming lines split by the play type of the session
+    /// that earned them, the product lines split by the section of the product's category, and staff consumption as its
+    /// own line at the staff price.
+    /// </summary>
+    private async Task<IReadOnlyList<ProfitActivityLine>> ActivityLinesAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        decimal staffRevenue,
+        decimal staffCost,
+        CancellationToken cancellationToken)
+    {
+        var paidStatuses = new[] { SaleStatus.Paid, SaleStatus.Refunded };
+        var saleIds = await _db.Sales.AsNoTracking()
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && paidStatuses.Contains(s.Status))
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        var items = await _db.Set<SaleItem>().AsNoTracking()
+            .Where(i => saleIds.Contains(i.SaleId))
+            .Select(i => new { i.SaleId, i.ItemType, i.ProductId, i.SessionId, i.Quantity, i.LineTotal, i.UnitCostSnapshot })
+            .ToListAsync(cancellationToken);
+
+        var productIds = items.Where(i => i.ProductId != null).Select(i => i.ProductId!.Value).Distinct().ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Category, p.Name })
+            .ToListAsync(cancellationToken);
+        var productById = products.ToDictionary(p => p.Id);
+
+        // A product line whose product row is gone (a deleted catalogue item) keeps its money on the products line: the
+        // statement counts it, so the split has to count it too, or the lines would not reach the statement.
+        var productLines = items
+            .Where(i => i.ItemType == SaleItemType.Product)
+            .Select(i =>
+            {
+                var product = i.ProductId is { } id ? productById.GetValueOrDefault(id) : null;
+                return (
+                    IsDrink: ProductSections.IsDrink(product?.Category, product?.Name),
+                    Revenue: i.LineTotal,
+                    Cost: i.Quantity * i.UnitCostSnapshot);
+            })
+            .ToList();
+
+        var gamingLines = items
+            .Where(i => i.ItemType == SaleItemType.Gaming)
+            .Select(i => (i.SessionId, i.LineTotal))
+            .ToList();
+        var gaming = await AllocateGamingLinesAsync(gamingLines, cancellationToken);
+
+        return ProfitActivityLines.Build(gaming, productLines, staffRevenue, staffCost);
+    }
+
+    /// <summary>
+    /// Every billed gaming line split across the play types of the session's own segments, on whole piasters and always
+    /// summing to the line exactly (see <see cref="ActivityProfitMath.AllocateGamingLine"/>). A line whose session is
+    /// gone is billed as single play, which is what the monthly activity report does with it too.
+    /// </summary>
+    private async Task<IReadOnlyList<(string PlayType, decimal Amount)>> AllocateGamingLinesAsync(
+        IReadOnlyList<(Guid? SessionId, decimal LineTotal)> lines,
+        CancellationToken cancellationToken)
+    {
+        var sessionIds = lines.Where(l => l.SessionId != null).Select(l => l.SessionId!.Value).Distinct().ToList();
+        var segmentRows = await _db.SessionSegments.AsNoTracking()
+            .Where(g => sessionIds.Contains(g.SessionId))
+            .Select(g => new
+            {
+                g.Id,
+                g.SessionId,
+                PlayType = g.PlayType.ToString(),
+                g.AppliedHourlyRate,
+                g.StartedAt,
+                g.EndedAt
+            })
+            .ToListAsync(cancellationToken);
+        var segmentIds = segmentRows.Select(g => g.Id).ToList();
+        var pauseRows = await _db.SessionPauses.AsNoTracking()
+            .Where(p => segmentIds.Contains(p.SessionSegmentId))
+            .Select(p => new { p.SessionSegmentId, p.StartedAt, p.EndedAt })
+            .ToListAsync(cancellationToken);
+        var bySession = segmentRows
+            .Select(g => new
+            {
+                g.SessionId,
+                Slice = new ActivityProfitMath.GamingSlice(
+                    g.PlayType,
+                    BillableTicks(g.StartedAt, g.EndedAt, pauseRows.Where(p => p.SessionSegmentId == g.Id).Select(p => (p.StartedAt, p.EndedAt))),
+                    g.AppliedHourlyRate)
+            })
+            .GroupBy(x => x.SessionId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<ActivityProfitMath.GamingSlice>)g.Select(x => x.Slice).ToList());
+
+        var splits = new List<(string PlayType, decimal Amount)>();
+        foreach (var line in lines)
+        {
+            var slices = line.SessionId is { } sessionId && bySession.TryGetValue(sessionId, out var found)
+                ? found
+                : Array.Empty<ActivityProfitMath.GamingSlice>();
+            splits.AddRange(ActivityProfitMath.AllocateGamingLine(line.LineTotal, slices));
+        }
+        return splits;
     }
 
     /// <summary>

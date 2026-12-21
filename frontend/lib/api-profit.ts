@@ -37,7 +37,14 @@ export type ProfitSpread = { categories: SpreadCategoryRow[]; allocatedForPeriod
 
 export type StaffConsumptionRow = { staffUserId: string; staffName: string; productId: string; productName: string; quantity: number; amount: number; cost: number }
 
-export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[]; spread?: ProfitSpread | null; staffConsumptions?: StaffConsumptionRow[] | null }
+/**
+ * One activity line of the statement: play time, films, drinks, products or staff consumption, with the revenue it earned
+ * and the cost of what it sold. The server builds them from the statement's own sale scope, so they settle into the gross
+ * and net profit printed under them to the piaster; the page never rebuilds them from a second report.
+ */
+export type ProfitActivityLine = { key: string; label: string; revenue: number; cost: number; profit: number }
+
+export type ProfitReport = { from: string; to: string; statement: ProfitStatement; expensesByCategory: ExpenseCategoryRow[]; spread?: ProfitSpread | null; staffConsumptions?: StaffConsumptionRow[] | null; activityLines?: ProfitActivityLine[] | null }
 
 export type MarginRow = {
   productId: string
