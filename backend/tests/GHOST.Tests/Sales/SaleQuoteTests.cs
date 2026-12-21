@@ -110,7 +110,7 @@ public sealed class SaleQuoteTests
             Cola = Product.CreateActive("Cola", null, null, "Drinks", "can", 20m, Admin);
             Cola.ApplyMovement(StockMovementType.Purchase, 10, Admin, "seed", unitCost: 12m);
             Products.Map[Cola.Id] = Cola;
-            Handler = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, null, settings, Items);
+            Handler = new SaleHandler(Sales, Products, Shifts, Sessions, new Uow(), Audit, StockGates.Open, null, settings, Items);
         }
 
         public QuoteCommand Quote(bool admin = false, DiscountRequest? discount = null, Guid? sessionId = null, params SaleLineInput[] lines)

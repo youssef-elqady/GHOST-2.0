@@ -34,7 +34,7 @@ public sealed class CorrectedMovementReadTests
         typeof(StockMovement).GetProperty(nameof(StockMovement.CreatedAt))!.SetValue(original, DateTimeOffset.UtcNow.AddMinutes(1));
         db.Products.Add(product);
         await db.SaveChangesAsync();
-        var handler = new InventoryHandler(new ProductRepository(db), new Uow(), new Audit());
+        var handler = new InventoryHandler(new ProductRepository(db), new Uow(), new Audit(), StockGates.Open);
         var row = Assert.Single(await handler.GetMovementsAsync(product.Id, 1));
         Assert.Equal(original.Id, row.Id);
         Assert.Equal(5m, row.CorrectedQuantity);

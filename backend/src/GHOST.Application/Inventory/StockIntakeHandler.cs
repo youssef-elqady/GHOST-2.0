@@ -43,12 +43,15 @@ public sealed class StockIntakeHandler
     private readonly IStockIntakeStore _store;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
-    private readonly IStocktakeOpenGuard? _stocktake;
+    private readonly IStockWriteGate _gate;
+    private readonly IWriteTransaction _tx;
     private readonly IRejectionAudit? _rejections;
 
-    public StockIntakeHandler(IProductRepository products, IStockIntakeStore store, IUnitOfWork unitOfWork, IAuditTrail audit, IRejectionAudit? rejections = null, IStocktakeOpenGuard? stocktakeGuard = null)
+    public StockIntakeHandler(IProductRepository products, IStockIntakeStore store, IUnitOfWork unitOfWork, IAuditTrail audit,
+        IStockWriteGate stockWriteGate, IWriteTransaction? writeTransaction = null, IRejectionAudit? rejections = null)
     {
-        _stocktake = stocktakeGuard;
+        _gate = stockWriteGate;
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _rejections = rejections;
         _products = products;
         _store = store;
@@ -58,9 +61,24 @@ public sealed class StockIntakeHandler
 
     public async Task<Result<StockMovementDto>> CorrectAsync(CorrectIntakeCommand command, CancellationToken cancellationToken = default)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<StockMovementDto>.Failure(IStocktakeOpenGuard.Message);
-        var result = await CorrectCoreAsync(command, cancellationToken);
+        // A correction moves stock, so it takes the same transaction, gate and product lock order as every other movement.
+        await _tx.BeginAsync(cancellationToken);
+        Result<StockMovementDto> result;
+        try
+        {
+            var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+            if (!gate.Acquired)
+                return Result<StockMovementDto>.Failure(gate.Error!);
+
+            result = await CorrectCoreAsync(command, cancellationToken);
+            if (result.IsSuccess)
+                await _tx.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+
         if (!result.IsSuccess)
             await _rejections.RejectedAsync(command.ActorUserId, "Stock.IntakeCorrectionRejected", "StockMovement", command.MovementId, result.Error, cancellationToken);
         return result;
@@ -95,6 +113,7 @@ public sealed class StockIntakeHandler
 
         try
         {
+            await _tx.LockProductsAsync(new[] { product.Id }, cancellationToken);
             var movement = product.ApplyMovement(
                 StockMovementType.IntakeCorrection, command.Quantity, command.ActorUserId, command.Reason,
                 command.ShiftId, null, "StockMovement", original.Id);

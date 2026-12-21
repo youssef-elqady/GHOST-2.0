@@ -34,7 +34,7 @@ public sealed class IngredientProductSeparationTests
         db.Products.Add(Product.CreateIngredient("سكر", "جم", admin, GHOST.Domain.Enums.IngredientUnitKind.Weight));
         db.Products.Add(Product.CreateIngredient("لبن", "مل", admin, GHOST.Domain.Enums.IngredientUnitKind.Volume));
         await db.SaveChangesAsync();
-        return new InventoryHandler(new ProductRepository(db), new Uow(), new Audit());
+        return new InventoryHandler(new ProductRepository(db), new Uow(), new Audit(), StockGates.Open);
     }
 
     [Fact]

@@ -352,7 +352,7 @@ public sealed class StockReceiptRejectionSqlServerTests : IAsyncLifetime
     /// <summary>The receipt handler as the API wires it: a real write transaction behind it.</summary>
     private static StockReceiptHandler ReceiptHandlerFor(GHOSTDbContext db) =>
         new(new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db), new UnitOfWork(db),
-            new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+            new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
 
     /// <summary>The payment handler as the API wires it: a real write transaction behind it, so the receipt lock is real.</summary>
     private static SupplierPaymentsHandler PaymentsHandlerFor(GHOSTDbContext db) =>

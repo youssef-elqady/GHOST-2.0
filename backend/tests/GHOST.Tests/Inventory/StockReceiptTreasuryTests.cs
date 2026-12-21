@@ -103,7 +103,7 @@ public sealed class StockReceiptTreasuryTests
         var shifts = new FakeShifts(shift);
         var draws = new FakeTreasury();
         var treasury = new TreasuryHandler(shifts, draws, new FakeUnitOfWork(receipts), new NoAudit());
-        var handler = new StockReceiptHandler(receipts, new FakeProducts(cola), shifts, new FakeUnitOfWork(receipts), new NoAudit(),
+        var handler = new StockReceiptHandler(receipts, new FakeProducts(cola), shifts, new FakeUnitOfWork(receipts), new NoAudit(), StockGates.Open,
             treasury: treasury);
         return (handler, receipts, draws);
     }

@@ -98,7 +98,7 @@ public sealed class StockReceiptMadeItemTests
         var receipts = new FakeReceipts();
         var catalog = new Recipes((drink.Id, Guid.NewGuid()));
         var handler = new StockReceiptHandler(receipts, new FakeProducts(drink, water), new FakeShifts(shift),
-            new FakeUnitOfWork(receipts), new NoAudit(), null, catalog);
+            new FakeUnitOfWork(receipts), new NoAudit(), StockGates.Open, null, catalog);
         return (handler, receipts, shift, drink, water);
     }
 

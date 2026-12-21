@@ -276,7 +276,7 @@ public sealed class BackupRestoreSqlServerTests : IAsyncLifetime
         await using var db = RestoredContext(connectionString);
         var handler = new SaleHandler(
             new SaleRepository(db), new ProductRepository(db), new ShiftRepository(db), new SessionRepository(db),
-            new UnitOfWork(db), new AuditTrail(db), writeTransaction: new SqlWriteTransaction(db));
+            new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), writeTransaction: new SqlWriteTransaction(db));
         return await handler.CheckoutCashAsync(
             new CheckoutCommand(shiftId, staff, false, new[] { new SaleLineInput(productId, quantity) }, null, null, key));
     }

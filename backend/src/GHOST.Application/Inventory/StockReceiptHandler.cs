@@ -62,7 +62,7 @@ public sealed class StockReceiptHandler
     private readonly IShiftRepository _shifts;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
-    private readonly IStocktakeOpenGuard? _stocktake;
+    private readonly IStockWriteGate _gate;
     private readonly IWriteTransaction _tx;
     private readonly ICatalogStore? _catalog;
     private readonly GHOST.Application.Cash.TreasuryHandler? _treasury;
@@ -73,13 +73,13 @@ public sealed class StockReceiptHandler
         IShiftRepository shifts,
         IUnitOfWork unitOfWork,
         IAuditTrail audit,
+        IStockWriteGate stockWriteGate,
         IWriteTransaction? writeTransaction = null,
         ICatalogStore? catalog = null,
-        IStocktakeOpenGuard? stocktakeGuard = null,
         GHOST.Application.Cash.TreasuryHandler? treasury = null)
     {
         _treasury = treasury;
-        _stocktake = stocktakeGuard;
+        _gate = stockWriteGate;
         _catalog = catalog;
         _tx = writeTransaction ?? NoWriteTransaction.Instance;
         _receipts = receipts;
@@ -173,9 +173,6 @@ public sealed class StockReceiptHandler
         CreateReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
-
         // One way to pay per receipt. An opening balance is neither cash nor credit; a treasury purchase is cash from the
         // venue's safe, which is neither credit nor an opening count.
         var termsResult = ResolvePaymentTerms(command);
@@ -202,6 +199,11 @@ public sealed class StockReceiptHandler
         CreateReceiptCommand command,
         CancellationToken cancellationToken)
     {
+        // Shared gate first: an intake waits for a count that is starting, and no count can start until this receipt commits.
+        var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+        if (!gate.Acquired)
+            return Result<ReceiptDto>.Failure(gate.Error!);
+
         var key = CleanKey(command.IdempotencyKey);
 
         if (key is not null)
@@ -325,17 +327,25 @@ public sealed class StockReceiptHandler
         Guid adminUserId,
         CancellationToken cancellationToken = default)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
-        var receipt = await _receipts.GetAsync(receiptId, cancellationToken);
-        if (receipt is null)
-            return Result<ReceiptDto>.Failure("Receipt was not found.");
-
+        // Approval moves stock, so it is a stock write like any other: one transaction, the shared gate, then the product
+        // rows in ascending Id order so it keeps the same lock order a sale does (docs/design/DEADLOCK-1205-DESIGN-AR.md).
+        await _tx.BeginAsync(cancellationToken);
         try
         {
+            var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+            if (!gate.Acquired)
+                return Result<ReceiptDto>.Failure(gate.Error!);
+
+            var receipt = await _receipts.GetAsync(receiptId, cancellationToken);
+            if (receipt is null)
+                return Result<ReceiptDto>.Failure("Receipt was not found.");
+
+            await _tx.LockProductsAsync(receipt.Items.Select(l => l.ProductId).Distinct().ToList(), cancellationToken);
+
             receipt.Approve(adminUserId);
             _audit.Record(adminUserId, "StockReceipt.Approved", "StockReceipt", receipt.Id.ToString(), null);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<ReceiptDto>.Success(ToDto(receipt));
         }
         catch (BusinessRuleValidationException exception)
@@ -345,6 +355,10 @@ public sealed class StockReceiptHandler
         catch (PersistenceConflictException exception)
         {
             return Result<ReceiptDto>.Failure(exception.Message);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
         }
     }
 
@@ -370,8 +384,9 @@ public sealed class StockReceiptHandler
         RejectReceiptCommand command,
         CancellationToken cancellationToken)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
+        var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+        if (!gate.Acquired)
+            return Result<ReceiptDto>.Failure(gate.Error!);
 
         // The same lock the payment path takes before it records a payment against this receipt. Lock order, after the
         // key lock: receipt payments, then Shift, then Products by Id.

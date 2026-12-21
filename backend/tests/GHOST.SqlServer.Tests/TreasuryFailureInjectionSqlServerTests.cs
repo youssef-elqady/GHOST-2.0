@@ -306,7 +306,7 @@ public sealed class TreasuryFailureInjectionSqlServerTests : IAsyncLifetime
         {
             var receipts = new StockReceiptHandler(
                 new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
+                new UnitOfWork(db), new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db));
             var created = await receipts.CreateAsync(new CreateReceiptCommand(
                 shiftId, admin, "مورد رفض", new[] { new ReceiptLineInput(productId, 4m, 100m, null) },
                 IdempotencyKey: NewKey("tp5"), PaymentTerms: StockReceiptPaymentTerms.PaidFromTreasury));
@@ -322,7 +322,7 @@ public sealed class TreasuryFailureInjectionSqlServerTests : IAsyncLifetime
             var unit = new FailAfterFirstWriteUnitOfWork(new UnitOfWork(db));
             var receipts = new StockReceiptHandler(
                 new StockReceiptRepository(db), new ProductRepository(db), new ShiftRepository(db),
-                unit, new AuditTrail(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db, unit));
+                unit, new AuditTrail(db), StockGates.For(db), new SqlWriteTransaction(db), treasury: TreasuryFor(db, unit));
             try
             {
                 await receipts.RejectAsync(new RejectReceiptCommand(

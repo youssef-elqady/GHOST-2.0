@@ -74,7 +74,7 @@ public sealed class StockReceiptPackTests
         if (packSize is { } size) milk.SetPack("كرتونة", size);
         var receipts = new FakeReceipts();
         var handler = new StockReceiptHandler(receipts, new FakeProducts([milk, .. (extra ?? [])]), new FakeShifts(shift),
-            new FakeUnitOfWork(receipts), new NoAudit());
+            new FakeUnitOfWork(receipts), new NoAudit(), StockGates.Open);
         return (handler, receipts, shift, milk);
     }
 

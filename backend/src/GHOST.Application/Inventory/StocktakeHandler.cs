@@ -34,17 +34,23 @@ public sealed class StocktakeHandler
     private readonly IProductRepository _products;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAuditTrail _audit;
+    private readonly IStockWriteGate _gate;
+    private readonly IWriteTransaction _tx;
 
     public StocktakeHandler(
         IStocktakeRepository stocktakes,
         IProductRepository products,
         IUnitOfWork unitOfWork,
-        IAuditTrail audit)
+        IAuditTrail audit,
+        IStockWriteGate stockWriteGate,
+        IWriteTransaction? writeTransaction = null)
     {
         _stocktakes = stocktakes;
         _products = products;
         _unitOfWork = unitOfWork;
         _audit = audit;
+        _gate = stockWriteGate;
+        _tx = writeTransaction ?? NoWriteTransaction.Instance;
     }
 
     public async Task<Result<StocktakeDto>> StartAsync(
@@ -52,11 +58,19 @@ public sealed class StocktakeHandler
         bool actorIsAdmin,
         CancellationToken cancellationToken = default)
     {
-        if (await _stocktakes.OpenStocktakeExistsAsync(cancellationToken))
-            return Result<StocktakeDto>.Failure("A stocktake is already in progress. Finish or reject it first.");
-
+        // Starting a count closes the gate: exclusive, so it waits for the sales in flight and keeps new movements out
+        // until the count row is committed. The open-count check and the product snapshot happen INSIDE that transaction,
+        // after the lock, which is what makes the snapshot true at the moment the count exists.
+        await _tx.BeginAsync(cancellationToken);
         try
         {
+            var gate = await _gate.EnterAsync(StockWriteKind.CountStart, cancellationToken);
+            if (!gate.Acquired)
+                return Result<StocktakeDto>.Failure(gate.Error!);
+
+            if (await _stocktakes.OpenStocktakeExistsAsync(cancellationToken))
+                return Result<StocktakeDto>.Failure("A stocktake is already in progress. Finish or reject it first.");
+
             var products = await _products.ListAsync(null, null, cancellationToken);
             var stocktake = Stocktake.Start(actorUserId, products);
             await _stocktakes.AddAsync(stocktake, cancellationToken);
@@ -65,6 +79,7 @@ public sealed class StocktakeHandler
                 JsonSerializer.Serialize(new { items = stocktake.Items.Count }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<StocktakeDto>.Success(ToDto(stocktake, actorIsAdmin));
         }
         catch (BusinessRuleValidationException exception)
@@ -74,6 +89,10 @@ public sealed class StocktakeHandler
         catch (PersistenceConflictException exception)
         {
             return Result<StocktakeDto>.Failure(exception.Message);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
         }
     }
 
@@ -114,15 +133,23 @@ public sealed class StocktakeHandler
         string? note,
         CancellationToken cancellationToken = default)
     {
-        var stocktake = await _stocktakes.GetAsync(stocktakeId, cancellationToken);
-        if (stocktake is null)
-            return Result<StocktakeDto>.Failure("Stocktake was not found.");
-
-        var ids = stocktake.Items.Select(i => i.ProductId).ToList();
-        var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
-
+        // Approval writes the adjustments, so it is a stock write too: one transaction, the shared gate, then the product
+        // rows in ascending Id order (the same order a sale and a receipt keep).
+        await _tx.BeginAsync(cancellationToken);
         try
         {
+            var gate = await _gate.EnterAsync(StockWriteKind.Movement, cancellationToken);
+            if (!gate.Acquired)
+                return Result<StocktakeDto>.Failure(gate.Error!);
+
+            var stocktake = await _stocktakes.GetAsync(stocktakeId, cancellationToken);
+            if (stocktake is null)
+                return Result<StocktakeDto>.Failure("Stocktake was not found.");
+
+            var ids = stocktake.Items.Select(i => i.ProductId).ToList();
+            await _tx.LockProductsAsync(ids, cancellationToken);
+            var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
+
             stocktake.Approve(adminUserId, note, products);
 
             _audit.Record(adminUserId, "Stocktake.Approved", "Stocktake", stocktake.Id.ToString(),
@@ -134,6 +161,7 @@ public sealed class StocktakeHandler
                 }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<StocktakeDto>.Success(ToDto(stocktake, true));
         }
         catch (BusinessRuleValidationException exception)
@@ -143,6 +171,10 @@ public sealed class StocktakeHandler
         catch (PersistenceConflictException)
         {
             return Result<StocktakeDto>.Failure("Stock changed while approving. Please try again.");
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
         }
     }
 

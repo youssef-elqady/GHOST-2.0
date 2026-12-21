@@ -32,7 +32,7 @@ public sealed class PosProductListTests
         disabled.Disable();
         db.Products.Add(disabled);
         await db.SaveChangesAsync();
-        return new InventoryHandler(new ProductRepository(db), new Uow(), new Audit());
+        return new InventoryHandler(new ProductRepository(db), new Uow(), new Audit(), StockGates.Open);
     }
 
     private static GHOSTDbContext Db() => new(new DbContextOptionsBuilder<GHOSTDbContext>()

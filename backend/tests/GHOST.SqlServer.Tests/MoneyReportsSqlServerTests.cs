@@ -119,7 +119,7 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
 
         await using var db = ScratchDb.NewContext();
         var handler = new StaffConsumptionHandler(
-            new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db));
+            new ProductRepository(db), new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), StockGates.For(db));
         var taken = await handler.RecordAsync(new RecordConsumptionCommand(admin, staff, productId, 2m, DateTimeOffset.UtcNow, null));
         // The scratch staff user may not hold the Staff role; the handler checks only that the user exists.
         Assert.True(taken.IsSuccess, taken.Error);
