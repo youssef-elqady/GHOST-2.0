@@ -41,11 +41,10 @@ export function ReceiptId({ number, badges }: { number: string; badges?: (string
   </div>
 }
 
-/** One label-to-figure line with a dotted leader, the way a paper ledger joins a name to its number. */
+/** One label-to-figure line: label at the start of the line, figure at the end, so every figure lands in one column. */
 export function ReceiptRow({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) {
   return <div className={strong ? 'invoice-row strong' : 'invoice-row'}>
     <span>{k}</span>
-    <i className="invoice-lead" aria-hidden="true" />
     <b>{v}</b>
   </div>
 }

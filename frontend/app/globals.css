@@ -950,11 +950,11 @@ body.receipt-printing .print-only.invoice-sheet {position:absolute;top:0;inset-i
 .invoice-sheet .invoice-block h3::before{content:'';flex:0 0 auto;width:2mm;height:2mm;background:#000}
 .invoice-sheet .invoice-block h3::after{content:'';flex:1 1 auto;height:1px;background:#000}
 .invoice-seg{margin-bottom:1.4mm}
-/* Rows: label, dotted leader, figure. The leader is what makes a stack of figures read as a ledger, not a list. */
-.invoice-sheet .invoice-row{display:flex;align-items:baseline;gap:1.4mm;padding:.35mm 0;font-size:12.5px;line-height:1.55;break-inside:avoid;page-break-inside:avoid}
+/* Rows: label at the start, figure at the end. The figures line up in one column because every row is the same width and
+   every figure is nowrap, not because anything is drawn between them (owner, 21 Dec 2026: the dotted leaders came out). */
+.invoice-sheet .invoice-row{display:flex;align-items:baseline;justify-content:space-between;gap:3mm;padding:.35mm 0;font-size:12.5px;line-height:1.55;break-inside:avoid;page-break-inside:avoid}
 .invoice-sheet .invoice-row span{color:#000;white-space:nowrap}
 .invoice-sheet .invoice-row b{font-weight:600;color:#000;font-variant-numeric:tabular-nums;white-space:nowrap}
-.invoice-sheet .invoice-lead{flex:1 1 auto;min-width:4mm;border-bottom:1px dotted #000;transform:translateY(-.6mm);font-style:normal}
 .invoice-sheet .invoice-row.strong{margin-top:1.2mm;padding-top:1.2mm;border-top:1px solid #000}
 .invoice-sheet .invoice-row.strong span,.invoice-sheet .invoice-row.strong b{font-weight:700;color:#000}
 /* Items: a fixed four-column grid, so a 40-line slip keeps its columns on one axis instead of drifting with the text. */
