@@ -322,6 +322,7 @@ const RULES: [RegExp, string][] = [
   // Item 7's recipe rule (21 Dec 2026): a recipe cannot draw from an item whose stock is not tracked.
   [/^'.+' does not track stock, so a recipe cannot draw from it/, 'الصنف ده مش متتبَّع في المخزون، فالوصفة مش هتقدر تسحب منه. شغّل تتبّع المخزون عليه الأول وجرّب تاني.'],
   // The treasury lock guard (21 Dec 2026): a lock owned by the operation's transaction is never released by hand.
+  [/^The treasury pool lock must be taken inside the operation's write transaction/, 'حصل خطأ في ترتيب عمليات الخزنة. العملية ما اتسجلتش، جرّب تاني. لو اتكرر بلّغ الدعم.'],
   [/^The treasury pool lock is owned by the operation's transaction/, 'حصل خطأ في ترتيب عمليات الخزنة. العملية ما اتسجلتش، جرّب تاني. لو اتكرر بلّغ الدعم.'],
 
   [/^This product has no price/, 'هذا المنتج بلا سعر. اطلب من المدير تحديد سعره.'],
