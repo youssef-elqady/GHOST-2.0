@@ -124,10 +124,6 @@ export function AdminProfit({ token, digits, timezone }: Props) {
     <Status loading={state.loading} error={state.error} errorDetails={state.errorDetails} />
 
     {s && d && settle && <>
-      {!settle.reconciles && <Alert variant="warning" data-testid="profit-does-not-reconcile">
-        <strong>الأرقام مش مظبوطة: </strong>سطور الأنشطة مش موصّلة لصافي الربح اللي حسابه السيرفر. متعتمدش على الصفحة دي لحد ما تتراجع.
-      </Alert>}
-
       {!s.productCostKnown && (s.productRevenue + s.staffRevenue) > 0 && <Alert variant="warning" data-testid="profit-cost-unknown">
         <strong>التكلفة مش مسجلة: </strong>المنتجات اتباعت بـ{m(s.productRevenue + s.staffRevenue)} ج.م ومفيش تكلفة شراء مسجلة للخامات، فالهامش اللي ظاهر مش حقيقي. سجّل توريد الخامات بتكلفتها وبعدها الأرقام دي تبقى صح.
       </Alert>}
