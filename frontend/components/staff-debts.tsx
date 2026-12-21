@@ -23,7 +23,9 @@ import { formatMoney as money, parseMoney } from '@/lib/money'
 export function StaffDebts({ token, shiftId, onOpenShift }: { token: string; shiftId: string | null; onOpenShift: () => void }) {
   const [tick, setTick] = useState(0)
   const [search, setSearch] = useState('')
-  const [picked, setPicked] = useState('')
+  // The picked person is stored with the name that was asked when he was picked. A different name is a different
+  // question, so the pick stops applying on its own instead of being cleared by an effect (21 Dec 2026).
+  const [pickedFor, setPickedFor] = useState<{ asked: string; id: string } | null>(null)
   const [openId, setOpenId] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -36,8 +38,8 @@ export function StaffDebts({ token, shiftId, onOpenShift }: { token: string; shi
   // and the typing is debounced so one keystroke is not one request.
   const [asked, setAsked] = useState('')
   useEffect(() => { const timer = setTimeout(() => setAsked(search.trim()), 250); return () => clearTimeout(timer) }, [search])
-  // A different name is a different question: the person picked under the last one no longer applies.
-  useEffect(() => { setPicked(''); setOpenId('') }, [asked])
+  const picked = pickedFor && pickedFor.asked === asked ? pickedFor.id : ''
+  const setPicked = (id: string) => setPickedFor({ asked, id })
   const list = useLoad(
     () => (asked ? getStaffDebts(token, asked) : Promise.resolve({ needsChoice: false, items: [] as (StaffDebt | StaffDebtName)[] })),
     [tick, token, asked])

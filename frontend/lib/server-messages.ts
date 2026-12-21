@@ -319,6 +319,11 @@ const RULES: [RegExp, string][] = [
   [/^Device name is required|^Device category is required|^Device name cannot exceed|^Device category cannot exceed|^A play type can only have one rate/, 'راجع بيانات الجهاز.'],
   [/^Device cannot|^Device can |^Only a (running|paused|available) device|^Inactive device cannot/, 'حالة الجهاز لا تسمح بهذا الإجراء.'],
   [/^This product does not track stock/, 'هذا المنتج لا يُتابَع مخزونه.'],
+  // Item 7's recipe rule (21 Dec 2026): a recipe cannot draw from an item whose stock is not tracked.
+  [/^'.+' does not track stock, so a recipe cannot draw from it/, 'الصنف ده مش متتبَّع في المخزون، فالوصفة مش هتقدر تسحب منه. شغّل تتبّع المخزون عليه الأول وجرّب تاني.'],
+  // The treasury lock guard (21 Dec 2026): a lock owned by the operation's transaction is never released by hand.
+  [/^The treasury pool lock is owned by the operation's transaction/, 'حصل خطأ في ترتيب عمليات الخزنة. العملية ما اتسجلتش، جرّب تاني. لو اتكرر بلّغ الدعم.'],
+
   [/^This product has no price/, 'هذا المنتج بلا سعر. اطلب من المدير تحديد سعره.'],
   [/^Stock thresholds must satisfy|^Stock movement type is invalid/, 'راجع حدود المخزون.'],
   [/^A counted product is not part of|^There are no stock-tracked products|^Stocktake was not found|^The stocktake difference must/, 'راجع بيانات الجرد.'],

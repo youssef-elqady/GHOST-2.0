@@ -75,6 +75,9 @@ export function AdminTabs({ current, label, pages }: { current: string; label: s
     const wanted = readMark(NEW_KEY)
     writeMark(NEW_KEY, null) // one navigation can use the mark, whether it matched or not
     const next = nextTabs({ stored, current, label, opened: wanted === current, active: readMark(ACTIVE_KEY) })
+    // The stored tabs live in localStorage, which the server render cannot read, so hydrating them in an effect is the
+    // only correct place. Left as a suppression rather than a behaviour change on the navigation strip (21 Dec 2026).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTabs(next)
     writeTabs(next)
     writeMark(ACTIVE_KEY, current)

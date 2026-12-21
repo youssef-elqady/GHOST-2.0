@@ -71,7 +71,7 @@ export async function withAttemptKey<T>(
   const all = readAll(storage)
   const held = all[id] ?? pending.get(id)
   const at = now()
-  let key = held && at - held.at <= ATTEMPT_KEY_TTL_MS ? held.key : crypto.randomUUID()
+  const key = held && at - held.at <= ATTEMPT_KEY_TTL_MS ? held.key : crypto.randomUUID()
   // Stamp the key at the moment of the send, so the five minutes cover the request and the reload after it.
   pending.set(id, { key, at })
   writeAll(storage, { ...all, [id]: { key, at } })

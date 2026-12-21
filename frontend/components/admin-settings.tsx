@@ -12,7 +12,7 @@ import { listBackups, listSettings, rehearseRestore, runBackup, updateSetting, t
 import { useConfirm } from '@/components/confirm-dialog'
 import { ReceiptTestSheet } from '@/components/receipt-test-sheet'
 import { RECEIPT_PROFILES, readReceiptProfile, readReceiptWatermark, saveReceiptProfile, saveReceiptWatermark, watermarkOn } from '@/lib/print-profile'
-import { useReceiptPageSize } from '@/lib/print-page'
+import { applyReceiptPageSize } from '@/lib/print-page'
 import { settingLabel } from '@/lib/setting-labels'
 import styles from '@/components/admin-settings.module.css'
 
@@ -105,7 +105,7 @@ export function AdminSettings({ token, digits, timezone, dark, onThemeChanged, o
     <button type="button" data-testid="settings-receipt-print" onClick={() => {
       // The slip is an 80mm roll, not an A4 page: the page size and the chosen profile apply to this print only.
       document.body.classList.add('receipt-printing')
-      const restorePageSize = useReceiptPageSize()
+      const restorePageSize = applyReceiptPageSize()
       window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
       window.print()
     }}>طباعة إيصال تجريبي</button>

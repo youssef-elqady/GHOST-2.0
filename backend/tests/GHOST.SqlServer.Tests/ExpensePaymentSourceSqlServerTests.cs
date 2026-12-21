@@ -47,11 +47,11 @@ public sealed class ExpensePaymentSourceSqlServerTests : IAsyncLifetime
     }
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db)
-        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
+        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
 
     private static ExpensesHandler ExpensesFor(GHOSTDbContext db)
         => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-            new AdminPayableStore(db), TreasuryFor(db));
+            new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
 
     private static ExpensesController ControllerFor(GHOSTDbContext db, Guid admin)
         => new(ExpensesFor(db), new ExpenseQueries(db), new SignedInAdmin(admin));

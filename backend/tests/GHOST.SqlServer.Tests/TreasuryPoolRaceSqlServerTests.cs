@@ -543,7 +543,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         {
             var expenses = new ExpensesHandler(
                 new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                new AdminPayableStore(db), TreasuryFor(db));
+                new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
             var expense = await expenses.RecordAsync(new RecordExpenseEntryCommand(
                 admin, "صيانة", 2000m, DateTimeOffset.UtcNow, MoneySource.Outside, null, "CI: مصروف من بره الدرج", NewKey("tp3-seed")));
             Assert.True(expense.IsSuccess, expense.Error);
@@ -563,7 +563,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var handler = new AdminPayablesHandler(
                 new AdminPayableStore(db), TreasuryFor(db, RendezvousFor(db, rendezvous)),
-                new UnitOfWork(db), new AuditTrail(db));
+                new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
             try
             {
                 var result = await handler.SettleAsync(new SettleAdminPayableCommand(admin, payableId, 700m, "CI: سباق تسوية", key));
@@ -725,7 +725,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
         {
             var expenses = new ExpensesHandler(
                 new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                new AdminPayableStore(db), TreasuryFor(db));
+                new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
             var paid = await expenses.RecordAsync(new RecordExpenseEntryCommand(
                 admin, "كهرباء", 400m, DateTimeOffset.UtcNow, MoneySource.Treasury, null, "CI: مصروف بيتعكس", NewKey("tp9-seed")));
             Assert.True(paid.IsSuccess, paid.Error);
@@ -739,7 +739,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
             await using var db = ScratchDb.NewContext();
             var expenses = new ExpensesHandler(
                 new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                new AdminPayableStore(db), TreasuryFor(db));
+                new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
             try
             {
                 var result = await expenses.ReverseAsync(new ReverseExpenseEntryCommand(admin, expenseId, "CI: عكس"));
@@ -922,7 +922,7 @@ public sealed class TreasuryPoolRaceSqlServerTests : IAsyncLifetime
                 await using var db = ScratchDb.NewContext();
                 var handler = new ExpensesHandler(
                     new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-                    new AdminPayableStore(db), TreasuryFor(db));
+                    new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
                 try
                 {
                     var result = await handler.RecordAsync(new RecordExpenseEntryCommand(

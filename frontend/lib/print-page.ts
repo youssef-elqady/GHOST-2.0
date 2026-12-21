@@ -19,7 +19,12 @@ function measureSlipHeightPx(): number {
 
 export const RECEIPT_PAGE_STYLE_ID = 'ghost-receipt-page-size'
 
-export function useReceiptPageSize() {
+/**
+ * Applies the 80mm receipt page size and returns the undo. It is a plain function, not a hook: it is called from the
+ * click that prints, after the slip is on screen. The `use` prefix was a misnomer and made the lint rules treat four
+ * print handlers as hook violations (21 Dec 2026).
+ */
+export function applyReceiptPageSize() {
   if (typeof document === 'undefined') return () => undefined
   document.querySelectorAll<HTMLElement>('.invoice-sheet').forEach((sheet) => applyReceiptProfile(sheet))
   document.getElementById(RECEIPT_PAGE_STYLE_ID)?.remove()

@@ -280,7 +280,7 @@ public sealed class SalariesAndPaymentsSqlServerTests : IAsyncLifetime
     /// </summary>
     private static SupplierPaymentsHandler TreasuryPaymentsHandlerFor(GHOSTDbContext db) =>
         new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db),
-            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db)),
+            new TreasuryHandler(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new GHOST.Infrastructure.Persistence.AuditTrail(db), new SqlWriteTransaction(db)),
             new TreasuryRepository(db));
 
     /// <summary>

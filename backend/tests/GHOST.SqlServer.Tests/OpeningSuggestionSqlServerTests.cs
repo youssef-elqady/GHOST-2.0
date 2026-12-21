@@ -36,7 +36,7 @@ public sealed class OpeningSuggestionSqlServerTests : IAsyncLifetime
 
         await using var read = ScratchDb.NewContext();
         var shifts = new ShiftRepository(read);
-        var treasury = new TreasuryHandler(shifts, new TreasuryRepository(read), new UnitOfWork(read), new AuditTrail(read));
+        var treasury = new TreasuryHandler(shifts, new TreasuryRepository(read), new UnitOfWork(read), new AuditTrail(read), new SqlWriteTransaction(read));
 
         var suggestion = await treasury.GetExpectedOpeningAsync();
 
@@ -73,7 +73,7 @@ public sealed class OpeningSuggestionSqlServerTests : IAsyncLifetime
 
         await using var read = ScratchDb.NewContext();
         var shifts = new ShiftRepository(read);
-        var treasury = new TreasuryHandler(shifts, new TreasuryRepository(read), new UnitOfWork(read), new AuditTrail(read));
+        var treasury = new TreasuryHandler(shifts, new TreasuryRepository(read), new UnitOfWork(read), new AuditTrail(read), new SqlWriteTransaction(read));
         var suggestion = await treasury.GetExpectedOpeningAsync();
         var dayId = await read.Shifts.Where(s => s.Id == shiftId).Select(s => s.BusinessDayId).FirstAsync();
         var open = new OpenShiftHandler(new BusinessDayRepository(read), new UnitOfWork(read), new AuditTrail(read), null, shifts);

@@ -360,7 +360,7 @@ public sealed class StockReceiptRejectionSqlServerTests : IAsyncLifetime
             TreasuryFor(db), new TreasuryRepository(db), new SqlWriteTransaction(db));
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db) =>
-        new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
+        new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
 
     /// <summary>A receipt recorded the way the venue records one: stock up, and cash out of the drawer only for a cash purchase.</summary>
     private static async Task<Guid> ReceiveAsync(

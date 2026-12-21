@@ -66,7 +66,8 @@ export function SessionControls({ token, device, sessionId, shiftId, targets, ty
   // The server owns the number and the decision; this only decides what the screen offers.
   const cancelWindowSeconds = liveDetail?.cancelWindowSeconds ?? 300
   const cancelSecondsLeft = liveDetail ? secondsLeftInWindow(liveDetail.startedAt, cancelWindowSeconds, nowTick) : 0
-  const canCancelFree = !ended && !!liveDetail && cancelSecondsLeft >= 0 && Date.now() - new Date(liveDetail.startedAt).getTime() <= cancelWindowSeconds * 1000
+  // nowTick, not Date.now(): the same instant the countdown is already computed from, so render stays pure.
+  const canCancelFree = !ended && !!liveDetail && cancelSecondsLeft >= 0 && nowTick - new Date(liveDetail.startedAt).getTime() <= cancelWindowSeconds * 1000
 
   async function run(action: () => Promise<unknown>, stay = false) {
     if (busy) return

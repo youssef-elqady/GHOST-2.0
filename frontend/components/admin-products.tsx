@@ -52,6 +52,9 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const openProduct = state.data?.find((p) => p.id === selectedId) ?? null
   const openIsDrink = openProduct ? !openProduct.isIngredient : false
   useEffect(() => {
+    // Clearing the recipe when the selection changes is a state reset the compiler flags. Making it derived would change
+    // when the panel empties, so it is left here with a suppression for the owner to rule on (21 Dec 2026).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!selectedId || !openIsDrink) { setRecipe(null); return }
     let live = true
     getRecipe(token, selectedId).then(
@@ -88,6 +91,9 @@ export function AdminProducts({ token, digits, timezone }: Props) {
   const categoryOptions = (cats.data ?? []).filter((c) => !c.isHidden).map((c) => c.name)
   const categories = categoryOptions.length > 0 ? categoryOptions : ALL_CATEGORIES
   useEffect(() => {
+    // The default category comes from the server's own list; moving it into the render would rewrite what the admin typed
+    // on every keystroke elsewhere. Suppressed for the owner's ruling (21 Dec 2026).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (categoryOptions.length > 0 && !categoryOptions.includes(np.category)) setNp((current) => ({ ...current, category: categoryOptions[0] }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryOptions.join('|')])

@@ -1,7 +1,7 @@
 'use client'
 
 import { invoiceFlag, invoiceFlagLabel } from '@/lib/invoice-flags'
-import { useReceiptPageSize } from '@/lib/print-page'
+import { applyReceiptPageSize } from '@/lib/print-page'
 import { itemDescriptionLabel } from '@/lib/labels'
 import { formatMoney as money } from '@/lib/money'
 import { useEffect, useState } from 'react'
@@ -26,6 +26,9 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
   const confirm = useConfirm()
   const [sales, setSales] = useState<ApiSale[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The instant the drawer was opened, kept in state so the render body never reads the clock (React purity, 21 Dec 2026).
+  // The refund window is decided when the invoice is opened, which is also when the Admin reads it.
+  const [openedAt, setOpenedAt] = useState(0)
   const [openShiftId, setOpenShiftId] = useState<string | null>(null)
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [toStock, setToStock] = useState<Record<string, boolean>>({})
@@ -71,7 +74,7 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
       setPrinted({ sale: r.sale, isCopy: r.isCopy, gaming: r.gaming ?? null })
       setTimeout(() => {
         document.body.classList.add('receipt-printing')
-        const restorePageSize = useReceiptPageSize()
+        const restorePageSize = applyReceiptPageSize()
         window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
         window.print()
       }, 50)
@@ -89,12 +92,12 @@ export function InvoicesPanel({ token, isAdmin }: { token: string; isAdmin: bool
           <strong><bdi>{s.invoiceNumber}</bdi></strong><Badge tone={s.status === 'Paid' ? 'success' : ['Refunded', 'Voided'].includes(s.status) ? 'danger' : 'warning'}>{statusAr[s.status] ?? 'حالة غير معروفة'}</Badge>
           {(() => { const f = invoiceFlag(s); return <span className="invoice-flag-slot">{f ? <Badge tone="warning">{invoiceFlagLabel[f]}</Badge> : null}</span> })()}
           {isAdmin ? <span className="calm-device-rate">{money(s.total)}</span> : <time className="calm-device-rate" dateTime={s.createdAt}>{when(s.createdAt)}</time>}
-          <Button variant="secondary" size="sm" onClick={() => setSelectedId(s.id)}>تفاصيل</Button>
+          <Button variant="secondary" size="sm" onClick={() => { setOpenedAt(Date.now()); setSelectedId(s.id) }}>تفاصيل</Button>
         </div>
       ))}
       {selected && (() => {
         // His rule (3 Dec 2026, 22:13): a refund is for products only and only within five minutes of the sale, for the Admin too.
-        const refundable = selected.items.every((i) => i.itemType === 'Product') && Date.now() - new Date(selected.createdAt).getTime() <= 5 * 60_000
+        const refundable = selected.items.every((i) => i.itemType === 'Product') && openedAt - new Date(selected.createdAt).getTime() <= 5 * 60_000
         const refundBlockedReason = selected.items.some((i) => i.itemType !== 'Product')
           ? 'الفاتورة فيها وقت لعب، ووقت اللعب مش بيترجع. الاسترجاع للمنتجات بس.'
           : 'عدّت ٥ دقايق على البيع، فمفيش استرجاع.'
