@@ -164,7 +164,8 @@ public sealed class TreasuryFailureInjectionSqlServerTests : IAsyncLifetime
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db, IUnitOfWork? unitOfWork = null)
-        => new(new ShiftRepository(db), new TreasuryRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db));
+        => new(new ShiftRepository(db), new TreasuryRepository(db), unitOfWork ?? new UnitOfWork(db), new AuditTrail(db),
+            new SqlWriteTransaction(db));
 
     private static string NewKey(string prefix) => prefix + "-" + Guid.NewGuid().ToString("N")[..10];
 
