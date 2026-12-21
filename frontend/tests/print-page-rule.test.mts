@@ -68,4 +68,7 @@ test('the slip pins its own type metrics, so the measured box and the printed bo
   assert.match(css, /\.invoice-sheet \.invoice-row\{[^}]*font-size:14px/)
   assert.match(css, /\.invoice-sheet \.invoice-row\{[^}]*line-height:21px/)
   assert.match(css, /\.invoice-sheet \.invoice-block h3\{[^}]*font-size:15px/)
+  // The heading margin too: the printed slip sits inside .admin-page-content, whose h3 rule gives 24px/10px, while
+  // the measured copy sat at body level and took the slip's 0/4px. That was the last 60px, 30px in each block.
+  assert.match(css, /\.invoice-sheet \.invoice-block h3\{[^}]*margin:0 0 4px/)
 })
