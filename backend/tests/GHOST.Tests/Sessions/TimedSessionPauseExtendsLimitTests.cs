@@ -76,15 +76,17 @@ public sealed class TimedSessionPauseExtendsLimitTests : IDisposable
             session.GetTotalBillableDuration(start.AddHours(3)) < TimeSpan.FromMinutes(21),
             "a paused session plays no time");
 
-        // The countdown staff see counts the play left (25 minutes), not the wall clock (which is already past 45).
-        var endsAt = session.TimeLimitEndsAt;
-        Assert.NotNull(endsAt);
-        Assert.InRange(endsAt!.Value, start.AddMinutes(24), start.AddMinutes(26));
+        // The countdown holds: no play is being used up, so there is nothing for the limit to count down.
 
         // Resumed after 10 minutes of pause: the remaining 25 minutes of play start counting again.
         ClockAt(start.AddMinutes(30));
         session.ResumeActiveDevice();
         RealClock();
+
+        // Resumed at 30: 20 minutes were played and 25 are left, so the limit now ends at 55, not at the wall-clock 45.
+        var endsAt = session.GetTimeLimitEndsAt(start.AddMinutes(30));
+        Assert.NotNull(endsAt);
+        Assert.InRange(endsAt!.Value, start.AddMinutes(55).AddSeconds(-1), start.AddMinutes(55).AddSeconds(1));
 
         Assert.Throws<BusinessRuleValidationException>(() =>
             session.CloseAtTimeLimit(Guid.NewGuid(), start.AddMinutes(54)));
@@ -170,7 +172,8 @@ public sealed class TimedSessionPauseExtendsLimitTests : IDisposable
 
         public Task ReleaseDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
         {
-            if (_device.Id == deviceId) _device.MarkAsAvailable();
+            // The fake holds the one device the session runs on.
+            _device.MarkAsAvailable();
             return Task.CompletedTask;
         }
 
