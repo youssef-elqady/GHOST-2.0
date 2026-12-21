@@ -1,10 +1,10 @@
 'use client'
 
-import { GhostMarkReceipt } from '@/components/ghost-mark-receipt'
 import { RECEIPT_CHEER } from '@/lib/receipt-copy'
 import { itemDescriptionLabel } from '@/lib/labels'
 import type { ApiSale, ApiSaleGaming } from '@/lib/ghost-api'
 import { sumMoney } from '@/lib/money-sum'
+import { ReceiptBlock, ReceiptDue, ReceiptFoot, ReceiptHead, ReceiptId, ReceiptRow } from '@/components/receipt-parts'
 
 const num = (value: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 const stamp = (iso: string) => formatDayTime(iso, VENUE_TZ)
@@ -14,52 +14,48 @@ import { formatClock, formatDayTime, VENUE_TZ } from '@/lib/dates'
 const MODE: Record<string, string> = { Single: 'فردي', Multi: 'متعدد', Movie: 'فيلم' }
 const STATUS: Record<string, string> = { Refunded: 'مستردة', Voided: 'ملغاة' }
 
-const Row = ({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) => <div className={strong ? 'invoice-row strong' : 'invoice-row'}><span>{k}</span><b>{v}</b></div>
-
-/** The printed invoice. Every figure is the server's; the only sum made here is the products subtotal, shown for reading. */
+/**
+ * The printed invoice. Every figure is the server's; the only sum made here is the products subtotal, shown for reading.
+ *
+ * The design is a ticket, not a form: one solid black masthead carrying the mark and the wordmark, the invoice number
+ * as the second-largest thing on the paper, dotted leaders joining each label to its figure, a fixed four-column table,
+ * and the amount due reversed out of black so it is the last thing the eye reaches. Two tones only, because that is all
+ * a thermal head has, and no rule is a gradient or a shadow that a 203 dpi head would dither into mud.
+ */
 export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null }: { sale: ApiSale; cashierName?: string; isCopy?: boolean; gaming?: ApiSaleGaming | null }) {
   const playLine = sale.items.find((i) => i.itemType === 'Gaming')
   const products = sale.items.filter((i) => i.itemType !== 'Gaming')
   const productsTotal = sumMoney(products.map((i) => i.lineTotal))
   const segments = gaming?.segments ?? []
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
-    <header className="invoice-head">
-      <span className="invoice-mark" aria-hidden="true"><GhostMarkReceipt size={38} /></span>
-      <strong>GHOST</strong>
-      <span className="invoice-ar">جوست</span>
-    </header>
-    <div className="invoice-id">
-      <span>فاتورة <b dir="ltr">{sale.invoiceNumber}</b></span>
-      {isCopy && <em>نسخة</em>}{STATUS[sale.status] && <em>{STATUS[sale.status]}</em>}
+    <ReceiptHead />
+    <ReceiptId number={sale.invoiceNumber} badges={[isCopy && 'نسخة', STATUS[sale.status]]} />
+    <div className="invoice-block invoice-meta">
+      <ReceiptRow k="التاريخ" v={stamp(sale.createdAt)} />
+      {cashierName && <ReceiptRow k="الكاشير" v={cashierName} />}
+      <ReceiptRow k="الدفع" v="نقدًا" />
     </div>
-    <div className="invoice-block">
-      <Row k="التاريخ" v={stamp(sale.createdAt)} />
-      {cashierName && <Row k="الكاشير" v={cashierName} />}
-      <Row k="الدفع" v="نقدًا" />
-    </div>
-    {playLine && <div className="invoice-block" data-testid="invoice-play">
-      <h3>وقت اللعب</h3>
+    {playLine && <ReceiptBlock title="وقت اللعب" testId="invoice-play">
       {segments.map((g, n) => <div key={n} className="invoice-seg">
-        {g.deviceName && <Row k="الجهاز" v={g.deviceName} strong />}
-        <Row k="بداية الوقت" v={clock(g.startedAt)} />
-        <Row k="نهاية الوقت" v={g.endedAt ? clock(g.endedAt) : '—'} />
-        <Row k="المدة (دقيقة:ثانية)" v={mmss(playedSeconds(g))} />
-        <Row k="نوع اللعب" v={MODE[g.playType] ?? g.playType} />
-        <Row k="سعر الساعة" v={`${num(g.hourlyRate)} ج.م`} />
+        {g.deviceName && <ReceiptRow k="الجهاز" v={g.deviceName} strong />}
+        <ReceiptRow k="بداية الوقت" v={clock(g.startedAt)} />
+        <ReceiptRow k="نهاية الوقت" v={g.endedAt ? clock(g.endedAt) : '—'} />
+        <ReceiptRow k="المدة (دقيقة:ثانية)" v={mmss(playedSeconds(g))} />
+        <ReceiptRow k="نوع اللعب" v={MODE[g.playType] ?? g.playType} />
+        <ReceiptRow k="سعر الساعة" v={`${num(g.hourlyRate)} ج.م`} />
       </div>)}
-      <Row k="إجمالي اللعب" v={`${num(playLine.lineTotal)} ج.م`} strong />
-    </div>}
-    {products.length > 0 && <div className="invoice-block" data-testid="invoice-products">
-      <h3>المشروبات والمنتجات</h3>
+      <ReceiptRow k="إجمالي اللعب" v={`${num(playLine.lineTotal)} ج.م`} strong />
+    </ReceiptBlock>}
+    {products.length > 0 && <ReceiptBlock title="المشروبات والمنتجات" testId="invoice-products">
       <table className="invoice-table">
         <thead><tr><th scope="col">الصنف</th><th scope="col">العدد</th><th scope="col">السعر</th><th scope="col">الإجمالي</th></tr></thead>
         <tbody>{products.map((i, n) => <tr key={n}><td>{itemDescriptionLabel(i.description)}</td><td>{i.quantity}</td><td>{num(i.unitPrice)}</td><td>{num(i.lineTotal)}</td></tr>)}</tbody>
       </table>
-      <Row k="إجمالي المنتجات" v={`${num(productsTotal)} ج.م`} strong />
-    </div>}
-    {sale.discountAmount > 0 && <div className="invoice-block"><Row k="الخصم" v={`− ${num(sale.discountAmount)} ج.م`} /></div>}
+      <ReceiptRow k="إجمالي المنتجات" v={`${num(productsTotal)} ج.م`} strong />
+    </ReceiptBlock>}
+    {sale.discountAmount > 0 && <div className="invoice-block invoice-discount"><ReceiptRow k="الخصم" v={`− ${num(sale.discountAmount)} ج.م`} /></div>}
     {RECEIPT_CHEER && <p className="invoice-cheer" data-testid="invoice-cheer">{RECEIPT_CHEER}</p>}
-    <div className="invoice-due"><span>المطلوب</span><b data-testid="invoice-total">{num(sale.total)} ج.م</b></div>
-    <footer className="invoice-foot"><strong>شكرًا لاختياركم GHOST</strong><span>نسعد بخدمتكم دائمًا</span></footer>
+    <ReceiptDue amount={`${num(sale.total)} ج.م`} />
+    <ReceiptFoot />
   </section>
 }

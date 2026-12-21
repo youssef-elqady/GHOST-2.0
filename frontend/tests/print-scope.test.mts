@@ -10,10 +10,12 @@ import path from 'node:path'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(path.join(here, '..', 'app', 'globals.css'), 'utf8')
 const sheet = readFileSync(path.join(here, '..', 'components', 'invoice-sheet.tsx'), 'utf8')
+// The row markup lives in the shared slip pieces, which the real invoice and the test slip both render.
+const parts = readFileSync(path.join(here, '..', 'components', 'receipt-parts.tsx'), 'utf8')
 
 test('the printed slip keeps the row rules', () => {
   assert.match(sheet, /print-only invoice-sheet/)
-  assert.match(sheet, /invoice-row strong/)
+  assert.match(parts, /invoice-row strong/)
   for (const rule of ['.invoice-sheet .invoice-row{', '.invoice-sheet .invoice-row span{', '.invoice-sheet .invoice-row b{', '.invoice-sheet .invoice-row.strong{', '.invoice-sheet .invoice-row.strong b']) {
     assert.ok(css.includes(rule), `missing print rule: ${rule}`)
   }

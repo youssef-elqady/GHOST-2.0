@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { DEFAULT_RECEIPT_PROFILE, RECEIPT_PROFILES, RECEIPT_PROFILE_KEY, applyReceiptProfile, findReceiptProfile, readReceiptProfile, saveReceiptProfile } from '../lib/print-profile.ts'
 
@@ -60,21 +61,19 @@ test('the roll page is exactly as tall as the slip, within what a printer can ta
   assert.equal(pageHeightMm(96 * 400), 3000) // clamped: no 10-metre page from a layout accident
 })
 
-test('the ghost watermark follows the switch, and a profile can force it off', async () => {
-  const { watermarkOn, saveReceiptWatermark, readReceiptWatermark, findReceiptProfile } = await import('../lib/print-profile.ts')
-  const store = new Map<string, string>()
-  ;(globalThis as unknown as { localStorage: unknown }).localStorage = {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, v) },
-  }
-  assert.equal(readReceiptWatermark(), true, 'on by default, as the owner asked')
-  assert.equal(watermarkOn(findReceiptProfile('r80')), true)
-  saveReceiptWatermark(false)
-  assert.equal(readReceiptWatermark(), false)
-  assert.equal(watermarkOn(findReceiptProfile('r80')), false)
-  // the comparison profile prints without the mark whatever the switch says
-  assert.equal(watermarkOn(findReceiptProfile('r80nw')), false)
-  saveReceiptWatermark(true)
-  assert.equal(watermarkOn(findReceiptProfile('r80nw')), false, 'the comparison profile always prints without it')
-  delete (globalThis as unknown as { localStorage?: unknown }).localStorage
+test('the slip has no background watermark left to switch, and no gray to dither', async () => {
+  const profile = await import('../lib/print-profile.ts')
+  const names = Object.keys(profile)
+  assert.equal(names.some((n) => /watermark/i.test(n)), false, 'the watermark switch is gone with the watermark')
+  assert.equal(profile.RECEIPT_PROFILES.some((p: { id: string }) => p.id === 'r80nw'), false, 'no profile exists only to turn it off')
+  // A thermal head prints black or nothing: the slip's own rules must carry no image, no opacity and no gray.
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+  const start = css.indexOf('/* Receipt slip: the layout the paper gets.')
+  const end = css.indexOf('/* Admin content: one consistent look')
+  const block = css.slice(start, end)
+  assert.ok(start > 0 && end > start && block.length > 2000, 'the slip block was found')
+  assert.doesNotMatch(block, /url\(/, 'no image behind the slip')
+  assert.doesNotMatch(block, /opacity:/, 'no half tone behind the slip')
+  const inks = new Set((block.match(/#[0-9a-fA-F]{3,6}/g) ?? []).map((h) => h.toLowerCase()))
+  assert.deepEqual([...inks].filter((h) => h !== '#000' && h !== '#fff'), [], 'only black and white inks on the slip')
 })
