@@ -72,3 +72,11 @@ test('the slip pins its own type metrics, so the measured box and the printed bo
   // the measured copy sat at body level and took the slip's 0/4px. That was the last 60px, 30px in each block.
   assert.match(css, /\.invoice-sheet \.invoice-block h3\{[^}]*margin:0 0 4px/)
 })
+
+test('printing a receipt takes the rest of the page out of the document, so no blank page follows', () => {
+  // visibility:hidden keeps the layout: the screen behind the slip still filled the page, and a short receipt printed a
+  // second, empty page. The slip's ancestors stay, everything beside it leaves the flow.
+  const css = readFileSync(path.join(here, '..', 'app', 'globals.css'), 'utf8')
+  assert.ok(css.includes('body.receipt-printing :not(.print-only, .print-only *):not(:has(.print-only)) {display:none !important}'))
+  assert.ok(css.includes('body.receipt-printing {min-height:0 !important;height:auto !important'))
+})

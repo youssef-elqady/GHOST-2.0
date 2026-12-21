@@ -906,6 +906,13 @@ a {color:#000;text-decoration:none}
 body.receipt-printing * {visibility:hidden}
 body.receipt-printing .print-only, body.receipt-printing .print-only * {visibility:visible}
 body.receipt-printing .print-only {display:block !important}
+/* Only the slip is printed, and the rest of the page leaves the document instead of merely turning invisible. Visibility
+   keeps the layout: the screen behind the slip still occupied the page, so a short receipt printed a second, blank page
+   and the roll fed paper for nothing (owner, 21 Dec 2026). An element that contains the slip stays, so the box the slip
+   is positioned in survives; everything beside it is taken out of flow. The slip itself and its contents are excluded. */
+body.receipt-printing :not(.print-only, .print-only *):not(:has(.print-only)) {display:none !important}
+body.receipt-printing {min-height:0 !important;height:auto !important;margin:0 !important;padding:0 !important}
+html:has(body.receipt-printing) {min-height:0 !important;height:auto !important}
 }
 /* Slip layout. Deliberately outside @media print: the slip is hidden on screen, and the print-time page height is
    measured from its laid-out size, so the on-screen box and the printed box must be the same box. */
