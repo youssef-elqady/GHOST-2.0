@@ -1,4 +1,5 @@
 using GHOST.Domain.Entities;
+using GHOST.Domain.Enums;
 
 namespace GHOST.Application.Abstractions.Persistence;
 
@@ -13,6 +14,13 @@ public interface IMoneyLedgerRepository
 
     Task AddPaymentAsync(SupplierPayment payment, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The state of the receipt a payment would settle, read inside the same lock the rejection takes (QA-AX03, owner
+    /// 20 Dec 2026), or null when the receipt does not exist. It sits next to the payment rows on purpose: the guard that
+    /// keeps a payment off a rejected receipt belongs with the payments that point at receipts.
+    /// </summary>
+    Task<StockReceiptStatus?> ReceiptStatusAsync(Guid receiptId, CancellationToken cancellationToken = default);
+
     Task<SupplierPayment?> GetPaymentAsync(Guid paymentId, CancellationToken cancellationToken = default);
 
     Task<bool> PaymentAlreadyReversedAsync(Guid paymentId, CancellationToken cancellationToken = default);
@@ -23,6 +31,10 @@ public interface IMoneyLedgerRepository
 
     /// <summary>The expense written for this cash movement, so a retry does not record it twice.</summary>
     Task<ExpenseEntry?> ExpenseForCashTransactionAsync(Guid cashTransactionId, CancellationToken cancellationToken = default)
+        => Task.FromResult<ExpenseEntry?>(null);
+
+    /// <summary>The expense this admin already recorded with this idempotency key, so a replayed request returns it.</summary>
+    Task<ExpenseEntry?> ExpenseByIdempotencyKeyAsync(Guid createdById, string idempotencyKey, CancellationToken cancellationToken = default)
         => Task.FromResult<ExpenseEntry?>(null);
 
     Task<bool> ExpenseAlreadyReversedAsync(Guid expenseId, CancellationToken cancellationToken = default);

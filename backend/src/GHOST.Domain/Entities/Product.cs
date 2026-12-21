@@ -206,8 +206,10 @@ public sealed class Product : BaseEntity
     }
 
     /// <summary>
-    /// Takes an ingredient out of stock because a drink that uses it was sold. The owner chose "sell and flag": this never refuses,
-    /// the balance may go below zero so the admin sees which ingredient to restock. Cost leaves at the current average.
+    /// Takes an ingredient out of stock because a drink that uses it was sold. The owner chose "sell and flag": the balance may
+    /// go below zero so the admin sees which ingredient to restock. Cost leaves at the current average. The one thing it refuses
+    /// is a row that does not track stock: there is no balance there to draw from, and the write used to fail at the database
+    /// with the drink left unsellable.
     /// </summary>
     public StockMovement ConsumeForRecipe(decimal quantity, Guid userId, string reason, Guid? shiftId, string sourceType, Guid sourceId)
     {
@@ -215,6 +217,14 @@ public sealed class Product : BaseEntity
         // it may be used by a recipe exactly like a plain ingredient.
         if (!IsIngredient && !IsSellable)
             throw new BusinessRuleValidationException("Only an ingredient or a sellable product can be used by a recipe.");
+        // The row a recipe draws from has to be a balance the shop keeps. Deducting from a row the screens call untracked
+        // wrote a negative balance the stock constraint refuses, so the sale failed with a bare database error and the
+        // cashier could not sell the drink at all (defect register DEF-5). Refused here, once, for every caller: the sale,
+        // a staff take, and anything added later. A made drink never reaches this line: a recipe is expanded to its
+        // ingredients before anything is deducted.
+        if (!TrackStock)
+            throw new BusinessRuleValidationException(
+                $"'{Name}' does not track stock, so a recipe cannot draw from it. Turn stock tracking on for it, then retry.");
         if (quantity <= 0 || decimal.Round(quantity, 3) != quantity)
             throw new BusinessRuleValidationException(
                 "Quantity must be greater than zero with at most three decimal places.");
@@ -293,9 +303,9 @@ public sealed class Product : BaseEntity
     /// drinks say about this product, because the domain does not read recipe tables: a caller that has not looked cannot
     /// pass the answer by accident, and the argument has no default.
     ///
-    /// A product a recipe pours must track: ConsumeForRecipe deducts from it whether or not it tracks, the low-stock card
-    /// reads tracked products only, and a reversed staff take restores tracked components only. Switching it off would
-    /// leave every drink that pours it deducting from a balance the screen calls untracked.
+    /// A product a recipe pours must track: ConsumeForRecipe refuses an untracked row, the low-stock card reads tracked
+    /// products only, and a reversed staff take restores tracked components only. Switching it off would leave every
+    /// drink that pours it unable to sell.
     /// </summary>
     public void StopTracking(bool pouredByAnApprovedRecipe)
     {

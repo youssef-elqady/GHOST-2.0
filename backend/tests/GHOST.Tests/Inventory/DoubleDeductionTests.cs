@@ -123,6 +123,8 @@ public sealed class DoubleDeductionTests
 
     private sealed class Tx : IWriteTransaction
     {
+        public bool SupportsLocks => true;
+        public bool IsOpen => false;
         public Task BeginAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken ct = default) => Task.FromResult(KeyLockResult.Acquired);
         public Task LockShiftAsync(Guid shiftId, CancellationToken ct = default) => Task.CompletedTask;

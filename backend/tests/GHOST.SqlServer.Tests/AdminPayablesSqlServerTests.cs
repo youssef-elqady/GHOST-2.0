@@ -20,14 +20,14 @@ public sealed class AdminPayablesSqlServerTests : IAsyncLifetime
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db)
-        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
+        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
 
     private static ExpensesHandler ExpensesFor(GHOSTDbContext db)
         => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db),
-            new AdminPayableStore(db), TreasuryFor(db));
+            new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
 
     private static AdminPayablesHandler PayablesFor(GHOSTDbContext db)
-        => new(new AdminPayableStore(db), TreasuryFor(db), new UnitOfWork(db), new AuditTrail(db));
+        => new(new AdminPayableStore(db), TreasuryFor(db), new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
 
     [ScratchFact]
     public async Task An_expense_from_his_pocket_is_owed_back_and_the_repayment_lowers_the_drawer()

@@ -38,9 +38,12 @@ test('a whole amount drops the two zeros and a fraction keeps two decimals on th
     await expect(card, 'the card is pinned while a shift is open').toBeVisible({ timeout: 20_000 })
     const wholeRow = card.locator(`[data-testid="attendance-row"][data-worker="${wholeName}"]`)
     const fractionRow = card.locator(`[data-testid="attendance-row"][data-worker="${fractionName}"]`)
-    // Anchored to the rate cell itself: a row that also held 170 or 1,270 must not satisfy this.
-    await expect(wholeRow.getByTestId('attendance-rate'), 'a whole rate on the staff screen drops the two zeros').toHaveText('70 ج.م')
-    await expect(fractionRow.getByTestId('attendance-rate'), 'a fractional rate on the staff screen keeps two decimals').toHaveText('12.50 ج.م')
+    // Owner (20 Dec 2026): the card asks who came and carries no wage. The rate is a pay figure and pay is the Admin's,
+    // so the two money shapes below are checked on the admin screen, where the same two numbers are shown.
+    await expect(wholeRow, 'the person is on the card').toBeVisible()
+    await expect(fractionRow, 'and so is the other one').toBeVisible()
+    await expect(wholeRow.getByTestId('attendance-rate'), 'no rate on the staff card').toHaveCount(0)
+    await expect(fractionRow.getByTestId('attendance-rate'), 'no rate on the staff card').toHaveCount(0)
     await staffCtx.page.screenshot({ path: 'test-results/money-shape-staff.png', fullPage: true })
   } finally { await realClock(request, admin); await staffCtx.ctx.close() }
 

@@ -15,7 +15,7 @@ import { useConfirm } from '@/components/confirm-dialog'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { recordExpense } from '@/lib/api-expenses'
 import type { WorkerBalance } from '@/lib/api-v2'
-import { fullSalaryHandoverOfRow, salaryLeftOfRow, suggestedMonthly } from '@/lib/worker-pay'
+import { fullSalaryBody, fullSalaryHandoverOfRow, salaryLeftOfRow, suggestedMonthly } from '@/lib/worker-pay'
 import { createWorker, deactivateWorker, renameWorker, getWorkerBalances, listWorkerEntries, setWorkerDays, setWorkerWage, type WorkerEntry } from '@/lib/api-v2'
 import { AdminAttendanceDay } from '@/components/admin-attendance-day'
 import { listUsers, type ApiUser } from '@/lib/ghost-api'
@@ -107,7 +107,8 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
   // which is the recorded rule. The dialog states that before anything is recorded.
   async function payFullSalary(w: WorkerBalance) {
     const sal = salaryOf(w.linkedUserId)
-    if (!sal) return
+    const staffUserId = w.linkedUserId
+    if (!sal || !staffUserId) return
     // The advances were already handed over, so what completes the full salary is what is left after them. This is the
     // same function the note prints from, so the sentence and the recorded amount cannot disagree.
     const { handover, after } = fullSalaryHandoverOfRow(sal)
@@ -118,7 +119,9 @@ export function AdminWorkers({ token, digits, timezone }: Props) {
       message: `يخرج من الخزينة ${m(handover)} لـ ${w.name}. يتسجل عليه بعد الصرف ${m(after)}.`,
     }))) return
     await run(w.workerId + 'p', `تم صرف ${m(handover)} لـ ${w.name}`, async () => {
-      await recordExpense(token, { category: 'مرتبات', amount: handover, paidAt: new Date().toISOString(), source: 'Treasury', staffUserId: w.linkedUserId, note: `مرتب ${month}` })
+      // The month the page is showing, sent as its own field (owner, 16 Dec 2026): paying November on 1 December used to
+      // record no month at all, so it was counted against December and November stayed payable.
+      await recordExpense(token, fullSalaryBody({ month, amount: handover, staffUserId, paidAt: new Date().toISOString() }))
     })
   }
 

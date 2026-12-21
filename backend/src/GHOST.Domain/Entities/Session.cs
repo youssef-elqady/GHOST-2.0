@@ -80,7 +80,9 @@ public sealed class Session : BaseEntity
         Status = SessionStatus.Active;
         TimeLimitMinutes = timeLimitMinutes;
 
-        var firstSegment = new SessionSegment(Id, initialDeviceId, playType, appliedHourlyRate);
+        // The session's own start is the one reference for the countdown, the bill and the time limit: the first
+        // segment starts at exactly that instant, not at a second clock read a microsecond later.
+        var firstSegment = new SessionSegment(Id, initialDeviceId, playType, appliedHourlyRate, StartedAt);
         _segments.Add(firstSegment);
     }
 
@@ -103,7 +105,8 @@ public sealed class Session : BaseEntity
 
         activeSegment.End();
 
-        var newSegment = new SessionSegment(Id, newDeviceId, playType, appliedHourlyRate);
+        // The new segment starts at the instant the old one ended: no gap between them, and no second clock read.
+        var newSegment = new SessionSegment(Id, newDeviceId, playType, appliedHourlyRate, activeSegment.EndedAt!.Value);
         _segments.Add(newSegment);
 
         MarkAsUpdated();
@@ -125,10 +128,35 @@ public sealed class Session : BaseEntity
     }
 
     /// <summary>
-    /// The moment the chosen time limit runs out: the wall clock from the session start. Pauses are not deducted,
-    /// the rule the first version was built on (owner, 1 Dec 2026).
+    /// The moment the chosen time limit is used up.
+    /// The limit counts the player's play time, so a pause extends it by exactly the paused duration: a 45-minute
+    /// session with 10 minutes of pause gives 45 minutes of play and ends after 55 real minutes (owner, 21 Dec 2026).
+    /// Once the limit is used up this is the exact instant it ran out. While play time is left it is the moment the
+    /// limit would run out if the session kept playing from <paramref name="now"/> (while paused, that is the staff
+    /// countdown holding still).
     /// </summary>
-    public DateTimeOffset? TimeLimitEndsAt => TimeLimitMinutes is { } minutes ? StartedAt.AddMinutes(minutes) : null;
+    public DateTimeOffset? GetTimeLimitEndsAt(DateTimeOffset now)
+    {
+        if (TimeLimitMinutes is not { } minutes)
+            return null;
+
+        var remaining = TimeSpan.FromMinutes(minutes);
+        foreach (var segment in _segments.OrderBy(s => s.StartedAt))
+        {
+            foreach (var (from, to) in segment.GetRunningIntervals(now))
+            {
+                var length = to - from;
+                if (remaining <= length)
+                    return from + remaining;
+                remaining -= length;
+            }
+        }
+
+        return now + remaining;
+    }
+
+    /// <summary>The moment the chosen time limit is used up, read at this instant.</summary>
+    public DateTimeOffset? TimeLimitEndsAt => GetTimeLimitEndsAt(GhostClock.UtcNow);
 
     /// <summary>
     /// The chosen time ran out and nobody extended it: the session closes at that exact moment and bills the time
@@ -141,7 +169,7 @@ public sealed class Session : BaseEntity
         if (endShiftId == Guid.Empty)
             throw new BusinessRuleValidationException("EndShiftId cannot be empty when completing a session.");
 
-        if (TimeLimitEndsAt is not { } endsAt)
+        if (GetTimeLimitEndsAt(now) is not { } endsAt)
             throw new BusinessRuleValidationException("This session has no time limit.");
 
         if (now < endsAt)
@@ -183,7 +211,7 @@ public sealed class Session : BaseEntity
 
         var deviceId = activeSegment.DeviceId;
         activeSegment.End();
-        _segments.Add(new SessionSegment(Id, deviceId, playType, appliedHourlyRate));
+        _segments.Add(new SessionSegment(Id, deviceId, playType, appliedHourlyRate, activeSegment.EndedAt!.Value));
         MarkAsUpdated();
     }
 
@@ -371,10 +399,18 @@ public sealed class Session : BaseEntity
     /// </summary>
     public void CloseAfterOutage(Guid? endShiftId)
     {
-        if (Status != SessionStatus.Active || OutageStartedAt is not { } end)
+        if (Status != SessionStatus.Active || OutageStartedAt is not { } outageStart)
             throw new BusinessRuleValidationException("This session was not interrupted by a power outage.");
 
         var segment = GetActiveSegment() ?? throw new BusinessRuleValidationException("No active segment to end.");
+
+        // The session ends at the last saved moment, and never later than the time the customer chose: if the chosen
+        // limit had already run out before the cut, it ends at the limit, exactly where the timed sweep would have
+        // ended it. Otherwise the same session would bill differently depending on which path won.
+        var end = outageStart;
+        if (GetTimeLimitEndsAt(outageStart) is { } limitEndsAt && limitEndsAt < end)
+            end = limitEndsAt;
+
         segment.EndAt(end < segment.StartedAt ? segment.StartedAt : end);
 
         Status = SessionStatus.Completed;
@@ -404,7 +440,8 @@ public sealed class Session : BaseEntity
     /// </summary>
     private void EnsurePaidTimeNotExceeded(DateTimeOffset? now)
     {
-        if (TimeLimitEndsAt is { } endsAt && (now ?? GhostClock.UtcNow) >= endsAt)
+        var at = now ?? GhostClock.UtcNow;
+        if (GetTimeLimitEndsAt(at) is { } endsAt && at >= endsAt)
             throw new BusinessRuleValidationException(
                 "This session's time limit has run out. Extend the time, or end the session and start a new one.");
     }

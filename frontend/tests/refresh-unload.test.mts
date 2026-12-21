@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 // retry and no uncertainty latch.
 
 const refreshCalls: string[] = []
-let handlers: Record<string, (() => void)[]> = {}
+const handlers: Record<string, (() => void)[]> = {}
 const stored: Record<string, string> = {}
 
 ;(globalThis as unknown as { window: unknown }).window = {

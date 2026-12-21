@@ -39,9 +39,11 @@ public sealed class ReportQueries : IReportQueries
         var productCost = await items.Where(i => i.ItemType == SaleItemType.Product)
             .SumAsync(i => (decimal?)(i.Quantity * i.UnitCostSnapshot), cancellationToken) ?? 0m;
 
-        var refunds = await _db.Set<Refund>().AsNoTracking()
-            .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
-            .SumAsync(r => (decimal?)r.Amount, cancellationToken) ?? 0m;
+        // What a refund takes back is the whole invoice it cancels, not the cash the customer happened to have paid:
+        // a partly paid invoice (30 paid, 70 owed) hands 30 back and cancels the 70 debt, so a refund that took back only
+        // the 30 left the 70 standing as a sale and a profit for good (DEF-2, register of 19 Dec 2026). The cash that
+        // really left the drawer stays on the shift's ledger, which is what the shift report reads.
+        var refunds = (await RefundsInPeriodAsync(from, to, cancellationToken)).Sum(r => r.InvoiceTotal);
 
         // A refund that put the goods back on the shelf gives the shop their cost back (owner, 6 Dec 2026). The figure is
         // read from the stock movements the refund itself wrote, so it is exactly what came back: a made drink, which no
@@ -148,6 +150,26 @@ public sealed class ReportQueries : IReportQueries
             .Where(m => m.Type == StockMovementType.SaleReturn && m.CreatedAt >= from && m.CreatedAt < to)
             .SumAsync(m => (decimal?)(m.QtyDelta * m.UnitCost), cancellationToken) ?? 0m;
 
+    /// <summary>
+    /// The refunds approved in the period, each carrying the full value of the invoice it cancels: the figure the money
+    /// reports take back from revenue. <see cref="Refund.Amount"/> keeps its own meaning - the cash the customer was
+    /// handed - which is the shift ledger's figure, not the revenue reversal (DEF-2, register of 19 Dec 2026).
+    /// </summary>
+    private async Task<List<RefundReversal>> RefundsInPeriodAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var rows = await _db.Set<Refund>().AsNoTracking()
+            .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
+            .Join(_db.Sales.AsNoTracking(), r => r.SaleId, s => s.Id,
+                (r, s) => new { SaleId = s.Id, s.CreatedById, r.CreatedAt, s.Total })
+            .ToListAsync(cancellationToken);
+        return rows.Select(x => new RefundReversal(x.SaleId, x.CreatedById, x.CreatedAt, x.Total)).ToList();
+    }
+
+    private sealed record RefundReversal(Guid SaleId, Guid SoldById, DateTimeOffset RefundedAt, decimal InvoiceTotal);
+
     public async Task<ProfitReport> GetProfitAsync(
         DateTimeOffset from,
         DateTimeOffset to,
@@ -221,6 +243,9 @@ public sealed class ReportQueries : IReportQueries
             .OrderBy(r => r.StaffName)
             .ToList();
 
+        var staffRevenue = staff.Sum(x => x.Amount);
+        var staffCost = staff.Sum(x => x.Cost);
+
         var statement = ProfitMath.Compute(new ProfitInputs(
             dashboard.GrossRevenue,
             dashboard.Refunds,
@@ -231,10 +256,14 @@ public sealed class ReportQueries : IReportQueries
             dashboard.Expenses,
             dashboard.Withdrawals,
             dashboard.StockPurchases,
-            staff.Sum(x => x.Amount),
-            staff.Sum(x => x.Cost),
+            staffRevenue,
+            staffCost,
             dashboard.ReturnedToStockCost,
             dashboard.OutstandingDebt));
+
+        // The lines the page prints, from the same sale scope as the statement above: one definition of what each
+        // activity earned and what it cost, so the page adds nothing together itself and prints no unreachable total.
+        var activityLines = await ActivityLinesAsync(from, to, staffRevenue, staffCost, cancellationToken);
 
         // Approximate spread of multi-month bills (electricity, internet) over their months. Visibility only.
         var spreadRows = await _db.ExpenseEntries.AsNoTracking()
@@ -285,7 +314,112 @@ public sealed class ReportQueries : IReportQueries
                 .OrderByDescending(e => e.Amount)
                 .ToList(),
             spread,
-            staffRows);
+            staffRows,
+            activityLines);
+    }
+
+    /// <summary>
+    /// The activity lines of the statement (see <see cref="ProfitActivityLines"/>), read from the statement's own sale
+    /// scope: the same paid/refunded invoices the dashboard counts, the gaming lines split by the play type of the session
+    /// that earned them, the product lines split by the section of the product's category, and staff consumption as its
+    /// own line at the staff price.
+    /// </summary>
+    private async Task<IReadOnlyList<ProfitActivityLine>> ActivityLinesAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        decimal staffRevenue,
+        decimal staffCost,
+        CancellationToken cancellationToken)
+    {
+        var paidStatuses = new[] { SaleStatus.Paid, SaleStatus.Refunded };
+        var saleIds = await _db.Sales.AsNoTracking()
+            .Where(s => s.PaidAt != null && s.PaidAt >= from && s.PaidAt < to && paidStatuses.Contains(s.Status))
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        var items = await _db.Set<SaleItem>().AsNoTracking()
+            .Where(i => saleIds.Contains(i.SaleId))
+            .Select(i => new { i.SaleId, i.ItemType, i.ProductId, i.SessionId, i.Quantity, i.LineTotal, i.UnitCostSnapshot })
+            .ToListAsync(cancellationToken);
+
+        var productIds = items.Where(i => i.ProductId != null).Select(i => i.ProductId!.Value).Distinct().ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Category, p.Name })
+            .ToListAsync(cancellationToken);
+        var productById = products.ToDictionary(p => p.Id);
+
+        // A product line whose product row is gone (a deleted catalogue item) keeps its money on the products line: the
+        // statement counts it, so the split has to count it too, or the lines would not reach the statement.
+        var productLines = items
+            .Where(i => i.ItemType == SaleItemType.Product)
+            .Select(i =>
+            {
+                var product = i.ProductId is { } id ? productById.GetValueOrDefault(id) : null;
+                return (
+                    IsDrink: ProductSections.IsDrink(product?.Category, product?.Name),
+                    Revenue: i.LineTotal,
+                    Cost: i.Quantity * i.UnitCostSnapshot);
+            })
+            .ToList();
+
+        var gamingLines = items
+            .Where(i => i.ItemType == SaleItemType.Gaming)
+            .Select(i => (i.SessionId, i.LineTotal))
+            .ToList();
+        var gaming = await AllocateGamingLinesAsync(gamingLines, cancellationToken);
+
+        return ProfitActivityLines.Build(gaming, productLines, staffRevenue, staffCost);
+    }
+
+    /// <summary>
+    /// Every billed gaming line split across the play types of the session's own segments, on whole piasters and always
+    /// summing to the line exactly (see <see cref="ActivityProfitMath.AllocateGamingLine"/>). A line whose session is
+    /// gone is billed as single play, which is what the monthly activity report does with it too.
+    /// </summary>
+    private async Task<IReadOnlyList<(string PlayType, decimal Amount)>> AllocateGamingLinesAsync(
+        IReadOnlyList<(Guid? SessionId, decimal LineTotal)> lines,
+        CancellationToken cancellationToken)
+    {
+        var sessionIds = lines.Where(l => l.SessionId != null).Select(l => l.SessionId!.Value).Distinct().ToList();
+        var segmentRows = await _db.SessionSegments.AsNoTracking()
+            .Where(g => sessionIds.Contains(g.SessionId))
+            .Select(g => new
+            {
+                g.Id,
+                g.SessionId,
+                PlayType = g.PlayType.ToString(),
+                g.AppliedHourlyRate,
+                g.StartedAt,
+                g.EndedAt
+            })
+            .ToListAsync(cancellationToken);
+        var segmentIds = segmentRows.Select(g => g.Id).ToList();
+        var pauseRows = await _db.SessionPauses.AsNoTracking()
+            .Where(p => segmentIds.Contains(p.SessionSegmentId))
+            .Select(p => new { p.SessionSegmentId, p.StartedAt, p.EndedAt })
+            .ToListAsync(cancellationToken);
+        var bySession = segmentRows
+            .Select(g => new
+            {
+                g.SessionId,
+                Slice = new ActivityProfitMath.GamingSlice(
+                    g.PlayType,
+                    BillableTicks(g.StartedAt, g.EndedAt, pauseRows.Where(p => p.SessionSegmentId == g.Id).Select(p => (p.StartedAt, p.EndedAt))),
+                    g.AppliedHourlyRate)
+            })
+            .GroupBy(x => x.SessionId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<ActivityProfitMath.GamingSlice>)g.Select(x => x.Slice).ToList());
+
+        var splits = new List<(string PlayType, decimal Amount)>();
+        foreach (var line in lines)
+        {
+            var slices = line.SessionId is { } sessionId && bySession.TryGetValue(sessionId, out var found)
+                ? found
+                : Array.Empty<ActivityProfitMath.GamingSlice>();
+            splits.AddRange(ActivityProfitMath.AllocateGamingLine(line.LineTotal, slices));
+        }
+        return splits;
     }
 
     /// <summary>
@@ -591,11 +725,35 @@ public sealed class ReportQueries : IReportQueries
             })
             .ToListAsync(cancellationToken);
 
+        var refunds = await RefundsInPeriodAsync(from, to, cancellationToken);
+
+        DateOnly LocalDay(DateTimeOffset at) => zone is not null
+            ? GHOST.Application.Reports.ReportDays.LocalDay(at, zone)
+            : DateOnly.FromDateTime(at.ToOffset(utcOffset).DateTime);
+
         // Group in memory by the local calendar day so the series matches the shop's clock.
-        return rows
-            .GroupBy(r => zone is not null ? GHOST.Application.Reports.ReportDays.LocalDay(r.PaidAt, zone) : DateOnly.FromDateTime(r.PaidAt.ToOffset(utcOffset).DateTime))
-            .OrderBy(g => g.Key)
-            .Select(g => new DailyRow(g.Key, g.Count(), g.Sum(r => r.Total), g.Sum(r => r.Gaming), g.Sum(r => r.Products), g.Sum(r => r.DiscountAmount)))
+        var salesByDay = rows.GroupBy(r => LocalDay(r.PaidAt)).ToDictionary(g => g.Key, g => g.ToList());
+        var refundsByDay = refunds.GroupBy(r => LocalDay(r.RefundedAt)).ToDictionary(g => g.Key, g => g.Sum(x => x.InvoiceTotal));
+
+        // A day whose only movement is a refund still gets a row: the money left the drawer that day, and a series that
+        // skipped the day would hide it (DEF-2, register of 19 Dec 2026).
+        return salesByDay.Keys.Union(refundsByDay.Keys)
+            .OrderBy(day => day)
+            .Select(day =>
+            {
+                var sales = salesByDay.TryGetValue(day, out var found) ? found : null;
+                var revenue = sales?.Sum(r => r.Total) ?? 0m;
+                var refunded = refundsByDay.GetValueOrDefault(day);
+                return new DailyRow(
+                    day,
+                    sales?.Count ?? 0,
+                    revenue,
+                    sales?.Sum(r => r.Gaming) ?? 0m,
+                    sales?.Sum(r => r.Products) ?? 0m,
+                    sales?.Sum(r => r.DiscountAmount) ?? 0m,
+                    refunded,
+                    revenue - refunded);
+            })
             .ToList();
     }
 
@@ -691,18 +849,34 @@ public sealed class ReportQueries : IReportQueries
             .Select(g => new { Staff = g.Key, Count = g.Count(), Revenue = g.Sum(s => s.Total) })
             .ToListAsync(cancellationToken);
 
-        var staffIds = shifts.Select(s => s.StaffUserId).Union(invoices.Select(i => i.Staff)).Distinct().ToList();
+        // A refund cancels the invoice of the person who sold it, so it comes off that person's revenue here too - by the
+        // invoice's full value, on the day of the refund (DEF-2, register of 19 Dec 2026).
+        var refundsByStaff = (await RefundsInPeriodAsync(from, to, cancellationToken))
+            .GroupBy(r => r.SoldById)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.InvoiceTotal));
+
+        var staffIds = shifts.Select(s => s.StaffUserId)
+            .Union(invoices.Select(i => i.Staff))
+            .Union(refundsByStaff.Keys)
+            .Distinct().ToList();
         var names = await StaffNamesAsync(staffIds, cancellationToken);
 
-        return staffIds.Select(id => new EmployeeReportRow(
-                id,
-                names.GetValueOrDefault(id, string.Empty),
-                shifts.Count(s => s.StaffUserId == id),
-                invoices.FirstOrDefault(i => i.Staff == id)?.Count ?? 0,
-                invoices.FirstOrDefault(i => i.Staff == id)?.Revenue ?? 0m,
-                shifts.Where(s => s.StaffUserId == id).Sum(s => s.Expenses),
-                shifts.Where(s => s.StaffUserId == id).Sum(s => s.Withdrawals),
-                shifts.Where(s => s.StaffUserId == id).Sum(s => s.Difference ?? 0m)))
+        return staffIds.Select(id =>
+            {
+                var revenue = invoices.FirstOrDefault(i => i.Staff == id)?.Revenue ?? 0m;
+                var refunded = refundsByStaff.GetValueOrDefault(id);
+                return new EmployeeReportRow(
+                    id,
+                    names.GetValueOrDefault(id, string.Empty),
+                    shifts.Count(s => s.StaffUserId == id),
+                    invoices.FirstOrDefault(i => i.Staff == id)?.Count ?? 0,
+                    revenue,
+                    shifts.Where(s => s.StaffUserId == id).Sum(s => s.Expenses),
+                    shifts.Where(s => s.StaffUserId == id).Sum(s => s.Withdrawals),
+                    shifts.Where(s => s.StaffUserId == id).Sum(s => s.Difference ?? 0m),
+                    refunded,
+                    revenue - refunded);
+            })
             .OrderByDescending(r => r.Revenue)
             .ToList();
     }
@@ -735,7 +909,7 @@ public sealed class ReportQueries : IReportQueries
         // A cancelled session is never charged, so the amount column is zero by rule; the played time is kept so the
         // owner can see how much play time was given away, and the audit row says who did it and when.
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.Status == SessionStatus.Cancelled && s.CancelledAt != null && s.CancelledAt >= from && s.CancelledAt < to)
             .OrderByDescending(s => s.CancelledAt)
             .Take(500)
@@ -807,7 +981,7 @@ public sealed class ReportQueries : IReportQueries
     {
         var devices = await _db.Devices.AsNoTracking().ToListAsync(cancellationToken);
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 
@@ -864,7 +1038,7 @@ public sealed class ReportQueries : IReportQueries
         CancellationToken cancellationToken)
     {
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 

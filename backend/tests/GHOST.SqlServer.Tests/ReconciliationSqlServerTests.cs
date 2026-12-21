@@ -16,7 +16,7 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
     private static readonly DateTimeOffset From = DateTimeOffset.UtcNow.AddDays(-1);
     private static readonly DateTimeOffset To = DateTimeOffset.UtcNow.AddDays(2);
 
-    private sealed record Figures(decimal DashboardGross, decimal DashboardNet, decimal ShiftSales, decimal ProfitInvoices, decimal ProfitGaming, decimal ProfitProducts, decimal ProfitGross);
+    private sealed record Figures(decimal DashboardGross, decimal DashboardNet, decimal ShiftSales, decimal ProfitInvoices, decimal ProfitGaming, decimal ProfitProducts, decimal ProfitDiscounts, decimal ProfitGross);
 
     private static async Task<Figures> ReadAsync()
     {
@@ -32,6 +32,7 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
             profit.InvoicesRevenue,
             profit.GamingRevenue,
             profit.ProductRevenue,
+            profit.Discounts,
             profit.GrossRevenue);
     }
 
@@ -58,7 +59,11 @@ public sealed class ReconciliationSqlServerTests : IAsyncLifetime
         Assert.Equal(before.DashboardNet + 60m, after.DashboardNet);
         Assert.Equal(before.ShiftSales + 60m, after.ShiftSales);
         Assert.Equal(before.ProfitInvoices + 60m, after.ProfitInvoices);
-        Assert.Equal(after.ProfitGaming + after.ProfitProducts, after.ProfitInvoices);
+        // The item lines carry the prices before the discount and the invoice total is after it, so the invoice revenue is
+        // the two activity figures minus the discount given. Written this way the identity holds on a period with a
+        // discount too, which the scratch database has as soon as any scenario sells one (the discount is its own row on
+        // the statement, and the item lines above it are the pre-discount amounts - 15 Dec 2026).
+        Assert.Equal(after.ProfitGaming + after.ProfitProducts - after.ProfitDiscounts, after.ProfitInvoices);
 
         // The same money, read four ways, must be one number. The identity is checked inside a single snapshot: the
         // scratch database is shared with the other test classes, so two separate reads can straddle another class's

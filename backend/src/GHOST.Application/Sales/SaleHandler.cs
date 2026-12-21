@@ -701,12 +701,39 @@ public sealed class SaleHandler
         CancellationToken cancellationToken = default,
         bool actorIsAdmin = true)
     {
-        if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
-            return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
-        var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, actorIsAdmin, cancellationToken);
-        if (!result.IsSuccess)
-            if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
-        return result;
+        // The treasury lock is transaction-owned (owner, 21 Dec 2026): it is taken inside this operation's own
+        // transaction and released by the COMMIT or the ROLLBACK at the end of it, never by a hand release. A call made
+        // from inside another money operation joins that operation's transaction and commits nothing of its own.
+        var ownsTransaction = !_tx.IsOpen;
+        if (ownsTransaction)
+            await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
+                return Result<SaleDto>.Failure(IStocktakeOpenGuard.Message);
+
+            // A refund with no shift open is paid out of the treasury pool, so the whole refund is one money operation: the
+            // one pool lock is taken before the pool is read and released when the refund is committed. A refusal rolls
+            // back and leaves the lock free.
+            await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+            if (!poolLock.Acquired)
+                return Result<SaleDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
+            var result = await RefundCoreAsync(saleId, adminUserId, reason, returnToStock, cashShiftId, actorIsAdmin, cancellationToken);
+            if (result.IsSuccess)
+            {
+                if (ownsTransaction)
+                    await _tx.CommitAsync(cancellationToken);
+            }
+            else
+                if (_rejections is not null) await _rejections.RejectedAsync(adminUserId, "Sale.RefundRejected", "Sale", saleId, result.Error, cancellationToken);
+            return result;
+        }
+        finally
+        {
+            if (ownsTransaction)
+                await _tx.RollbackAsync();
+        }
     }
 
     private async Task<Result<SaleDto>> RefundCoreAsync(

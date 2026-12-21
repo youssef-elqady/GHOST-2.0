@@ -21,17 +21,20 @@ public sealed class OutageRecoveryService : BackgroundService
     private readonly IServiceScopeFactory _scopes;
     private readonly OutageOptions _options;
     private readonly TimeProvider _time;
+    private readonly OutageRecoveryGate _gate;
     private readonly ILogger<OutageRecoveryService> _logger;
 
     public OutageRecoveryService(
         IServiceScopeFactory scopes,
         Microsoft.Extensions.Options.IOptions<OutageOptions> options,
         TimeProvider time,
+        OutageRecoveryGate gate,
         ILogger<OutageRecoveryService> logger)
     {
         _scopes = scopes;
         _options = options.Value;
         _time = time;
+        _gate = gate;
         _logger = logger;
     }
 
@@ -53,6 +56,10 @@ public sealed class OutageRecoveryService : BackgroundService
                 {
                     var result = await handler.RecoverAsync(now, threshold, stoppingToken);
                     recovered = true;
+                    // The timed sweep waits on this: once the outage has settled every session it was going to settle,
+                    // the sweep may look at them. Opened only after a successful pass, so a failed recovery is retried
+                    // on the next beat while the sweep waits (and gives up after its own timeout).
+                    _gate.MarkFinished();
                     if (result.OutageDetected)
                         _logger.LogWarning(
                             "System interruption detected: heartbeat gap {Gap}. {Count} session(s) automatically closed at the last saved moment; Admin notices are available.",

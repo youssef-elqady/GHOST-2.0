@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { answerAttendance, getAttendanceDay, moveAttendance, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
+import { answerAttendance, getAttendanceDay, getAttendanceRates, moveAttendance, type WorkerAttendanceDay } from '@/lib/api-worker-attendance'
 import { formatCurrency, todayYmd, type DigitMode } from '@/lib/admin-format'
 import { translateServerMessage } from '@/lib/server-messages'
 import { Status, useLoad } from '@/components/admin-common'
@@ -27,6 +27,8 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
   const [moveDay, setMoveDay] = useState('')
   const [moveReason, setMoveReason] = useState('')
   const list = useLoad<WorkerAttendanceDay>(() => getAttendanceDay(token, day), [day, tick])
+  // The card carries no wage (owner, 20 Dec 2026), so the Admin's own table reads the rates from the Admin-only read.
+  const rates = useLoad(() => getAttendanceRates(token, day), [day, tick])
   const data = list.data ?? null
 
   async function change(workerId: string, status: 'Present' | 'Absent') {
@@ -47,6 +49,16 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
   }
 
   const money = (v: number) => formatCurrency(v, digits)
+  const rateOf = (workerId: string) => rates.data?.find((r) => r.workerId === workerId)?.dailyRate
+  // Owner, 20 Dec 2026: the day rate is a second read of its own. A dash means "this person has no rate in force", so it may
+  // only be printed after that read answered - a read still loading or one that failed is not the same fact, and printing the
+  // dash for it tells the Admin there is no rate when nobody knows.
+  const rateCell = (workerId: string) => {
+    if (rates.loading) return <span data-testid="admin-attendance-rate-loading" aria-label="جارٍ تحميل اليومية">…</span>
+    if (rates.error) return <span data-testid="admin-attendance-rate-unknown" aria-label="اليومية مش متاحة" />
+    const rate = rateOf(workerId)
+    return rate != null ? money(rate) : '—'
+  }
   const statusLabel = (status: string) => status === 'Present' ? 'حاضر' : status === 'Absent' ? 'مجاش' : 'لسه ما اتسجلش'
 
   // Owner, 12 Dec 2026: the card is for the people paid by the day, and a venue with none of them shows no card instead
@@ -61,6 +73,9 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
     </div>
     {error && <p role="alert" className="admin-login-error" data-testid="admin-attendance-error">{error}</p>}
     <Status loading={list.loading} error={list.error} errorDetails={list.errorDetails} />
+    {rates.error && <p role="alert" className="admin-login-error" data-testid="admin-attendance-rates-error">
+      تعذر تحميل اليومية، فالعمود فاضي مش «مفيش يومية». <button type="button" className="link-button" data-testid="admin-attendance-rates-retry" onClick={() => setTick((t) => t + 1)}>حاول تاني</button>
+    </p>}
     {list.loading
       ? null
       : !data || data.rows.length === 0
@@ -69,7 +84,7 @@ export function AdminAttendanceDay({ token, digits, timezone }: { token: string;
             <thead><tr><th scope="col">الاسم</th><th scope="col">اليومية</th><th scope="col">الحالة</th><th scope="col">سجّله</th><th scope="col">إجراء</th></tr></thead>
             <tbody>{data.rows.map((row) => <tr key={row.workerId} data-testid="admin-attendance-day-row" data-worker={row.name}>
               <td><strong>{row.name}</strong></td>
-              <td className="num">{money(row.dayRate)}</td>
+              <td className="num" data-testid="admin-attendance-day-rate">{rateCell(row.workerId)}</td>
               <td data-testid="admin-attendance-day-status">{statusLabel(row.status)}</td>
               <td>{row.answeredByName ?? '—'}</td>
               <td className="rec-actions">

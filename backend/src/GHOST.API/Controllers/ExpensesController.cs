@@ -79,6 +79,14 @@ public sealed class ExpensesController : ControllerBase
         // an omitted source used to record an expense that no drawer and no treasury had paid.
         if (request.Source is not { } source)
             return RequestField.Missing("source");
+        // Owner, 16 Dec 2026 (the final financial rules for the tests): an ordinary expense leaves the open shift's
+        // drawer, or the admin pays it from his own pocket as a payable owed to him. The treasury is no longer a source
+        // for an expense - the picker offered it as «من الخزنة المحصّلة», and he recorded that as a Known Product Gap
+        // that blocks financial acceptance. Refused here, at the endpoint every new expense arrives on, before anything
+        // is read or written. The handler keeps the treasury settlement for the rows written before this rule and for
+        // reversing them, so history still reads and reverses exactly as it did.
+        if (!ExpenseSourcePolicy.IsAllowed(source))
+            return BadRequest(new { error = ExpenseSourcePolicy.TreasuryRefused, code = ExpenseSourcePolicy.TreasuryRefusedCode });
 
         var result = await _handler.RecordAsync(
             new RecordExpenseEntryCommand(

@@ -271,9 +271,15 @@ public sealed class ShiftCashHandler
     }
 
     /// <summary>Advances, purchases and other withdrawals recorded on the shift, oldest first. Carries no balance.</summary>
+    /// <summary>
+    /// The drawer entries this shift took out. <paramref name="onlyRecordedBy"/> is the cashier's own id: staff read what they
+    /// recorded themselves (owner, 1 Dec 2026), so an expense or an advance the Admin recorded on the same drawer is not in
+    /// their reply - the drawer is counted blind and its movements are the Admin's to see.
+    /// </summary>
     public async Task<Result<IReadOnlyList<DrawerWithdrawalEntry>>> GetWithdrawalsAsync(
         Guid shiftId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? onlyRecordedBy = null)
     {
         var shift = await _shiftRepository.GetWithCashAsync(shiftId, cancellationToken);
         if (shift is null)
@@ -281,7 +287,8 @@ public sealed class ShiftCashHandler
 
         IReadOnlyList<DrawerWithdrawalEntry> entries = shift.CashTransactions
             .Where(item => item.Direction == CashDirection.Out
-                           && (item.Type == CashTransactionType.Withdrawal || item.Type == CashTransactionType.Expense))
+                           && (item.Type == CashTransactionType.Withdrawal || item.Type == CashTransactionType.Expense)
+                           && (onlyRecordedBy is null || item.CreatedById == onlyRecordedBy))
             .OrderBy(item => item.CreatedAt)
             .Select(item => new DrawerWithdrawalEntry(item.Id, item.Type.ToString(), item.Category, item.Reason, item.Amount, item.CreatedAt))
             .ToArray();

@@ -119,6 +119,11 @@ public sealed class RefreshTokenService
         {
             if (current is System.Data.Common.DbException { IsTransient: true })
                 return true;
+
+            // 1205 is the deadlock victim. SqlException does not flag it as transient, so it has to be named: a deadlock
+            // that kills a logout leaves the session alive, and that is the one outcome this path must not accept.
+            if (current is Microsoft.Data.SqlClient.SqlException { Number: 1205 })
+                return true;
         }
 
         return false;
@@ -283,7 +288,15 @@ public sealed class RefreshTokenService
         }
     }
 
-    /// <summary>Revokes the family of the presented token. Idempotent; null when unknown.</summary>
+    /// <summary>
+    /// Revokes the family of the presented token. Idempotent; null when unknown.
+    ///
+    /// The rotation has always retried a transient failure and this path never did (DEF-2). A logout killed by a
+    /// deadlock or a dropped connection leaves the session alive while the caller is told it is over, so the revoke now
+    /// runs the whole operation once more - the attempt that failed committed nothing. No lock is taken: a rotation and
+    /// this revoke cannot interleave into a surviving replacement, because the rotation consumes its parent and inserts
+    /// the replacement in one save guarded by the parent's row version (docs/design/REFRESH-LOGOUT-DEF-2-AR.md).
+    /// </summary>
     public async Task<RevokedSession?> RevokeFamilyByTokenAsync(
         string? rawToken,
         string reason,
@@ -292,6 +305,23 @@ public sealed class RefreshTokenService
         if (string.IsNullOrWhiteSpace(rawToken) || rawToken.Length > 128)
             return null;
 
+        try
+        {
+            return await RevokeFamilyOnceAsync(rawToken, reason, cancellationToken);
+        }
+        catch (Exception exception) when (IsTransientFailure(exception))
+        {
+            // Nothing from the failed attempt was committed, so repeating it cannot revoke twice or half-revoke.
+            _dbContext.ChangeTracker.Clear();
+            return await RevokeFamilyOnceAsync(rawToken, reason, cancellationToken);
+        }
+    }
+
+    private async Task<RevokedSession?> RevokeFamilyOnceAsync(
+        string rawToken,
+        string reason,
+        CancellationToken cancellationToken)
+    {
         var hash = Hash(rawToken);
         var token = await _dbContext.RefreshTokens
             .AsNoTracking()

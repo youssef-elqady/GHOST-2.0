@@ -48,6 +48,10 @@ const RULES: [RegExp, string][] = [
   [/^Category was not found/, 'البند مش موجود.'],
   [/^That withdrawal category does not exist or is no longer offered/, 'البند ده مش متاح. اختر بند من القائمة.'],
   [/^A debt payment goes into the drawer/, 'سداد الدين يدخل الدرج ويحتاج شيفتًا واحدًا مفتوحًا. افتح الشيفت أولًا.'],
+  // The cashier's debt screen answers one named person: a blank search, a search of marks only, and a name that half the
+  // venue shares are all refusals with a next step, not empty lists (owner, 20 Dec 2026).
+  [/^search is required: a cashier reads the debt/, 'اكتب اسم العميل: الشاشة بتجاوب على اسم واحد، مش على كل اللي عليهم ديون.'],
+  [/^That name matches more than/, 'الاسم ده بيطابق ناس أكتر من اللي الشاشة تعرضهم مرة واحدة. اكتب الاسم كامل.'],
   [/^The person's name is required/, 'اكتب اسم الشخص.'],
   [/^The name cannot exceed/, 'الاسم طويل جدًا.'],
   [/^The amount is more than what is left on this debt/, 'المبلغ أكبر من المتبقي على هذا الدين.'],
@@ -77,6 +81,9 @@ const RULES: [RegExp, string][] = [
   [/^A payable reason cannot exceed/, 'سبب المستحق طويل جدًا.'],
   [/^The venue already repaid/, 'المكان ردّ لك جزء من المصروف ده قبل كده، فمش هينفع يتعكس دلوقتي.'],
   [/^Treasury payments are not available/, 'الدفع من الخزنة غير متاح حاليًا.'],
+  // Owner, 16 Dec 2026: the treasury is not a source for an expense. The screen no longer offers it, and the server
+  // refuses it for anyone who sends it anyway.
+  [/^An expense is not paid from the treasury/, 'المصروف مش بيتدفع من الخزنة. اختار درج الشيفت أو مالك الشخصي.'],
   [/^The settlement source is required/, 'البيانات ناقصة. أعد المحاولة.'],
   [/^Covered months must be between/, 'عدد الشهور لازم يكون بين 1 و 36.'],
   [/^More than one shift is open/, 'يوجد أكثر من شيفت مفتوح. اقفل الزائد أولًا.'],
@@ -154,6 +161,8 @@ const RULES: [RegExp, string][] = [
   [/^This invoice has debt payments recorded against it/, 'لا يمكن استرجاع هذه الفاتورة لأن عليها سدادات دين مسجلة. يُسوّى الأمر يدويًا مع المدير.'],
   [/^A salary or an advance needs a staff member/, 'المرتب أو السلفة يحتاج اختيار الموظف.'],
   [/^Only a salary or an advance can be tied to a staff member/, 'اختيار الموظف خاص بالمرتبات والسلف فقط.'],
+  [/^Another payment for this salary month is being recorded right now/, 'فيه صرف تاني لشهر المرتب ده بيتسجل في نفس اللحظة. استنى لحظة وابعته تاني.'],
+  [/^Another expense with the same idempotency key is still running/, 'نفس المصروف لسه بيتسجل. استنى لحظة وابعته تاني بنفس المفتاح.'],
   [/^Debt was not found/, 'الدين غير موجود.'],
   [/^The customer name cannot exceed/, 'اسم العميل طويل جدًا.'],
   [/^The idempotency key cannot exceed/, 'تعذر إتمام العملية. أعد المحاولة.'],
@@ -310,6 +319,12 @@ const RULES: [RegExp, string][] = [
   [/^Device name is required|^Device category is required|^Device name cannot exceed|^Device category cannot exceed|^A play type can only have one rate/, 'راجع بيانات الجهاز.'],
   [/^Device cannot|^Device can |^Only a (running|paused|available) device|^Inactive device cannot/, 'حالة الجهاز لا تسمح بهذا الإجراء.'],
   [/^This product does not track stock/, 'هذا المنتج لا يُتابَع مخزونه.'],
+  // Item 7's recipe rule (21 Dec 2026): a recipe cannot draw from an item whose stock is not tracked.
+  [/^'.+' does not track stock, so a recipe cannot draw from it/, 'الصنف ده مش متتبَّع في المخزون، فالوصفة مش هتقدر تسحب منه. شغّل تتبّع المخزون عليه الأول وجرّب تاني.'],
+  // The treasury lock guard (21 Dec 2026): a lock owned by the operation's transaction is never released by hand.
+  [/^The treasury pool lock must be taken inside the operation's write transaction/, 'حصل خطأ في ترتيب عمليات الخزنة. العملية ما اتسجلتش، جرّب تاني. لو اتكرر بلّغ الدعم.'],
+  [/^The treasury pool lock is owned by the operation's transaction/, 'حصل خطأ في ترتيب عمليات الخزنة. العملية ما اتسجلتش، جرّب تاني. لو اتكرر بلّغ الدعم.'],
+
   [/^This product has no price/, 'هذا المنتج بلا سعر. اطلب من المدير تحديد سعره.'],
   [/^Stock thresholds must satisfy|^Stock movement type is invalid/, 'راجع حدود المخزون.'],
   [/^A counted product is not part of|^There are no stock-tracked products|^Stocktake was not found|^The stocktake difference must/, 'راجع بيانات الجرد.'],
@@ -330,6 +345,11 @@ const RULES: [RegExp, string][] = [
   [/^Only an ingredient is measured this way/, 'تعريف الوحدة للخامات بس. المنتج بيتباع بوحدته.'],
   [/^The ingredient's unit kind is not valid/, 'نوع وحدة الخامة غير صحيح.'],
   [/^The ingredient unit kind is invalid/, 'نوع وحدة الخامة غير صحيح.'],
+  // QA-AX03 (owner, 20 Dec 2026): a receipt is not rejected while a supplier payment is still live on it, and a
+  // rejected receipt takes no payment. Both are refusals the admin has to act on, so both say what to do next.
+  [/^This receipt carries a live supplier payment of/, 'على التوريد ده دفعة مورد مسجلة لسه. اعكس الدفعة الأول من صفحة المدفوعات، وبعدها ارفض التوريد.'],
+  [/^This receipt was rejected, so no supplier payment can be recorded/, 'التوريد ده مرفوض، فمينفعش تتسجل عليه دفعة. سجّل توريد جديد بدل ده.'],
+  [/^Another operation on this receipt's payments is still running/, 'فيه عملية تانية على دفعات التوريد ده لسه شغالة. استنى لحظة وجرب تاني.'],
 ]
 export function translateServerMessage(message: string | undefined): string | null {
   if (!message) return null
@@ -341,5 +361,8 @@ export function translateServerMessage(message: string | undefined): string | nu
   if (drawerLess) return `راجع اللي معاك في الدرج: الدرج فيه ${drawerLess[1]} ج.م، أقل من اللي بتحاول تفتح بيه.`
   const short = /^Received amount is less than the invoice total\. Remaining: ([\d.]+)/.exec(message)
   if (short) return `لسه باقي ${short[1]} جنيه. اختر «دين» لتسجيل الباقي على العميل.`
+  // One item, one row: the server names the item that already has this name (DEF-1).
+  const duplicateItem = /^An item with this name already exists: (.+?)\. Pick it from the list/.exec(message)
+  if (duplicateItem) return `الاسم ده موجود بالفعل: ${duplicateItem[1]}. اختَرْه من القائمة بدل ما تضيفه تاني.`
   return RULES.find(([pattern]) => pattern.test(message))?.[1] ?? null
 }

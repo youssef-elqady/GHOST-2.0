@@ -54,7 +54,14 @@ public sealed record DailyRow(
     decimal Revenue,
     decimal GamingRevenue,
     decimal ProductRevenue,
-    decimal Discounts);
+    decimal Discounts,
+    /// <summary>
+    /// What the refunds approved that day took back: the full value of every invoice they cancelled, dated on the refund.
+    /// It is not the cash handed over - a partly paid invoice gives back only what was paid and cancels the rest as debt.
+    /// </summary>
+    decimal Refunds = 0m,
+    /// <summary>Revenue minus refunds: what the day kept.</summary>
+    decimal NetRevenue = 0m);
 
 public sealed record ShiftReportRow(
     Guid ShiftId,
@@ -86,7 +93,11 @@ public sealed record EmployeeReportRow(
     decimal Revenue,
     decimal Expenses,
     decimal Withdrawals,
-    decimal CashDifferences);
+    decimal CashDifferences,
+    /// <summary>Value of the invoices this person sold that were refunded in the period (dated on the refund).</summary>
+    decimal Refunds = 0m,
+    /// <summary>Revenue minus refunds: what this person's sales actually kept.</summary>
+    decimal NetRevenue = 0m);
 
 public sealed record DeviceReportRow(
     Guid DeviceId,
@@ -114,7 +125,13 @@ public sealed record ProfitReport(
     IReadOnlyList<ExpenseCategoryRow> ExpensesByCategory,
     ProfitSpreadReport? Spread = null,
     /// <summary>Who took what, at what price and at what cost. Staff consumption is a sale, so it is named here.</summary>
-    IReadOnlyList<StaffConsumptionRow>? StaffConsumptions = null);
+    IReadOnlyList<StaffConsumptionRow>? StaffConsumptions = null,
+    /// <summary>
+    /// The activity lines the page prints (play time, films, drinks, products, staff consumption), each with its revenue
+    /// and its cost, from the same sale scope as the statement. They settle into the statement's own gross and net profit
+    /// to the piaster, so no screen has to rebuild them from a second report.
+    /// </summary>
+    IReadOnlyList<ProfitActivityLine>? ActivityLines = null);
 
 /// <summary>One line of what an employee took: the person, the product, the units, the price and what it cost the shop.</summary>
 public sealed record StaffConsumptionRow(

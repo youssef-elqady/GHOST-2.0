@@ -22,10 +22,10 @@ public sealed class TreasuryExpenseReversalSqlServerTests : IAsyncLifetime
     public Task DisposeAsync() => ScratchDb.LeaveAsync();
 
     private static TreasuryHandler TreasuryFor(GHOSTDbContext db)
-        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db));
+        => new(new ShiftRepository(db), new TreasuryRepository(db), new UnitOfWork(db), new AuditTrail(db), new SqlWriteTransaction(db));
 
     private static ExpensesHandler ExpensesFor(GHOSTDbContext db)
-        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), TreasuryFor(db));
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db), TreasuryFor(db), writeTransaction: new SqlWriteTransaction(db));
 
     [ScratchFact]
     public async Task An_expense_paid_from_the_treasury_and_then_reversed_what_each_figure_does_today()

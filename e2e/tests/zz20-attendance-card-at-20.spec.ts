@@ -54,7 +54,7 @@ test('the card is not up at 19:59, is up at 20:00, and is still waiting at 23:00
     await expect(card, 'the card is on the screen at 20:00').toBeVisible({ timeout: 20_000 })
     const row = card.locator(`[data-testid="attendance-row"][data-worker="${name}"]`)
     await expect(row, 'with the person still to answer').toBeVisible()
-    await expect(row.getByTestId('attendance-rate')).toContainText('70')
+    await expect(row.getByTestId('attendance-rate'), 'and no wage on it').toHaveCount(0)
     await staffCtx.page.screenshot({ path: 'test-results/attendance-gate-2-2000.png', fullPage: true })
 
     // 23:00 - it never disappears at a cut-off: it is still waiting to be answered.

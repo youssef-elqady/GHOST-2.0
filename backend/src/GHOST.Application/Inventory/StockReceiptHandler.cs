@@ -220,6 +220,13 @@ public sealed class StockReceiptHandler
             }
         }
 
+        // The one treasury pool lock, after the idempotency key and before any Shift or Product row, in the order
+        // docs/design/DEADLOCK-1205-DESIGN-AR.md section 3 fixes: key, treasury, Shift, Products by Id. It is
+        // transaction-owned: the COMMIT at the end of this operation releases it, and nothing here releases it by hand.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<ReceiptDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
         await _tx.LockShiftAsync(command.ShiftId, cancellationToken);
         var shift = await _shifts.GetWithCashAsync(command.ShiftId, cancellationToken);
         if (shift is null)
@@ -345,8 +352,39 @@ public sealed class StockReceiptHandler
         RejectReceiptCommand command,
         CancellationToken cancellationToken = default)
     {
+        // The rejection returns the money to the treasury as its own movement and moves the receipt out of Approved.
+        // Both have to happen together or not at all: without the transaction the money came back while the receipt
+        // stayed approved whenever the second save failed (T-P5).
+        await _tx.BeginAsync(cancellationToken);
+        try
+        {
+            return await RejectLockedAsync(command, cancellationToken);
+        }
+        finally
+        {
+            await _tx.RollbackAsync();
+        }
+    }
+
+    private async Task<Result<ReceiptDto>> RejectLockedAsync(
+        RejectReceiptCommand command,
+        CancellationToken cancellationToken)
+    {
         if (_stocktake is not null && await _stocktake.IsAnyOpenAsync(cancellationToken))
             return Result<ReceiptDto>.Failure(IStocktakeOpenGuard.Message);
+
+        // The same lock the payment path takes before it records a payment against this receipt. Lock order, after the
+        // key lock: receipt payments, then Shift, then Products by Id.
+        if (await _tx.AcquireKeyLockAsync(IdempotencyLockNames.StockReceiptPayments(command.ReceiptId), cancellationToken) == KeyLockResult.TimedOut)
+            return Result<ReceiptDto>.Failure("Another operation on this receipt's payments is still running. Wait a moment and try again.");
+
+        // The pool lock, after the receipt's own key lock and before any Shift or Product row. Transaction-owned: the
+        // COMMIT that ends this rejection releases it.
+        await using var poolLock = await GHOST.Application.Cash.TreasuryPoolGuard.AcquireAsync(_shifts as GHOST.Application.Cash.ITreasuryPoolGuardHost, cancellationToken);
+        if (!poolLock.Acquired)
+            return Result<ReceiptDto>.Failure(GHOST.Application.Cash.TreasuryPoolGuard.BusyMessage);
+
+        // Read after the lock, never before it: whatever a waiting payment or rejection wrote is committed and visible here.
         var receipt = await _receipts.GetAsync(command.ReceiptId, cancellationToken);
         if (receipt is null)
             return Result<ReceiptDto>.Failure("Receipt was not found.");
@@ -368,11 +406,23 @@ public sealed class StockReceiptHandler
             return Result<ReceiptDto>.Failure("Treasury payments are not available in this setup.");
 
         var ids = receipt.Items.Select(i => i.ProductId).Distinct().ToList();
+
+        // Lock order (docs/design/DEADLOCK-1205-DESIGN-AR.md): receipt payments, then Shift, then Products by Id. The
+        // rejection now runs in one transaction, so it takes the same locks in the same order a receipt creation and a
+        // sale do, instead of writing products and then the shift while another transaction writes them the other way.
+        if (returnShift is not null)
+            await _tx.LockShiftAsync(returnShift.Id, cancellationToken);
+        await _tx.LockProductsAsync(ids, cancellationToken);
+
         var products = (await _products.GetManyAsync(ids, cancellationToken)).ToDictionary(p => p.Id);
+
+        // What the supplier payments still live on this receipt come to, read inside the lock above. Zero means nothing
+        // is owed on it any more - nothing linked, or every linked payment fully reversed - and only then may it be rejected.
+        var netLivePayments = await _receipts.NetLivePaymentsOnReceiptAsync(receipt.Id, cancellationToken);
 
         try
         {
-            receipt.Reject(command.AdminUserId, command.Reason, command.Outcome, products, returnShift);
+            receipt.Reject(command.AdminUserId, command.Reason, command.Outcome, products, returnShift, netLivePayments);
 
             // The treasury gets its money back as its own movement, named against this receipt, and the original
             // settlement is left exactly as it was written. Saved in the same unit of work, so a refusal leaves nothing.
@@ -406,6 +456,7 @@ public sealed class StockReceiptHandler
                 }));
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _tx.CommitAsync(cancellationToken);
             return Result<ReceiptDto>.Success(ToDto(receipt));
         }
         catch (BusinessRuleValidationException exception)

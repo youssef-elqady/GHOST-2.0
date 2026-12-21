@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, CupSoda, TriangleAlert, Minus, Plus, Trash2 } from 'lucide-react'
 import { changeFor } from '@/lib/change'
-import { useReceiptPageSize } from '@/lib/print-page'
+import { applyReceiptPageSize } from '@/lib/print-page'
 import { posShortcut } from '@/lib/pos-shortcuts'
 import { parseMoney, formatMoney as money } from '@/lib/money'
 import { sumMoney } from '@/lib/money-sum'
@@ -219,6 +219,9 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // The key follows the sale, not the click (reviewer #2, 4 Dec 2026): it is rotated by the fingerprint effect above.
   function touchCheckout() { setReceipt(null); setError('') }
   // The debt choice is explicit and only holds for the amounts on screen: any change of received amount or total clears it.
+  // The debt checkbox is cleared whenever the amount or the total changes. That is a payment-screen behaviour: it is
+  // suppressed, not rewritten, until the owner rules on it (21 Dec 2026).
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setAllowDebt(false) }, [received, dueTotal])
 
   async function doPrint(saleId: string) {
@@ -231,7 +234,7 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
       setTimeout(() => {
         document.body.classList.add('receipt-printing')
         // The slip is an 80mm roll, not an A4 page: the page size is swapped only for this print.
-        const restorePageSize = useReceiptPageSize()
+        const restorePageSize = applyReceiptPageSize()
         window.addEventListener('afterprint', () => { document.body.classList.remove('receipt-printing'); restorePageSize() }, { once: true })
         window.print()
       }, 50)
@@ -254,6 +257,8 @@ export function StaffPos({ token, shiftId, isAdmin = false, onSold, initialSessi
   // server's quote (gaming time so far plus the session's items), never a figure computed here, and it is only a
   // preview: the invoice is made when the session ends.
   useEffect(() => {
+    // Clearing the running session's quote when the selection changes; the same reset-on-change pattern as above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!runningId || !shiftId) { setLiveQuote(null); setLiveQuoteError(false); return }
     let live = true
     let timer: ReturnType<typeof setInterval> | null = null

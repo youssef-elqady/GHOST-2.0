@@ -14,6 +14,7 @@ import { useToast } from '@/components/toast'
 import { ErrorDetails } from '@/components/error-details'
 import { rawErrorDetails } from '@/lib/error-details'
 import { formatCurrency, formatDigits, todayYmd, type DigitMode } from '@/lib/admin-format'
+import { salaryMonthFor } from '@/lib/worker-pay'
 import {
   getExpenseCategories,
   getExpenses,
@@ -27,6 +28,7 @@ import {
   type ConsumptionPage,
 } from '@/lib/api-expenses'
 import { listAllProducts, listUsers } from '@/lib/ghost-api'
+import { EXPENSE_SOURCES, NO_EXPENSE_SOURCE, expenseSourceLabel, expenseSourceProblem, type ExpenseSourceChoice } from '@/lib/expense-sources'
 import { Card } from '@/components/ui/card'
 import { Grid } from '@/components/ui/grid'
 import { Button } from '@/components/ui/button'
@@ -69,7 +71,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
   }
   const valid = !!from && !!to && to >= from
 
-  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: todayYmd(timezone), source: 'Outside' as MoneySource, staffUserId: '', note: '', coveredMonths: '1' })
+  const [form, setForm] = useState({ category: 'إيجار', amount: '', paidAt: todayYmd(timezone), source: NO_EXPENSE_SOURCE as ExpenseSourceChoice, staffUserId: '', note: '', coveredMonths: '1' })
   const [takeForm, setTakeForm] = useState({ staffUserId: '', productId: '', quantity: '1' })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string; details?: string } | null>(null)
@@ -118,6 +120,10 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
   async function submitExpense() {
     const amount = Number(form.amount)
     if (!form.category.trim()) { setMessage({ tone: 'bad', text: 'اختر بند المصروف.' }); return }
+    // Owner, 16 Dec 2026: no preselected payment source. The form arrives with nothing chosen, so the save asks instead of
+    // recording the expense as paid from the admin's own pocket - which booked a debt to him the venue never owed.
+    const sourceProblem = expenseSourceProblem(form.source)
+    if (sourceProblem) { setMessage({ tone: 'bad', text: sourceProblem }); return }
     const forStaff = form.category.trim() === 'مرتبات' || form.category.trim() === 'سلف'
     if (forStaff && !form.staffUserId) { setMessage({ tone: 'bad', text: 'اختر الموظف لهذا البند.' }); return }
     if (!Number.isFinite(amount) || amount <= 0) { setMessage({ tone: 'bad', text: 'اكتب مبلغاً أكبر من صفر.' }); return }
@@ -125,10 +131,14 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
       category: form.category.trim(),
       amount,
       paidAt: recordedDayInstant(form.paidAt, timezone),
-      source: form.source,
+      source: form.source as MoneySource,
       staffUserId: forStaff ? form.staffUserId || null : null,
       note: form.note.trim() || null,
       coveredMonths: Math.min(36, Math.max(1, Math.floor(Number(form.coveredMonths)) || 1)),
+      // A salary always names the month it settles (owner, 16 Dec 2026): the venue month of the day it was paid. Without
+      // it the row carried no month and was counted against the month it was paid in, so the month it belonged to stayed
+      // payable. Every other heading, an advance included, stays on the month it was paid in.
+      salaryMonth: salaryMonthFor(form.category.trim(), form.paidAt),
     }), 'تم تسجيل المصروف.')
     if (done) setForm({ ...form, amount: '', note: '' })
   }
@@ -156,8 +166,8 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
       <Grid columns={3} gap={3} className={styles.stats} data-testid="expense-totals">
         <Stat label="إجمالي المصروفات" value={m(d?.page.total ?? 0)} hint="الشهر المختار" />
         <Stat label="مدفوع من درج الشيفت" value={m(d?.page.drawerTotal ?? 0)} hint="يظهر في إغلاق الشيفت" />
-        <Stat label="مدفوع من الخزنة" value={m(d?.page.treasuryTotal ?? 0)} hint="خرج من الخزنة نفسها" />
-        <Stat label="مدفوع من برة الخزينة" value={m(d?.page.outsideTotal ?? 0)} hint="من جيب صاحب المكان أو بنك" />
+        <Stat label="دفعه الأدمن من ماله الشخصي" value={m(d?.page.outsideTotal ?? 0)} hint="يُسجل مستحقًا له، ومفيش نقد خارج من الدرج" />
+        <Stat label="مدفوع من الخزنة (قبل القاعدة)" value={m(d?.page.treasuryTotal ?? 0)} hint="مصروفات قديمة مسجلة قبل 16 ديسمبر" />
       </Grid>
 
       <Card className={`admin-table-card ${styles.formCard}`}>
@@ -175,11 +185,11 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
             <DateField value={form.paidAt} timezone={timezone} digits={digits} onChange={(v) => setForm({ ...form, paidAt: v })} />
           </label>
           <label>مصدر الدفع
-            <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as MoneySource })}>
-              <option value="Outside">من برة (جيب صاحب المكان / بنك) — بيتسجل مستحق ليك</option>
-              <option value="Drawer">من درج الشيفت المفتوح</option>
-              <option value="Treasury">من الخزنة المحصّلة</option>
+            <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as ExpenseSourceChoice })}>
+              <option value="">اختر مصدر الدفع</option>
+              {EXPENSE_SOURCES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
+            <small>{EXPENSE_SOURCES.find((o) => o.value === form.source)?.hint ?? 'المصدر بيتحدد قبل الحفظ، ومفيش مصدر مختار من الأول.'}</small>
           </label>
           <label>يغطي كام شهر؟ (للفواتير زي الكهرباء)
             <input inputMode="numeric" value={form.coveredMonths} onChange={(e) => setForm({ ...form, coveredMonths: e.target.value })} placeholder="1" />
@@ -212,7 +222,7 @@ export function AdminExpenses({ token, digits, timezone }: Props) {
                 <td>{formatDay(row.paidAt, timezone, digits)}</td>
                 <td><strong>{row.category}</strong></td>
                 <td className={`admin-mono${row.amount < 0 ? ` ${styles.negative}` : ''}`}>{m(row.amount)}</td>
-                <td>{row.source === 'Drawer' ? 'من الدرج' : row.source === 'Treasury' ? 'من الخزنة' : 'من برة'}</td>
+                <td>{expenseSourceLabel(row.source)}</td>
                 <td>{row.staffName ?? '—'}</td>
                 <td>{row.note ?? '—'}</td>
                 <td>{row.isReversal ? 'عكس' : (

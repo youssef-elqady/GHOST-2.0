@@ -23,7 +23,6 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
   const productsTotal = sumMoney(products.map((i) => i.lineTotal))
   const segments = gaming?.segments ?? []
   return <section className="print-only invoice-sheet" dir="rtl" aria-label="الفاتورة" data-testid="invoice-sheet">
-    <style>{'@media print{@page{size:80mm 297mm;margin:0}}'}</style>
     <header className="invoice-head">
       <span className="invoice-mark" aria-hidden="true"><GhostMarkReceipt size={38} /></span>
       <strong>GHOST</strong>
@@ -49,7 +48,6 @@ export function InvoiceSheet({ sale, cashierName, isCopy = false, gaming = null 
         <Row k="سعر الساعة" v={`${num(g.hourlyRate)} ج.م`} />
       </div>)}
       <Row k="إجمالي اللعب" v={`${num(playLine.lineTotal)} ج.م`} strong />
-      <p className="invoice-note" data-testid="invoice-play-rule">الوقت يُحسب بالثانية على سعر الساعة، ويُقرَّب إجمالي اللعب لأقرب جنيه (النصف جنيه فأكثر يُقرَّب لأعلى، وأقل من نصف جنيه يُنزَّل).</p>
     </div>}
     {products.length > 0 && <div className="invoice-block" data-testid="invoice-products">
       <h3>المشروبات والمنتجات</h3>

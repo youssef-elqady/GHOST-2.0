@@ -31,6 +31,8 @@ public sealed class StockReceiptIdempotencyTests
             return Task.FromResult(found);
         }
         public Task AddAsync(StockReceipt receipt, CancellationToken ct = default) { Pending.Add(receipt); return Task.CompletedTask; }
+        // These fakes hold receipts only: no supplier payment is ever linked to them, so the live net is always zero.
+        public Task<decimal> NetLivePaymentsOnReceiptAsync(Guid receiptId, CancellationToken ct = default) => Task.FromResult(0m);
     }
 
     private sealed class FakeUnitOfWork(FakeReceipts receipts, bool failWithConflict = false) : IUnitOfWork

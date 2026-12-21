@@ -14,6 +14,19 @@ public enum KeyLockResult
 /// </summary>
 public interface IWriteTransaction
 {
+    /// <summary>
+    /// True when the provider behind this transaction can take real locks. The in-memory provider has no transactions and
+    /// no application locks, so a caller that must still work there (unit tests, the API test host) skips the lock and
+    /// keeps the plain write; the lock itself is only ever proven on SQL Server.
+    /// </summary>
+    bool SupportsLocks { get; }
+
+    /// <summary>
+    /// True when this context already has a write transaction open. A nested call then joins the operation that opened it
+    /// instead of starting a second one, because a second BeginAsync throws by design.
+    /// </summary>
+    bool IsOpen { get; }
+
     Task BeginAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -38,6 +51,8 @@ public interface IWriteTransaction
 public sealed class NoWriteTransaction : IWriteTransaction
 {
     public static readonly NoWriteTransaction Instance = new();
+    public bool SupportsLocks => false;
+    public bool IsOpen => false;
     public Task BeginAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<KeyLockResult> AcquireKeyLockAsync(string resource, CancellationToken cancellationToken = default) => Task.FromResult(KeyLockResult.Acquired);
     public Task LockShiftAsync(Guid shiftId, CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -56,4 +71,22 @@ public static class IdempotencyLockNames
     public static string Sale(string key) => "ghost:idem:sale:" + Digest(key);
 
     public static string StockReceipt(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:receipt:{createdById:N}:") + Digest(key);
+
+    /// <summary>
+    /// One lock per receipt's payments (QA-AX03, owner 20 Dec 2026). The rejection and the payment both take it before
+    /// they read anything, so a payment can never slip in between the check and the write, and a payment that waited for
+    /// a rejection sees the receipt already rejected. It names the receipt, not the supplier: the rule is per receipt.
+    /// </summary>
+    public static string StockReceiptPayments(Guid receiptId) => "ghost:receipt:payments:" + receiptId.ToString("N");
+
+    /// <summary>The expense row a retry would duplicate: same admin, same key.</summary>
+    public static string Expense(Guid createdById, string key) => FormattableString.Invariant($"ghost:idem:expense:{createdById:N}:") + Digest(key);
+
+    /// <summary>
+    /// One salary payment at a time per person and month (owner, 16 Dec 2026). Two admins tapping "pay the full salary"
+    /// at the same moment both read the month's remaining before either wrote, so both were recorded and the month was
+    /// paid twice. The lock makes the second read happen after the first write, where the guard can refuse it.
+    /// </summary>
+    public static string SalaryMonth(Guid staffUserId, DateOnly month)
+        => FormattableString.Invariant($"ghost:salary:{staffUserId:N}:{month:yyyy-MM}");
 }

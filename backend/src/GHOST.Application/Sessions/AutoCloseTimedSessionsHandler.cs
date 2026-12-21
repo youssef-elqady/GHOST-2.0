@@ -36,7 +36,7 @@ public sealed class AutoCloseTimedSessionsHandler
     public async Task<AutoCloseResult> HandleAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         var active = await _sessions.ListActiveTimedSessionsAsync(cancellationToken);
-        var due = active.Where(s => s.TimeLimitEndsAt is { } endsAt && endsAt <= now).ToList();
+        var due = active.Where(s => s.GetTimeLimitEndsAt(now) is { } endsAt && endsAt <= now).ToList();
         if (due.Count == 0)
             return new AutoCloseResult(0, 0);
 
@@ -52,6 +52,10 @@ public sealed class AutoCloseTimedSessionsHandler
 
             var segment = session.GetActiveSegment();
             if (segment is null)
+                continue;
+
+            var endsAt = session.GetTimeLimitEndsAt(now);
+            if (endsAt is null)
                 continue;
 
             try
@@ -73,7 +77,7 @@ public sealed class AutoCloseTimedSessionsHandler
                 JsonSerializer.Serialize(new
                 {
                     timeLimitMinutes = session.TimeLimitMinutes,
-                    endsAt = session.TimeLimitEndsAt,
+                    endsAt,
                     closedAt = now,
                     endShiftId = openShiftId,
                     amount = session.GetTotalAmount(),

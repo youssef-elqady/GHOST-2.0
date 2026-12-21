@@ -50,3 +50,21 @@ test('invoice flags: debt beats discount, closed invoices are not flagged', () =
   assert.equal(invoiceFlag({ status: 'Paid' }), null)
   assert.equal(invoiceFlag({ status: 'Refunded', debtAmount: 10 }), null)
 })
+
+// Item 8 (owner, 21 Dec 2026): the siren follows the player's play time, because a pause extends a timed session's
+// limit. A paused session must not ring while it still has play time left, and a session that has played its time must
+// ring even when the wall clock says less (a session that was paused and resumed).
+const nowMs = Date.parse('2026-12-20T12:00:00Z')
+const playPlans = { s1: { minutes: 30, deviceName: 'Room 1', acknowledged: false } }
+const playSession = (startedAt: string, billableSeconds: number) =>
+  [{ id: 's1', startedAt, status: 'Active', billableSeconds }] as unknown as SessionLike[]
+
+test('the siren rings when the play time is used up, whatever the wall clock says', () => {
+  const justStarted = playSession(new Date(nowMs - 1_000).toISOString(), 30 * 60)
+  assert.deepEqual(dueAlarms(playPlans, justStarted, nowMs), ['s1'])
+})
+
+test('a paused session does not ring while it still has play time left', () => {
+  const threeHoursOfWallClock = playSession(new Date(nowMs - 3 * 60 * 60_000).toISOString(), 20 * 60)
+  assert.deepEqual(dueAlarms(playPlans, threeHoursOfWallClock, nowMs), [])
+})

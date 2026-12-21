@@ -57,3 +57,32 @@ export const PAY_MONTH_DAYS = 30
 export function suggestedMonthly(dayRate: number): number {
   return round2(dayRate * PAY_MONTH_DAYS)
 }
+
+/**
+ * The salary month a payment settles, sent as its own field (owner, 16 Dec 2026). It is never derived from the instant
+ * the money left: the workers page can be showing November while the treasury pays in December, and a payment with no
+ * month was counted against the month it was paid - so the month it belonged to kept its full remaining and could be
+ * paid a second time. The server refuses to store a salary with no month; this is the month the screen means.
+ */
+export function fullSalaryBody(input: { month: string; amount: number; staffUserId: string; paidAt: string }) {
+  return {
+    category: 'مرتبات',
+    amount: input.amount,
+    paidAt: input.paidAt,
+    source: 'Treasury' as const,
+    staffUserId: input.staffUserId,
+    note: `مرتب ${input.month}`,
+    salaryMonth: input.month,
+  }
+}
+
+/**
+ * The month a salary typed on the expenses screen settles: the venue month of the day the admin says it was paid. Only
+ * a salary has one - an advance and every other heading stay on the month they were paid in, which is what the ledger
+ * counts them by. Null (not a guess) when the date is not a calendar day, so the server derives it instead.
+ */
+export function salaryMonthFor(category: string, paidOnYmd: string): string | null {
+  if ((category ?? '').trim() !== 'مرتبات') return null
+  const day = (paidOnYmd ?? '').trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day.slice(0, 7) : null
+}

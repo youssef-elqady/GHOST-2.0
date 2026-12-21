@@ -160,14 +160,21 @@ public sealed class ShiftCashController : ControllerBase
         return BadRequest(new { error });
     }
 
-    /// <summary>Staff: what you recorded against your own open shift (advances and purchases). No balance, no totals.</summary>
+    /// <summary>
+    /// Staff: what you recorded against your own open shift (advances and purchases). No balance, no totals, and not the
+    /// Admin's entries on the same drawer. Admin: every entry on the shift.
+    /// </summary>
     [HttpGet("withdrawals")]
     public async Task<IActionResult> ListWithdrawals(Guid shiftId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } actorId)
+            return Unauthorized();
+
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();
 
-        var result = await _handler.GetWithdrawalsAsync(shiftId, cancellationToken);
+        var result = await _handler.GetWithdrawalsAsync(
+            shiftId, cancellationToken, _currentUser.IsAdmin ? null : actorId);
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { error = result.Error });
     }
 
@@ -185,6 +192,14 @@ public sealed class ShiftCashController : ControllerBase
             return RequestField.Missing("amount");
         if (request.Category is not { } category)
             return RequestField.Missing("category");
+
+        // A cashier binds the withdrawal to himself. A request that names somebody else is refused outright rather than
+        // quietly re-pointed at the caller (owner, 20 Dec 2026), in every category and not only advances (owner, 21 Dec 2026),
+        // and nothing is written. An empty GUID is not a person: it is how "nobody named" arrives from a client that always
+        // sends the field, so that withdrawal is the cashier's own and the system names him as its beneficiary.
+        if (!_currentUser.IsAdmin && request.BeneficiaryUserId is { } named && named != Guid.Empty && named != actorId.Value)
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "A cashier can only record an advance for himself." });
 
         if (!await _shiftAccess.CanOperateOnShiftAsync(shiftId, cancellationToken))
             return Forbid();

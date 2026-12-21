@@ -117,13 +117,21 @@ internal static partial class ScratchDb
     /// A fresh business day (unique far-future date) with one open shift. The shift owner is a new staff user, or
     /// <paramref name="shiftOwner"/> when given (for example an Admin who is the cashier). Call between EnterAsync and LeaveAsync only.
     /// </summary>
+    /// <summary>One date per seed, in order: two seeds in the same run can never pick the same business day.</summary>
+    private static int _nextBusinessDayOffset;
+
     internal static async Task<(Guid Admin, Guid Staff, Guid ShiftId)> SeedOpenShiftAsync(decimal openingCash = 100m, Guid? shiftOwner = null)
     {
         var admin = await SeedUserAsync("adm");
         var staff = shiftOwner ?? await SeedUserAsync("stf");
         await using var db = NewContext();
         await EnsureNoOtherOpenShiftAsync(db);
-        var date = DateOnly.FromDayNumber(new Random().Next(DateOnly.Parse("2100-01-01").DayNumber, DateOnly.Parse("2900-01-01").DayNumber));
+        // A unique far-future date per seed. A random one out of an 800-year range collided once the suite grew to 150
+        // tests in one database (duplicate key on IX_BusinessDays_BusinessDate, 21 Dec 2026), so the date now walks a
+        // process-wide counter and steps over any date the database already holds.
+        var date = DateOnly.FromDayNumber(DateOnly.Parse("2100-01-01").DayNumber + Interlocked.Increment(ref _nextBusinessDayOffset));
+        while (await db.BusinessDays.AnyAsync(d => d.BusinessDate == date))
+            date = date.AddDays(1);
         var day = new BusinessDay(date);
         var shift = day.OpenShift(staff, openingCash);
         db.BusinessDays.Add(day);

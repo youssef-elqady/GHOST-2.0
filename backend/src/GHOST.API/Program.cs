@@ -195,6 +195,7 @@ builder.Services.Configure<GHOST.API.Outage.OutageOptions>(
 builder.Services.AddScoped<GHOST.Application.Abstractions.Persistence.IOutageRepository, GHOST.Infrastructure.Persistence.Repositories.OutageRepository>();
 builder.Services.AddScoped<GHOST.Application.Abstractions.Auditing.ISystemAuditTrail, GHOST.Infrastructure.Persistence.SystemAuditTrail>();
 builder.Services.AddScoped<GHOST.Application.Sessions.PowerOutageHandler>();
+builder.Services.AddSingleton<GHOST.API.Outage.OutageRecoveryGate>();
 builder.Services.AddHostedService<GHOST.API.Outage.OutageRecoveryService>();
 builder.Services.Configure<GHOST.API.TimedSessions.TimedSessionOptions>(
     builder.Configuration.GetSection(GHOST.API.TimedSessions.TimedSessionOptions.SectionName));
