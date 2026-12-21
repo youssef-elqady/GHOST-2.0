@@ -735,7 +735,7 @@ public sealed class ReportQueries : IReportQueries
         // A cancelled session is never charged, so the amount column is zero by rule; the played time is kept so the
         // owner can see how much play time was given away, and the audit row says who did it and when.
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.Status == SessionStatus.Cancelled && s.CancelledAt != null && s.CancelledAt >= from && s.CancelledAt < to)
             .OrderByDescending(s => s.CancelledAt)
             .Take(500)
@@ -807,7 +807,7 @@ public sealed class ReportQueries : IReportQueries
     {
         var devices = await _db.Devices.AsNoTracking().ToListAsync(cancellationToken);
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 
@@ -864,7 +864,7 @@ public sealed class ReportQueries : IReportQueries
         CancellationToken cancellationToken)
     {
         var sessions = await _db.Sessions.AsNoTracking()
-            .Include(s => s.Segments)
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .Where(s => s.CreatedAt >= from && s.CreatedAt < to && s.Status != SessionStatus.Cancelled)
             .ToListAsync(cancellationToken);
 

@@ -90,7 +90,9 @@ public sealed class OutageRepository : IOutageRepository
     public async Task<IReadOnlyList<Session>> ListUnacknowledgedAsync(CancellationToken cancellationToken = default)
         => await _db.Sessions.AsNoTracking()
             .Where(s => s.OutageStartedAt != null && s.Status == SessionStatus.Completed && s.ReviewedAt == null)
-            .Include(s => s.Segments)
+            // The Admin's notice prices the session, so the pauses must come with it: without them a paused session
+            // was priced as if every minute had been played and the notice overstated the amount.
+            .Include(s => s.Segments).ThenInclude(g => g.Pauses)
             .AsSplitQuery()
             .OrderBy(s => s.OutageStartedAt)
             .ToListAsync(cancellationToken);

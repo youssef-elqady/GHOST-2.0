@@ -1,12 +1,14 @@
 import { validExtraMinutes } from './session-extension.ts'
+import { playedSecondsNow, type TimedSessionSummary } from './session-usage.ts'
 /**
  * Reminder alarms for timed sessions. A reminder only: it never ends a session and never touches billing.
  * Plans live in this browser's storage, so they are lost on another PC or after clearing browser data.
- * Time counts on the wall clock from the session start; pauses are not subtracted.
+ * The alarm follows the player's play time: a pause extends the limit, so a paused session does not ring until the time
+ * the staff set has actually been played (owner, 21 Dec 2026).
  */
 export type AlarmPlan = { minutes: number; deviceName: string; acknowledged: boolean; createdAt?: number }
 export type AlarmPlans = Record<string, AlarmPlan>
-export type SessionLike = { id: string; startedAt: string; status: string }
+export type SessionLike = TimedSessionSummary & { id: string }
 
 export const ALARM_STORAGE_KEY = 'ghost.session-alarms.v1'
 export const MAX_ALARM_MINUTES = 24 * 60
@@ -53,6 +55,9 @@ export function dueAlarms(plans: AlarmPlans, sessions: SessionLike[], now: numbe
   return sessions.filter((s) => {
     const plan = plans[s.id]
     if (!plan || plan.acknowledged || s.status !== 'Active') return false
+    const played = playedSecondsNow(s, now)
+    // A list row without the server's play time falls back to the wall clock from the start.
+    if (played !== null) return played >= plan.minutes * 60
     const end = endsAt(s.startedAt, plan.minutes)
     return end !== null && now >= end
   }).map((s) => s.id)
