@@ -1,32 +1,40 @@
 'use client'
 
 import { greetingText } from '@/lib/greeting'
-import { parseMoney } from '@/lib/money'
 import { useAdminAuth } from '@/lib/admin-auth'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Banknote, Clock, Gamepad2, PackageCheck, Receipt, TrendingUp, Wallet } from 'lucide-react'
-import { PageHeader } from '@/components/ui/page-header'
-import { Status, when } from '@/components/admin-common'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChevronLeft } from 'lucide-react'
+import { when } from '@/components/admin-common'
 import { formatCurrency, formatDigits, zonedMidnight, zonedYmd, type DigitMode } from '@/lib/admin-format'
-import { getDailyReport, getDashboard, getDeviceReport, collectFromTreasury, getShiftCash, getShiftReport, getTreasuryPool, newIdempotencyKey, type ApiTreasuryPool, listAlerts, listShifts, type ApiAlert, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow, type ApiShift, type ApiShiftReportRow } from '@/lib/ghost-api'
-import { alertHref, SEVERITY_AR, alertText } from '@/lib/alert-labels'
+import { formatClock, formatDay, formatDayMonth, formatMonth, VENUE_TZ } from '@/lib/dates'
+import {
+  getCurrentBusinessDay, getDailyReport, getDashboard, getDeviceReport, getShiftCash, getShiftReport,
+  getTreasuryPool, getVenueToday, listAlerts, listShifts, openBusinessDay,
+  type ApiAlert, type ApiBusinessDay, type ApiCashSummary, type ApiDailyRow, type ApiDashboard, type ApiDeviceReportRow,
+  type ApiShift, type ApiShiftReportRow, type ApiTreasuryPool,
+} from '@/lib/ghost-api'
 import { sumMoney, toMoney2 } from '@/lib/money-sum'
-import { formatDayMonth, formatMonth, VENUE_TZ } from '@/lib/dates'
-import styles from '@/components/admin-overview.module.css'
+import s from '@/components/admin-overview.module.css'
+
+/*
+  نظرة عامة: تركيب ثابت واحد — رقم واحد كبير، سطر تلات أرقام، رسم بياني واحد، جدول واحد،
+  وصفر كروت. كل رقم قابل للتفصيل باب بيتفتح على صفحته (docs/design/GHOST-SCREEN-LANGUAGE.md).
+  العرض فقط: مفيش هنا أي حساب جديد — الأرقام كلها من نفس نقاط النهاية اللي كانت بتستخدم قبل كده.
+*/
 
 type Period = 'day' | 'week' | 'month'
 const PERIODS: { id: Period; label: string }[] = [{ id: 'day', label: 'يومي' }, { id: 'week', label: 'أسبوعي' }, { id: 'month', label: 'شهري' }]
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const parseYmd = (s: string) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d) }
+const parseYmd = (str: string) => { const [y, m, d] = str.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d) }
 const weekStart = (d: Date) => addDays(d, -((d.getDay() + 1) % 7)) // weeks start on Saturday
 
 /** Sum the server's daily rows into day, week or month buckets. Nothing is estimated: a bucket is the sum of its rows. */
 export function bucketize(rows: ApiDailyRow[], period: Period, today: Date): { key: string; label: string; gaming: number; products: number; revenue: number; discounts: number }[] {
-  const count = period === 'day' ? 14 : period === 'week' ? 12 : 12
+  const count = 12
   const keys: { key: string; label: string }[] = []
   for (let i = count - 1; i >= 0; i--) {
     if (period === 'day') { const d = addDays(today, -i); keys.push({ key: ymd(d), label: formatDayMonth(d.toISOString(), VENUE_TZ) }) }
@@ -68,154 +76,193 @@ function useLiveLoad<T>(load: () => Promise<T>, everyMs = 60_000) {
   return { ...state, refresh: () => setTick((k) => k + 1) }
 }
 
-
-type Data = { dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]; open: { shift: ApiShift; cash: ApiCashSummary }[]; pool: ApiTreasuryPool; alerts: ApiAlert[] }
+type Data = {
+  dash: ApiDashboard; yesterday: ApiDashboard; daily: ApiDailyRow[]; devices: ApiDeviceReportRow[]; shifts: ApiShiftReportRow[]
+  open: { shift: ApiShift; cash: ApiCashSummary }[]; pool: ApiTreasuryPool; alerts: ApiAlert[]
+  day: ApiBusinessDay | null; venueDate: string
+}
 
 export function AdminOverviewLive({ token, digits, timezone }: { token: string; digits: DigitMode; timezone: string }) {
   const me = useAdminAuth().user
   const [period, setPeriod] = useState<Period>('day')
+  const [openingDay, setOpeningDay] = useState(false)
   const state = useLiveLoad<Data>(async () => {
     const z = zonedYmd(new Date(), timezone)
     const at = (dayOffset: number, monthOffset = 0) => zonedMidnight(z.y, z.m + monthOffset, monthOffset ? 1 : z.d + dayOffset, timezone)
     const t0 = at(0); const t1 = at(1); const y0 = at(-1); const m0 = at(0, -11)
     const iso = (d: Date) => d.toISOString()
-    const [dash, yesterday, daily, devices, shifts, openList, alerts, pool] = await Promise.all([
+    const [dash, yesterday, daily, devices, shifts, openList, alerts, pool, day, venue] = await Promise.all([
       getDashboard(token, iso(t0), iso(t1)), getDashboard(token, iso(y0), iso(t0)), getDailyReport(token, iso(m0), iso(t1)),
-      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }), listAlerts(token), getTreasuryPool(token),
+      getDeviceReport(token, iso(at(-29)), iso(t1)), getShiftReport(token, iso(at(-29)), iso(t1)), listShifts(token, { status: 'Open', pageSize: 20 }),
+      listAlerts(token), getTreasuryPool(token), getCurrentBusinessDay(token), getVenueToday(token),
     ])
     const open = await Promise.all(openList.items.map(async (shift) => ({ shift, cash: await getShiftCash(token, shift.id) })))
-    return { dash, yesterday, daily, devices, shifts, open, alerts, pool }
+    return { dash, yesterday, daily, devices, shifts, open, alerts, pool, day, venueDate: venue.date }
   })
   const d = state.data
   const m = (v: number) => formatCurrency(v, digits)
-  const n = (v: number) => formatDigits(String(v), digits)
-  const buckets = useMemo(() => (d ? bucketize(d.daily, period, (() => { const z = zonedYmd(new Date(), timezone); return new Date(z.y, z.m - 1, z.d) })()) : []), [d, period, timezone])
-  // Money totals are summed in integer piasters (lib/money-sum): a bucket row can carry a fraction of a pound
-  // (a gaming line rounded to piasters), and adding those floats drifts off by a piaster on the printed total.
-  const gamingTotal = sumMoney(buckets.map((b) => b.gaming))
-  const productsTotal = sumMoney(buckets.map((b) => b.products))
+  const n = (v: number | string) => formatDigits(String(v), digits)
+
+  const z = zonedYmd(new Date(), timezone)
+  const todayKey = `${z.y}-${pad(z.m)}-${pad(z.d)}`
+  const buckets = useMemo(() => (d ? bucketize(d.daily, period, new Date(z.y, z.m - 1, z.d)) : []), [d, period, z.y, z.m, z.d])
   // The period's revenue is what the venue recorded - the invoice totals, after the discount - not the two activity
   // columns added together. They differ by the discount, which is printed on the same line (15 Dec 2026).
   const periodTotal = sumMoney(buckets.map((b) => b.revenue))
-  const discountsTotal = sumMoney(buckets.map((b) => b.discounts))
+  const gamingTotal = sumMoney(buckets.map((b) => b.gaming))
+  const productsTotal = sumMoney(buckets.map((b) => b.products))
   const chartData = buckets.map((b) => ({ name: b.label, gaming: Math.round(b.gaming * 100) / 100, products: Math.round(b.products * 100) / 100 }))
-  const hasRevenue = periodTotal > 0
-  const delta = d ? d.dash.grossRevenue - d.yesterday.grossRevenue : 0
-  const pct = d && d.yesterday.grossRevenue >= 50 ? Math.round((delta / d.yesterday.grossRevenue) * 100) : null
-  const todayRow = d?.daily.find((r) => r.date.slice(0, 10) === (() => { const z = zonedYmd(new Date(), timezone); return `${z.y}-${pad(z.m)}-${pad(z.d)}` })())
+
+  const revenue = d ? d.dash.grossRevenue : 0
+  const expenses = d ? d.dash.expenses : 0
+  const advances = d ? d.dash.withdrawals : 0
+  const net = sumMoney([revenue, -expenses, -advances])
   const drawer = d ? sumMoney(d.open.map((o) => o.cash.expectedCash)) : 0
-  const diffs = d ? d.shifts.filter((s) => s.status !== 'Open' && s.difference !== null && s.difference !== 0) : []
-  const devs = d ? [...d.devices].filter((x) => x.sessions > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 5) : []
+  const diffs = d ? d.shifts.filter((x) => x.status !== 'Open' && x.difference !== null && x.difference !== 0) : []
+  const todayShifts = d ? d.shifts
+    .filter((x) => { const dz = zonedYmd(new Date(x.openedAt), timezone); return `${dz.y}-${pad(dz.m)}-${pad(dz.d)}` === todayKey })
+    .sort((a, b) => a.openedAt.localeCompare(b.openedAt)) : []
+  const shiftNet = (x: ApiShiftReportRow) => sumMoney([x.salesCash, -x.expenses, -x.withdrawals])
+  const totals = {
+    sales: sumMoney(todayShifts.map((x) => x.salesCash)),
+    expenses: sumMoney(todayShifts.map((x) => x.expenses)),
+    advances: sumMoney(todayShifts.map((x) => x.withdrawals)),
+    net: sumMoney(todayShifts.map(shiftNet)),
+    difference: sumMoney(todayShifts.filter((x) => x.difference !== null).map((x) => x.difference ?? 0)),
+  }
+  const pendingPricing = d ? d.dash.pendingPricingProducts : 0
+  const lowStock = d ? d.dash.lowStock.length : 0
+  const venueLabel = d ? formatDay(d.venueDate, 'UTC', digits) : '—'
+  const openLabel = d ? (d.open.length === 1 ? 'شيفت مفتوح واحد' : `${n(d.open.length)} شيفت مفتوح`) : ''
 
-  return <div className={`admin-page-content ov ${styles.screen}`}>
-    <PageHeader eyebrow={me ? greetingText(me) : 'أهلاً بإدارة GHOST'} title="نظرة عامة" description="ملخص اليوم ومقارنته بالأمس." />
-    <div className="page-freshness" role="status"><span className={state.error ? 'is-stale' : ''}>{state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span><button type="button" className="admin-secondary-button" disabled={state.refreshing} onClick={state.refresh}>تحديث الآن</button></div>
-    <Status loading={state.loading} error={state.error} skeleton="stats" />
-    {state.data && state.error && <p className="page-stale-note">الأرقام المعروضة من آخر تحميل ناجح، وليست تحديثًا جديدًا. أعد المحاولة بعد عودة الاتصال.</p>}
-    {d && <>
-      <div className="ov-stats">
-        <Stat icon={<Wallet size={18} />} label="القابل للتحصيل الآن" value={m(d.pool.poolTotal)} note={`${d.pool.openShiftId ? 'المبلغ الموجود في الخزنة الآن' : d.pool.poolTotal > 0 ? 'من آخر شيفت اتقفل' : 'لا يوجد مبلغ للتحصيل'} · بيتوقف عند صفر لو سالب`} id="drawer" />
-        <Stat icon={<Banknote size={18} />} label="إيراد اليوم" value={m(d.dash.grossRevenue)} note={`أمس ${m(d.yesterday.grossRevenue)}${pct === null ? '' : pct === 0 ? ' · لا تغيير' : ` · ${delta >= 0 ? '+' : '−'}${n(Math.abs(pct))}٪`}`} extra={todayRow ? `وقت اللعب ${m(todayRow.gamingRevenue)} · المنتجات ${m(todayRow.productRevenue)}` : undefined} href="/admin/sales" id="today" />
-        <Stat icon={<Receipt size={18} />} label="فواتير اليوم" value={n(d.dash.invoiceCount)} note={`صافي ${m(d.dash.netRevenue)}`} href="/admin/sales" id="invoices" />
-        <Stat icon={<Gamepad2 size={18} />} label="جلسات نشطة الآن" value={n(d.dash.activeSessions)} note={`ساعات اللعب اليوم ${n(Math.round(d.dash.gamingHours * 10) / 10)}`} href="/admin/sessions" id="sessions" />
-        <Stat icon={<Clock size={18} />} label="شيفتات مفتوحة" value={n(d.open.length)} note={d.open.length ? 'مفتوحة الآن' : 'لا توجد شيفت مفتوحة'} href="/admin/shifts" id="shifts" />
-      </div>
+  const openDay = async () => {
+    if (!d) return
+    setOpeningDay(true)
+    try { await openBusinessDay(token, d.venueDate); state.refresh() } catch { /* the line below carries the state */ } finally { setOpeningDay(false) }
+  }
 
-      <Collect token={token} pool={d.pool} m={m} onDone={state.refresh} />
-
-      <section className="ui-card ui-card--padded ov-chart" aria-label="الإيراد">
-        <div className="ov-chart-head">
-          <div><h2>الإيراد</h2><p>إيراد الألعاب مقابل المنتجات</p></div>
-          <div className="ov-seg" role="tablist" aria-label="الفترة">
-            {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
-          </div>
-        </div>
-        <p className="ov-chart-total" data-testid="chart-total" data-gaming={toMoney2(gamingTotal)} data-products={toMoney2(productsTotal)} data-total={toMoney2(periodTotal)}>
-          إجمالي الفترة: <strong>{m(periodTotal)}</strong> · الألعاب {m(gamingTotal)} · المنتجات {m(productsTotal)}
-          {discountsTotal > 0 && <> · الخصومات داخل الفترة {m(discountsTotal)}</>}
+  return <div className={`admin-page-content ${s.screen}`} data-screen="overview">
+    <header className={s.head}>
+      <div>
+        <h1 className={s.title}>نظرة عامة</h1>
+        <p className={s.context}>
+          {venueLabel} · {openLabel}
+          {d && !d.day && <> · <button type="button" className={s.inlineAction} disabled={openingDay} onClick={() => void openDay()}>{openingDay ? 'جارٍ فتح يوم العمل…' : 'فتح يوم العمل'}</button></>}
+          <span className={state.error ? s.stale : undefined}> · {state.refreshing ? 'جارٍ تحديث الأرقام…' : state.updatedAt ? `آخر تحديث ${when(state.updatedAt, timezone)}` : 'جارٍ تحميل الأرقام…'}</span>
         </p>
-        {hasRevenue ? <div className="ov-chart-box" dir="ltr"><ResponsiveContainer width="100%" height={190}>
-          <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--line)" />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted)" }} />
-            <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} tick={{ fill: "var(--muted)" }} />
-            <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8 }} itemStyle={{ color: "var(--foreground)" }} labelStyle={{ color: "var(--foreground)" }} cursor={{ fill: "var(--line)", opacity: 0.35 }} formatter={(v) => m(Number(v))} />
-            <Legend />
-            <Bar isAnimationActive={false} dataKey="gaming" name="الألعاب" stackId="r" fill="var(--brand-green)" radius={[0, 0, 0, 0]} />
-            <Bar isAnimationActive={false} dataKey="products" name="المنتجات والمبيعات" stackId="r" fill="var(--brand-gold)" radius={[4, 4, 0, 0]} />
-          </BarChart></ResponsiveContainer></div> : <p className="ov-empty">لا توجد إيرادات في هذه الفترة بعد.</p>}
+      </div>
+      <div className={s.periods} role="tablist" aria-label="الفترة">
+        {PERIODS.map((p) => <button key={p.id} role="tab" type="button" aria-selected={period === p.id} className={period === p.id ? s.periodOn : s.periodOff} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+      </div>
+    </header>
+
+    {state.loading && <OverviewSkeleton />}
+
+    {!state.loading && state.error && !d && <p className={s.errorLine} role="alert">{state.error} <button type="button" className={s.inlineAction} onClick={state.refresh}>إعادة المحاولة</button></p>}
+
+    {d && <>
+      <section className={s.heroZone} aria-label="القابل للتحصيل الآن">
+        <p className={s.heroLabel}>القابل للتحصيل الآن</p>
+        <Link href="/admin/collections" className={s.heroDoor} data-hero>
+          <span className={s.heroValue}>{m(drawer)}</span>
+          <ChevronLeft aria-hidden className={s.chevron} />
+        </Link>
+        <p className={s.heroNote}>{d.pool.openShiftId ? 'في درج الشيفت المفتوح' : drawer > 0 ? 'من آخر شيفت اتقفل' : 'مفيش مبلغ للتحصيل دلوقتي'}</p>
       </section>
 
-      <div className="ov-grid ov-grid--calm">
-        <Panel title="بانتظار مراجعتك" icon={<PackageCheck size={16} />}>
-          <ul>
-            <li><Link href="/admin/products" data-testid="go-pricing"><span>منتجات بانتظار التسعير</span><b>{n(d.dash.pendingPricingProducts)}</b></Link></li>
-            <li><Link href="/admin/inventory" data-testid="go-low-stock"><span>منتجات منخفضة المخزون</span><b>{n(d.dash.lowStock.length)}</b></Link></li>
-            <li><Link href="/admin/shifts" data-testid="go-cash-diffs"><span>{`فروق الخزينة عند الإغلاق (آخر ${n(30)} يومًا)`}</span><b>{n(diffs.length)}</b></Link></li>
-          </ul>
-        </Panel>
-        <Panel title="آخر التنبيهات" icon={<Activity size={16} />}>
-          {d.alerts.length === 0 ? <p className="ov-empty">لا توجد تنبيهات حالية.</p> : <ul>{d.alerts.slice(0, 4).map((a, i) => <li key={i}><Link href={alertHref(a)}><span>{alertText(a, m)}</span><b>{SEVERITY_AR[a.severity] ?? a.severity} · {when(a.occurredAt, timezone)}</b></Link></li>)}</ul>}
-        </Panel>
-      </div>
-
-      <details className="ov-more" data-testid="ov-more">
-        <summary>المزيد من التفاصيل</summary>
-        <div className="ov-grid ov-grid--calm">
-          <Panel title="الأكثر مبيعًا" icon={<TrendingUp size={16} />}>
-            {d.dash.topProducts.length === 0 ? <p className="ov-empty">لا توجد مبيعات اليوم.</p> : <ul>{d.dash.topProducts.slice(0, 5).map((p) => <li key={p.productId}><span>{p.name}</span><b>{n(p.quantity)} · {m(p.revenue)}</b></li>)}</ul>}
-          </Panel>
-          <Panel title={`الأجهزة الأكثر نشاطًا (${n(30)} يومًا)`} icon={<Gamepad2 size={16} />}>
-            {devs.length === 0 ? <p className="ov-empty">لا توجد جلسات في الفترة.</p> : <ul>{devs.map((x) => <li key={x.deviceId}><span>{x.name}</span><b>{n(x.sessions)} جلسة · {m(x.revenue)}</b></li>)}</ul>}
-          </Panel>
-          <Panel title="مخزون منخفض" icon={<AlertTriangle size={16} />}>
-            {d.dash.lowStock.length === 0 ? <p className="ov-empty">لا توجد منتجات منخفضة المخزون.</p> : <ul>{d.dash.lowStock.slice(0, 6).map((p) => <li key={p.productId}><Link href="/admin/inventory"><span>{p.name}</span><b>{n(p.stockQuantity)} (الحد {n(p.minStock)})</b></Link></li>)}</ul>}
-          </Panel>
-          <Panel title="فروق الخزينة عند إغلاق الشيفت" icon={<Banknote size={16} />}>
-            {diffs.length === 0 ? <p className="ov-empty">{`لا توجد فروق في آخر ${n(30)} يومًا.`}</p> : <ul>{diffs.slice(0, 5).map((s) => <li key={s.shiftId}><Link href={`/admin/shifts/${s.shiftId}`}><span>{s.staffName}</span><b>{m(s.difference ?? 0)}</b></Link></li>)}</ul>}
-          </Panel>
+      <dl className={s.trio}>
+        <div className={s.trioCell}>
+          <dt>إيراد اليوم</dt>
+          <dd><Link href="/admin/sales" className={s.door}>{m(revenue)}</Link></dd>
         </div>
-      </details>
+        <div className={s.trioCell}>
+          <dt>مصروفات اليوم</dt>
+          <dd><Link href="/admin/expenses" className={s.door}>{m(expenses)}</Link></dd>
+        </div>
+        <div className={s.trioCell}>
+          <dt>صافي اليوم</dt>
+          <dd><Link href="/admin/profit" className={s.door}>{m(net)}</Link></dd>
+        </div>
+      </dl>
+
+      <section className={s.chartZone} aria-label="الإيراد">
+        <div className={s.zoneHead}>
+          <h2 className={s.zoneTitle}>الإيراد</h2>
+          <p className={s.series}><i className={s.seriesGaming} aria-hidden />وقت اللعب <i className={s.seriesProducts} aria-hidden />المنتجات</p>
+        </div>
+        <p className={s.chartTotal} data-testid="chart-total" data-gaming={toMoney2(gamingTotal)} data-products={toMoney2(productsTotal)} data-total={toMoney2(periodTotal)}>
+          إجمالي الفترة {m(periodTotal)} · وقت اللعب {m(gamingTotal)} · المنتجات {m(productsTotal)}
+        </p>
+        {periodTotal > 0
+          ? <div className={s.chartBox} dir="ltr"><ResponsiveContainer width="100%" height={164}>
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: 'var(--muted)' }} />
+                <YAxis tickLine={false} axisLine={false} fontSize={12} width={52} tick={{ fill: 'var(--muted)' }} />
+                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 8 }} itemStyle={{ color: 'var(--foreground)' }} labelStyle={{ color: 'var(--foreground)' }} cursor={{ fill: 'var(--line)', opacity: 0.35 }} formatter={(v) => m(Number(v))} />
+                <Bar isAnimationActive={false} dataKey="gaming" name="وقت اللعب" stackId="r" fill="var(--chart-gaming)" />
+                <Bar isAnimationActive={false} dataKey="products" name="المنتجات" stackId="r" fill="var(--chart-products)" />
+              </BarChart>
+            </ResponsiveContainer></div>
+          : <p className={s.emptyLine}>لا يوجد إيراد في الفترة دي لسه.</p>}
+      </section>
+
+      <section className={s.tableZone} aria-label="شيفتات اليوم">
+        <h2 className={s.zoneTitle}>شيفتات اليوم</h2>
+        {todayShifts.length === 0
+          ? <p className={s.emptyLine}>لا يوجد شيفت اتفتح النهارده لسه.</p>
+          : <table className={s.table}>
+              <thead>
+                <tr>
+                  <th scope="col">الشيفت</th><th scope="col">من</th><th scope="col">إلى</th>
+                  <th scope="col" className={s.num}>إيراد</th><th scope="col" className={s.num}>سلف</th>
+                  <th scope="col" className={s.num}>مصروفات</th><th scope="col" className={s.num}>صافي</th>
+                  <th scope="col" className={s.num}>فرق الخزينة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {todayShifts.map((x) => <tr key={x.shiftId}>
+                  <th scope="row" className={s.rowName}><Link href={`/admin/shifts/${x.shiftId}`} className={s.door}>{x.staffName || '—'}</Link></th>
+                  <td className={s.muted}>{formatClock(x.openedAt, timezone, digits)}</td>
+                  <td className={s.muted}>{x.closedAt ? formatClock(x.closedAt, timezone, digits) : <span className={s.openTag}>مفتوح</span>}</td>
+                  <td className={s.num}><Link href={`/admin/shifts/${x.shiftId}`} className={s.door}>{m(x.salesCash)}</Link></td>
+                  <td className={s.num}><Link href={`/admin/shifts/${x.shiftId}`} className={s.door}>{m(x.withdrawals)}</Link></td>
+                  <td className={s.num}><Link href={`/admin/shifts/${x.shiftId}`} className={s.door}>{m(x.expenses)}</Link></td>
+                  <td className={s.num}><Link href={`/admin/shifts/${x.shiftId}`} className={s.door}>{m(shiftNet(x))}</Link></td>
+                  <td className={`${s.num} ${x.difference === null ? s.muted : x.difference < 0 ? s.diff : x.difference > 0 ? s.surplus : s.muted}`}>{x.difference === null ? '—' : m(x.difference)}</td>
+                </tr>)}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" className={s.totalLabel}>إجمالي اليوم</th>
+                  <td /><td />
+                  <td className={s.num}>{m(totals.sales)}</td>
+                  <td className={s.num}>{m(totals.advances)}</td>
+                  <td className={s.num}>{m(totals.expenses)}</td>
+                  <td className={s.num}>{m(totals.net)}</td>
+                  <td className={`${s.num} ${totals.difference < 0 ? s.diff : totals.difference > 0 ? s.surplus : ''}`}>{m(totals.difference)}</td>
+                </tr>
+              </tfoot>
+            </table>}
+      </section>
+
+      <p className={s.attention}>
+        <Link href="/admin/products" data-testid="go-pricing">{n(pendingPricing)} بانتظار التسعير</Link>
+        <span className={s.dot}>·</span>
+        <Link href="/admin/inventory" data-testid="go-low-stock">{n(lowStock)} منخفض المخزون</Link>
+        <span className={s.dot}>·</span>
+        <Link href="/admin/shifts" data-testid="go-cash-diffs">{n(diffs.length)} فرق خزينة في آخر ٣٠ يوم</Link>
+      </p>
     </>}
   </div>
 }
 
-function Stat({ icon, label, value, note, extra, href, id }: { icon: React.ReactNode; label: string; value: string; note: string; extra?: string; href?: string; id: string }) {
-  const body = <><div className="ov-stat-head"><span>{label}</span>{icon}</div><div className="ov-stat-value">{value}</div><div className="ov-stat-note">{note}</div>{extra && <div className="ov-stat-note">{extra}</div>}{href && <span className="ov-stat-details">التفاصيل ←</span>}</>
-  return href ? <Link href={href} className="ui-card ui-card--padded ov-stat ov-stat-link" data-testid={`stat-${id}`}>{body}</Link> : <div className="ui-card ui-card--padded ov-stat" data-testid={`stat-${id}`}>{body}</div>
-}
-function Panel({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <section className="ui-card ui-card--padded ov-panel"><h2>{icon}{title}</h2>{children}</section>
-}
-
-function Collect({ token, pool, m, onDone }: { token: string; pool: ApiTreasuryPool; m: (v: number) => string; onDone: () => void }) {
-  const [amount, setAmount] = useState('')
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const key = useRef(newIdempotencyKey())
-  const value = parseMoney(amount)
-  const valid = Number.isFinite(value) && value > 0 && Math.round(value * 100) === value * 100 && value <= pool.poolTotal && reason.trim().length > 0
-  const submit = async () => {
-    if (!valid || busy) return
-    setBusy(true); setMsg(null)
-    try {
-      const r = await collectFromTreasury(token, value, reason.trim(), key.current)
-      key.current = newIdempotencyKey(); setAmount(''); setReason('')
-      setMsg({ ok: true, text: `تم تحصيل ${m(r.amount)}. المتبقي ${m(r.poolAfter)}.` }); onDone()
-    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'تعذر التحصيل.' }) }
-    finally { setBusy(false) }
-  }
-  if (pool.poolTotal <= 0) return null
-  return <section className="ui-card ui-card--padded" data-testid="treasury-collect">
-    <h2>تحصيل من الخزنة</h2>
-    <p className="subheading">اللي في الخزنة الآن {m(pool.poolTotal)}. التحصيل بيطلع المبلغ من الدرج، والشيفت الجاي بيفتح بالباقي.</p>
-    <div className="ov-collect">
-      <label>المبلغ<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="treasury-amount" /></label>
-      <button type="button" className="admin-secondary-button" onClick={() => setAmount(String(pool.poolTotal))} data-testid="treasury-all">كل المبلغ ({m(pool.poolTotal)})</button>
-      <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="treasury-reason" /></label>
-      <button type="button" className="admin-primary-button" disabled={!valid || busy} onClick={() => void submit()} data-testid="treasury-submit">{busy ? 'جارٍ التحصيل…' : 'تحصيل'}</button>
-      {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="treasury-msg">{msg.text}</p>}
-    </div>
-  </section>
+/** The loading state keeps the composition: the page must not jump when the numbers land. */
+function OverviewSkeleton() {
+  return <div aria-hidden="true" className={s.skeleton}>
+    <div className={s.skeletonHero} />
+    <div className={s.skeletonTrio}>{[0, 1, 2].map((i) => <span key={i} />)}</div>
+    <div className={s.skeletonChart} />
+    <div className={s.skeletonRows}>{[0, 1, 2, 3].map((i) => <span key={i} />)}</div>
+  </div>
 }

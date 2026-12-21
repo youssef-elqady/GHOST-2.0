@@ -995,9 +995,9 @@ body.receipt-printing .print-only.invoice-sheet {position:absolute;top:0;inset-i
 .panel {margin-bottom:14px}
 .inner-page .panel {margin-bottom:14px}
 /* One brand palette for login, staff and admin: navy surfaces, emerald primary, gold only for the logo mark and small accents */
-:root {--brand-navy:#10202e;--brand-navy-2:#162b3d;--brand-green:#1f7a5a;--brand-green-hover:#19664b;--brand-green-soft:#e6f2ec;--brand-gold:#d2a858;--brand-bg:#f4f6f7;--brand-line:#e1e7ea;--brand-text:#17232d;--brand-muted:#6a7884}
-:root {--background:var(--brand-bg);--foreground:var(--brand-text);--line:var(--brand-line);--muted:var(--brand-muted);--sidebar:var(--brand-navy);--gold:var(--brand-green);--gold-soft:var(--brand-green-soft);--focus-ring:var(--brand-green);--shadow:0 1px 2px rgba(16,32,46,.05),0 8px 24px rgba(16,32,46,.07)}
-.dark {--background:#0c151d;--foreground:#eaf1f5;--card:#142230;--line:#233545;--muted:#93a3b0;--sidebar:#09121a;--gold:#43b78b;--gold-soft:#16352b;--focus-ring:#43b78b}
+:root {--brand-navy:oklch(0.15 0.015 264);--brand-navy-2:oklch(0.205 0.019 264);--brand-green:oklch(0.455 0.115 155);--brand-green-hover:oklch(0.41 0.11 155);--brand-green-soft:oklch(0.955 0.03 155);--brand-gold:oklch(0.58 0.11 75);--brand-bg:oklch(0.974 0.006 255);--brand-line:oklch(0.905 0.012 258);--brand-text:oklch(0.19 0.028 264);--brand-muted:oklch(0.445 0.03 262)}
+:root {--background:var(--brand-bg);--foreground:var(--brand-text);--line:var(--brand-line);--muted:var(--brand-muted);--sidebar:var(--brand-navy);--gold:var(--brand-gold);--gold-soft:oklch(0.96 0.02 80);--focus-ring:var(--brand-gold);--card:oklch(0.997 0.002 255);--chart-gaming:oklch(0.515 0.19 263);--chart-products:oklch(0.62 0.12 228);--chart-total:var(--brand-gold);--chart-expenses:oklch(0.53 0.2 25);--chart-duration:oklch(0.72 0.06 262);--green:oklch(0.455 0.115 155);--amber:oklch(0.56 0.12 68);--red:oklch(0.53 0.2 25);--blue:oklch(0.455 0.12 240);--violet:oklch(0.5 0.12 300);--shadow:0 1px 2px rgba(16,32,46,.05),0 8px 24px rgba(16,32,46,.07)}
+.dark {--background:oklch(0.165 0.016 264);--foreground:oklch(0.95 0.008 255);--card:oklch(0.205 0.019 264);--line:oklch(0.29 0.02 264);--muted:oklch(0.72 0.025 258);--sidebar:oklch(0.15 0.015 264);--gold:#d2a858;--gold-soft:oklch(0.28 0.05 80);--focus-ring:#d2a858}
 .brand-mark {border-color:var(--brand-gold)!important;color:var(--brand-gold)!important}
 .nav-item.active {box-shadow:inset -3px 0 var(--brand-green)}
 .nav-item.active svg {color:#5fd0a2}
@@ -1899,8 +1899,8 @@ html[data-splash='on'] .opening-splash {animation:opening-splash-failsafe 0s lin
 /* ===== Dark theme: gold inside black (owner, 4 Dec 2026) =====
    Colour only. Light theme untouched. Loaded last so it wins over the earlier dark rules and the shared brand palette. */
 html.dark {
-  --background:#080604;--foreground:#f6efe0;--card:#14100a;--card-foreground:#f6efe0;--surface-raised:#1d170d;
-  --line:#3d3120;--muted:#cdbf9f;--red-text:#ff8a85;--shadow:0 12px 32px rgba(0,0,0,.5);
+  --background:oklch(0.165 0.016 264);--foreground:oklch(0.95 0.008 255);--card:oklch(0.205 0.019 264);--card-foreground:oklch(0.95 0.008 255);--surface-raised:oklch(0.225 0.02 264);
+  --line:oklch(0.29 0.02 264);--muted:oklch(0.72 0.025 258);--red-text:#ff8a85;--shadow:0 12px 32px rgba(0,0,0,.5);
   --gold:#dcb764;--gold-soft:#2d2412;--focus-ring:#f4cf80;
   --sidebar:#050403;--sidebar-text:#f6efe0;--sidebar-muted:#b8ab8c;
   --green:#58d98c;--green-soft:#0f2718;--amber:#f5a742;--amber-soft:#38250c;--red:#ff7b7b;--red-soft:#3b1717;
