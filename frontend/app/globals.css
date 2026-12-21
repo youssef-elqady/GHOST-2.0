@@ -940,7 +940,7 @@ body.receipt-printing .print-only.invoice-sheet {position:absolute;top:0;inset-i
 /* Invoice number: the figure a customer quotes back at the counter, so it is the second-largest thing on the paper. */
 .invoice-id{display:flex;align-items:baseline;gap:2mm;padding:2.6mm 0 2.2mm;border-bottom:1px solid #000}
 .invoice-id>span{font-size:10.5px;letter-spacing:.08em;color:#000}
-.invoice-id>b{font-size:17px;line-height:1;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#000}
+.invoice-id>b{font-size:17px;line-height:1;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;color:#000}
 .invoice-badges{display:inline-flex;gap:1.4mm;margin-inline-start:auto}
 .invoice-id em{font-style:normal;border:1px solid #000;color:#000;border-radius:99px;padding:0 1.8mm;font-size:10px;line-height:1.6}
 /* Blocks: a black square, the title, a hairline to the edge; a dashed rule between blocks. */
