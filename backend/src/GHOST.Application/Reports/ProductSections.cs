@@ -12,23 +12,21 @@ namespace GHOST.Application.Reports;
 /// </summary>
 public static class ProductSections
 {
-    private static readonly HashSet<string> DrinkNames = new(StringComparer.Ordinal)
-    {
-        NameNormalizer.Fold("فريش"),
-        NameNormalizer.Fold("سموزي"),
-        NameNormalizer.Fold("موهيتو"),
-        NameNormalizer.Fold("ميلك شيك"),
-        NameNormalizer.Fold("مشروبات باردة"),
-        NameNormalizer.Fold("مشروبات ساخنة"),
-        NameNormalizer.Fold("مشروبات جاهزة"),
-    };
+    /// <summary>
+    /// The ten POS tiles' own category names (frontend/lib/categories.ts). A category that is exactly one of these is
+    /// answered by the list, not by its words: "حلويات وشوكولاتة" is sweets even though the drink word "كولا" sits inside
+    /// "شوكولاتة", and it has to be, because that is the tile the POS shows it under.
+    /// </summary>
+    private static readonly HashSet<string> DrinkNames = Folded(
+        "فريش", "عصائر فريش", "سموزي", "موهيتو", "ميلك شيك",
+        "مشروبات باردة", "مشروبات باردة تُعمل في المكان", "مشروبات ساخنة", "شاي وقهوة", "مشروبات ساخنة أخرى",
+        "مشروبات غازية", "مياه", "مشروبات الطاقة", "عصائر معلبة");
 
-    private static readonly HashSet<string> OtherNames = new(StringComparer.Ordinal)
-    {
-        NameNormalizer.Fold("حلويات"),
-        NameNormalizer.Fold("سناكس"),
-        NameNormalizer.Fold("إضافات"),
-    };
+    private static readonly HashSet<string> OtherNames = Folded(
+        "حلويات", "حلويات وشوكولاتة", "سناكس", "سناكس أخرى", "بسكويت", "شيبسي", "إضافات");
+
+    private static HashSet<string> Folded(params string[] names)
+        => new(names.Select(NameNormalizer.Fold), StringComparer.Ordinal);
 
     /// <summary>
     /// The words, in the POS order: the first one that matches decides. A name that matches nothing is not a drink -

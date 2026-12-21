@@ -102,8 +102,9 @@ public sealed class ProfitActivityLinesSqlServerTests : IAsyncLifetime
         var filmSessionId = await StartFilmSessionAsync(shiftId);
 
         // Invoice 1: 3 colas + 2 chips + the film, with a 10 EGP discount.
+        // The discount is an Admin's to give, so the Admin is the one checking this invoice out.
         var first = await ScratchDb.CheckoutWithRetryAsync(new CheckoutCommand(
-            shiftId, staff, false,
+            shiftId, admin, true,
             new[] { new SaleLineInput(cola, 3m), new SaleLineInput(chips, 2m) },
             filmSessionId,
             new DiscountRequest(DiscountType.Fixed, 10m, "عميل دائم"),
