@@ -23,6 +23,8 @@ alternative is required; that reason must come to him before anything is chosen.
 9. **The shift on which a pending session is settled is chosen explicitly by the Admin for every single operation.**
 10. **The pending-session notification disappears when settlement succeeds and the invoice is created, even if that
 invoice is on account. The debt itself stays in the debt ledger.**
+11. **The restart gap is option 3.** In his worked example the player is billed 56 minutes and 56 EGP, and the four
+excluded minutes are recorded as an explicit exception for the Admin.
 
 Two corrections he made to the design, which the body now follows:
 - **Three shift references, never one column with two meanings.** `StartShiftId` (where the session started),
@@ -60,6 +62,10 @@ Two corrections he made to the design, which the body now follows:
    الوقت ده على اللاعب، 56 لو اتشال) والقرار قراره.
 9. **الشيفت اللي بتتحصل عليه الجلسة المعلقة** بيختاره الأدمن لكل عملية بنفسه، والإشعار بيختفي لما التحصيل ينجح
    والفاتورة تتعمل — حتى لو على الحساب — والدين بيفضل في سجل الديون.
+10. **وقت إعادة التشغيل (قراره):** الخيار التالت. في المثال بتاعه اللاعب بيدفع 56 دقيقة و56 جنيه، والدقايق الأربعة
+    المستبعدة بتتسجل استثناء صريح للأدمن في سجل الفجوات — بالبداية والنهاية والمدة والسبب ومصدر الدليل، ومن غير تكرار،
+    ولو التوقيت مش موثوق الحالة بتروح للمراجعة بدل ما الوقت يتخصم على أساس مش مؤكد. والفجوة مش مصروف ومش حركة خزنة
+    ومبتظهرش في أي دفتر فلوس.
 
 ---
 
@@ -125,7 +131,7 @@ UPS says about the mains, and whether the app wrote `CleanStop` on its way down.
 
 | Case | Evidence | Play time | Admin |
 | --- | --- | --- | --- |
-| **Restart** (shutdown or reboot with the power on) | `CleanStop` written inside the gap, UPS says mains never left | **Not decided by him yet** — section 1 shows the invoice effect both ways | Nothing to do; the notice is informational |
+| **Restart** (shutdown or reboot with the power on) | `CleanStop` written inside the gap, UPS says mains never left | The gap is **excluded** from play time and recorded as an explicit exception in the gap log; in the worked example 56 of 60 minutes are billed | Sees every exception in the gap log; nothing to do unless the timing is untrustworthy |
 | **Crash** (the app or Windows died, power on) | No `CleanStop`, UPS says mains never left | The gap is **not billed and not silently excluded**: the session goes to `NeedsReview` with the bill frozen at the last heartbeat | Settles it: accept the end time or set the real one |
 | **Power cut** | `MainsLost` inside the gap (with `MainsRestored`, or the start, after it) | The window `[MainsLost, MainsRestored]` is excluded **exactly**, with no minimum duration; the session closes at the last heartbeat | After-the-fact notice only; no decision needed |
 
@@ -139,22 +145,51 @@ evidence = the PowerEvents that overlap [lastHeartbeat − ε, now]
 - The player is never charged for a proven outage, however short.
 - Nothing is excluded on the strength of the heartbeat alone, which is the rule he set.
 
-### The restart gap: the invoice effect, for him to decide
+### The restart gap — decided: option 3
 
-A clean restart is not an outage: the power was on and the machine came back by itself. The question is whether the
-minutes the app was down are the player's to pay. Worked example, at 60 EGP an hour:
+A clean restart is not an outage: the power was on and the machine came back by itself. **He decided option 3 on 21 Dec
+2026: the gap is excluded from play time and recorded as an explicit exception the Admin can see.** Worked example, at 60
+EGP an hour:
 
 | | Wall clock | Play billed | Invoice |
 | --- | --- | --- | --- |
 | The session runs | 18:00 → 19:00 | | |
 | Clean restart, app back | 18:20 → 18:24 (4 min) | | |
-| **Option A — the gap is billed** | 60 min | 60 min | **60 EGP**: the player pays for 4 minutes he could not play |
-| **Option B — the gap is excluded** | 60 min | 56 min | **56 EGP**: he pays only for the 56 minutes he played |
+| **Decided: the gap is excluded, and logged** | 60 min | 56 min | **56 EGP**, and one exception row: 18:20 → 18:24, 4 minutes, reason "clean restart", evidence "CleanStop" |
 
-Option A protects the venue and needs no judgement; it is what happens today for a gap under two minutes. Option B is
-fairer to the player but gives away 4 EGP, and it opens a door: a reboot during a session would shave time off the bill
-whenever staff want to. Option C, if he wants it, is B with the gap recorded for review, so the Admin sees every restart
-that took money off a bill. **The design does not pick one; his answer decides it, and the tests follow the answer.**
+The four minutes are not free money and they are not a discount: they were never play time. The venue gives them up and
+the Admin can see every one of them, so a restart that took time off a bill is never invisible.
+
+### The gap log: one row per gap, with the evidence that proves it
+
+A new append-only table `SessionGapLog`, one row per excluded gap:
+
+| Column | Meaning |
+| --- | --- |
+| `Id` | |
+| `SessionId`, `SessionSegmentId` | What the gap was taken off |
+| `From`, `To`, `Duration` | The gap itself, on the venue clock |
+| `Kind` | `Restart`, `Crash`, `PowerCut` |
+| `Reason` | Why it was excluded, in the same vocabulary as the case |
+| `EvidenceSource` | `UpsAgent`, `CleanStop`, `Manual` (with the Admin's id and reason), or `None` |
+| `EvidenceEventId` | The `PowerEvents` row (or the `CleanStop` row) that proves it |
+| `RecordedAt`, `RecordedByUserId` | Provenance |
+
+**Duplicate recording is prevented by the database**: a unique index on `(SessionSegmentId, From, To)` (or an
+`OperationKey` of the same three values) means the same gap cannot be logged twice, however many recovery passes replay
+it. The row is written in the same transaction as the closed pause and the session close, so a gap can never be logged
+without being excluded, or excluded without being logged.
+
+**If the timing is not trustworthy, nothing is deducted.** "Not trustworthy" means any of: no evidence event for the
+window; a gap whose start or end falls outside the session's own segment; two overlapping gaps that disagree; an
+`EvidenceEventId` that belongs to a different machine; or a manual entry without the Admin's id and reason. In all of
+those the session goes to `NeedsReview` with the bill frozen at the last heartbeat and the Admin decides — an uncertain
+basis never removes time from a bill on its own.
+
+**The gap is not money.** It never becomes an expense, a discount, a write-off, a treasury movement or a drawer
+adjustment, and it appears in no money ledger or revenue total. The only places it exists are the session's own history,
+the gap log, and the Admin's view of it. A report may count gap minutes as "time not played"; it may never convert them
+to pounds.
 
 ### The window between the last heartbeat and the power coming back
 
@@ -191,8 +226,12 @@ never recalculated by the system afterwards.
 ### Tests
 - A proven 40-second cut: play time excludes 40 s, the bill matches a session that never stopped.
 - A proven cut longer than two minutes: same, nothing double-deducted (the pause union already guarantees it).
-- A restart with `CleanStop`: no pause row and no review; whether the gap is billed or excluded follows his answer to the
-  worked example above, and the test asserts the invoice that answer produces.
+- A restart with `CleanStop`: the gap is excluded, the invoice is 56 EGP in the worked example, exactly one gap-log row
+exists with its start, end, duration, reason and evidence source, and a replayed recording creates no second row.
+- A gap whose timing is not trustworthy (no evidence, outside the segment, two overlapping gaps, another machine, a manual
+  entry without an Admin id): `NeedsReview`, nothing deducted, the Admin decides.
+- The gap is not money: after a restart, the shift's expenses, treasury movements and revenue totals are identical to the
+  same session with no gap.
 - A crash with no evidence: `NeedsReview`, bill frozen at the last heartbeat, the Admin's decision is what closes it.
 - Evidence arriving late (the agent posts after the API recovered): the window is still applied, once, idempotently
   (the same window posted twice is one pause — `AddClosedPause` already dedupes).
@@ -391,6 +430,10 @@ session exists, and the pending session is still there afterwards.
 6. **One live notification per operation**: a unique filtered index on `(Kind, OperationKey) WHERE ResolvedAt IS NULL`,
    with a deterministic key such as `pending-settlement:{sessionId}`. A duplicate insert fails at the database, not in the
    sweep's logic; the row resolves when settlement succeeds and the invoice exists, on account or paid.
+7. **One gap, one log row**: a unique index on `(SessionSegmentId, From, To)`, written in the same transaction as the
+   exclusion, so a replayed recovery can neither exclude twice nor log twice.
+8. **An unbilled gap is never money**: no expense, no discount, no write-off, no treasury movement, no drawer
+   adjustment, no revenue line. It exists only as time, in the session's history and the gap log.
 
 ---
 
@@ -410,10 +453,8 @@ the debt itself stays in the debt ledger**. The three shift references are separ
 1. **The UPS**: the model proposal comes with the machine's USB/HID evidence, the driver situation and a test that the
    state is readable without vendor software. Until a UPS is in place, every stop is "no evidence" and goes to review —
    safe, but it puts work on the Admin.
-2. **The restart gap**: whether the minutes of a clean restart are billed to the player or excluded. Section 1 shows the
-   invoice effect on a worked example; the design does not pick, and the tests follow his answer.
-3. **The five-second notice floor** is his, but its exact wording on the Admin page is not: does a silent 3-second proven
-   cut leave any trace at all (a line in the session's history) or nothing?
+2. **The five-second notice floor** is his, but its exact wording on the Admin page is not: does a silent 3-second proven
+   cut leave any trace at all (a line in the session's history and the gap log) or nothing?
 
 ---
 
