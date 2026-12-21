@@ -40,6 +40,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (!initialized) return
 
     document.documentElement.classList.toggle('dark', theme === 'dark')
+    // The chrome colour is a meta tag, so it has to follow the theme from here: the layout can only
+    // ship the light default. Absent the tag (older browsers, print) nothing happens.
+    const chrome = document.querySelector('meta[name="theme-color"]')
+    if (chrome) chrome.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#f5f5f3')
 
     try {
       window.localStorage.setItem('ghost-theme', theme)

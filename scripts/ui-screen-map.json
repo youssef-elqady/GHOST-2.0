@@ -416,6 +416,20 @@
     ]
   },
   {
+    "id": "admin:payables",
+    "area": "admin",
+    "route": "/admin/payables",
+    "nameAr": "مستحقاتي",
+    "requiredRoles": [
+      "Admin"
+    ],
+    "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+    "detailRoutes": [],
+    "components": [
+      "components/admin-payables.tsx"
+    ]
+  },
+  {
     "id": "admin:reports",
     "area": "admin",
     "route": "/admin/reports",

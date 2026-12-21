@@ -15,7 +15,9 @@ test('from a clean state: admin adds a device with rates, staff is told why, sta
   await page.goto('/admin/devices')
   await page.getByRole('button', { name: 'إضافة جهاز', exact: true }).click() // the add form is collapsed by design
   await page.getByLabel('اسم الجهاز').fill('جهاز 3'); await page.getByLabel('الفئة').fill('عادي')
-  await page.getByLabel('سعر الساعة الفردية (ج.م)').first().fill('30'); await page.getByLabel('سعر الساعة المتعددة (ج.م)').first().fill('40')
+  // The rate fields are addressed by their stable ids, not by their Arabic label: the label is display copy and can
+  // be reworded (the play-type vocabulary is being unified), the id cannot.
+  await page.getByTestId('devices-create-single').fill('30'); await page.getByTestId('devices-create-multi').fill('40')
   await page.getByRole('button', { name: 'إنشاء الجهاز' }).click()
   await expect(page.getByText(/تم إنشاء الجهاز/)).toBeVisible()
   await page.screenshot({ path: 'test-results/bd-0-device-created.png', fullPage: true })

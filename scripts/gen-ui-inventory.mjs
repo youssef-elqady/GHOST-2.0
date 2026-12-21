@@ -26,6 +26,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 const args = process.argv.slice(2)
 const argOf = (name, fallback) => {
@@ -167,10 +168,13 @@ const inventory = {
   generated: {
     date: new Date().toISOString().slice(0, 10),
     repo: 'youssef-elqady/GHOST-2.0',
-    branch: git('rev-parse --abbrev-ref HEAD') || 'unknown',
-    head: git('rev-parse --short HEAD') || 'unknown',
     tool: 'scripts/gen-ui-inventory.mjs (static extraction of frontend/app, frontend/components and e2e/tests) + scripts/ui-screen-map.json',
-    note: 'Every number below is produced by the script from the source at the head recorded here. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement.',
+    // No commit id here on purpose (owner, 21 Dec 2026). A file cannot name the commit that contains it: the id would be
+    // the commit it was generated from, which is always one behind the commit it ships in, so it reads as stale the
+    // moment it is committed. The hash below is the honest equivalent - it covers every number in this file except this
+    // block, so anyone can recompute it and see whether the content was produced by this tool or edited by hand.
+    contentHash: '',
+    note: 'Every number below is produced by the script from the source tree. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement. contentHash is the SHA-256 of this file without the generated block.',
   },
   summary: {
     routes: routes.length,
@@ -226,11 +230,13 @@ const inventory = {
   ],
 }
 
+// The body is everything the source decides. The generated block records only how and when the file was produced, so it
+// is excluded from both the hash and the check: a date cannot be reproduced and a commit id would be wrong by design.
+const body = (json) => JSON.stringify({ ...json, generated: undefined })
+inventory.generated.contentHash = createHash('sha256').update(body(inventory)).digest('hex')
 const text = JSON.stringify(inventory, null, 1) + '\n'
 if (CHECK) {
-  // The generated block records the date and the head it was made at, so it is expected to differ after a commit.
-  // Everything else must match the source exactly.
-  const body = (json) => JSON.stringify({ ...json, generated: undefined })
+  // Everything but the generated block must match the source exactly.
   const current = existsSync(join(ROOT, OUT)) ? JSON.parse(read(OUT)) : {}
   if (body(current) !== body(inventory)) {
     console.error(`${OUT} is not what the source produces. Run: node scripts/gen-ui-inventory.mjs`)
@@ -240,5 +246,5 @@ if (CHECK) {
 } else {
   writeFileSync(join(ROOT, OUT), text)
   const s = inventory.summary
-  console.log(`wrote ${OUT} at ${inventory.generated.head}: ${s.routes} routes, ${s.screens} screens (${s.adminScreens} admin, ${s.staffScreens} staff), ${s.buttons} buttons, ${s.inputs} inputs, ${s.links} links, ${s.distinctTestIds} test ids, ${s.existingSpecFiles} spec files, ${s.existingTests} tests`)
+  console.log(`wrote ${OUT} (contentHash ${inventory.generated.contentHash.slice(0, 12)}): ${s.routes} routes, ${s.screens} screens (${s.adminScreens} admin, ${s.staffScreens} staff), ${s.buttons} buttons, ${s.inputs} inputs, ${s.links} links, ${s.distinctTestIds} test ids, ${s.existingSpecFiles} spec files, ${s.existingTests} tests`)
 }
