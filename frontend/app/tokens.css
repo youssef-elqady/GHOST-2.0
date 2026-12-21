@@ -36,4 +36,13 @@
   /* Card padding. Two densities. */
   --card-pad: 16px;
   --card-pad-lg: 20px;
+
+  /* Numbers. Dense tables set figures in a monospaced face so digits line up column to column
+     (.admin-mono). Declared here, not left to whatever monospace a machine happens to have, so the
+     venue PC, the office laptop and CI render the same figures: Windows ships Cascadia Mono and
+     Consolas, Linux and the preview build ship DejaVu Sans Mono, then the generic fallback.
+     --font-geist-mono is the name globals.css already reads; it is kept as an alias so that file
+     needs no edit. */
+  --font-numbers: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Courier New', monospace;
+  --font-geist-mono: var(--font-numbers);
 }

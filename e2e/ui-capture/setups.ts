@@ -53,8 +53,9 @@ export const SETUPS: Record<string, Setup> = {
       await page.getByRole('button', { name: 'إضافة جهاز', exact: true }).click()
       await page.getByLabel('اسم الجهاز').fill(d.name)
       await page.getByLabel('الفئة').fill(d.category)
-      await page.getByLabel('سعر الساعة الفردية (ج.م)').first().fill(d.single)
-      await page.getByLabel('سعر الساعة المتعددة (ج.م)').first().fill(d.multi)
+      // Stable ids, not the Arabic labels: the labels are display copy (see aaa-business-day).
+      await page.getByTestId('devices-create-single').fill(d.single)
+      await page.getByTestId('devices-create-multi').fill(d.multi)
       await page.getByRole('button', { name: 'إنشاء الجهاز' }).click()
       await expect(page.getByText(/تم إنشاء الجهاز/)).toBeVisible()
     }

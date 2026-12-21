@@ -12,12 +12,13 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'GHOST · إدارة وتشغيل المكان',
   description: 'نظام إدارة وتشغيل GHOST PlayStation.',
-  generator: 'v0.app',
 }
 
+// The browser chrome follows the app's own theme, not the operating system: light is the default
+// (owner, 5 Dec 2026) and ThemeProvider rewrites this value when the user switches to dark.
 export const viewport: Viewport = {
   colorScheme: 'light dark',
-  themeColor: '#0e0e0d',
+  themeColor: '#f5f5f3',
   userScalable: true,
 }
 

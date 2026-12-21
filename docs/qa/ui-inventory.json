@@ -1,23 +1,23 @@
 {
  "generated": {
-  "date": "2026-12-08",
+  "date": "2026-12-21",
   "repo": "youssef-elqady/GHOST-2.0",
-  "branch": "fix/refresh-rotation-readcommitted",
-  "head": "d2a6e99",
+  "branch": "HEAD",
+  "head": "246d2ee",
   "tool": "scripts/gen-ui-inventory.mjs (static extraction of frontend/app, frontend/components and e2e/tests) + scripts/ui-screen-map.json",
   "note": "Every number below is produced by the script from the source at the head recorded here. The screen map is the only hand-maintained input; it holds attribution and Arabic names, never a measurement."
  },
  "summary": {
-  "routes": 34,
-  "screens": 35,
-  "adminScreens": 25,
+  "routes": 35,
+  "screens": 36,
+  "adminScreens": 26,
   "staffScreens": 10,
-  "buttons": 297,
-  "inputs": 192,
-  "links": 47,
-  "distinctTestIds": 301,
-  "existingSpecFiles": 59,
-  "existingTests": 78,
+  "buttons": 304,
+  "inputs": 203,
+  "links": 51,
+  "distinctTestIds": 346,
+  "existingSpecFiles": 63,
+  "existingTests": 82,
   "existingTestNote": "test( declarations at the start of a line across e2e/tests; parameterised tests count once here."
  },
  "routes": [
@@ -38,6 +38,7 @@
   "/admin/inventory",
   "/admin/login",
   "/admin",
+  "/admin/payables",
   "/admin/products",
   "/admin/profit",
   "/admin/reports",
@@ -86,13 +87,12 @@
      "attendance-card",
      "attendance-error",
      "attendance-present",
-     "attendance-rate",
      "attendance-row",
      "business-day",
      "mode-movie",
      "start-blocked"
     ],
-    "count": 9,
+    "count": 8,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -336,7 +336,7 @@
     "components/staff-dialog.tsx"
    ],
    "controls": {
-    "buttons": 3,
+    "buttons": 5,
     "inputs": 3,
     "links": 0,
     "dialogs": 1,
@@ -344,14 +344,17 @@
    },
    "selectors": {
     "dataTestIds": [
+     "staff-debt-choices",
+     "staff-debt-name",
      "staff-debt-row"
     ],
-    "count": 1,
+    "count": 3,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/zz13-debt.spec.ts",
-    "e2e/tests/zz14-debt-people.spec.ts"
+    "e2e/tests/zz14-debt-people.spec.ts",
+    "e2e/tests/zz21-cashier-permission-ui.spec.ts"
    ],
    "uncovered": false
   },
@@ -475,6 +478,7 @@
     "e2e/tests/zz6-staff-expected-cash.spec.ts",
     "e2e/tests/zz9-staff-money-flows.spec.ts",
     "e2e/tests/zzc-opening-cash.spec.ts",
+    "e2e/tests/zzf-opening-after-a-collection.spec.ts",
     "e2e/tests/zzy-desktop-sweep.spec.ts",
     "e2e/tests/zzz-refund-close-shift.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
@@ -582,7 +586,8 @@
     "e2e/tests/zzy-presentation-sweep.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -640,7 +645,8 @@
     "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -672,10 +678,11 @@
      "cash-match",
      "cash-out-by-type",
      "shift-duration",
+     "shift-total-in-note",
      "staff-hours",
      "staff-hours-total"
     ],
-    "count": 6,
+    "count": 7,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -687,7 +694,8 @@
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -717,17 +725,19 @@
      "cash-match",
      "cash-out-by-type",
      "shift-duration",
+     "shift-total-in-note",
      "staff-hours",
      "staff-hours-total"
     ],
-    "count": 6,
+    "count": 7,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -766,7 +776,8 @@
     "e2e/tests/routes.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -808,7 +819,8 @@
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -860,7 +872,8 @@
     "e2e/tests/zz17-two-windows-stale-balance.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -909,7 +922,8 @@
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzv-ingredients-cycle.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -944,7 +958,8 @@
    "coveredBy": [
     "e2e/tests/zzzv-ingredients-cycle.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -982,7 +997,8 @@
    "coveredBy": [
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1000,11 +1016,11 @@
     "components/admin-workers.tsx"
    ],
    "controls": {
-    "buttons": 11,
-    "inputs": 6,
-    "links": 0,
+    "buttons": 14,
+    "inputs": 10,
+    "links": 1,
     "dialogs": 0,
-    "tables": 1
+    "tables": 2
    },
    "selectors": {
     "dataTestIds": [
@@ -1012,10 +1028,15 @@
      "pay-full-consequence",
      "salary-due-total",
      "salary-remaining-total",
+     "worker-advance",
+     "worker-approved",
+     "worker-approved-editor",
+     "worker-attendance-link",
      "worker-attendance-source",
      "worker-balance",
+     "worker-calculator",
+     "worker-calculator-suggestion",
      "worker-card",
-     "worker-day-rate",
      "worker-days",
      "worker-earned",
      "worker-figures",
@@ -1023,9 +1044,17 @@
      "worker-gap",
      "worker-open-shift",
      "worker-open-shift-note",
+     "worker-over-paid",
+     "worker-paid",
+     "worker-paid-note",
+     "worker-pay",
+     "worker-salary-left",
+     "worker-salary-record",
+     "worker-salary-record-open",
+     "worker-wage-editor",
      "worker-withdrawn-note"
     ],
-    "count": 16,
+    "count": 29,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -1033,9 +1062,12 @@
     "e2e/tests/zz16-money-shape.spec.ts",
     "e2e/tests/zz18-worker-attendance.spec.ts",
     "e2e/tests/zz19-attendance-move.spec.ts",
+    "e2e/tests/zz21-cashier-permission-ui.spec.ts",
+    "e2e/tests/zz23-day-rate-on-the-salaries-header.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1054,7 +1086,7 @@
    ],
    "controls": {
     "buttons": 20,
-    "inputs": 17,
+    "inputs": 19,
     "links": 0,
     "dialogs": 0,
     "tables": 3
@@ -1086,7 +1118,8 @@
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzv-ingredients-cycle.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1105,7 +1138,7 @@
    ],
    "controls": {
     "buttons": 20,
-    "inputs": 17,
+    "inputs": 19,
     "links": 0,
     "dialogs": 0,
     "tables": 3
@@ -1132,7 +1165,8 @@
     "e2e/tests/sale.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1178,7 +1212,8 @@
     "e2e/tests/zz9-staff-money-flows.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1196,8 +1231,8 @@
     "components/admin-collections.tsx"
    ],
    "controls": {
-    "buttons": 6,
-    "inputs": 2,
+    "buttons": 7,
+    "inputs": 3,
     "links": 0,
     "dialogs": 0,
     "tables": 2
@@ -1218,9 +1253,16 @@
      "collections-periods",
      "collections-shortage",
      "collections-shortage-note",
-     "collections-surplus"
+     "collections-surplus",
+     "treasury-cash-in",
+     "treasury-cash-in-after",
+     "treasury-cash-in-amount",
+     "treasury-cash-in-msg",
+     "treasury-cash-in-pool",
+     "treasury-cash-in-reason",
+     "treasury-cash-in-submit"
     ],
-    "count": 15,
+    "count": 22,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -1228,7 +1270,8 @@
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1246,9 +1289,9 @@
     "components/admin-profit.tsx"
    ],
    "controls": {
-    "buttons": 6,
+    "buttons": 2,
     "inputs": 0,
-    "links": 0,
+    "links": 3,
     "dialogs": 0,
     "tables": 7
    },
@@ -1259,22 +1302,26 @@
      "expense-spread",
      "no-cost-note",
      "product-margins",
+     "profit-activities",
      "profit-by-activity",
      "profit-cost-unknown",
      "profit-debt",
-     "profit-discounts",
-     "profit-gaming",
-     "profit-invoices",
+     "profit-details",
+     "profit-expenses-open",
+     "profit-gross",
+     "profit-line-discounts",
+     "profit-line-expenses",
+     "profit-line-refunds",
+     "profit-line-returned",
      "profit-net",
+     "profit-net-hero",
      "profit-products",
-     "profit-returned-cost",
-     "profit-staff",
      "profit-staff-consumption",
      "profit-staff-table",
      "profit-statement",
      "thin-margins"
     ],
-    "count": 19,
+    "count": 23,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -1284,7 +1331,8 @@
     "e2e/tests/zzzs-admin-walk.spec.ts",
     "e2e/tests/zzzv-ingredients-cycle.spec.ts",
     "e2e/tests/zzzw-no-scroll-rule.spec.ts",
-    "e2e/tests/zzzz-consistency.spec.ts"
+    "e2e/tests/zzzz-consistency.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1327,7 +1375,55 @@
     "e2e/tests/zz20-layout-widths.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
+   ],
+   "uncovered": false
+  },
+  {
+   "id": "admin:payables",
+   "area": "admin",
+   "route": "/admin/payables",
+   "nameAr": "مستحقاتي",
+   "requiredRoles": [
+    "Admin"
+   ],
+   "roleNote": "Admin only (AdminShell sends a non-admin back to \"/\")",
+   "detailRoutes": [],
+   "components": [
+    "components/admin-payables.tsx"
+   ],
+   "controls": {
+    "buttons": 4,
+    "inputs": 2,
+    "links": 0,
+    "dialogs": 0,
+    "tables": 3
+   },
+   "selectors": {
+    "dataTestIds": [
+     "payable-all",
+     "payable-amount",
+     "payable-note",
+     "payable-start",
+     "payable-submit",
+     "payables-empty",
+     "payables-items",
+     "payables-message",
+     "payables-paid",
+     "payables-people",
+     "payables-pool",
+     "payables-pool-blocked",
+     "payables-remaining",
+     "payables-repayable",
+     "payables-settled",
+     "payables-settlements"
+    ],
+    "count": 16,
+    "reliesOnLabelsOnly": false
+   },
+   "coveredBy": [
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1353,9 +1449,11 @@
    },
    "selectors": {
     "dataTestIds": [
-     "report-cancellations"
+     "daily-revenue-formula",
+     "report-cancellations",
+     "summary-stock-purchases"
     ],
-    "count": 1,
+    "count": 3,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -1364,7 +1462,8 @@
     "e2e/tests/zzz-refund-close-shift.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1392,16 +1491,19 @@
    },
    "selectors": {
     "dataTestIds": [
-     "report-cancellations"
+     "daily-revenue-formula",
+     "report-cancellations",
+     "summary-stock-purchases"
     ],
-    "count": 1,
+    "count": 3,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1427,15 +1529,18 @@
    },
    "selectors": {
     "dataTestIds": [
-     "report-cancellations"
+     "daily-revenue-formula",
+     "report-cancellations",
+     "summary-stock-purchases"
     ],
-    "count": 1,
+    "count": 3,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
     "e2e/tests/routes.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
-    "e2e/tests/zzzs-admin-walk.spec.ts"
+    "e2e/tests/zzzs-admin-walk.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1478,7 +1583,8 @@
    "coveredBy": [
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1517,7 +1623,8 @@
     "e2e/tests/zz10-staff-tasks.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1564,7 +1671,8 @@
     "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1618,7 +1726,8 @@
     "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   },
@@ -1636,7 +1745,7 @@
     "components/admin-settings.tsx"
    ],
    "controls": {
-    "buttons": 4,
+    "buttons": 5,
     "inputs": 5,
     "links": 0,
     "dialogs": 0,
@@ -1645,6 +1754,7 @@
    "selectors": {
     "dataTestIds": [
      "settings-backup-now",
+     "settings-backup-rehearse",
      "settings-backup-row",
      "settings-backups-empty",
      "settings-backups-table",
@@ -1658,7 +1768,7 @@
      "settings-table",
      "settings-theme-dark"
     ],
-    "count": 13,
+    "count": 14,
     "reliesOnLabelsOnly": false
    },
    "coveredBy": [
@@ -1666,7 +1776,8 @@
     "e2e/tests/zz22-admin-screen-selectors.spec.ts",
     "e2e/tests/zzzq-no-sideways-scroll.spec.ts",
     "e2e/tests/zzzs-admin-walk.spec.ts",
-    "e2e/tests/zzzw-no-scroll-rule.spec.ts"
+    "e2e/tests/zzzw-no-scroll-rule.spec.ts",
+    "e2e/tests/zzzzz-audit-captures.spec.ts"
    ],
    "uncovered": false
   }
@@ -2034,6 +2145,17 @@
    "consistency": false
   },
   {
+   "file": "e2e/tests/zz21-cashier-permission-ui.spec.ts",
+   "tests": [
+    "cashier: no wage on the attendance card, and the debts screen picks the person first"
+   ],
+   "adminRoutes": [
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
    "file": "e2e/tests/zz21-worker-withdrawals-screen.spec.ts",
    "tests": [
     "worker withdrawals screen: a withdrawal is recorded, shown, and takes the drawer down by its amount"
@@ -2052,6 +2174,17 @@
     "/admin/devices",
     "/admin/settings",
     "/admin/users-roles"
+   ],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zz23-day-rate-on-the-salaries-header.spec.ts",
+   "tests": [
+    "the day rate is a calculator: 200 a day suggests 6,000 and writes nothing until the admin saves it"
+   ],
+   "adminRoutes": [
+    "/admin/workers"
    ],
    "closesShift": false,
    "consistency": false
@@ -2182,6 +2315,15 @@
    "file": "e2e/tests/zzc-opening-cash.spec.ts",
    "tests": [
     "@closes-shift the shift screen refuses an opening that does not match what the drawer holds"
+   ],
+   "adminRoutes": [],
+   "closesShift": false,
+   "consistency": false
+  },
+  {
+   "file": "e2e/tests/zzf-opening-after-a-collection.spec.ts",
+   "tests": [
+    "@closes-shift the opening screen shows the amount the server accepts after the owner collects"
    ],
    "adminRoutes": [],
    "closesShift": false,
@@ -2425,6 +2567,49 @@
    ],
    "closesShift": false,
    "consistency": true
+  },
+  {
+   "file": "e2e/tests/zzzzz-audit-captures.spec.ts",
+   "tests": [
+    "audit captures: every admin screen at two widths"
+   ],
+   "adminRoutes": [
+    "/admin",
+    "/admin/analytics",
+    "/admin/attendance",
+    "/admin/audit-logs",
+    "/admin/cash-reconciliation",
+    "/admin/catalog",
+    "/admin/collections",
+    "/admin/debts",
+    "/admin/debts/{id}",
+    "/admin/devices",
+    "/admin/devices/{id}",
+    "/admin/employees",
+    "/admin/employees/{id}",
+    "/admin/expenses",
+    "/admin/ingredients",
+    "/admin/inventory",
+    "/admin/payables",
+    "/admin/products",
+    "/admin/profit",
+    "/admin/reports",
+    "/admin/sales",
+    "/admin/sales/{id}",
+    "/admin/sessions",
+    "/admin/sessions/{id}",
+    "/admin/settings",
+    "/admin/shifts",
+    "/admin/shifts/{id}",
+    "/admin/special-prices",
+    "/admin/suppliers",
+    "/admin/suppliers/{id}",
+    "/admin/tasks",
+    "/admin/users-roles",
+    "/admin/workers"
+   ],
+   "closesShift": false,
+   "consistency": false
   }
  ],
  "findings": [
