@@ -44,6 +44,15 @@ internal static class CiSupport
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Closes a session after a power cut, the way the recovery pass does at start-up.</summary>
+    internal static async Task CloseAfterOutageAsync(Guid sessionId, Guid endShiftId)
+    {
+        await using var db = ScratchDb.NewContext();
+        var s = await LoadSessionAsync(db, sessionId);
+        s.CloseAfterOutage(endShiftId);
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>
     /// Test-only seeding on the throwaway CI database: clears the outage review flag after an outage window was used to
     /// write a closed pause with exact instants, so the session is an ordinary running session again.

@@ -47,6 +47,52 @@ public sealed class SessionTimingSqlServerTests : IAsyncLifetime
     }
 
     [ScratchFact]
+    public async Task The_admin_outage_notice_prices_the_pauses_and_does_not_overstate()
+    {
+        var (_, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var (sessionId, start) = await CiSupport.NewSessionStartedAsync(shiftId, TimeSpan.FromMinutes(60));
+
+        // The staff paused the session for ten minutes, then the PC died twenty minutes in. The customer played
+        // fifteen minutes and is charged fifteen; the Admin's notice must say fifteen, not twenty.
+        await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(5), start.AddMinutes(15));
+        await CiSupport.ClearOutageReviewAsync(sessionId);
+        await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(20), start.AddMinutes(50));
+        await CiSupport.CloseAfterOutageAsync(sessionId, shiftId);
+
+        await using var db = ScratchDb.NewContext();
+        var handler = new PowerOutageHandler(
+            new OutageRepository(db), new SessionRepository(db), new UnitOfWork(db), new AuditTrail(db), new QuietSystemAudit());
+        var notices = await handler.ListNoticesAsync(CancellationToken.None);
+
+        var notice = notices.Single(n => n.SessionId == sessionId);
+        Assert.Equal(TimeSpan.FromMinutes(15).TotalSeconds, notice.BillableSeconds);
+        Assert.Equal(15m, notice.TotalAmount);
+    }
+
+    [ScratchFact]
+    public async Task The_device_report_counts_played_time_and_not_paused_time()
+    {
+        var (_, _, shiftId) = await ScratchDb.SeedOpenShiftAsync();
+        var (sessionId, start) = await CiSupport.NewSessionStartedAsync(shiftId, TimeSpan.FromMinutes(60));
+
+        // A twenty-minute pause inside the hour: forty minutes played, forty pounds at the hourly rate of 60.
+        await CiSupport.MarkOutageAsync(sessionId, start.AddMinutes(10), start.AddMinutes(30));
+        await CiSupport.ClearOutageReviewAsync(sessionId);
+        await CiSupport.CloseAfterOutageAsync(sessionId, shiftId);
+
+        Guid deviceId;
+        await using (var db = ScratchDb.NewContext())
+            deviceId = await db.Sessions.Where(s => s.Id == sessionId).Select(s => s.Segments.First().DeviceId).SingleAsync();
+
+        await using var reports = ScratchDb.NewContext();
+        var rows = await new ReportQueries(reports).GetDeviceReportAsync(start.AddMinutes(-1), start.AddMinutes(120), CancellationToken.None);
+        var row = rows.Single(r => r.DeviceId == deviceId);
+
+        Assert.Equal(0.67m, row.Hours);
+        Assert.Equal(40m, row.Revenue);
+    }
+
+    [ScratchFact]
     public async Task A_fully_paused_session_prints_no_play_time_on_its_invoice()
     {
         var (_, staff, shiftId) = await ScratchDb.SeedOpenShiftAsync();

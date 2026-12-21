@@ -36,7 +36,7 @@ test('storage never throws and drops junk', () => {
   const store = (v: string | null) => ({ getItem: () => v })
   assert.deepEqual(loadDismissals(store(null)), {})
   assert.deepEqual(loadDismissals(store('nope')), {})
-  assert.deepEqual(loadDismissals(store('{"a":"not a date","b":"2026-12-05T11:00:00Z"}')), { b: '2026-12-05T11:00:00Z' })
+  assert.deepEqual(loadDismissals(store('{"a":42,"b":"60","c":""}')), { b: '60' })
 })
 
 test('the remaining time reads as a clock', () => {
