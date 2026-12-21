@@ -20,7 +20,8 @@ public sealed class MoneyReportsSqlServerTests : IAsyncLifetime
     private static readonly DateTimeOffset To = DateTimeOffset.UtcNow.AddDays(2);
 
     private static ExpensesHandler NewExpenses(GHOSTDbContext db)
-        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db));
+        => new(new MoneyLedgerRepository(db), new ShiftRepository(db), new UnitOfWork(db), new AuditTrail(db), new AdminPayableStore(db),
+            writeTransaction: new SqlWriteTransaction(db));
 
     private static async Task<decimal> OperatingExpensesAsync()
     {
